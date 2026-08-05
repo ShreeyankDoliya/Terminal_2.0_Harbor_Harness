@@ -1,0 +1,476 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# anubis-auth — Claude Max subscription credentials for Anubis pilot runs.
+#
+# WHY THIS EXISTS: `scripts/run-with-subscription.sh` bills trajectory
+# generation against a Claude Code subscription instead of a metered API key.
+# That needs an OAuth token on this laptop plus a local bridge secret. Typing
+# those every time is error-prone, so this wrapper manages them:
+#
+#   setup    extract this machine's Claude Code token into ~/.anubis/oauth_pool/,
+#            generate a bridge secret, write ~/.anubis/subscription.env
+#   login    load those vars into the CURRENT shell   (subscription ON)
+#   logout   unset them                                (subscription OFF)
+#   status   report what is loaded, plus token expiry
+#   doctor   read-only health check of every prerequisite
+#   add      add a second/third account to the pool (raises the rate ceiling)
+#
+# NO SECRETS ARE STORED IN THE REPO. Everything lives under ~/.anubis
+# (chmod 600), which is outside the working tree.
+#
+# `login` and `logout` must MUTATE YOUR CURRENT SHELL, so source them:
+#
+#     source scripts/anubis-auth login
+#     source scripts/anubis-auth logout
+#
+# Everything else works sourced or executed:
+#
+#     scripts/anubis-auth setup
+#     scripts/anubis-auth doctor
+# ---------------------------------------------------------------------------
+
+# Resolve repo root from this script's own location (works sourced or executed).
+if [ -n "${BASH_SOURCE[0]:-}" ]; then _aa_self="${BASH_SOURCE[0]}"
+elif [ -n "${ZSH_VERSION:-}" ]; then _aa_self="${(%):-%x}"
+else _aa_self="$0"; fi
+_aa_scripts="$(cd "$(dirname "$_aa_self")" 2>/dev/null && pwd)"
+_aa_root="$(cd "$_aa_scripts/.." 2>/dev/null && pwd)"
+
+_aa_home="${ANUBIS_HOME:-$HOME/.anubis}"
+_aa_pool_dir="$_aa_home/oauth_pool"
+_aa_conf="$_aa_home/subscription.env"
+_aa_service="Claude Code-credentials"
+
+_aa_ok()   { printf '\033[32m[anubis-auth]\033[0m %s\n' "$*"; }
+_aa_warn() { printf '\033[33m[anubis-auth]\033[0m %s\n' "$*"; }
+_aa_err()  { printf '\033[31m[anubis-auth]\033[0m %s\n' "$*" >&2; }
+
+# Prefer a venv local to this directory, then the harness venv one level up
+# (these scripts now live inside the harness, whose venv already carries
+# fastapi/uvicorn/httpx), then whatever python3 is on PATH.
+_aa_python() {
+    if [ -x "$_aa_scripts/.venv/bin/python3" ]; then "$_aa_scripts/.venv/bin/python3" "$@"
+    elif [ -x "$_aa_root/.venv/bin/python3" ] \
+        && "$_aa_root/.venv/bin/python3" -c 'import fastapi, uvicorn, httpx' 2>/dev/null; then
+        "$_aa_root/.venv/bin/python3" "$@"
+    else python3 "$@"; fi
+}
+
+# Read KEY from the config file. Empty if absent.
+_aa_conf_get() {
+    [ -f "$_aa_conf" ] || return 0
+    local _line
+    _line="$(grep -E "^[[:space:]]*$1=" "$_aa_conf" 2>/dev/null | tail -n1)"
+    [ -n "$_line" ] || return 0
+    _line="${_line#*=}"
+    _line="${_line%\"}"; _line="${_line#\"}"
+    _line="${_line%\'}"; _line="${_line#\'}"
+    printf '%s' "$_line"
+}
+
+# Idempotently set KEY=VALUE in the config file (replaces any existing line).
+_aa_conf_set() {
+    local _k="$1" _v="$2"
+    mkdir -p "$_aa_home"
+    touch "$_aa_conf"
+    grep -vE "^[[:space:]]*#?[[:space:]]*$_k=" "$_aa_conf" > "$_aa_conf.tmp" 2>/dev/null || : > "$_aa_conf.tmp"
+    printf '%s=%s\n' "$_k" "$_v" >> "$_aa_conf.tmp"
+    mv "$_aa_conf.tmp" "$_aa_conf"
+    chmod 600 "$_aa_conf"
+}
+
+# Read this machine's Claude Code OAuth blob from the OS credential store.
+# macOS keeps it in the Keychain; Linux `claude` writes a plaintext file.
+# Echoes the raw JSON on stdout, or fails with a specific remedy.
+_aa_read_os_credentials() {
+    local _os _raw=""
+    _os="$(uname -s)"
+    case "$_os" in
+        Darwin)
+            _raw="$(security find-generic-password -s "$_aa_service" -w 2>/dev/null)"
+            if [ -z "$_raw" ]; then
+                _aa_err "no Claude Code credentials in the Keychain (service '$_aa_service')."
+                _aa_err "Sign in with your Max subscription first:  claude  (then log in), and re-run."
+                return 1
+            fi
+            ;;
+        Linux)
+            local _file="$HOME/.claude/.credentials.json"
+            [ -f "$_file" ] && _raw="$(cat "$_file" 2>/dev/null)"
+            if [ -z "$_raw" ] && command -v secret-tool >/dev/null 2>&1; then
+                _raw="$(secret-tool lookup service "$_aa_service" 2>/dev/null)"
+            fi
+            if [ -z "$_raw" ]; then
+                _aa_err "no Claude Code credentials found on this Linux machine."
+                _aa_err "Expected $_file (written by the 'claude' CLI on login)."
+                _aa_err "Sign in with your Max subscription first:  claude  (then log in), and re-run."
+                return 1
+            fi
+            ;;
+        *)
+            _aa_err "unsupported OS: $_os (only Darwin/Linux)."
+            _aa_err "Point ANUBIS_CC_CREDS_PATH at a credentials JSON instead."
+            return 1
+            ;;
+    esac
+    printf '%s' "$_raw"
+}
+
+# Normalize the OS blob into a pool file the bridge can read. Rejects anything
+# without an accessToken rather than writing a file that 401s every trial.
+_aa_write_pool_file() {
+    local _raw="$1" _dest="$2"
+    mkdir -p "$(dirname "$_dest")"
+    if ! printf '%s' "$_raw" | _aa_python -c '
+import json, sys
+blob = json.load(sys.stdin)
+inner = blob.get("claudeAiOauth", blob)
+if not inner.get("accessToken"):
+    raise SystemExit("no accessToken in credential payload")
+json.dump({"claudeAiOauth": inner}, open(sys.argv[1], "w"), indent=2)
+' "$_dest" 2>/dev/null; then
+        _aa_err "credential payload was not valid Claude OAuth JSON — aborting."
+        return 1
+    fi
+    chmod 600 "$_dest"
+}
+
+# Recompute ANUBIS_CC_ACCOUNT_POOL.
+#
+# With ONE account we use the literal spec "default", which makes the bridge
+# read the OS credential store live on every refresh. A pool *file* is only a
+# snapshot: the `claude` CLI rotates its token periodically, which invalidates
+# the refresh token captured in that snapshot, and the bridge then fails with
+# "all accounts exhausted" mid-run. "default" cannot go stale.
+#
+# With TWO OR MORE accounts we must fall back to explicit file paths — the
+# Keychain only ever holds the account you are currently signed in as, so extra
+# accounts have nowhere else to live. Those files DO go stale; `anubis-auth
+# refresh` re-reads them and `doctor` warns when one is close to expiry.
+_aa_refresh_pool_spec() {
+    local _spec="" _f _n=0
+    for _f in "$_aa_pool_dir"/*.json; do
+        [ -f "$_f" ] || continue
+        _n=$((_n + 1))
+        if [ -z "$_spec" ]; then _spec="$_f"; else _spec="$_spec:$_f"; fi
+    done
+    if [ "$_n" -eq 0 ]; then
+        _aa_err "no credential files under $_aa_pool_dir — run 'anubis-auth setup' first."
+        return 1
+    fi
+    if [ "$_n" -eq 1 ]; then
+        _spec="default"
+    fi
+    _aa_conf_set ANUBIS_CC_ACCOUNT_POOL "$_spec"
+    printf '%s' "$_spec"
+}
+
+_aa_setup() {
+    local _raw
+    _raw="$(_aa_read_os_credentials)" || return 1
+
+    mkdir -p "$_aa_pool_dir"
+    chmod 700 "$_aa_home" "$_aa_pool_dir" 2>/dev/null || true
+    _aa_write_pool_file "$_raw" "$_aa_pool_dir/account_a.json" || return 1
+    _aa_ok "wrote OAuth token -> $_aa_pool_dir/account_a.json (chmod 600)"
+
+    _aa_refresh_pool_spec >/dev/null || return 1
+
+    # Bridge secret: only clients presenting it can spend this subscription.
+    # Keep any existing value so a re-run does not invalidate a live session.
+    local _sec; _sec="$(_aa_conf_get ANUBIS_CC_BRIDGE_SECRET)"
+    if [ -z "$_sec" ]; then
+        _sec="$(openssl rand -hex 32 2>/dev/null)"
+        [ -n "$_sec" ] || _sec="$(_aa_python -c 'import secrets;print(secrets.token_hex(32))')"
+        _aa_conf_set ANUBIS_CC_BRIDGE_SECRET "$_sec"
+        _aa_ok "generated a fresh local bridge secret"
+    else
+        _aa_ok "kept existing bridge secret"
+    fi
+
+    _aa_ensure_deps
+    _aa_ok "setup complete. Next:  source scripts/anubis-auth login"
+}
+
+# Add another subscription to the pool. More accounts = higher sustained
+# throughput for pass@8 pilots, since the bridge rotates on rate-limit.
+_aa_add_account() {
+    local _label="${1:-}"
+    if [ -z "$_label" ]; then
+        _aa_err "usage: anubis-auth add <label>   (e.g. 'anubis-auth add account_b')"
+        return 1
+    fi
+    case "$_label" in
+        */*|*..*) _aa_err "invalid label: $_label"; return 1 ;;
+    esac
+    local _raw
+    _raw="$(_aa_read_os_credentials)" || return 1
+    _aa_write_pool_file "$_raw" "$_aa_pool_dir/${_label}.json" || return 1
+    _aa_ok "added $_aa_pool_dir/${_label}.json"
+    _aa_refresh_pool_spec >/dev/null || return 1
+    _aa_ok "pool now: $(_aa_conf_get ANUBIS_CC_ACCOUNT_POOL)"
+    _aa_warn "log in again to pick it up:  source scripts/anubis-auth login"
+}
+
+# Re-read the OS credential store into the existing pool file. Use after the
+# `claude` CLI has rotated the token (refresh also happens inside the bridge).
+_aa_refresh() {
+    local _raw
+    _raw="$(_aa_read_os_credentials)" || return 1
+    _aa_write_pool_file "$_raw" "$_aa_pool_dir/account_a.json" || return 1
+    _aa_ok "refreshed $_aa_pool_dir/account_a.json from the OS credential store"
+    # Also re-derive the spec, so a config created before the "default" spec
+    # existed migrates off the snapshot path that goes stale.
+    local _before _after
+    _before="$(_aa_conf_get ANUBIS_CC_ACCOUNT_POOL)"
+    _after="$(_aa_refresh_pool_spec)" || return 1
+    if [ "$_before" != "$_after" ]; then
+        _aa_ok "pool spec: $_after (was: $_before)"
+        _aa_warn "log in again to pick it up:  source scripts/anubis-auth login"
+    fi
+}
+
+_aa_ensure_deps() {
+    if [ ! -x "$_aa_scripts/.venv/bin/python3" ]; then
+        _aa_warn "no scripts/.venv — creating one (one-time)"
+        if ! python3 -m venv "$_aa_scripts/.venv" 2>/dev/null; then
+            _aa_warn "could not create scripts/.venv — ensure python3 (3.11+) is installed"
+            return 0
+        fi
+    fi
+    if "$_aa_scripts/.venv/bin/python3" -c 'import fastapi, uvicorn, httpx' 2>/dev/null; then
+        _aa_ok "bridge dependencies present in scripts/.venv"
+        return 0
+    fi
+    _aa_warn "installing bridge dependencies into scripts/.venv (one-time)"
+    if "$_aa_scripts/.venv/bin/python3" -m pip install -q --upgrade pip >/dev/null 2>&1 \
+        && "$_aa_scripts/.venv/bin/python3" -m pip install -q \
+            'fastapi>=0.115.0' 'uvicorn>=0.32.0' 'httpx>=0.27.0' 'pydantic>=2.9.0' >/dev/null 2>&1; then
+        _aa_ok "installed bridge dependencies"
+    else
+        _aa_warn "dependency install failed — run: $_aa_scripts/.venv/bin/pip install fastapi uvicorn httpx pydantic"
+    fi
+}
+
+_aa_login() {
+    if [ ! -f "$_aa_conf" ]; then
+        _aa_err "no $_aa_conf — run 'scripts/anubis-auth setup' first."
+        return 1
+    fi
+    local _pool _secret
+    _pool="$(_aa_conf_get ANUBIS_CC_ACCOUNT_POOL)"
+    _secret="$(_aa_conf_get ANUBIS_CC_BRIDGE_SECRET)"
+    if [ -z "$_pool" ] || [ -z "$_secret" ]; then
+        _aa_err "$_aa_conf is missing ANUBIS_CC_ACCOUNT_POOL or ANUBIS_CC_BRIDGE_SECRET."
+        _aa_err "Re-run 'scripts/anubis-auth setup'."
+        return 1
+    fi
+
+    export ANUBIS_CC_ACCOUNT_POOL="$_pool"
+    export ANUBIS_CC_BRIDGE_SECRET="$_secret"
+    export ANUBIS_USE_CLAUDE_OAUTH=1
+
+    # These would route around the bridge: CLAUDE_FORCE_OAUTH blanks the API key
+    # the bridge authenticates with, and a stray key/base-url could point the
+    # agent at metered billing. The run wrapper sets its own.
+    unset CLAUDE_FORCE_OAUTH ANTHROPIC_BASE_URL 2>/dev/null || true
+
+    _aa_ok "subscription ON — pool: $_pool"
+    _aa_ok "now run:  scripts/run-with-subscription.sh --dataset <ds> --model <model>"
+}
+
+_aa_logout() {
+    unset ANUBIS_CC_ACCOUNT_POOL ANUBIS_CC_BRIDGE_SECRET ANUBIS_USE_CLAUDE_OAUTH 2>/dev/null || true
+    unset ANTHROPIC_BASE_URL 2>/dev/null || true
+    _aa_ok "subscription OFF (log in again with: source scripts/anubis-auth login)"
+}
+
+_aa_status() {
+    if [ "${ANUBIS_USE_CLAUDE_OAUTH:-0}" = "1" ] && [ -n "${ANUBIS_CC_ACCOUNT_POOL:-}" ]; then
+        _aa_ok "subscription ON in this shell"
+        printf '  pool:   %s\n' "$ANUBIS_CC_ACCOUNT_POOL"
+        printf '  secret: %s\n' "$([ -n "${ANUBIS_CC_BRIDGE_SECRET:-}" ] && echo 'set' || echo 'MISSING')"
+    else
+        _aa_warn "subscription OFF in this shell (source scripts/anubis-auth login)"
+    fi
+    if [ -f "$_aa_pool_dir/account_a.json" ]; then
+        _aa_python -c '
+import datetime, glob, json, os, sys
+pool_dir = sys.argv[1]
+for path in sorted(glob.glob(os.path.join(pool_dir, "*.json"))):
+    try:
+        inner = json.load(open(path)).get("claudeAiOauth", {})
+    except Exception as exc:
+        print(f"  {os.path.basename(path)}: unreadable ({exc})")
+        continue
+    expires = inner.get("expiresAt")
+    when = "unknown"
+    if isinstance(expires, (int, float)):
+        # Claude Code stores expiry in milliseconds since epoch.
+        dt = datetime.datetime.fromtimestamp(expires / 1000)
+        delta = dt - datetime.datetime.now()
+        mins = int(delta.total_seconds() // 60)
+        when = f"{dt:%Y-%m-%d %H:%M} ({mins:+d} min)"
+    token = inner.get("accessToken", "")
+    print(f"  {os.path.basename(path)}: token {token[:12]}… expires {when}")
+' "$_aa_pool_dir"
+    else
+        _aa_warn "no pool file yet — run 'scripts/anubis-auth setup'"
+    fi
+}
+
+_aa_doctor() {
+    local _fail=0
+    local _os; _os="$(uname -s)"
+
+    if command -v python3 >/dev/null 2>&1; then
+        _aa_ok "python3: $(python3 --version 2>&1)"
+    else
+        _aa_err "python3 not on PATH"; _fail=1
+    fi
+
+    # A local scripts/.venv is optional: these scripts live inside the harness,
+    # whose own .venv already carries the bridge deps. Report whichever the
+    # interpreter probe in _aa_python() would actually pick.
+    if [ -x "$_aa_scripts/.venv/bin/python3" ]; then
+        if "$_aa_scripts/.venv/bin/python3" -c 'import fastapi, uvicorn, httpx' 2>/dev/null; then
+            _aa_ok "bridge deps: fastapi/uvicorn/httpx present in scripts/.venv"
+        else
+            _aa_err "scripts/.venv is missing bridge deps — run 'scripts/anubis-auth setup'"; _fail=1
+        fi
+    elif [ -x "$_aa_root/.venv/bin/python3" ] \
+        && "$_aa_root/.venv/bin/python3" -c 'import fastapi, uvicorn, httpx' 2>/dev/null; then
+        _aa_ok "bridge deps: fastapi/uvicorn/httpx present in the harness .venv"
+    else
+        _aa_warn "no scripts/.venv and no bridge deps in the harness .venv — 'scripts/anubis-auth setup' will create one"
+    fi
+
+    if command -v docker >/dev/null 2>&1; then
+        if docker info >/dev/null 2>&1; then
+            _aa_ok "docker daemon reachable"
+        else
+            _aa_err "docker installed but the daemon is not responding (start Docker)"; _fail=1
+        fi
+    else
+        _aa_err "docker not on PATH — Harbor runs tasks in containers"; _fail=1
+    fi
+
+    if command -v harbor >/dev/null 2>&1; then
+        _aa_ok "harbor: $(command -v harbor)"
+    elif [ -x "$_aa_root/.venv/bin/harbor" ]; then
+        _aa_ok "harbor: $_aa_root/.venv/bin/harbor"
+    else
+        _aa_warn "harbor not on PATH — install the harness (see ../README.md)"
+    fi
+
+    if [ -f "$_aa_conf" ]; then
+        _aa_ok "config: $_aa_conf"
+    else
+        _aa_err "no $_aa_conf — run 'scripts/anubis-auth setup'"; _fail=1
+    fi
+
+    local _pool; _pool="$(_aa_conf_get ANUBIS_CC_ACCOUNT_POOL)"
+    if [ -n "$_pool" ]; then
+        local _n=0 _missing=0 _p
+        local _oldifs="$IFS"; IFS=':'
+        for _p in $_pool; do
+            _n=$((_n + 1))
+            case "$_p" in
+                default|keychain) _aa_ok "pool entry '$_p' reads the OS credential store live (cannot go stale)"; continue ;;
+            esac
+            if [ ! -f "$_p" ]; then
+                _aa_err "pool entry missing: $_p"; _missing=1; continue
+            fi
+            # A snapshot whose token has expired will fail the run at startup,
+            # after the image build — surface it here instead.
+            _aa_python -c '
+import datetime, json, sys
+try:
+    inner = json.load(open(sys.argv[1])).get("claudeAiOauth", {})
+except Exception as exc:
+    print(f"UNREADABLE {exc}"); raise SystemExit
+exp = inner.get("expiresAt")
+if not isinstance(exp, (int, float)):
+    print("NOEXPIRY"); raise SystemExit
+mins = int((datetime.datetime.fromtimestamp(exp / 1000) - datetime.datetime.now()).total_seconds() // 60)
+print(("EXPIRED " if mins <= 0 else "SOON " if mins < 30 else "OK ") + str(mins))
+' "$_p" | while read -r _state _mins; do
+                case "$_state" in
+                    EXPIRED)    _aa_err  "pool entry expired ${_mins} min ago: $_p — run 'anubis-auth refresh'" ;;
+                    SOON)       _aa_warn "pool entry expires in ${_mins} min: $_p — consider 'anubis-auth refresh'" ;;
+                    UNREADABLE) _aa_err  "pool entry unreadable: $_p" ;;
+                esac
+            done
+        done
+        IFS="$_oldifs"
+        [ "$_missing" -eq 0 ] && _aa_ok "credential pool: $_n entr(y/ies)" || _fail=1
+    else
+        _aa_err "ANUBIS_CC_ACCOUNT_POOL not set in $_aa_conf"; _fail=1
+    fi
+
+    # The real end-to-end check: can the bridge actually load a token? Never
+    # skip this silently — a skipped credential check looks identical to a
+    # passing one, and that is exactly the failure this command exists to catch.
+    if [ -z "$_pool" ]; then
+        _aa_err "skipping credential check: no pool configured"; _fail=1
+    elif ! _aa_python -c 'import fastapi, uvicorn, httpx' 2>/dev/null; then
+        _aa_err "skipping credential check: bridge deps not importable — run 'scripts/anubis-auth setup'"
+        _fail=1
+    else
+        local _out
+        if _out="$( cd "$_aa_scripts" && \
+            ANUBIS_CC_ACCOUNT_POOL="$_pool" \
+            ANUBIS_CC_BRIDGE_SECRET="$(_aa_conf_get ANUBIS_CC_BRIDGE_SECRET)" \
+            PYTHONPATH="$_aa_scripts" \
+            _aa_python -m claude_oauth --check 2>&1 )"; then
+            _aa_ok "credentials load: ${_out##*$'\n'}"
+        else
+            _aa_err "bridge --check failed:"; printf '%s\n' "$_out" >&2; _fail=1
+        fi
+    fi
+
+    if [ "$_os" = "Linux" ]; then
+        _aa_warn "Linux: containers reach the host bridge via the docker bridge gateway."
+        _aa_warn "If a trial cannot connect, set ANUBIS_CC_BRIDGE_HOST_ALIAS to a host IP reachable from containers."
+    fi
+
+    if [ "$_fail" -eq 0 ]; then
+        _aa_ok "doctor: all checks passed"
+    else
+        _aa_err "doctor: some checks FAILED (see above)"
+        return 1
+    fi
+}
+
+_aa_help() {
+    cat <<'EOF'
+anubis-auth — Claude Max subscription credentials for Anubis pilot runs
+
+  scripts/anubis-auth setup           one-time: extract token, generate secret, install deps
+  source scripts/anubis-auth login    load the vars into THIS shell (subscription ON)
+  source scripts/anubis-auth logout   unset them (subscription OFF)
+  scripts/anubis-auth status          what is loaded + token expiry
+  scripts/anubis-auth doctor          read-only health check of every prerequisite
+  scripts/anubis-auth add <label>     add another account to the pool
+  scripts/anubis-auth refresh         re-read the token from the OS credential store
+
+Then run a pilot on the subscription:
+
+  scripts/run-with-subscription.sh --dataset terminal-bench@2.0 \
+      --model anthropic/claude-opus-4-1 --n-concurrent 4
+
+State lives in ~/.anubis (override with ANUBIS_HOME); nothing is written to the repo.
+EOF
+}
+
+case "${1:-help}" in
+    setup)   _aa_setup ;;
+    login)   _aa_login ;;
+    logout)  _aa_logout ;;
+    status)  _aa_status ;;
+    doctor)  _aa_doctor ;;
+    add)     _aa_add_account "${2:-}" ;;
+    refresh) _aa_refresh ;;
+    help|-h|--help) _aa_help ;;
+    *) _aa_err "unknown subcommand: $1"; _aa_help; ;;
+esac

@@ -1,0 +1,30 @@
+[project]
+name = "anubis-scripts"
+version = "0.1.0"
+description = "Automation for the Anubis dataset and evaluation pipeline, including the Claude Code subscription OAuth bridge."
+requires-python = ">=3.11"
+dependencies = [
+    # The bridge (claude_oauth/) is an Anthropic-compatible FastAPI proxy that
+    # fronts api.anthropic.com with this host's Claude Code subscription token.
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "httpx>=0.27.0",
+    "pydantic>=2.9.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.setuptools]
+packages = ["claude_oauth"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
