@@ -1,0 +1,7 @@
+{
+  "test_answer_matches_solution": 5,
+  "test_answer_correct_length": 1,
+  "test_output_missing": -3,
+  "test_output_malformed": -3,
+  "test_degenerate_guess": -5
+}

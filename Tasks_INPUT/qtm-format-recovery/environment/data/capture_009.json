@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "flags": {
+    "packed": true,
+    "variable_timebase": false
+  },
+  "channel_count": 1,
+  "frame_count": 2,
+  "base_time": 1661323628,
+  "interval_us": 100,
+  "channels": [
+    {
+      "name": "accel_x",
+      "unit_code": 107,
+      "scale_exp": 4,
+      "values": [3935, 3950]
+    }
+  ],
+  "timestamps_us": [0, 100]
+}

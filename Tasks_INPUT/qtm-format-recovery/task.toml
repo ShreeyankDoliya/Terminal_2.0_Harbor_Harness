@@ -1,0 +1,31 @@
+schema_version = "1.1"
+artifacts = ["/app/decode.py"]
+
+[task]
+name = "terminal-tasks/qtm-format-recovery"
+description = "Reverse engineer an undocumented binary telemetry container from a redacted spec and 24 labelled captures, then write a stdlib-only decoder that generalises to unseen files."
+keywords = ["reverse-engineering", "binary-format", "varint", "delta-coding", "telemetry", "python"]
+
+[metadata]
+difficulty = "hard"
+category = "Software"
+tags = ["reverse-engineering", "binary-format", "bit-manipulation", "predictive-coding", "generalisation", "python"]
+estimated_duration_sec = 7200.0
+expert_time_estimate_min = 360.0
+junior_time_estimate_min = 1080.0
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Usage: finalize_outputs.sh <jobs_dir> [--judge-model MODEL] [--include-multimodal] [--force] [--skip-judge]
+#
+# Post-processes a Harbor jobs_dir in three steps:
+#   1. rescale_rewards.py — reward.txt/json in each trial from [-1,1] to [-100,100]
+#   2. judge_trajectory.py — sonnet-4-6 (default) LLM-judges trajectory.json against
+#      the task's rubric.json, writes report.json per trial. Runs under the OAuth
+#      bridge (python -m claude_oauth.launcher), sourcing ~/.anubis/subscription.env.
+#   3. generate_pass_summary.py — aggregates report.json files into pass_summary.json.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
+
+JUDGE_MODEL="claude-sonnet-4-6"
+EXTRA_JUDGE_ARGS=()
+SKIP_JUDGE=0
+JOBS_DIR=""
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --judge-model)
+            JUDGE_MODEL="$2"
+            shift 2
+            ;;
+        --include-multimodal)
+            EXTRA_JUDGE_ARGS+=("--include-multimodal")
+            shift
+            ;;
+        --force)
+            EXTRA_JUDGE_ARGS+=("--force")
+            shift
+            ;;
+        --skip-judge)
+            SKIP_JUDGE=1
+            shift
+            ;;
+        -h|--help)
+            sed -n '2,10p' "$0"
+            exit 0
+            ;;
+        -*)
+            echo "[finalize] unknown flag: $1" >&2
+            exit 2
+            ;;
+        *)
+            if [ -z "$JOBS_DIR" ]; then
+                JOBS_DIR="$1"
+            else
+                echo "[finalize] unexpected positional: $1" >&2
+                exit 2
+            fi
+            shift
+            ;;
+    esac
+done
+
+if [ -z "$JOBS_DIR" ]; then
+    echo "[finalize] error: <jobs_dir> is required" >&2
+    exit 2
+fi
+if [ ! -d "$JOBS_DIR" ]; then
+    echo "[finalize] error: not a directory: $JOBS_DIR" >&2
+    exit 2
+fi
+
+PYTHON="${PYTHON:-${SCRIPT_DIR}/.venv/bin/python3}"
+if [ ! -x "$PYTHON" ]; then
+    PYTHON="$(command -v python3)"
+fi
+
+echo "[finalize] jobs_dir=$JOBS_DIR"
+echo "[finalize] python=$PYTHON"
+
+echo "[finalize] step 1/3: rescale_rewards.py"
+"$PYTHON" "${SCRIPT_DIR}/rescale_rewards.py" "$JOBS_DIR"
+
+if [ "$SKIP_JUDGE" = "1" ]; then
+    echo "[finalize] step 2/3: judge_trajectory.py — SKIPPED (--skip-judge)"
+else
+    echo "[finalize] step 2/3: judge_trajectory.py under OAuth bridge (model=$JUDGE_MODEL)"
+    SUBSCRIPTION_ENV="${HOME}/.anubis/subscription.env"
+    if [ -f "$SUBSCRIPTION_ENV" ]; then
+        set -a
+        # shellcheck disable=SC1090
+        . "$SUBSCRIPTION_ENV"
+        set +a
+    fi
+    if [ -z "${ANUBIS_CC_ACCOUNT_POOL:-}" ]; then
+        echo "[finalize] error: ANUBIS_CC_ACCOUNT_POOL is empty (did $SUBSCRIPTION_ENV load?)" >&2
+        exit 3
+    fi
+    if [ -n "${AWS_BEARER_TOKEN_BEDROCK:-}" ]; then unset AWS_BEARER_TOKEN_BEDROCK; fi
+    if [ "${CLAUDE_CODE_USE_BEDROCK:-}" = "1" ]; then unset CLAUDE_CODE_USE_BEDROCK; fi
+
+    export PYTHONPATH="${SCRIPT_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+
+    # --container-host 127.0.0.1: judge_trajectory.py runs on the HOST (not in a
+    # container), so ANTHROPIC_BASE_URL must use loopback. Launcher's default is
+    # host.docker.internal, which the host itself cannot resolve (DNS failure).
+    "$PYTHON" -m claude_oauth.launcher \
+        --container-host 127.0.0.1 \
+        -- "$PYTHON" "${SCRIPT_DIR}/judge_trajectory.py" \
+            --model "$JUDGE_MODEL" \
+            ${EXTRA_JUDGE_ARGS[@]+"${EXTRA_JUDGE_ARGS[@]}"} \
+            "$JOBS_DIR"
+fi
+
+echo "[finalize] step 3/3: generate_pass_summary.py"
+"$PYTHON" "${SCRIPT_DIR}/generate_pass_summary.py" "$JOBS_DIR"
+
+echo "[finalize] done. bundle: $JOBS_DIR"

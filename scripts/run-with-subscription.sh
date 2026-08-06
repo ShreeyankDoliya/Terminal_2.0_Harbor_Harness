@@ -115,6 +115,14 @@ if [ "${CLAUDE_FORCE_OAUTH:-}" != "" ]; then
     _warn "CLAUDE_FORCE_OAUTH is set; unsetting it — it blanks the API key the bridge authenticates with."
     unset CLAUDE_FORCE_OAUTH
 fi
+if [ -n "${AWS_BEARER_TOKEN_BEDROCK:-}" ]; then
+    _warn "AWS_BEARER_TOKEN_BEDROCK is set; unsetting it — Harbor's claude-code agent auto-enables Bedrock mode when this is present (claude_code.py:_is_bedrock_mode), which pins the container to AWS Bedrock and bypasses the OAuth bridge."
+    unset AWS_BEARER_TOKEN_BEDROCK
+fi
+if [ "${CLAUDE_CODE_USE_BEDROCK:-}" = "1" ]; then
+    _warn "CLAUDE_CODE_USE_BEDROCK=1 is set; unsetting it — same Bedrock-mode override that bypasses the OAuth bridge."
+    unset CLAUDE_CODE_USE_BEDROCK
+fi
 if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
     _warn "ANTHROPIC_API_KEY is set in this shell; the bridge secret will replace it for this run."
 fi
@@ -256,19 +264,30 @@ set -e
 # prefers reward.json when present, so a fabricated value here would override
 # the real score on any re-read.
 _jobs_root=""
+_job_name=""
 _prev=""
 for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
     case "$_prev" in
         -o|--jobs-dir) _jobs_root="$arg" ;;
+        --job-name) _job_name="$arg" ;;
     esac
     case "$arg" in
         --jobs-dir=*) _jobs_root="${arg#*=}" ;;
+        --job-name=*) _job_name="${arg#*=}" ;;
     esac
     _prev="$arg"
 done
 [ -n "$_jobs_root" ] || _jobs_root="jobs"
 if [ -d "$_jobs_root" ]; then
     "$PYTHON" "$_script_dir/normalize_rewards.py" "$_jobs_root" --quiet || true
+fi
+
+_this_job_dir=""
+if [ -n "$_job_name" ] && [ -d "$_jobs_root/$_job_name" ]; then
+    _this_job_dir="$_jobs_root/$_job_name"
+fi
+if [ -n "$_this_job_dir" ] && [ -x "$_script_dir/finalize_outputs.sh" ]; then
+    "$_script_dir/finalize_outputs.sh" "$_this_job_dir" || _warn "finalize_outputs.sh exited non-zero (post-run only, harbor exit is preserved)"
 fi
 
 exit "$_run_status"

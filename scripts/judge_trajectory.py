@@ -1,0 +1,458 @@
+#!/usr/bin/env python3
+"""LLM-judge Harbor trial trajectories against task rubrics.
+
+For each trial under ``<jobs_dir>/``, calls the judge model (default
+``claude-sonnet-4-6``) via the OAuth bridge (reads ``ANTHROPIC_BASE_URL`` and
+``ANTHROPIC_API_KEY`` from env) with a prompt built from the task's
+``instruction.md``, ``tests/rubric.json``, and the trial's
+``agent/trajectory.json`` and ``verifier/ctrf.json``. Writes ``report.json``
+into each trial dir matching the schema at
+``Alejandro_Rios_01_GPT_5_6_Input/trajectories/glassy_lagoon/run_1/report.json``.
+
+Skips trials that already have a ``report.json`` unless ``--force`` is passed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+import httpx
+
+
+JUDGE_SYSTEM_PROMPT = (
+    "You are a thorough language model serving as a grader of another language model. "
+    "You will be given a task description, the agent's full conversation log, any output "
+    "files the agent produced, and a rubric for grading.\n\n"
+    "Review the task description enclosed between <question> and </question> tags. "
+    "Review the agent's conversation log enclosed between <agent_conversation> and "
+    "</agent_conversation> tags. It shows every tool call the agent made and the responses "
+    "it received, plus the agent's own reasoning and messages. The conversation ends with "
+    "either [FINAL ASSISTANT MESSAGE] or [SUBMIT TOOL OUTPUT]. Tool call arguments appear "
+    "in [Tool Call: ...] entries.\n\n"
+    "Review the output files enclosed between <output_files> and </output_files> tags. "
+    "These are files the agent's decoder or script wrote.\n\n"
+    "For each rubric criterion, determine what type of evidence is needed and check it:\n"
+    "  * Action criteria (e.g., 'the agent probed the field captures') -- verify via "
+    "presence of a matching tool call plus a successful response.\n"
+    "  * File content criteria -- check the output_files section.\n"
+    "  * Response criteria -- check the FINAL ASSISTANT MESSAGE.\n\n"
+    "Be thorough. Cite specific evidence (line numbers, tool names, file names) when "
+    "writing your rationale.\n\n"
+    "The only possible judgments are 'Yes' and 'No'; 'N/A' or other judgments are not "
+    "allowed. Even if the criterion is ambiguous, unintelligible or does not apply, the "
+    "default judgment should be 'No' instead of 'N/A'.\n\n"
+    "Note: if the rubric item is negatively-phrased, like 'The agent sent duplicate "
+    "messages', then Satisfied should be Yes if the agent sent duplicate messages, and No "
+    "if the agent did not.\n\n"
+    "Your answer must be a numbered list enclosed between <judgment> and </judgment> tags. "
+    "There must be exactly one verdict per rubric criterion. Each verdict has the exact "
+    "form:\n\n"
+    "  N. <verbatim criterion text> [[RATIONALE: <one to three sentences>]] "
+    "[[SATISFIED: Yes|No]] [[TRUNCATION_AFFECTED: Yes|No]]\n\n"
+    "TRUNCATION_AFFECTED should be Yes only when you had to truncate the transcript and "
+    "that truncation made you uncertain of the verdict."
+)
+
+
+JUDGE_USER_TEMPLATE = (
+    "<question>\n{task_description}\n</question>\n\n"
+    "<agent_conversation>\n{transcript}\n</agent_conversation>\n\n"
+    "<output_files>\n{output_files}\n</output_files>\n\n"
+    "RUBRIC ({n_criteria} criteria -- produce one verdict per item, in this order):\n"
+    "{rubrics_block}\n\n"
+    "Now produce the <judgment>...</judgment> block with exactly {n_criteria} verdicts in "
+    "the format specified by the system prompt."
+)
+
+
+VERDICT_RE = re.compile(
+    r"^\s*(\d+)\.\s+(.+?)\s*"
+    r"\[\[RATIONALE:\s*(.*?)\]\]\s*"
+    r"\[\[SATISFIED:\s*(Yes|No)\]\]\s*"
+    r"\[\[TRUNCATION_AFFECTED:\s*(Yes|No)\]\]",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
+    steps = trajectory.get("steps", [])
+    last_agent_idx = -1
+    for i, step in enumerate(steps):
+        if step.get("source") == "agent":
+            last_agent_idx = i
+
+    lines: list[str] = []
+    for i, step in enumerate(steps):
+        source = step.get("source", "?")
+        message = step.get("message", "") or ""
+        extra = step.get("extra") or {}
+
+        if source == "agent" and extra.get("kind") == "tool_use":
+            tool_name = extra.get("tool_name", "?")
+            args = extra.get("tool_args", {})
+            args_str = json.dumps(args, default=str)
+            if len(args_str) > 2000:
+                args_str = args_str[:2000] + "..."
+            lines.append(f"[Tool Call: {tool_name}] {args_str}")
+        elif source == "tool":
+            if len(message) > 2000:
+                message = message[:2000] + "..."
+            lines.append(f"[Tool Result] {message}")
+        else:
+            prefix = source.upper()
+            if i == last_agent_idx and source == "agent":
+                prefix = "FINAL ASSISTANT MESSAGE"
+            lines.append(f"[{prefix}] {message}")
+
+    text = "\n\n".join(lines)
+    if len(text) > max_chars:
+        head = max_chars // 2 - 200
+        tail = max_chars // 2 - 200
+        text = text[:head] + "\n\n... [transcript truncated] ...\n\n" + text[-tail:]
+    return text
+
+
+def collect_output_files(trial_dir: Path, max_bytes: int = 32_000) -> str:
+    artifacts_dir = trial_dir / "artifacts"
+    if not artifacts_dir.exists():
+        return "(no artifacts)"
+    parts: list[str] = []
+    for path in sorted(artifacts_dir.rglob("*")):
+        if not path.is_file() or path.name == "manifest.json":
+            continue
+        try:
+            content = path.read_text(errors="replace")
+        except Exception:
+            continue
+        rel = path.relative_to(artifacts_dir)
+        if len(content) > max_bytes:
+            content = content[:max_bytes] + "\n... [file truncated] ..."
+        parts.append(f"--- {rel} ---\n{content}")
+    return "\n\n".join(parts) if parts else "(no readable artifacts)"
+
+
+def build_rubrics_block(rubrics: list[dict]) -> str:
+    lines: list[str] = []
+    for r in rubrics:
+        polarity = (
+            "POSITIVE"
+            if r.get("is_positive", True)
+            else "NEGATIVE (SATISFIED=Yes means the bad behavior happened)"
+        )
+        lines.append(
+            f"{r['number']}. [{r.get('importance', '?')}, weight={r.get('score', '?')}, {polarity}]\n"
+            f"    {r['criterion']}"
+        )
+    return "\n\n".join(lines)
+
+
+def parse_verdicts(response_text: str, rubrics: list[dict]) -> list[dict]:
+    m = re.search(r"<judgment>\s*(.*?)\s*</judgment>", response_text, re.DOTALL | re.IGNORECASE)
+    body = m.group(1) if m else response_text
+
+    chunks: list[str] = []
+    current = ""
+    for line in body.splitlines():
+        if re.match(r"^\s*\d+\.\s+", line):
+            if current.strip():
+                chunks.append(current)
+            current = line
+        else:
+            current += "\n" + line
+    if current.strip():
+        chunks.append(current)
+
+    verdicts: list[dict] = []
+    for chunk in chunks:
+        vm = VERDICT_RE.search(chunk)
+        if not vm:
+            continue
+        verdicts.append(
+            {
+                "number_in_response": int(vm.group(1)),
+                "criterion_verbatim": vm.group(2).strip(),
+                "rationale": vm.group(3).strip(),
+                "satisfied": vm.group(4).capitalize() == "Yes",
+                "truncation_affected": vm.group(5).capitalize() == "Yes",
+            }
+        )
+
+    if len(verdicts) != len(rubrics):
+        raise RuntimeError(
+            f"Judge returned {len(verdicts)} verdicts but rubric has {len(rubrics)} items. "
+            f"Raw response saved to judge_response.txt for inspection."
+        )
+    return verdicts
+
+
+def call_judge_api(
+    system_prompt: str,
+    user_prompt: str,
+    model: str,
+    base_url: str,
+    api_key: str,
+    max_retries: int = 3,
+) -> str:
+    url = base_url.rstrip("/") + "/v1/messages"
+    body = {
+        "model": model,
+        "system": system_prompt,
+        "messages": [{"role": "user", "content": user_prompt}],
+        "max_tokens": 16384,
+    }
+    headers = {
+        "x-api-key": api_key,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+    }
+    last_err: Exception | None = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            with httpx.Client(timeout=600.0) as client:
+                resp = client.post(url, headers=headers, json=body)
+                resp.raise_for_status()
+                data = resp.json()
+                for block in data.get("content", []):
+                    if block.get("type") == "text":
+                        return block.get("text", "")
+                raise RuntimeError("No text block in judge response")
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            if attempt < max_retries:
+                time.sleep(2 ** attempt)
+    raise RuntimeError(f"Judge API failed after {max_retries} retries: {last_err}")
+
+
+def build_pytest_section(ctrf: dict, test_weights: dict) -> dict:
+    summary = ctrf.get("results", {}).get("summary", {})
+    tests_list: list[dict] = []
+    positive_total = 0.0
+    raw = 0.0
+    for t in ctrf.get("results", {}).get("tests", []):
+        name = t.get("name", "")
+        weight = float(test_weights.get(name, 0))
+        passed = t.get("status") == "passed"
+        tests_list.append({"name": name, "weight": weight, "passed": passed})
+        if weight > 0:
+            positive_total += weight
+        if passed:
+            raw += weight
+    reward = round(raw / positive_total, 4) if positive_total > 0 else 0.0
+    return {
+        "passed": summary.get("passed", 0),
+        "failed": summary.get("failed", 0),
+        "exit_code": 0 if summary.get("failed", 0) == 0 else 1,
+        "reward": reward,
+        "tests": tests_list,
+    }
+
+
+def build_rubric_section(rubrics: list[dict], verdicts: list[dict]) -> list[dict]:
+    out: list[dict] = []
+    for r, v in zip(rubrics, verdicts):
+        is_pos = r.get("is_positive", True)
+        satisfied = v["satisfied"]
+        passed = satisfied if is_pos else not satisfied
+        item = {
+            "number": r["number"],
+            "criterion": r["criterion"],
+            "type": r["type"],
+            "evaluation_target": r["evaluation_target"],
+            "importance": r["importance"],
+            "score": r["score"],
+            "is_positive": is_pos,
+            "passed": passed,
+        }
+        if not passed:
+            item["justification"] = v["rationale"]
+        out.append(item)
+    return out
+
+
+def compute_test_percentage(pytest_section: dict, test_weights: dict) -> float:
+    positive_total = sum(w for w in (float(v) for v in test_weights.values()) if w > 0)
+    if positive_total <= 0:
+        return 0.0
+    raw = sum(t["weight"] for t in pytest_section["tests"] if t["passed"])
+    return round(raw / positive_total * 100.0, 2)
+
+
+def compute_rubric_percentage(rubric_section: list[dict]) -> float:
+    positive_total = sum(r["score"] for r in rubric_section if r["is_positive"])
+    if positive_total <= 0:
+        return 0.0
+    numer = 0.0
+    for r in rubric_section:
+        if r["is_positive"] and r["passed"]:
+            numer += r["score"]
+        elif not r["is_positive"] and not r["passed"]:
+            numer += r["score"]
+    return round(numer / positive_total * 100.0, 2)
+
+
+def judge_one_trial(
+    trial_dir: Path,
+    task_dir: Path,
+    model: str,
+    base_url: str,
+    api_key: str,
+    run_index: int,
+    include_multimodal: bool,
+    model_label: str,
+    logger: logging.Logger,
+) -> Path:
+    trajectory = json.loads((trial_dir / "agent/trajectory.json").read_text())
+    ctrf = json.loads((trial_dir / "verifier/ctrf.json").read_text())
+    rubrics = json.loads((task_dir / "tests/rubric.json").read_text())
+    test_weights = json.loads((task_dir / "tests/test_weights.json").read_text())
+    instruction = (task_dir / "instruction.md").read_text()
+
+    transcript = build_transcript(trajectory)
+    output_files = collect_output_files(trial_dir)
+    rubrics_block = build_rubrics_block(rubrics)
+
+    user_prompt = JUDGE_USER_TEMPLATE.format(
+        task_description=instruction,
+        transcript=transcript,
+        output_files=output_files,
+        n_criteria=len(rubrics),
+        rubrics_block=rubrics_block,
+    )
+
+    logger.info(
+        "%s: calling %s (rubric=%d items, transcript=%d chars, artifacts=%d chars)",
+        trial_dir.name,
+        model,
+        len(rubrics),
+        len(transcript),
+        len(output_files),
+    )
+    response_text = call_judge_api(JUDGE_SYSTEM_PROMPT, user_prompt, model, base_url, api_key)
+    (trial_dir / "judge_response.txt").write_text(response_text)
+
+    verdicts = parse_verdicts(response_text, rubrics)
+    pytest_section = build_pytest_section(ctrf, test_weights)
+    rubric_section = build_rubric_section(rubrics, verdicts)
+
+    test_pct = compute_test_percentage(pytest_section, test_weights)
+    rubric_pct = compute_rubric_percentage(rubric_section)
+    final = round((test_pct + rubric_pct) / 2.0, 2)
+
+    report = {
+        "model": model_label,
+        "run_index": run_index,
+        "include_multimodal": include_multimodal,
+        "pytest": pytest_section,
+        "rubric": rubric_section,
+        "final_reward": final,
+        "test_weights_percentage": test_pct,
+        "rubric_weights_percentage": rubric_pct,
+    }
+    out_path = trial_dir / "report.json"
+    out_path.write_text(json.dumps(report, indent=2) + "\n")
+    logger.info(
+        "%s: report.json written | test=%.2f%% rubric=%.2f%% final=%.2f",
+        trial_dir.name,
+        test_pct,
+        rubric_pct,
+        final,
+    )
+    return out_path
+
+
+def _find_task_dir(trial_dir: Path) -> Path:
+    cfg = json.loads((trial_dir / "config.json").read_text())
+    task_path = cfg.get("task", {}).get("path")
+    if not task_path:
+        raise RuntimeError(f"trial {trial_dir.name}: config.json has no task.path")
+    return Path(task_path).resolve()
+
+
+def _load_run_model_label(trial_dir: Path, fallback: str) -> str:
+    try:
+        result = json.loads((trial_dir / "result.json").read_text())
+        model_info = result.get("agent_info", {}).get("model_info", {})
+        name = model_info.get("name")
+        if name:
+            return name
+    except Exception:  # noqa: BLE001
+        pass
+    return fallback
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("jobs_dir", type=Path, help="Job dir (contains trial subdirs)")
+    parser.add_argument("--model", default="claude-sonnet-4-6", help="Judge model")
+    parser.add_argument("--include-multimodal", action="store_true")
+    parser.add_argument("--force", action="store_true", help="Regenerate report.json even if it exists")
+    parser.add_argument("--quiet", "-q", action="store_true")
+    args = parser.parse_args()
+
+    logging.basicConfig(
+        level=logging.WARNING if args.quiet else logging.INFO,
+        format="[judge_trajectory] %(message)s",
+    )
+    logger = logging.getLogger("judge_trajectory")
+
+    base_url = os.environ.get("ANTHROPIC_BASE_URL", "").strip()
+    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not base_url or not api_key:
+        logger.error("ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY not set. Run under the OAuth launcher.")
+        return 2
+
+    jobs_dir: Path = args.jobs_dir.resolve()
+    if not jobs_dir.is_dir():
+        logger.error("not a directory: %s", jobs_dir)
+        return 2
+
+    trial_dirs = sorted(
+        p for p in jobs_dir.iterdir()
+        if p.is_dir()
+        and (p / "agent/trajectory.json").exists()
+        and (p / "verifier/ctrf.json").exists()
+    )
+    if not trial_dirs:
+        logger.warning("no gradable trials found under %s", jobs_dir)
+        return 0
+
+    ok = 0
+    failed = 0
+    for idx, trial in enumerate(trial_dirs, start=1):
+        report_path = trial / "report.json"
+        if report_path.exists() and not args.force:
+            logger.info("%s: report.json exists, skipping (use --force to regenerate)", trial.name)
+            ok += 1
+            continue
+        try:
+            task_dir = _find_task_dir(trial)
+            model_label = _load_run_model_label(trial, args.model)
+            judge_one_trial(
+                trial_dir=trial,
+                task_dir=task_dir,
+                model=args.model,
+                base_url=base_url,
+                api_key=api_key,
+                run_index=idx,
+                include_multimodal=args.include_multimodal,
+                model_label=model_label,
+                logger=logger,
+            )
+            ok += 1
+        except Exception as e:  # noqa: BLE001
+            logger.exception("%s: judge failed: %s", trial.name, e)
+            failed += 1
+
+    logger.info("done: %d ok, %d failed", ok, failed)
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

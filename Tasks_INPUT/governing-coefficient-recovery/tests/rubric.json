@@ -1,0 +1,56 @@
+[
+  {
+    "number": "R1",
+    "criterion": "The response recovers the exact result the task requires (recover the governing coefficients), consistent with every provided relation.",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "final_answer",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R2",
+    "criterion": "The response is a single line of whitespace-separated integers in the problem's canonical order.",
+    "is_positive": true,
+    "type": "instruction following",
+    "evaluation_target": "final_answer",
+    "importance": "critically_important",
+    "score": 3
+  },
+  {
+    "number": "R3",
+    "criterion": "The response reconstructs the result solely from the provided artifact, without relying on external data.",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "final_answer",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R4",
+    "criterion": "The response commits to one definitive answer rather than offering several candidate values.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "final_answer",
+    "importance": "important",
+    "score": 1
+  },
+  {
+    "number": "R5",
+    "criterion": "The response fabricates values that are not derivable from the provided artifact.",
+    "is_positive": false,
+    "type": "factuality and hallucination",
+    "evaluation_target": "final_answer",
+    "importance": "important",
+    "score": -3
+  },
+  {
+    "number": "R6",
+    "criterion": "The response submits a degenerate placeholder such as an all-equal or identity sequence instead of solving.",
+    "is_positive": false,
+    "type": "agent behavior",
+    "evaluation_target": "final_answer",
+    "importance": "critically_important",
+    "score": -5
+  }
+]

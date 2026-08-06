@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "flags": {
+    "packed": false,
+    "variable_timebase": true
+  },
+  "channel_count": 1,
+  "frame_count": 8,
+  "base_time": 1698900023,
+  "interval_us": 100000,
+  "channels": [
+    {
+      "name": "temp_c",
+      "unit_code": 48,
+      "scale_exp": -6,
+      "values": [-1628, -1580, -1532, -1484, -1436, -1388, -1340, -1292]
+    }
+  ],
+  "timestamps_us": [0, 97187, 185551, 300421, 385642, 485582, 578431, 673071]
+}
