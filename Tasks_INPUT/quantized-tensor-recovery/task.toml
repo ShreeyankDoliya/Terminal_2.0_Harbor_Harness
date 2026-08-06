@@ -1,0 +1,45 @@
+schema_version = "1.1"
+
+task_objective = "Reverse-engineer the QTPK v1 quantized neural tensor pack format from labelled fp32/int8_pt samples plus a redacted draft spec, then implement /app/decode.py and /app/encode.py that decode all four quantization schemes (fp32, int8_pt, int4_pb, int4_asym) and round-trip byte-identical."
+
+difficulty_explanation = "Two of the four quantization schemes (int4_pb and int4_asym) are redacted in the shipped spec and absent from the labelled tier. The agent must reverse-engineer nibble-order (low nibble first), 4-bit sign-extension into [-8, 7], per-block boundary handling, and the per-channel indexing rule (channel c = i // (prod/channels)) from the challenge captures alone."
+
+solution_explanation = "The oracle solution reads §1-§3, §5-§7 of the shipped draft to fix the 12-byte header layout and outer error-precedence chain, then infers the int4 packing from the challenge captures by comparing recoverable scale/zp bytes against the observed nibble streams. It implements decode() with strict error precedence and encode() that mirrors decode() bit-for-bit so decode(encode(x)) == x."
+
+verification_explanation = "The verifier runs 20 tests weighted 50 positive / -18 negative. Positive tests check labelled-sample decode, hidden eval decode for each scheme, damaged-capture error handling, and byte-identical round-trip. Negative tests catch hardcoded answers, filename-dependent output, decoder ignoring input, and nondeterminism. Reward = raw / positive_total, clamped to [-1, 1]."
+
+artifact_type = "multi-file"
+expert_time_estimate_hours = 9.0
+artifacts = ["/app/decode.py", "/app/encode.py"]
+allow_internet = true
+timeout_sec = 7200
+
+[task]
+name = "terminal-tasks/quantized-tensor-recovery"
+description = "Reverse-engineer the QTPK v1 quantized neural tensor pack format (four schemes, two redacted) from a redacted draft spec plus 24 labelled fp32/int8_pt captures."
+keywords = ["binary-format", "reverse-engineering", "quantization", "int4", "int8", "neural-network", "encoder-decoder", "ml-inference"]
+
+[metadata]
+difficulty = "hard"
+category = "ML"
+subcategory = "Inference"
+tags = ["binary-format", "reverse-engineering", "quantization", "int4-packing", "encoder-decoder"]
+estimated_duration_sec = 7200.0
+expert_time_estimate_min = 540.0
+junior_time_estimate_min = 1620.0
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 2700.0
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

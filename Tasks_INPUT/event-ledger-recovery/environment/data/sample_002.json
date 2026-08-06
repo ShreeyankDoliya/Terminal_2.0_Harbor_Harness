@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": true,
+    "incremental_tables": false
+  },
+  "metadata": "session=4200 host=node-10",
+  "base_time_ns": 1712893271000000000,
+  "event_count": 4,
+  "actors": [
+    "judy"
+  ],
+  "extra_categories": [],
+  "events": [
+    {
+      "time_ns": 1712893272132967312,
+      "actor": "judy",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 131,
+      "kind": "logout",
+      "payload": "code=0 ip=10.judy.data.0"
+    },
+    {
+      "time_ns": 1712893274966350275,
+      "actor": "judy",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 132,
+      "kind": "alert",
+      "payload": "note=system-judy-1"
+    },
+    {
+      "time_ns": 1712893277441496000,
+      "actor": "judy",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 133,
+      "kind": "modify",
+      "payload": "src=corp/judy rid=2"
+    },
+    {
+      "time_ns": 1712893278734049669,
+      "actor": "judy",
+      "actor_index": 0,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 134,
+      "kind": "alert",
+      "payload": "path=/auth/records/3"
+    }
+  ]
+}

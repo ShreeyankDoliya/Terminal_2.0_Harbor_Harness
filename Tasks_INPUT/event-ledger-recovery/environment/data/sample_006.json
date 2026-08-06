@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": true,
+    "incremental_tables": false
+  },
+  "metadata": "session=1763 host=node-09",
+  "base_time_ns": 1704551951000000000,
+  "event_count": 6,
+  "actors": [
+    "frank",
+    "dave"
+  ],
+  "extra_categories": [
+    "billing"
+  ],
+  "events": [
+    {
+      "time_ns": 1704551951398595825,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 1640,
+      "kind": "alert",
+      "payload": "note=data-frank-0"
+    },
+    {
+      "time_ns": 1704551952893381598,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 1641,
+      "kind": "access",
+      "payload": "req=1 target=data"
+    },
+    {
+      "time_ns": 1704551954991214355,
+      "actor": "dave",
+      "actor_index": 1,
+      "category": "billing",
+      "category_index": 3,
+      "seq": 3395,
+      "kind": "alert",
+      "payload": "path=/billing/records/2"
+    },
+    {
+      "time_ns": 1704551957348657428,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "billing",
+      "category_index": 3,
+      "seq": 1642,
+      "kind": "access",
+      "payload": "req=3 target=billing"
+    },
+    {
+      "time_ns": 1704551959581513252,
+      "actor": "dave",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 3396,
+      "kind": "alert",
+      "payload": "path=/auth/records/4"
+    },
+    {
+      "time_ns": 1704551962499716030,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 1643,
+      "kind": "logout",
+      "payload": "src=corp/frank rid=5"
+    }
+  ]
+}

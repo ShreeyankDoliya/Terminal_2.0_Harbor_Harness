@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": false,
+    "incremental_tables": false
+  },
+  "metadata": null,
+  "base_time_ns": 1720023694000000000,
+  "event_count": 5,
+  "actors": [
+    "heidi",
+    "judy"
+  ],
+  "extra_categories": [],
+  "events": [
+    {
+      "time_ns": 1720023694362864829,
+      "actor": "judy",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 4061,
+      "kind": "modify",
+      "payload": "src=corp/judy rid=0"
+    },
+    {
+      "time_ns": 1720023695639979175,
+      "actor": "heidi",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 1383,
+      "kind": "login",
+      "payload": "resource=/data/heidi/1"
+    },
+    {
+      "time_ns": 1720023697550051267,
+      "actor": "judy",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 4062,
+      "kind": "access",
+      "payload": "path=/auth/records/2"
+    },
+    {
+      "time_ns": 1720023699090575928,
+      "actor": "judy",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 4063,
+      "kind": "login",
+      "payload": "resource=/system/judy/3"
+    },
+    {
+      "time_ns": 1720023701157419214,
+      "actor": "judy",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 4064,
+      "kind": "modify",
+      "payload": "note=system-judy-4"
+    }
+  ]
+}

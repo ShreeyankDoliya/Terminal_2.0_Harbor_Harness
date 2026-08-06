@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": true,
+    "incremental_tables": false
+  },
+  "metadata": "session=2793 host=node-10",
+  "base_time_ns": 1708630397000000000,
+  "event_count": 11,
+  "actors": [
+    "grace",
+    "carol",
+    "peggy"
+  ],
+  "extra_categories": [
+    "workload"
+  ],
+  "events": [
+    {
+      "time_ns": 1708630399645472940,
+      "actor": "peggy",
+      "actor_index": 2,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2932,
+      "kind": "modify",
+      "payload": "src=corp/peggy rid=0"
+    },
+    {
+      "time_ns": 1708630401053930597,
+      "actor": "peggy",
+      "actor_index": 2,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 2933,
+      "kind": "login",
+      "payload": "path=/auth/records/1"
+    },
+    {
+      "time_ns": 1708630401529947786,
+      "actor": "peggy",
+      "actor_index": 2,
+      "category": "system",
+      "category_index": 2,
+      "seq": 2934,
+      "kind": "login",
+      "payload": "path=/system/records/2"
+    },
+    {
+      "time_ns": 1708630402616678119,
+      "actor": "grace",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 325,
+      "kind": "access",
+      "payload": "code=3 ip=10.grace.system.3"
+    },
+    {
+      "time_ns": 1708630405183102509,
+      "actor": "peggy",
+      "actor_index": 2,
+      "category": "workload",
+      "category_index": 3,
+      "seq": 2935,
+      "kind": "modify",
+      "payload": "path=/workload/records/4"
+    },
+    {
+      "time_ns": 1708630405967197707,
+      "actor": "grace",
+      "actor_index": 0,
+      "category": "workload",
+      "category_index": 3,
+      "seq": 326,
+      "kind": "logout",
+      "payload": "path=/workload/records/5"
+    },
+    {
+      "time_ns": 1708630408920154685,
+      "actor": "grace",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 327,
+      "kind": "alert",
+      "payload": "path=/data/records/6"
+    },
+    {
+      "time_ns": 1708630409033377002,
+      "actor": "grace",
+      "actor_index": 0,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 328,
+      "kind": "access",
+      "payload": "path=/auth/records/7"
+    },
+    {
+      "time_ns": 1708630409125245153,
+      "actor": "carol",
+      "actor_index": 1,
+      "category": "data",
+      "category_index": 1,
+      "seq": 125,
+      "kind": "logout",
+      "payload": "req=8 target=data"
+    },
+    {
+      "time_ns": 1708630411119558683,
+      "actor": "carol",
+      "actor_index": 1,
+      "category": "workload",
+      "category_index": 3,
+      "seq": 126,
+      "kind": "alert",
+      "payload": "req=9 target=workload"
+    },
+    {
+      "time_ns": 1708630412148323763,
+      "actor": "carol",
+      "actor_index": 1,
+      "category": "workload",
+      "category_index": 3,
+      "seq": 127,
+      "kind": "login",
+      "payload": "req=10 target=workload"
+    }
+  ]
+}

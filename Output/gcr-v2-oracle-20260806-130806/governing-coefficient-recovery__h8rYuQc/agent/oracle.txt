@@ -1,1 +1,0 @@
-wrote 40 coefficients to /app/answer.txt

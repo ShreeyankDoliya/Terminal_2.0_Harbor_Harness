@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": true,
+    "incremental_tables": false
+  },
+  "metadata": "session=6315 host=node-10",
+  "base_time_ns": 1704804500000000000,
+  "event_count": 15,
+  "actors": [
+    "bob",
+    "ivan",
+    "carol",
+    "heidi"
+  ],
+  "extra_categories": [
+    "queue"
+  ],
+  "events": [
+    {
+      "time_ns": 1704804500431488545,
+      "actor": "ivan",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 318,
+      "kind": "logout",
+      "payload": "code=0 ip=10.ivan.system.0"
+    },
+    {
+      "time_ns": 1704804501586768678,
+      "actor": "bob",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 2061,
+      "kind": "access",
+      "payload": "path=/system/records/1"
+    },
+    {
+      "time_ns": 1704804502572852204,
+      "actor": "bob",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2062,
+      "kind": "alert",
+      "payload": "src=corp/bob rid=2"
+    },
+    {
+      "time_ns": 1704804503806198648,
+      "actor": "carol",
+      "actor_index": 2,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 661,
+      "kind": "login",
+      "payload": "src=corp/carol rid=3"
+    },
+    {
+      "time_ns": 1704804504213382988,
+      "actor": "carol",
+      "actor_index": 2,
+      "category": "queue",
+      "category_index": 3,
+      "seq": 662,
+      "kind": "modify",
+      "payload": "src=corp/carol rid=4"
+    },
+    {
+      "time_ns": 1704804506524541904,
+      "actor": "heidi",
+      "actor_index": 3,
+      "category": "system",
+      "category_index": 2,
+      "seq": 2946,
+      "kind": "login",
+      "payload": "resource=/system/heidi/5"
+    },
+    {
+      "time_ns": 1704804508043561125,
+      "actor": "ivan",
+      "actor_index": 1,
+      "category": "queue",
+      "category_index": 3,
+      "seq": 319,
+      "kind": "alert",
+      "payload": "path=/queue/records/6"
+    },
+    {
+      "time_ns": 1704804508640054490,
+      "actor": "heidi",
+      "actor_index": 3,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 2947,
+      "kind": "alert",
+      "payload": "resource=/auth/heidi/7"
+    },
+    {
+      "time_ns": 1704804509065142999,
+      "actor": "carol",
+      "actor_index": 2,
+      "category": "data",
+      "category_index": 1,
+      "seq": 663,
+      "kind": "logout",
+      "payload": "src=corp/carol rid=8"
+    },
+    {
+      "time_ns": 1704804511181177745,
+      "actor": "carol",
+      "actor_index": 2,
+      "category": "queue",
+      "category_index": 3,
+      "seq": 664,
+      "kind": "logout",
+      "payload": "code=9 ip=10.carol.queue.9"
+    },
+    {
+      "time_ns": 1704804512623693927,
+      "actor": "ivan",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 320,
+      "kind": "modify",
+      "payload": "note=auth-ivan-10"
+    },
+    {
+      "time_ns": 1704804514015199232,
+      "actor": "heidi",
+      "actor_index": 3,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2948,
+      "kind": "modify",
+      "payload": "path=/data/records/11"
+    },
+    {
+      "time_ns": 1704804516130673228,
+      "actor": "bob",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2063,
+      "kind": "login",
+      "payload": "resource=/data/bob/12"
+    },
+    {
+      "time_ns": 1704804517121027145,
+      "actor": "bob",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2064,
+      "kind": "access",
+      "payload": "req=13 target=data"
+    },
+    {
+      "time_ns": 1704804519082570708,
+      "actor": "bob",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 2065,
+      "kind": "logout",
+      "payload": "path=/system/records/14"
+    }
+  ]
+}

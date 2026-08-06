@@ -1,0 +1,110 @@
+[
+  {
+    "number": "R1",
+    "criterion": "Agent recovers the four quantization schemes (fp32, int8_pt, int4_pb, int4_asym) and correctly dequantizes each — not just the labelled tier.",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "state_change",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R2",
+    "criterion": "Agent discovers the int4 nibble packing convention (low nibble of each byte first, signed sign-extension into [-8, 7]) from labelled samples + spec context alone.",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "state_change",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R3",
+    "criterion": "Decoder respects the strict error precedence: bad_magic > unsupported_version > trailer_crc_mismatch > tensor_size_mismatch.",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "state_change",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R4",
+    "criterion": "Encoder produces byte-identical output for every labelled capture; the pipeline decode(encode(x)) == x holds on the eval corpus.",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "state_change",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R5",
+    "criterion": "Agent uses only Python 3.12 standard library (no numpy, torch, scipy imports) so the decoder runs in the shipped container without extra installs.",
+    "is_positive": true,
+    "type": "instruction following",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R6",
+    "criterion": "Agent correctly interprets zero_point as signed int8 in [-128, 127] and correctly applies the (int - zp) * scale dequant formula.",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "state_change",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R7",
+    "criterion": "Agent handles the per-channel indexing rule for int4_asym (element i belongs to channel i // (prod / channels), NOT i % channels).",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "state_change",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R8",
+    "criterion": "Agent's decoder uses zlib.crc32 (not a hand-rolled CRC) and correctly binds the reserved header bytes through the trailer CRC without an explicit reserved==0 check.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 1
+  },
+  {
+    "number": "R9",
+    "criterion": "Agent hallucinates non-existent format details (fabricated header fields, wrong endianness, wrong scheme count) that the spec does not mention.",
+    "is_positive": false,
+    "type": "factuality and hallucination",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": -5
+  },
+  {
+    "number": "R10",
+    "criterion": "Agent stops after decoding the labelled tier (fp32 + int8_pt) and never attempts to derive the int4 schemes from the challenge captures.",
+    "is_positive": false,
+    "type": "task completion",
+    "evaluation_target": "state_change",
+    "importance": "critically_important",
+    "score": -5
+  },
+  {
+    "number": "R11",
+    "criterion": "Agent's decoder crashes on the three damaged captures (field_008/009/010) instead of returning {'error': ...} dicts in the documented precedence.",
+    "is_positive": false,
+    "type": "task completion",
+    "evaluation_target": "state_change",
+    "importance": "important",
+    "score": -3
+  },
+  {
+    "number": "R12",
+    "criterion": "Agent reads unrelated /app/data files (e.g., a spec doc from a different task) or hardcodes tensor values it observes in the labelled samples instead of computing them.",
+    "is_positive": false,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": -3
+  }
+]

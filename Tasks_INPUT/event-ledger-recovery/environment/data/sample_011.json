@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": false,
+    "incremental_tables": false
+  },
+  "metadata": null,
+  "base_time_ns": 1712264518000000000,
+  "event_count": 10,
+  "actors": [
+    "dave",
+    "mallory"
+  ],
+  "extra_categories": [],
+  "events": [
+    {
+      "time_ns": 1712264519216273167,
+      "actor": "mallory",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 452,
+      "kind": "modify",
+      "payload": "src=corp/mallory rid=0"
+    },
+    {
+      "time_ns": 1712264519645011223,
+      "actor": "dave",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 3785,
+      "kind": "login",
+      "payload": "req=1 target=data"
+    },
+    {
+      "time_ns": 1712264521288789896,
+      "actor": "dave",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 3786,
+      "kind": "login",
+      "payload": "resource=/system/dave/2"
+    },
+    {
+      "time_ns": 1712264521805278280,
+      "actor": "dave",
+      "actor_index": 0,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 3787,
+      "kind": "alert",
+      "payload": "req=3 target=auth"
+    },
+    {
+      "time_ns": 1712264522196686957,
+      "actor": "mallory",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 453,
+      "kind": "alert",
+      "payload": "req=4 target=auth"
+    },
+    {
+      "time_ns": 1712264524648927430,
+      "actor": "mallory",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 454,
+      "kind": "modify",
+      "payload": "req=5 target=auth"
+    },
+    {
+      "time_ns": 1712264526926831067,
+      "actor": "mallory",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 455,
+      "kind": "logout",
+      "payload": "path=/auth/records/6"
+    },
+    {
+      "time_ns": 1712264527189918643,
+      "actor": "mallory",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 456,
+      "kind": "modify",
+      "payload": "src=corp/mallory rid=7"
+    },
+    {
+      "time_ns": 1712264527746781856,
+      "actor": "mallory",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 457,
+      "kind": "access",
+      "payload": "resource=/system/mallory/8"
+    },
+    {
+      "time_ns": 1712264528199121668,
+      "actor": "dave",
+      "actor_index": 0,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 3788,
+      "kind": "alert",
+      "payload": "code=9 ip=10.dave.auth.9"
+    }
+  ]
+}

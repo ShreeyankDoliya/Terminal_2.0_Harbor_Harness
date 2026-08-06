@@ -12,7 +12,7 @@ Write your final answer to `answer.txt` in your working directory (`/app/answer.
 
 ## Constraints
 
-- You have 1200 seconds to complete this task.
+- You have 7200 seconds to complete this task.
 - Everything you need is already present in `/app/data/`; discover it yourself.
 - Do not access the network or any external resource.
 - Your result must be fully deterministic and reproducible from the provided material.

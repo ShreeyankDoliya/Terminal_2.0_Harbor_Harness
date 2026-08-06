@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": true,
+    "incremental_tables": false
+  },
+  "metadata": "session=8467 host=node-07",
+  "base_time_ns": 1723085247000000000,
+  "event_count": 8,
+  "actors": [
+    "frank",
+    "heidi"
+  ],
+  "extra_categories": [
+    "session"
+  ],
+  "events": [
+    {
+      "time_ns": 1723085248785178322,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2455,
+      "kind": "login",
+      "payload": "resource=/data/frank/0"
+    },
+    {
+      "time_ns": 1723085251118228280,
+      "actor": "heidi",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 2233,
+      "kind": "alert",
+      "payload": "src=corp/heidi rid=1"
+    },
+    {
+      "time_ns": 1723085254115649102,
+      "actor": "heidi",
+      "actor_index": 1,
+      "category": "session",
+      "category_index": 3,
+      "seq": 2234,
+      "kind": "login",
+      "payload": "src=corp/heidi rid=2"
+    },
+    {
+      "time_ns": 1723085256099952242,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 2456,
+      "kind": "alert",
+      "payload": "req=3 target=system"
+    },
+    {
+      "time_ns": 1723085256790736203,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2457,
+      "kind": "modify",
+      "payload": "code=4 ip=10.frank.data.4"
+    },
+    {
+      "time_ns": 1723085259481940475,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 2458,
+      "kind": "access",
+      "payload": "code=5 ip=10.frank.system.5"
+    },
+    {
+      "time_ns": 1723085260662367157,
+      "actor": "heidi",
+      "actor_index": 1,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2235,
+      "kind": "login",
+      "payload": "resource=/data/heidi/6"
+    },
+    {
+      "time_ns": 1723085260940850271,
+      "actor": "heidi",
+      "actor_index": 1,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2236,
+      "kind": "access",
+      "payload": "resource=/data/heidi/7"
+    }
+  ]
+}

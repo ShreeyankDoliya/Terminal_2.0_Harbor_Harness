@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": true,
+    "incremental_tables": false
+  },
+  "metadata": "session=9739 host=node-20",
+  "base_time_ns": 1720574920000000000,
+  "event_count": 6,
+  "actors": [
+    "carol",
+    "bob"
+  ],
+  "extra_categories": [],
+  "events": [
+    {
+      "time_ns": 1720574920702116685,
+      "actor": "carol",
+      "actor_index": 0,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 540,
+      "kind": "modify",
+      "payload": "src=corp/carol rid=0"
+    },
+    {
+      "time_ns": 1720574922890697548,
+      "actor": "carol",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 541,
+      "kind": "login",
+      "payload": "code=1 ip=10.carol.data.1"
+    },
+    {
+      "time_ns": 1720574923486735078,
+      "actor": "carol",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 542,
+      "kind": "alert",
+      "payload": "src=corp/carol rid=2"
+    },
+    {
+      "time_ns": 1720574924120349972,
+      "actor": "bob",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 1967,
+      "kind": "access",
+      "payload": "path=/system/records/3"
+    },
+    {
+      "time_ns": 1720574925334911795,
+      "actor": "bob",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 1968,
+      "kind": "logout",
+      "payload": "note=auth-bob-4"
+    },
+    {
+      "time_ns": 1720574925675215687,
+      "actor": "bob",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 1969,
+      "kind": "logout",
+      "payload": "note=system-bob-5"
+    }
+  ]
+}

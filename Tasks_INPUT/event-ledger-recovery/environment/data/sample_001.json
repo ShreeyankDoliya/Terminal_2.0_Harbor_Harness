@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": false,
+    "incremental_tables": false
+  },
+  "metadata": null,
+  "base_time_ns": 1701608310000000000,
+  "event_count": 3,
+  "actors": [
+    "judy"
+  ],
+  "extra_categories": [],
+  "events": [
+    {
+      "time_ns": 1701608311068051747,
+      "actor": "judy",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 2481,
+      "kind": "alert",
+      "payload": "resource=/system/judy/0"
+    },
+    {
+      "time_ns": 1701608311647144651,
+      "actor": "judy",
+      "actor_index": 0,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 2482,
+      "kind": "alert",
+      "payload": "note=auth-judy-1"
+    },
+    {
+      "time_ns": 1701608312353064257,
+      "actor": "judy",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2483,
+      "kind": "modify",
+      "payload": "src=corp/judy rid=2"
+    }
+  ]
+}

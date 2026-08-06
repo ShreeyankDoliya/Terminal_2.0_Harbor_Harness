@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": false,
+    "incremental_tables": false
+  },
+  "metadata": null,
+  "base_time_ns": 1709114441000000000,
+  "event_count": 5,
+  "actors": [
+    "alice",
+    "mallory",
+    "peggy"
+  ],
+  "extra_categories": [],
+  "events": [
+    {
+      "time_ns": 1709114441963986749,
+      "actor": "alice",
+      "actor_index": 0,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 3111,
+      "kind": "access",
+      "payload": "src=corp/alice rid=0"
+    },
+    {
+      "time_ns": 1709114443544049022,
+      "actor": "peggy",
+      "actor_index": 2,
+      "category": "system",
+      "category_index": 2,
+      "seq": 1131,
+      "kind": "modify",
+      "payload": "code=1 ip=10.peggy.system.1"
+    },
+    {
+      "time_ns": 1709114444516561532,
+      "actor": "peggy",
+      "actor_index": 2,
+      "category": "data",
+      "category_index": 1,
+      "seq": 1132,
+      "kind": "logout",
+      "payload": "code=2 ip=10.peggy.data.2"
+    },
+    {
+      "time_ns": 1709114445111074222,
+      "actor": "mallory",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 3865,
+      "kind": "modify",
+      "payload": "resource=/system/mallory/3"
+    },
+    {
+      "time_ns": 1709114447117509410,
+      "actor": "mallory",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 3866,
+      "kind": "access",
+      "payload": "req=4 target=auth"
+    }
+  ]
+}

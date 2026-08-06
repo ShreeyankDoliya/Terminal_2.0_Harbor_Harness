@@ -75,13 +75,16 @@ fi
 echo "[finalize] jobs_dir=$JOBS_DIR"
 echo "[finalize] python=$PYTHON"
 
-echo "[finalize] step 1/3: rescale_rewards.py"
+echo "[finalize] step 1/4: rescale_rewards.py"
 "$PYTHON" "${SCRIPT_DIR}/rescale_rewards.py" "$JOBS_DIR"
 
+echo "[finalize] step 2/4: normalize_ctrf.py"
+"$PYTHON" "${SCRIPT_DIR}/normalize_ctrf.py" "$JOBS_DIR"
+
 if [ "$SKIP_JUDGE" = "1" ]; then
-    echo "[finalize] step 2/3: judge_trajectory.py — SKIPPED (--skip-judge)"
+    echo "[finalize] step 3/4: judge_trajectory.py — SKIPPED (--skip-judge)"
 else
-    echo "[finalize] step 2/3: judge_trajectory.py under OAuth bridge (model=$JUDGE_MODEL)"
+    echo "[finalize] step 3/4: judge_trajectory.py under OAuth bridge (model=$JUDGE_MODEL)"
     SUBSCRIPTION_ENV="${HOME}/.anubis/subscription.env"
     if [ -f "$SUBSCRIPTION_ENV" ]; then
         set -a
@@ -109,7 +112,7 @@ else
             "$JOBS_DIR"
 fi
 
-echo "[finalize] step 3/3: generate_pass_summary.py"
+echo "[finalize] step 4/4: generate_pass_summary.py"
 "$PYTHON" "${SCRIPT_DIR}/generate_pass_summary.py" "$JOBS_DIR"
 
 echo "[finalize] done. bundle: $JOBS_DIR"

@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": false,
+    "incremental_tables": false
+  },
+  "metadata": null,
+  "base_time_ns": 1710797749000000000,
+  "event_count": 5,
+  "actors": [
+    "carol",
+    "frank"
+  ],
+  "extra_categories": [
+    "session"
+  ],
+  "events": [
+    {
+      "time_ns": 1710797750552624477,
+      "actor": "frank",
+      "actor_index": 1,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2141,
+      "kind": "modify",
+      "payload": "req=0 target=data"
+    },
+    {
+      "time_ns": 1710797752819162917,
+      "actor": "frank",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 2142,
+      "kind": "alert",
+      "payload": "code=1 ip=10.frank.system.1"
+    },
+    {
+      "time_ns": 1710797755623504176,
+      "actor": "frank",
+      "actor_index": 1,
+      "category": "data",
+      "category_index": 1,
+      "seq": 2143,
+      "kind": "alert",
+      "payload": "path=/data/records/2"
+    },
+    {
+      "time_ns": 1710797756957567665,
+      "actor": "frank",
+      "actor_index": 1,
+      "category": "auth",
+      "category_index": 0,
+      "seq": 2144,
+      "kind": "logout",
+      "payload": "code=3 ip=10.frank.auth.3"
+    },
+    {
+      "time_ns": 1710797759616176563,
+      "actor": "carol",
+      "actor_index": 0,
+      "category": "session",
+      "category_index": 3,
+      "seq": 1649,
+      "kind": "modify",
+      "payload": "resource=/session/carol/4"
+    }
+  ]
+}

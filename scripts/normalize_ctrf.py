@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Rewrite verifier/ctrf.json to match the Alejandro-format reference schema.
+
+Delta applied to each trial's ctrf.json:
+    results.tool.name              : "grade" -> "pytest"
+    results.tool.version           : (added) extracted from the task's tests/Dockerfile
+    results.summary.overall_score  : (added) reward on 0..1 scale (from reward_raw.json or reward.json)
+    results.summary.weighted_percentage : (added) reward * 100
+    results.summary.start / stop   : (removed if present and value == 0)
+    results.tests[i].message       : (removed)
+
+Idempotent: skips trials whose ctrf.json already carries `overall_score`.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+TARGET_TOOL_NAME = "pytest"
+PYTEST_VER_RE = re.compile(r"pytest==([0-9]+(?:\.[0-9]+)*)")
+
+
+def _pytest_version_from_task(task_path: Path) -> str | None:
+    dockerfile = task_path / "tests" / "Dockerfile"
+    if not dockerfile.is_file():
+        return None
+    match = PYTEST_VER_RE.search(dockerfile.read_text(encoding="utf-8", errors="replace"))
+    return match.group(1) if match else None
+
+
+def _reward_scalar_01(trial_dir: Path) -> float | None:
+    for candidate in ("reward_raw.json", "reward.json"):
+        path = trial_dir / "verifier" / candidate
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        value = data.get("reward") if isinstance(data, dict) else None
+        if isinstance(value, (int, float)):
+            return float(value) / 100.0 if candidate == "reward.json" and abs(value) > 1 else float(value)
+    for candidate in ("reward_raw.txt", "reward.txt"):
+        path = trial_dir / "verifier" / candidate
+        if not path.is_file():
+            continue
+        try:
+            value = float(path.read_text(encoding="utf-8").strip())
+        except ValueError:
+            continue
+        return value / 100.0 if candidate == "reward.txt" and abs(value) > 1 else value
+    return None
+
+
+def _task_path_from_trial(trial_dir: Path) -> Path | None:
+    cfg = trial_dir / "config.json"
+    if not cfg.is_file():
+        return None
+    try:
+        data = json.loads(cfg.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return None
+    task_ref = data.get("task", {})
+    path = task_ref.get("path") or task_ref.get("_path")
+    return Path(path) if path else None
+
+
+def _normalize_one(trial_dir: Path, *, force: bool, quiet: bool) -> str:
+    ctrf_path = trial_dir / "verifier" / "ctrf.json"
+    if not ctrf_path.is_file():
+        return "no-ctrf"
+    try:
+        data = json.loads(ctrf_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        return f"parse-error: {exc}"
+    results = data.get("results")
+    if not isinstance(results, dict):
+        return "no-results-key"
+    summary = results.setdefault("summary", {})
+    if not force and "overall_score" in summary and results.get("tool", {}).get("name") == TARGET_TOOL_NAME:
+        return "skipped (already normalized)"
+
+    task_path = _task_path_from_trial(trial_dir)
+    pytest_ver = _pytest_version_from_task(task_path) if task_path else None
+    tool = results.setdefault("tool", {})
+    tool["name"] = TARGET_TOOL_NAME
+    if pytest_ver:
+        tool["version"] = pytest_ver
+    elif "version" in tool:
+        pass
+    else:
+        tool["version"] = "unknown"
+
+    reward = _reward_scalar_01(trial_dir)
+    if reward is not None:
+        summary["overall_score"] = round(reward, 4)
+        summary["weighted_percentage"] = round(reward * 100.0, 4)
+    for stray in ("start", "stop"):
+        if summary.get(stray) == 0:
+            summary.pop(stray, None)
+
+    for test in results.get("tests", []):
+        if isinstance(test, dict):
+            test.pop("message", None)
+
+    ctrf_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    if not quiet:
+        return (
+            f"normalized (tool={TARGET_TOOL_NAME}/{tool.get('version', '?')} "
+            f"overall_score={summary.get('overall_score')} pct={summary.get('weighted_percentage')})"
+        )
+    return "ok"
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("jobs_dir", help="Job directory (contains per-trial subdirs)")
+    parser.add_argument("--force", action="store_true", help="Re-normalize even if overall_score already present")
+    parser.add_argument("-q", "--quiet", action="store_true")
+    args = parser.parse_args(argv)
+
+    root = Path(args.jobs_dir)
+    if not root.is_dir():
+        print(f"[normalize_ctrf] not a directory: {root}", file=sys.stderr)
+        return 2
+
+    trial_dirs = [p for p in sorted(root.iterdir()) if p.is_dir() and (p / "verifier" / "ctrf.json").is_file()]
+    if not trial_dirs:
+        if not args.quiet:
+            print(f"[normalize_ctrf] no trial dirs with verifier/ctrf.json under {root}")
+        return 0
+
+    normalized = skipped = errored = 0
+    for trial in trial_dirs:
+        outcome = _normalize_one(trial, force=args.force, quiet=args.quiet)
+        if outcome.startswith("skipped"):
+            skipped += 1
+        elif outcome.startswith("normalized") or outcome == "ok":
+            normalized += 1
+        else:
+            errored += 1
+        if not args.quiet:
+            print(f"[normalize_ctrf] {trial.name}: {outcome}")
+
+    if not args.quiet:
+        print(f"[normalize_ctrf] {root.name}: {normalized} normalized, {skipped} skipped, {errored} errored")
+    return 0 if errored == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

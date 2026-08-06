@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "flags": {
+    "has_metadata": true,
+    "incremental_tables": false
+  },
+  "metadata": "session=2859 host=node-07",
+  "base_time_ns": 1706352595000000000,
+  "event_count": 5,
+  "actors": [
+    "frank",
+    "heidi"
+  ],
+  "extra_categories": [],
+  "events": [
+    {
+      "time_ns": 1706352597482355969,
+      "actor": "heidi",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 4,
+      "kind": "login",
+      "payload": "code=0 ip=10.heidi.system.0"
+    },
+    {
+      "time_ns": 1706352597520590947,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "system",
+      "category_index": 2,
+      "seq": 747,
+      "kind": "modify",
+      "payload": "note=system-frank-1"
+    },
+    {
+      "time_ns": 1706352600436495058,
+      "actor": "frank",
+      "actor_index": 0,
+      "category": "data",
+      "category_index": 1,
+      "seq": 748,
+      "kind": "modify",
+      "payload": "req=2 target=data"
+    },
+    {
+      "time_ns": 1706352602210490757,
+      "actor": "heidi",
+      "actor_index": 1,
+      "category": "system",
+      "category_index": 2,
+      "seq": 5,
+      "kind": "access",
+      "payload": "src=corp/heidi rid=3"
+    },
+    {
+      "time_ns": 1706352604459524478,
+      "actor": "heidi",
+      "actor_index": 1,
+      "category": "data",
+      "category_index": 1,
+      "seq": 6,
+      "kind": "access",
+      "payload": "code=4 ip=10.heidi.data.4"
+    }
+  ]
+}

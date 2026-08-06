@@ -38,9 +38,11 @@ set -euo pipefail
 
 _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-_ok()   { printf '\033[32m[subscription]\033[0m %s\n' "$*"; }
-_warn() { printf '\033[33m[subscription]\033[0m %s\n' "$*"; }
-_err()  { printf '\033[31m[subscription]\033[0m %s\n' "$*" >&2; }
+_wrapper_log=""
+_log_line() { [ -n "$_wrapper_log" ] && printf '[subscription] %s\n' "$*" >> "$_wrapper_log" 2>/dev/null || true; }
+_ok()   { printf '\033[32m[subscription]\033[0m %s\n' "$*";        _log_line "$*"; }
+_warn() { printf '\033[33m[subscription]\033[0m %s\n' "$*";        _log_line "$*"; }
+_err()  { printf '\033[31m[subscription]\033[0m %s\n' "$*" >&2;    _log_line "$*"; }
 
 usage() {
     sed -n '2,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -50,13 +52,17 @@ DEFAULT_AGENT="claude-code"
 DEFAULT_MODEL="claude-opus-4-8"
 DEFAULT_JUDGE="claude-sonnet-4-6"
 
+# Bash tracks execution position by BYTE OFFSET in the source file, not by
+# line number. Long runs held this file open for over an hour; when we edit
+# it mid-run, offsets shift and bash resumes reading from arbitrary points -
+# observed on 2026-08-06 (both telemetry and gcr-v2-hardened runs printed
+# `line 258: JUDGE_BASE_URL: unbound variable` after `harbor run` exited).
+# Wrapping the whole flow in main() forces bash to parse the entire function
+# body up-front so subsequent edits cannot desync the executing image.
+main() {
 DRY_RUN=0
 JUDGE_MODEL=""
 HARBOR_ARGS=()
-# Pre-declare vars that are otherwise only set inside `if [ -n "$JUDGE_MODEL" ]`.
-# Bash tracks execution by byte offset, so editing this file mid-run can drop
-# execution into that block on the next resume and trip `set -u` on unbound
-# JUDGE_BASE_URL / BRIDGE_PORT / CONTAINER_HOST. Observed once on 2026-08-06.
 BRIDGE_PORT=""
 CONTAINER_HOST=""
 JUDGE_BASE_URL=""
@@ -225,11 +231,6 @@ if [ -n "$_job_name" ]; then
     _logs_dir="$_jobs_root/$_job_name/logs"
     mkdir -p "$_logs_dir"
     _wrapper_log="$_logs_dir/wrapper.log"
-    # exec > >(tee) sends every subsequent stdout/stderr write to BOTH the
-    # terminal and the log file, and every child process inherits the tee'd
-    # streams. Rich's TTY detection sees a pipe and downgrades the spinner to
-    # plain text, which is the cost of persistent capture.
-    exec > >(tee -a "$_wrapper_log") 2>&1
     _ok "wrapper log: $_wrapper_log"
     _ok "for live trial output from another terminal: scripts/tail_run.sh"
 fi
@@ -322,3 +323,6 @@ if [ -n "$_this_job_dir" ]; then
 fi
 
 exit "$_run_status"
+}
+
+main "$@"

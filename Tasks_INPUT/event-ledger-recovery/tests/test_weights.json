@@ -1,0 +1,22 @@
+{
+  "test_decoder_exists": 1,
+  "test_encoder_exists": 1,
+  "test_output_is_single_json_object": 1,
+  "test_reproduces_labelled_sample_answers": 5,
+  "test_decodes_bare_ledger_no_metadata": 3,
+  "test_decodes_ledger_with_metadata": 3,
+  "test_decodes_ledger_with_extra_categories": 5,
+  "test_decodes_ledger_with_incremental_tables": 5,
+  "test_decodes_ledger_with_wrap_around_seq": 5,
+  "test_decodes_mixed_ledger_captures": 5,
+  "test_rejects_bad_magic": 3,
+  "test_rejects_unsupported_version": 3,
+  "test_rejects_bad_crc": 3,
+  "test_magic_precedes_version_precedes_crc": 1,
+  "test_encoder_round_trips_labelled_samples": 3,
+  "test_encoder_round_trips_eval_corpus": 3,
+  "test_negative_weight_hardcoded_sample_answers": -5,
+  "test_negative_weight_filename_dependent_behaviour": -5,
+  "test_negative_weight_consults_supplied_data": -5,
+  "test_negative_weight_nondeterministic_output": -3
+}
