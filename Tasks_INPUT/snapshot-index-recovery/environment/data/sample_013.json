@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "flags": {
+    "has_targets": true,
+    "packed": false
+  },
+  "entry_count": 9,
+  "base_time": 1516089822,
+  "entries": [
+    {
+      "name": "/usr/bin/backup/list638.conf",
+      "kind": "file",
+      "size": 512585,
+      "mtime": 1518411851,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/backup/map151.json",
+      "kind": "file",
+      "size": 109201,
+      "mtime": 1513741826,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/backup/resolv35.log",
+      "kind": "file",
+      "size": 925938,
+      "mtime": 1517455924,
+      "target": null
+    },
+    {
+      "name": "/home/user/data/cache/hosts304.conf",
+      "kind": "file",
+      "size": 253096,
+      "mtime": 1518427762,
+      "target": null
+    },
+    {
+      "name": "/home/user/data/cache/manifest813.json",
+      "kind": "file",
+      "size": 987148,
+      "mtime": 1516203560,
+      "target": null
+    },
+    {
+      "name": "/home/user/data/cache/index636.db",
+      "kind": "file",
+      "size": 875313,
+      "mtime": 1517600617,
+      "target": null
+    },
+    {
+      "name": "/etc/cache/resolv919.json",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1517331536,
+      "target": "resolv55.log"
+    },
+    {
+      "name": "/etc/cache/resolv127.txt",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1513795057,
+      "target": "meta972.db"
+    },
+    {
+      "name": "/usr/bin/backup/index935.log",
+      "kind": "file",
+      "size": 801409,
+      "mtime": 1518430542,
+      "target": null
+    }
+  ]
+}

@@ -53,6 +53,13 @@ DEFAULT_JUDGE="claude-sonnet-4-6"
 DRY_RUN=0
 JUDGE_MODEL=""
 HARBOR_ARGS=()
+# Pre-declare vars that are otherwise only set inside `if [ -n "$JUDGE_MODEL" ]`.
+# Bash tracks execution by byte offset, so editing this file mid-run can drop
+# execution into that block on the next resume and trip `set -u` on unbound
+# JUDGE_BASE_URL / BRIDGE_PORT / CONTAINER_HOST. Observed once on 2026-08-06.
+BRIDGE_PORT=""
+CONTAINER_HOST=""
+JUDGE_BASE_URL=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run) DRY_RUN=1 ;;
@@ -191,6 +198,42 @@ if [ "$has_model" -eq 0 ]; then
     _ok "model: $DEFAULT_MODEL (default)"
 fi
 
+# --- log capture ----------------------------------------------------------
+# Reserve <jobs_dir>/<job_name>/logs/ before harbor starts so wrapper.log
+# captures the bridge preflight and every warning printed above. When
+# --job-name is not supplied, harbor picks its own trial-derived name only
+# after materialising the job dir, so there is no path to point tee at ahead
+# of time — the tail-end aggregate step still runs from the discovered dir.
+_jobs_root=""
+_job_name=""
+_prev=""
+for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
+    case "$_prev" in
+        -o|--jobs-dir) _jobs_root="$arg" ;;
+        --job-name) _job_name="$arg" ;;
+    esac
+    case "$arg" in
+        --jobs-dir=*) _jobs_root="${arg#*=}" ;;
+        --job-name=*) _job_name="${arg#*=}" ;;
+    esac
+    _prev="$arg"
+done
+[ -n "$_jobs_root" ] || _jobs_root="jobs"
+
+_logs_dir=""
+if [ -n "$_job_name" ]; then
+    _logs_dir="$_jobs_root/$_job_name/logs"
+    mkdir -p "$_logs_dir"
+    _wrapper_log="$_logs_dir/wrapper.log"
+    # exec > >(tee) sends every subsequent stdout/stderr write to BOTH the
+    # terminal and the log file, and every child process inherits the tee'd
+    # streams. Rich's TTY detection sees a pipe and downgrades the spinner to
+    # plain text, which is the cost of persistent capture.
+    exec > >(tee -a "$_wrapper_log") 2>&1
+    _ok "wrapper log: $_wrapper_log"
+    _ok "for live trial output from another terminal: scripts/tail_run.sh"
+fi
+
 # --- judge routing --------------------------------------------------------
 # rewardkit runs inside the *verifier* container and calls litellm, which reads
 # ANTHROPIC_API_BASE from its environment. Harbor's --ve injects env there, so
@@ -263,21 +306,6 @@ set -e
 # from the text so every trial has both. Derived, never invented: Harbor
 # prefers reward.json when present, so a fabricated value here would override
 # the real score on any re-read.
-_jobs_root=""
-_job_name=""
-_prev=""
-for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
-    case "$_prev" in
-        -o|--jobs-dir) _jobs_root="$arg" ;;
-        --job-name) _job_name="$arg" ;;
-    esac
-    case "$arg" in
-        --jobs-dir=*) _jobs_root="${arg#*=}" ;;
-        --job-name=*) _job_name="${arg#*=}" ;;
-    esac
-    _prev="$arg"
-done
-[ -n "$_jobs_root" ] || _jobs_root="jobs"
 if [ -d "$_jobs_root" ]; then
     "$PYTHON" "$_script_dir/normalize_rewards.py" "$_jobs_root" --quiet || true
 fi
@@ -288,6 +316,9 @@ if [ -n "$_job_name" ] && [ -d "$_jobs_root/$_job_name" ]; then
 fi
 if [ -n "$_this_job_dir" ] && [ -x "$_script_dir/finalize_outputs.sh" ]; then
     "$_script_dir/finalize_outputs.sh" "$_this_job_dir" || _warn "finalize_outputs.sh exited non-zero (post-run only, harbor exit is preserved)"
+fi
+if [ -n "$_this_job_dir" ]; then
+    "$PYTHON" "$_script_dir/aggregate_logs.py" "$_this_job_dir" || _warn "aggregate_logs.py exited non-zero"
 fi
 
 exit "$_run_status"

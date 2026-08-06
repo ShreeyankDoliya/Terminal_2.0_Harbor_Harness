@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "flags": {
+    "has_targets": true,
+    "packed": false
+  },
+  "entry_count": 18,
+  "base_time": 1576265914,
+  "entries": [
+    {
+      "name": "/etc/conf/manifest105.db",
+      "kind": "file",
+      "size": 623522,
+      "mtime": 1576167145,
+      "target": null
+    },
+    {
+      "name": "/etc/conf/config517.log",
+      "kind": "file",
+      "size": 523978,
+      "mtime": 1578515288,
+      "target": null
+    },
+    {
+      "name": "/etc/conf/state94.txt",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1577693381,
+      "target": null
+    },
+    {
+      "name": "/etc/conf/meta89.json",
+      "kind": "file",
+      "size": 862767,
+      "mtime": 1574994601,
+      "target": null
+    },
+    {
+      "name": "/etc/conf/meta497.log",
+      "kind": "file",
+      "size": 532481,
+      "mtime": 1578430964,
+      "target": null
+    },
+    {
+      "name": "/opt/app/local/state376",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1574389026,
+      "target": "list737.dat"
+    },
+    {
+      "name": "/home/user/run/backup/manifest13",
+      "kind": "file",
+      "size": 60041,
+      "mtime": 1574874286,
+      "target": null
+    },
+    {
+      "name": "/home/user/run/backup/state865.conf",
+      "kind": "file",
+      "size": 255046,
+      "mtime": 1577997500,
+      "target": null
+    },
+    {
+      "name": "/home/user/run/backup/resolv564.db",
+      "kind": "file",
+      "size": 753535,
+      "mtime": 1576103126,
+      "target": null
+    },
+    {
+      "name": "/home/user/run/backup/manifest319.log",
+      "kind": "file",
+      "size": 476486,
+      "mtime": 1578357164,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/hosts712.log",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1575066407,
+      "target": "manifest338"
+    },
+    {
+      "name": "/usr/bin/hosts511.txt",
+      "kind": "file",
+      "size": 344715,
+      "mtime": 1578445149,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/state759.dat",
+      "kind": "file",
+      "size": 560392,
+      "mtime": 1578548511,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/index174.dat",
+      "kind": "file",
+      "size": 358322,
+      "mtime": 1573759693,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/manifest2.dat",
+      "kind": "file",
+      "size": 132138,
+      "mtime": 1575865308,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/meta935.log",
+      "kind": "file",
+      "size": 656336,
+      "mtime": 1574326755,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/list751",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1578135584,
+      "target": "index606.json"
+    },
+    {
+      "name": "/usr/bin/state914.dat",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1576782991,
+      "target": "list824.json"
+    }
+  ]
+}

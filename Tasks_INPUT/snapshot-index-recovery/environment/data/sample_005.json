@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "flags": {
+    "has_targets": false,
+    "packed": false
+  },
+  "entry_count": 3,
+  "base_time": 1915163424,
+  "entries": [
+    {
+      "name": "/home/user/cache/run/index292",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1913709426,
+      "target": null
+    },
+    {
+      "name": "/home/user/cache/run/state240",
+      "kind": "file",
+      "size": 754505,
+      "mtime": 1916592107,
+      "target": null
+    },
+    {
+      "name": "/home/user/cache/run/config249",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1914630187,
+      "target": null
+    }
+  ]
+}

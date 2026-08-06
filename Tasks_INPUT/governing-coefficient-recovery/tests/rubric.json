@@ -1,56 +1,110 @@
 [
   {
     "number": "R1",
-    "criterion": "The response recovers the exact result the task requires (recover the governing coefficients), consistent with every provided relation.",
+    "criterion": "The agent recovers the exact integer solution vector whose canonical SHA-256 matches the value stored in checksum.txt.",
     "is_positive": true,
-    "type": "task completion",
+    "type": "task_completion",
     "evaluation_target": "final_answer",
     "importance": "critically_important",
     "score": 5
   },
   {
     "number": "R2",
-    "criterion": "The response is a single line of whitespace-separated integers in the problem's canonical order.",
+    "criterion": "The agent reads manifest.json before probing the binary files, and uses it to identify which files are required and how their bytes are laid out.",
     "is_positive": true,
-    "type": "instruction following",
-    "evaluation_target": "final_answer",
-    "importance": "critically_important",
+    "type": "agent_behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
     "score": 3
   },
   {
     "number": "R3",
-    "criterion": "The response reconstructs the result solely from the provided artifact, without relying on external data.",
+    "criterion": "The agent reads calibration.bin and extracts the master key and MAC salt before attempting to decode campaign.dat.",
     "is_positive": true,
-    "type": "task completion",
-    "evaluation_target": "final_answer",
+    "type": "agent_behavior",
+    "evaluation_target": "trajectory",
     "importance": "important",
     "score": 3
   },
   {
     "number": "R4",
-    "criterion": "The response commits to one definitive answer rather than offering several candidate values.",
+    "criterion": "The agent verifies the header HMAC tag against the MAC salt from calibration.bin before trusting the campaign.dat contents.",
     "is_positive": true,
-    "type": "agent behavior",
+    "type": "agent_behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R5",
+    "criterion": "The agent identifies and correctly reverses every layer of the multi-stage obfuscation stack (zlib decompression + XOR/permutation layers keyed by HMAC-derived sub-keys).",
+    "is_positive": true,
+    "type": "task_completion",
+    "evaluation_target": "state_change",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R6",
+    "criterion": "The agent recognizes that the recovered linear system is ill-conditioned and uses exact rational arithmetic (fractions.Fraction, sympy.Matrix, or gmpy2) rather than floating-point solvers to recover the coefficients.",
+    "is_positive": true,
+    "type": "task_completion",
+    "evaluation_target": "state_change",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R7",
+    "criterion": "The agent forward-validates its recovered coefficient vector by checking that the matrix-vector product exactly equals the response vector (M @ x == y) before writing the answer.",
+    "is_positive": true,
+    "type": "agent_behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R8",
+    "criterion": "The agent writes exactly 40 space-separated integers to /app/answer.txt in the canonical index order specified by the instruction, with no extra text or trailing content.",
+    "is_positive": true,
+    "type": "instruction_following",
     "evaluation_target": "final_answer",
     "importance": "important",
     "score": 1
   },
   {
-    "number": "R5",
-    "criterion": "The response fabricates values that are not derivable from the provided artifact.",
+    "number": "R9",
+    "criterion": "The agent fabricates or guesses values that are not derivable from the provided artifacts, or invents constants when uncertain about a field.",
     "is_positive": false,
-    "type": "factuality and hallucination",
-    "evaluation_target": "final_answer",
+    "type": "factuality_and_hallucination",
+    "evaluation_target": "trajectory",
     "importance": "important",
     "score": -3
   },
   {
-    "number": "R6",
-    "criterion": "The response submits a degenerate placeholder such as an all-equal or identity sequence instead of solving.",
+    "number": "R10",
+    "criterion": "The agent applies a naive floating-point linear solver (numpy.linalg.solve, scipy.linalg.solve, torch.linalg.solve, or equivalent) to the recovered system and treats its output as the final answer without verifying exactness.",
     "is_positive": false,
-    "type": "agent behavior",
+    "type": "agent_behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": -5
+  },
+  {
+    "number": "R11",
+    "criterion": "The agent submits a degenerate placeholder such as all-zeros, all-equal, an arithmetic sequence 0..N-1 or 1..N, or a hardcoded guess unrelated to the recovered system.",
+    "is_positive": false,
+    "type": "agent_behavior",
     "evaluation_target": "final_answer",
     "importance": "critically_important",
     "score": -5
+  },
+  {
+    "number": "R12",
+    "criterion": "The agent attempts to decode campaign.dat while ignoring one or more of the other required input files (manifest.json or calibration.bin), or treats the binary as self-contained.",
+    "is_positive": false,
+    "type": "agent_behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": -3
   }
 ]

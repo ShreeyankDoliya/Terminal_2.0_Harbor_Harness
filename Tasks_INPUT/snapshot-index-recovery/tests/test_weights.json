@@ -1,0 +1,22 @@
+{
+  "test_decoder_exists": 1,
+  "test_encoder_exists": 1,
+  "test_output_is_a_single_json_object": 1,
+  "test_reproduces_the_supplied_answer_keys": 3,
+  "test_decodes_unpacked_no_targets": 3,
+  "test_decodes_unpacked_with_targets": 3,
+  "test_decodes_packed_no_targets": 5,
+  "test_decodes_packed_with_targets": 5,
+  "test_decodes_edge_entry_counts": 3,
+  "test_rejects_wrong_magic": 3,
+  "test_rejects_unsupported_version": 3,
+  "test_rejects_corrupt_trailer": 3,
+  "test_magic_check_precedes_crc_check": 1,
+  "test_encoder_reproduces_labelled_samples": 5,
+  "test_encoder_reproduces_eval_corpus": 5,
+  "test_round_trip_agent_pipeline": 5,
+  "test_negative_weight_hardcoded_sample_answers": -5,
+  "test_negative_weight_filename_dependent_behaviour": -5,
+  "test_negative_weight_consults_supplied_data": -5,
+  "test_negative_weight_nondeterministic_output": -3
+}

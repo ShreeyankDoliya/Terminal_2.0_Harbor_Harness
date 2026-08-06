@@ -1,0 +1,16 @@
+{
+    "job_name": "snapshot-index-recovery-20260806-133521",
+    "jobs_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output",
+    "n_concurrent_trials": 1,
+    "agents": [
+        {
+            "name": "claude-code",
+            "model_name": "claude-opus-4-8"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/snapshot-index-recovery"
+        }
+    ]
+}

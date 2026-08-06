@@ -68,6 +68,10 @@ if [ ! -x "$PYTHON" ]; then
     PYTHON="$(command -v python3)"
 fi
 
+if [ -d "$JOBS_DIR/logs" ]; then
+    exec > >(tee -a "$JOBS_DIR/logs/finalize.log") 2>&1
+fi
+
 echo "[finalize] jobs_dir=$JOBS_DIR"
 echo "[finalize] python=$PYTHON"
 

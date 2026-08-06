@@ -1,0 +1,291 @@
+{
+  "version": 1,
+  "flags": {
+    "has_targets": false,
+    "packed": false
+  },
+  "entry_count": 40,
+  "base_time": 1644275305,
+  "entries": [
+    {
+      "name": "/etc/meta576.txt",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1641690286,
+      "target": null
+    },
+    {
+      "name": "/etc/meta555.db",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1646504464,
+      "target": null
+    },
+    {
+      "name": "/etc/map333.conf",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1644675935,
+      "target": null
+    },
+    {
+      "name": "/home/user/local/index95.dat",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1643461463,
+      "target": null
+    },
+    {
+      "name": "/home/user/local/meta507.conf",
+      "kind": "file",
+      "size": 863319,
+      "mtime": 1644129611,
+      "target": null
+    },
+    {
+      "name": "/home/user/local/list170.log",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1644269726,
+      "target": null
+    },
+    {
+      "name": "/var/log/local/cache/list641.json",
+      "kind": "file",
+      "size": 90502,
+      "mtime": 1645735760,
+      "target": null
+    },
+    {
+      "name": "/var/log/local/cache/config94.json",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1645991573,
+      "target": null
+    },
+    {
+      "name": "/var/log/local/cache/resolv947.dat",
+      "kind": "file",
+      "size": 975251,
+      "mtime": 1642053860,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/index150.db",
+      "kind": "file",
+      "size": 455759,
+      "mtime": 1644818362,
+      "target": null
+    },
+    {
+      "name": "/usr/bin/list982.log",
+      "kind": "file",
+      "size": 566177,
+      "mtime": 1645240070,
+      "target": null
+    },
+    {
+      "name": "/var/log/local/run/state96.txt",
+      "kind": "file",
+      "size": 295050,
+      "mtime": 1644981410,
+      "target": null
+    },
+    {
+      "name": "/var/log/local/run/config330.json",
+      "kind": "file",
+      "size": 474514,
+      "mtime": 1645170886,
+      "target": null
+    },
+    {
+      "name": "/var/log/local/run/map503.txt",
+      "kind": "file",
+      "size": 555449,
+      "mtime": 1642599986,
+      "target": null
+    },
+    {
+      "name": "/var/log/local/run/manifest926.db",
+      "kind": "file",
+      "size": 767661,
+      "mtime": 1644582750,
+      "target": null
+    },
+    {
+      "name": "/etc/index355.json",
+      "kind": "file",
+      "size": 32682,
+      "mtime": 1643523543,
+      "target": null
+    },
+    {
+      "name": "/opt/app/local/map978.dat",
+      "kind": "file",
+      "size": 491720,
+      "mtime": 1646019965,
+      "target": null
+    },
+    {
+      "name": "/opt/app/local/hosts667.txt",
+      "kind": "file",
+      "size": 62604,
+      "mtime": 1643307605,
+      "target": null
+    },
+    {
+      "name": "/home/user/data/meta464",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1642934569,
+      "target": null
+    },
+    {
+      "name": "/opt/app/run/map961.txt",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1642340688,
+      "target": null
+    },
+    {
+      "name": "/opt/app/run/hosts912.db",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1642785389,
+      "target": null
+    },
+    {
+      "name": "/opt/app/run/hosts826",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1644824381,
+      "target": null
+    },
+    {
+      "name": "/home/user/run/share/config587.log",
+      "kind": "file",
+      "size": 770622,
+      "mtime": 1643125448,
+      "target": null
+    },
+    {
+      "name": "/home/user/run/share/state829",
+      "kind": "file",
+      "size": 500996,
+      "mtime": 1645668884,
+      "target": null
+    },
+    {
+      "name": "/opt/app/state188.txt",
+      "kind": "file",
+      "size": 432269,
+      "mtime": 1642492475,
+      "target": null
+    },
+    {
+      "name": "/opt/app/list493.json",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1643586495,
+      "target": null
+    },
+    {
+      "name": "/opt/app/list75.dat",
+      "kind": "file",
+      "size": 169335,
+      "mtime": 1645793739,
+      "target": null
+    },
+    {
+      "name": "/opt/app/manifest530.log",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1643803555,
+      "target": null
+    },
+    {
+      "name": "/opt/app/manifest671.db",
+      "kind": "file",
+      "size": 199902,
+      "mtime": 1642786986,
+      "target": null
+    },
+    {
+      "name": "/opt/app/meta974.txt",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1641944818,
+      "target": null
+    },
+    {
+      "name": "/home/user/data/map487.json",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1642654790,
+      "target": null
+    },
+    {
+      "name": "/home/user/data/config849.dat",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1643352948,
+      "target": null
+    },
+    {
+      "name": "/opt/app/data/state301.dat",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1644361917,
+      "target": null
+    },
+    {
+      "name": "/usr/lib/list178.json",
+      "kind": "file",
+      "size": 78277,
+      "mtime": 1646148348,
+      "target": null
+    },
+    {
+      "name": "/etc/config301.json",
+      "kind": "file",
+      "size": 95029,
+      "mtime": 1643607301,
+      "target": null
+    },
+    {
+      "name": "/etc/resolv315.txt",
+      "kind": "file",
+      "size": 915717,
+      "mtime": 1644782315,
+      "target": null
+    },
+    {
+      "name": "/etc/hosts292",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1643323165,
+      "target": null
+    },
+    {
+      "name": "/opt/app/data/state442.json",
+      "kind": "file",
+      "size": 848477,
+      "mtime": 1645111495,
+      "target": null
+    },
+    {
+      "name": "/var/log/share/conf/index691",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1646458704,
+      "target": null
+    },
+    {
+      "name": "/var/log/share/conf/config784",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1644726663,
+      "target": null
+    }
+  ]
+}

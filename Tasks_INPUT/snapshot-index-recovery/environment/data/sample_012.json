@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "flags": {
+    "has_targets": false,
+    "packed": false
+  },
+  "entry_count": 8,
+  "base_time": 1757436528,
+  "entries": [
+    {
+      "name": "/opt/app/run/run/hosts774",
+      "kind": "file",
+      "size": 121856,
+      "mtime": 1757815383,
+      "target": null
+    },
+    {
+      "name": "/usr/lib/map812.db",
+      "kind": "file",
+      "size": 693365,
+      "mtime": 1759476163,
+      "target": null
+    },
+    {
+      "name": "/home/user/data/run/hosts314",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1758720286,
+      "target": null
+    },
+    {
+      "name": "/home/user/data/run/index414.log",
+      "kind": "file",
+      "size": 36754,
+      "mtime": 1756773770,
+      "target": null
+    },
+    {
+      "name": "/home/user/data/run/resolv5.conf",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1758013643,
+      "target": null
+    },
+    {
+      "name": "/home/user/local/data/hosts460.conf",
+      "kind": "file",
+      "size": 397848,
+      "mtime": 1756760616,
+      "target": null
+    },
+    {
+      "name": "/etc/config800",
+      "kind": "dir",
+      "size": 0,
+      "mtime": 1754966946,
+      "target": null
+    },
+    {
+      "name": "/etc/run/backup/manifest555.json",
+      "kind": "symlink",
+      "size": 0,
+      "mtime": 1759764411,
+      "target": null
+    }
+  ]
+}

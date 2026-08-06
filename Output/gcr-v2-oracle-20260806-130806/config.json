@@ -1,0 +1,11 @@
+{
+    "job_name": "gcr-v2-oracle-20260806-130806",
+    "jobs_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output",
+    "n_concurrent_trials": 1,
+    "quiet": true,
+    "tasks": [
+        {
+            "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/governing-coefficient-recovery"
+        }
+    ]
+}

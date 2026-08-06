@@ -1,0 +1,115 @@
+{
+    "id": "5298798c-3944-4eec-b904-2e59806323a2",
+    "task_name": "terminal-tasks/qtm-format-recovery",
+    "trial_name": "qtm-format-recovery__Kr4iX9e",
+    "trial_uri": "file:///Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output/qtm-passat3-20260806-022046/qtm-format-recovery__Kr4iX9e",
+    "task_id": {
+        "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/qtm-format-recovery"
+    },
+    "source": null,
+    "task_checksum": "a9236455b21714352465c53876eb0d8a7611d5893dcbe12cc278209330c2aff4",
+    "config": {
+        "task": {
+            "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/qtm-format-recovery",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "qtm-format-recovery__Kr4iX9e",
+        "trials_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output/qtm-passat3-20260806-022046",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "claude-code",
+            "import_path": null,
+            "model_name": "claude-opus-4-8",
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "job_id": "5627cd94-b28e-45ea-acd1-ae95ebb299b9",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "claude-code",
+        "version": "2.1.222",
+        "model_info": {
+            "name": "claude-opus-4-8",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 1532556,
+        "n_cache_tokens": 1446964,
+        "n_output_tokens": 38974,
+        "cost_usd": 2.2327269999999997,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-08-05T21:19:29.366452Z",
+    "finished_at": "2026-08-05T21:30:06.619697Z",
+    "environment_setup": {
+        "started_at": "2026-08-05T21:19:29.381790Z",
+        "finished_at": "2026-08-05T21:19:48.216962Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-08-05T21:19:48.217130Z",
+        "finished_at": "2026-08-05T21:19:49.251029Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-08-05T21:19:49.251349Z",
+        "finished_at": "2026-08-05T21:29:29.780559Z"
+    },
+    "verifier": {
+        "started_at": "2026-08-05T21:29:44.481547Z",
+        "finished_at": "2026-08-05T21:30:06.619569Z"
+    },
+    "step_results": null
+}

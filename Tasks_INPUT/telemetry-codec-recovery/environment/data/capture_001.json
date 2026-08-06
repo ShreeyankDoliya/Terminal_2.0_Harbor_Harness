@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "flags": {
+    "packed": false,
+    "variable_timebase": false
+  },
+  "channel_count": 1,
+  "frame_count": 16,
+  "base_time": 1619674083,
+  "interval_us": 100,
+  "channels": [
+    {
+      "name": "accel_z",
+      "unit_code": 253,
+      "scale_exp": 2,
+      "reserved": 1,
+      "values": [-3110, -3139, -3168, -3197, -3226, -3255, -3284, -3313, -3342, -3371, -3400, -3429, -3458, -3487, -3516, -3545]
+    }
+  ],
+  "timestamps_us": [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500]
+}
