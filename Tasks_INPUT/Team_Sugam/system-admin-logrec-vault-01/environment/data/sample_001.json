@@ -1,0 +1,25 @@
+{
+  "version": 3,
+  "flags": {
+    "dict_present": false,
+    "delta_ts": false,
+    "severity_override": false,
+    "big_priority": false,
+    "xor_msg": false,
+    "rotate_tag": false
+  },
+  "record_count": 1,
+  "epoch_base": 1680943083,
+  "records": [
+    {
+      "seq": 0,
+      "priority": 91,
+      "facility": 11,
+      "severity": 3,
+      "severity_source": "record",
+      "timestamp": 1682413219,
+      "tag": "nginx",
+      "message": "accepted session closed stopped failed"
+    }
+  ]
+}

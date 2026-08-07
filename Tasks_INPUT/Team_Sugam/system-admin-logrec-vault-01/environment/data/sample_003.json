@@ -1,0 +1,55 @@
+{
+  "version": 3,
+  "flags": {
+    "dict_present": false,
+    "delta_ts": true,
+    "severity_override": false,
+    "big_priority": false,
+    "xor_msg": false,
+    "rotate_tag": false
+  },
+  "record_count": 4,
+  "epoch_base": 1687197813,
+  "records": [
+    {
+      "seq": 0,
+      "priority": 170,
+      "facility": 21,
+      "severity": 2,
+      "severity_source": "record",
+      "timestamp": 1687198784,
+      "tag": "dhclient",
+      "message": "down up timeout link down closed"
+    },
+    {
+      "seq": 1,
+      "priority": 156,
+      "facility": 19,
+      "severity": 4,
+      "severity_source": "record",
+      "timestamp": 1687201946,
+      "tag": "nginx",
+      "message": "stopped timeout reload started opened"
+    },
+    {
+      "seq": 2,
+      "priority": 164,
+      "facility": 20,
+      "severity": 4,
+      "severity_source": "record",
+      "timestamp": 1687206766,
+      "tag": "systemd",
+      "message": "up retry reload link"
+    },
+    {
+      "seq": 3,
+      "priority": 111,
+      "facility": 13,
+      "severity": 7,
+      "severity_source": "record",
+      "timestamp": 1687207008,
+      "tag": "smartd",
+      "message": "reload timeout denied"
+    }
+  ]
+}

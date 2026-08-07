@@ -1,0 +1,45 @@
+{
+  "version": 3,
+  "flags": {
+    "dict_present": true,
+    "delta_ts": false,
+    "severity_override": false,
+    "big_priority": false,
+    "xor_msg": false,
+    "rotate_tag": false
+  },
+  "record_count": 3,
+  "epoch_base": 1753802240,
+  "records": [
+    {
+      "seq": 0,
+      "priority": 252,
+      "facility": 31,
+      "severity": 4,
+      "severity_source": "record",
+      "timestamp": 1753969779,
+      "tag": "auditd",
+      "message": "accepted failed disk session accepted down"
+    },
+    {
+      "seq": 1,
+      "priority": 178,
+      "facility": 22,
+      "severity": 2,
+      "severity_source": "record",
+      "timestamp": 1755035875,
+      "tag": "kernel",
+      "message": "up timeout timeout failed started quota"
+    },
+    {
+      "seq": 2,
+      "priority": 214,
+      "facility": 26,
+      "severity": 6,
+      "severity_source": "record",
+      "timestamp": 1754092699,
+      "tag": "cron",
+      "message": "denied closed closed quota down"
+    }
+  ]
+}

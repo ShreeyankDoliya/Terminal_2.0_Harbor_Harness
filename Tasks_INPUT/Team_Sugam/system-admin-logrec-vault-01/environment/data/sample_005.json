@@ -1,0 +1,55 @@
+{
+  "version": 3,
+  "flags": {
+    "dict_present": false,
+    "delta_ts": false,
+    "severity_override": false,
+    "big_priority": true,
+    "xor_msg": false,
+    "rotate_tag": false
+  },
+  "record_count": 4,
+  "epoch_base": 1748528245,
+  "records": [
+    {
+      "seq": 0,
+      "priority": 63253,
+      "facility": 7906,
+      "severity": 5,
+      "severity_source": "record",
+      "timestamp": 1749623860,
+      "tag": "cron",
+      "message": "quota up started"
+    },
+    {
+      "seq": 1,
+      "priority": 7983,
+      "facility": 997,
+      "severity": 7,
+      "severity_source": "record",
+      "timestamp": 1750289970,
+      "tag": "dhclient",
+      "message": "down disk closed down stopped"
+    },
+    {
+      "seq": 2,
+      "priority": 11643,
+      "facility": 1455,
+      "severity": 3,
+      "severity_source": "record",
+      "timestamp": 1750169573,
+      "tag": "nginx",
+      "message": "denied opened accepted"
+    },
+    {
+      "seq": 3,
+      "priority": 53600,
+      "facility": 6700,
+      "severity": 0,
+      "severity_source": "record",
+      "timestamp": 1749521949,
+      "tag": "postfix",
+      "message": "retry denied denied accepted"
+    }
+  ]
+}
