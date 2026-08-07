@@ -1,0 +1,22 @@
+{
+  "test_decoder_exists": 1,
+  "test_output_is_a_single_json_object": 1,
+  "test_reproduces_the_supplied_answer_keys": 3,
+  "test_reconstructs_single_dimension_books": 1,
+  "test_reconstructs_multi_dimension_books": 5,
+  "test_applies_residual_corrections": 5,
+  "test_residuals_saturate_at_the_int16_boundary": 5,
+  "test_handles_non_power_of_two_centroid_counts": 3,
+  "test_handles_wide_and_narrow_layouts": 3,
+  "test_rejects_wrong_magic": 1,
+  "test_rejects_unsupported_version": 1,
+  "test_rejects_reserved_flag_bits": 3,
+  "test_rejects_corrupt_trailer": 5,
+  "test_rejects_code_out_of_range": 3,
+  "test_rejects_residual_out_of_range": 3,
+  "test_error_precedence_is_respected": 3,
+  "test_negative_weight_hardcoded_sample_answers": -5,
+  "test_negative_weight_filename_dependent_behaviour": -5,
+  "test_negative_weight_consults_supplied_data": -5,
+  "test_negative_weight_nondeterministic_output": -3
+}

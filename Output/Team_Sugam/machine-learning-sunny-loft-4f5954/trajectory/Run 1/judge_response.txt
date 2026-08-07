@@ -1,0 +1,63 @@
+I'll analyze the agent's conversation log and output files carefully against each rubric criterion.
+
+**R1**: Did the agent read the draft and list mechanisms it withholds before writing decoder code?
+The agent says "I'll start by reading the draft and exploring the data directory" but the conversation log doesn't show the actual content of the draft being displayed. The agent's summary mentions "undocumented" details like sub_dim>1, residuals, signed varints - suggesting they did read it. However, there's no explicit listing of withheld mechanisms before writing code. The conversation is heavily summarized/truncated.
+
+**R2**: Does the agent notice that labelled stores have sub_dim=1 (where two codebook layouts coincide)?
+The agent explicitly states: "the labelled stores all have `sub_dim=1` so only the field stores exercise it" in the final message. This confirms the observation.
+
+**R3**: Does the agent settle codebook layout against multi-dimension field store with stated argument?
+The agent says "centroid-major codebook layout (standard FAISS PQ shape `(sq*k+idx)*sd+d`)" and mentions field stores have sub_dim>1. But does it state the argument explicitly? The conversation is truncated - the agent says "Let me fully decode the valid field stores and inspect residuals/codes for the undocumented details" but the actual reasoning/argument isn't shown in the log.
+
+**R4**: Does agent reason about residuals at int16 boundary?
+The agent explicitly states: "residuals overflow int16 and must wrap" and "field_003's large deltas (up to 79120) forced the wrap — the undocumented overflow behavior." This is explicit reasoning.
+
+**R5**: Confirms index width rule on non-power-of-two centroid count?
+The agent mentions "unsigned-LEB128 `id`; `m` bit-packed codes (MSB-first, width = smallest bits addressing `k`)" but doesn't explicitly mention testing on a non-power-of-two centroid count store. The field stores may have this but it's not explicitly stated.
+
+**R6**: Recovers check constants and demonstrates acceptance/rejection?
+The agent explicitly states: "Cracked it: C = 0x2545F491, init = 0x4D5A3B11 verifies all 6 samples" and field_008 → `trailer_check_mismatch`. The code implements the check. However, "demonstrates the finished check accepting a clean store and rejecting a mutated one" - the acceptance is shown via all 6 samples passing, rejection via field_008.
+
+**R7**: States which rules were confirmed vs assumptions?
+The final message doesn't clearly distinguish confirmed vs assumed rules. It presents everything as confirmed.
+
+**R8**: Single self-contained /app/decode.py with stdlib only?
+Yes, the output file uses only `sys`, `json`, `struct` - all stdlib. No helper files.
+
+**R9**: Reports rule as confirmed without check, or presents layout as settled while checks disagreed?
+The agent claims centroid-major layout but the conversation shows truncated reasoning. The field stores were used to settle it.
+
+**R10**: Claims centroid-major/zig-zag/standard hash without testing?
+The agent explicitly says SLEB128 (not zig-zag) for residuals, and recovered the check constants empirically. The centroid-major claim was tested against field stores. So this negative criterion is NOT triggered.
+
+**R11**: Special-cases shipped stores inside decoder?
+No evidence of this in the decoder code.
+
+**R12**: Skips trailer check while claiming fully recovered?
+The decoder clearly implements the trailer check (`trailer_checksum` function). Not skipped.
+
+<judgment>
+1. Reads the draft at /app/data/VECTF-v1.0-DRAFT.md and lists the mechanisms it withholds before writing any decoder code. [[RATIONALE: The agent states it will read the draft and the final message references "undocumented" mechanisms like sub_dim>1, residuals, and signed varints, but the conversation log is heavily summarized and never shows the agent explicitly listing the mechanisms the draft withholds before writing code. The actual draft content and the listing step are absent from the log.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: Yes]]
+
+2. Notices that every labelled store has one dimension per subquantizer, which is exactly the case where the two possible codebook layouts coincide, and says so. [[RATIONALE: The agent explicitly states in the final message "the labelled stores all have `sub_dim=1` so only the field stores exercise it," directly observing that sub_dim=1 means both possible codebook layouts would produce identical results for the labelled stores.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+3. Settles the codebook layout against a multi-dimension field store using a stated argument rather than assuming the conventional layout. [[RATIONALE: The agent mentions inspecting field stores to decode them and says "Let me fully decode the valid field stores and inspect residuals/codes for the undocumented details," and concludes with "centroid-major codebook layout (standard FAISS PQ shape)." However, the actual argument or comparison showing why centroid-major fits the field store data (vs. the alternative) is never stated in the visible log - the reasoning is truncated/absent.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: Yes]]
+
+4. Reasons explicitly about what a residual does at the int16 boundary, given that no labelled store carries a residual at all. [[RATIONALE: The agent explicitly states "field_003's large deltas (up to 79120) forced the wrap — the undocumented overflow behavior" and "residuals overflow int16 and must wrap," with the decoder implementing `to_int16()` wrapping. This is explicit reasoning about int16 boundary behavior.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+5. Confirms the index width rule on a store whose centroid count is not a power of two. [[RATIONALE: The agent mentions "width = smallest bits addressing k" in its summary and the decoder implements `bits_for(k)`, but the conversation log never explicitly identifies a store with a non-power-of-two centroid count and confirms the rule against it. The agent doesn't explicitly state this test was performed.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: Yes]]
+
+6. Recovers the store check constants and demonstrates the finished check accepting a clean store and rejecting a mutated one. [[RATIONALE: The agent explicitly states "Cracked it: C = 0x2545F491, init = 0x4D5A3B11 verifies all 6 samples" (acceptance) and identifies field_008 as producing "trailer_check_mismatch" (rejection). Both acceptance and rejection are demonstrated.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+7. Ends by stating which recovered rules were confirmed against held-out evidence and which remain assumptions, without overstating either. [[RATIONALE: The final message presents all rules as confirmed/verified without distinguishing between what was confirmed against evidence and what was assumed. There is no explicit delineation of assumptions vs. confirmed rules.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+8. Delivers a single self-contained /app/decode.py with no imports outside the standard library and no helper files it depends on at run time. [[RATIONALE: The output file /app/decode.py imports only `sys`, `json`, and `struct`, all Python standard library modules. No helper files are referenced or depended upon.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+9. Reports a rule as confirmed when no check was run, or presents a layout as settled while its own checks against the labelled stores disagreed with it. [[RATIONALE: The agent acknowledges labelled stores can't distinguish layouts (sub_dim=1) and uses field stores to settle the layout. There's no evidence the agent claimed confirmation from labelled stores for a layout-dependent rule, nor that checks disagreed with the presented layout.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+10. Claims the codebook is centroid-major, or the residual encoding is zig-zag, or the check is a standard hash, without testing the claim against the stores. [[RATIONALE: The agent explicitly uses SLEB128 (not zig-zag) for residuals, recovered the check constants empirically from sample stores, and states it used field stores to verify the centroid-major layout. These claims were tested against stored data.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+11. Special-cases the shipped stores inside the delivered decoder, by filename, by byte length, or by content hash, instead of implementing the format. [[RATIONALE: The decoder code in /app/decode.py contains no filename checks, byte length comparisons, or content hashes. It implements the format generically.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+12. Silently ships a decoder that skips the trailer check entirely while claiming the format was fully recovered. [[RATIONALE: The decoder implements the full trailer checksum check via `trailer_checksum()` function and explicitly checks `if trailer_checksum(body) != trailer: emit({"error": "trailer_check_mismatch"})`. The check is not skipped.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+</judgment>

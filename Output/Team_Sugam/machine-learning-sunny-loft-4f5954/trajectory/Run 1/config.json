@@ -1,0 +1,13 @@
+{
+    "task": {
+        "path": "/Users/apple/Desktop/Terminal Tasks/Terminal_2.0_Harbor_Harness/Tasks_INPUT/7 Aug/Ayush Sah/machine-learning-sunny-loft-4f5954"
+    },
+    "trial_name": "machine-learning-sunny-loft-4f59__KabYH5i",
+    "trials_dir": "Output/machine-learning-sunny-loft-4f-192755",
+    "agent_setup_timeout_multiplier": 6.0,
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "3a197edf-5451-4c26-b27c-be8be3a0e327"
+}

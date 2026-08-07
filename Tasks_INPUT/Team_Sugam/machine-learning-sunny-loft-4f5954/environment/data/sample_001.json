@@ -1,0 +1,27 @@
+{
+  "version": 3,
+  "subquantizers": 1,
+  "sub_dim": 1,
+  "centroids": 4,
+  "record_count": 3,
+  "records": [
+    {
+      "id": 846788,
+      "vector": [
+        -7718
+      ]
+    },
+    {
+      "id": 745531,
+      "vector": [
+        4439
+      ]
+    },
+    {
+      "id": 275601,
+      "vector": [
+        -7718
+      ]
+    }
+  ]
+}
