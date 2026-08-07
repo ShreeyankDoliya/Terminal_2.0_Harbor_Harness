@@ -1,0 +1,30 @@
+{
+  "entries": [
+    {
+      "key": "ref/3217",
+      "kind": "page",
+      "label": null,
+      "value": -681267
+    },
+    {
+      "key": "region/0405",
+      "kind": "slot",
+      "label": null,
+      "value": 913012
+    },
+    {
+      "key": "leaf/3650",
+      "kind": "slot",
+      "label": null,
+      "value": -1040103
+    }
+  ],
+  "entry_count": 3,
+  "epoch": 1518136662,
+  "flags": {
+    "has_label": true,
+    "packed": false,
+    "sorted": false
+  },
+  "version": 1
+}

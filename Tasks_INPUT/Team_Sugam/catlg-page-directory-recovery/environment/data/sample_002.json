@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "key": "index/3828",
+      "kind": "page",
+      "label": null,
+      "value": -120339
+    },
+    {
+      "key": "node/2410",
+      "kind": "page",
+      "label": null,
+      "value": -34167
+    }
+  ],
+  "entry_count": 2,
+  "epoch": 1506326045,
+  "flags": {
+    "has_label": false,
+    "packed": false,
+    "sorted": true
+  },
+  "version": 1
+}

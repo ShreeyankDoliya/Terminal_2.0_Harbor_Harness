@@ -1,0 +1,36 @@
+{
+  "entries": [
+    {
+      "key": "chunk/3859",
+      "kind": "slot",
+      "label": null,
+      "value": 299891
+    },
+    {
+      "key": "index/3548",
+      "kind": "page",
+      "label": null,
+      "value": -918699
+    },
+    {
+      "key": "page/3224",
+      "kind": "slot",
+      "label": null,
+      "value": -242137
+    },
+    {
+      "key": "region/1726",
+      "kind": "ref",
+      "label": "staging-b9",
+      "value": 526380
+    }
+  ],
+  "entry_count": 4,
+  "epoch": 1716109794,
+  "flags": {
+    "has_label": true,
+    "packed": false,
+    "sorted": true
+  },
+  "version": 1
+}

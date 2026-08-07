@@ -1,0 +1,66 @@
+{
+  "entries": [
+    {
+      "key": "page/3769",
+      "kind": "slot",
+      "label": null,
+      "value": -576070
+    },
+    {
+      "key": "chunk/1952",
+      "kind": "slot",
+      "label": null,
+      "value": 725863
+    },
+    {
+      "key": "index/3067",
+      "kind": "ref",
+      "label": "staging-b5",
+      "value": 427996
+    },
+    {
+      "key": "node/1526",
+      "kind": "slot",
+      "label": null,
+      "value": -393451
+    },
+    {
+      "key": "index/3353",
+      "kind": "page",
+      "label": null,
+      "value": -3584
+    },
+    {
+      "key": "page/2851",
+      "kind": "slot",
+      "label": null,
+      "value": -466529
+    },
+    {
+      "key": "chunk/2190",
+      "kind": "slot",
+      "label": null,
+      "value": -73274
+    },
+    {
+      "key": "shard/3192",
+      "kind": "ref",
+      "label": "archive-10",
+      "value": -573829
+    },
+    {
+      "key": "index/0203",
+      "kind": "page",
+      "label": null,
+      "value": 1004802
+    }
+  ],
+  "entry_count": 9,
+  "epoch": 1895215280,
+  "flags": {
+    "has_label": true,
+    "packed": false,
+    "sorted": false
+  },
+  "version": 1
+}

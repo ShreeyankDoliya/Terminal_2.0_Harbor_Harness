@@ -1,0 +1,84 @@
+{
+  "entries": [
+    {
+      "key": "chunk/3413",
+      "kind": "ref",
+      "label": "pinned-8d",
+      "value": -650618
+    },
+    {
+      "key": "slot/3832",
+      "kind": "page",
+      "label": null,
+      "value": 799569
+    },
+    {
+      "key": "shard/2498",
+      "kind": "page",
+      "label": null,
+      "value": 273227
+    },
+    {
+      "key": "leaf/1046",
+      "kind": "slot",
+      "label": null,
+      "value": -50510
+    },
+    {
+      "key": "ref/0345",
+      "kind": "slot",
+      "label": null,
+      "value": -603630
+    },
+    {
+      "key": "chunk/0392",
+      "kind": "slot",
+      "label": null,
+      "value": 618302
+    },
+    {
+      "key": "page/2534",
+      "kind": "ref",
+      "label": "staging-9b",
+      "value": -32809
+    },
+    {
+      "key": "block/2292",
+      "kind": "page",
+      "label": null,
+      "value": 727888
+    },
+    {
+      "key": "segment/0345",
+      "kind": "ref",
+      "label": "hot-36",
+      "value": 583446
+    },
+    {
+      "key": "segment/0439",
+      "kind": "ref",
+      "label": "staging-94",
+      "value": -1017460
+    },
+    {
+      "key": "segment/1146",
+      "kind": "ref",
+      "label": "pinned-27",
+      "value": 265691
+    },
+    {
+      "key": "leaf/1462",
+      "kind": "page",
+      "label": null,
+      "value": 588003
+    }
+  ],
+  "entry_count": 12,
+  "epoch": 1702468478,
+  "flags": {
+    "has_label": true,
+    "packed": false,
+    "sorted": false
+  },
+  "version": 1
+}

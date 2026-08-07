@@ -1,0 +1,72 @@
+{
+  "entries": [
+    {
+      "key": "block/0498",
+      "kind": "slot",
+      "label": null,
+      "value": 1009457
+    },
+    {
+      "key": "chunk/1219",
+      "kind": "slot",
+      "label": null,
+      "value": -335548
+    },
+    {
+      "key": "frame/0333",
+      "kind": "ref",
+      "label": "hot-82",
+      "value": 325247
+    },
+    {
+      "key": "index/3045",
+      "kind": "page",
+      "label": null,
+      "value": -104672
+    },
+    {
+      "key": "index/3522",
+      "kind": "slot",
+      "label": null,
+      "value": 339404
+    },
+    {
+      "key": "node/3688",
+      "kind": "page",
+      "label": null,
+      "value": -690250
+    },
+    {
+      "key": "page/3888",
+      "kind": "ref",
+      "label": "spill-80",
+      "value": 312716
+    },
+    {
+      "key": "ref/2686",
+      "kind": "slot",
+      "label": null,
+      "value": -611777
+    },
+    {
+      "key": "region/2076",
+      "kind": "ref",
+      "label": "archive-c3",
+      "value": -783781
+    },
+    {
+      "key": "segment/3809",
+      "kind": "slot",
+      "label": null,
+      "value": 321502
+    }
+  ],
+  "entry_count": 10,
+  "epoch": 1823575401,
+  "flags": {
+    "has_label": true,
+    "packed": false,
+    "sorted": true
+  },
+  "version": 1
+}

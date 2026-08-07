@@ -1,0 +1,13 @@
+{
+    "task": {
+        "path": "/Users/apple/Desktop/Terminal Tasks/Terminal_2.0_Harbor_Harness/Tasks_INPUT/7 Aug/Aniket Datta/catlg-page-directory-recovery"
+    },
+    "trial_name": "catlg-page-directory-recovery__P6cwAxF",
+    "trials_dir": "Output/catlg-page-directory-recovery-212524",
+    "agent_setup_timeout_multiplier": 6.0,
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "24344576-285a-4b6a-af4e-20825b3561d1"
+}

@@ -1,0 +1,48 @@
+{
+  "entries": [
+    {
+      "key": "block/2762",
+      "kind": "page",
+      "label": null,
+      "value": 627480
+    },
+    {
+      "key": "chunk/0452",
+      "kind": "page",
+      "label": null,
+      "value": -556325
+    },
+    {
+      "key": "leaf/0530",
+      "kind": "slot",
+      "label": null,
+      "value": -63127
+    },
+    {
+      "key": "leaf/4017",
+      "kind": "slot",
+      "label": null,
+      "value": -407362
+    },
+    {
+      "key": "slot/1554",
+      "kind": "ref",
+      "label": "primary-5a",
+      "value": 255357
+    },
+    {
+      "key": "slot/3742",
+      "kind": "ref",
+      "label": "hot-d3",
+      "value": 333745
+    }
+  ],
+  "entry_count": 6,
+  "epoch": 1864200132,
+  "flags": {
+    "has_label": true,
+    "packed": false,
+    "sorted": true
+  },
+  "version": 1
+}

@@ -1,0 +1,60 @@
+{
+  "entries": [
+    {
+      "key": "block/3935",
+      "kind": "ref",
+      "label": null,
+      "value": -66591
+    },
+    {
+      "key": "chunk/2650",
+      "kind": "ref",
+      "label": null,
+      "value": -882520
+    },
+    {
+      "key": "chunk/3292",
+      "kind": "page",
+      "label": null,
+      "value": 779972
+    },
+    {
+      "key": "frame/1116",
+      "kind": "ref",
+      "label": null,
+      "value": 780045
+    },
+    {
+      "key": "leaf/3696",
+      "kind": "ref",
+      "label": null,
+      "value": -480110
+    },
+    {
+      "key": "node/1107",
+      "kind": "slot",
+      "label": null,
+      "value": -446469
+    },
+    {
+      "key": "node/1264",
+      "kind": "page",
+      "label": null,
+      "value": 624272
+    },
+    {
+      "key": "ref/2333",
+      "kind": "ref",
+      "label": null,
+      "value": 998342
+    }
+  ],
+  "entry_count": 8,
+  "epoch": 1655230923,
+  "flags": {
+    "has_label": false,
+    "packed": false,
+    "sorted": true
+  },
+  "version": 1
+}

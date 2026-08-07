@@ -1,0 +1,54 @@
+{
+  "entries": [
+    {
+      "key": "frame/3540",
+      "kind": "ref",
+      "label": "pinned-d2",
+      "value": 953260
+    },
+    {
+      "key": "page/1028",
+      "kind": "slot",
+      "label": null,
+      "value": -118685
+    },
+    {
+      "key": "slot/3772",
+      "kind": "page",
+      "label": null,
+      "value": 220111
+    },
+    {
+      "key": "shard/1841",
+      "kind": "page",
+      "label": null,
+      "value": 807685
+    },
+    {
+      "key": "ref/1910",
+      "kind": "page",
+      "label": null,
+      "value": 1039505
+    },
+    {
+      "key": "leaf/3369",
+      "kind": "page",
+      "label": null,
+      "value": -112300
+    },
+    {
+      "key": "region/0764",
+      "kind": "page",
+      "label": null,
+      "value": 637521
+    }
+  ],
+  "entry_count": 7,
+  "epoch": 1876002557,
+  "flags": {
+    "has_label": true,
+    "packed": false,
+    "sorted": false
+  },
+  "version": 1
+}
