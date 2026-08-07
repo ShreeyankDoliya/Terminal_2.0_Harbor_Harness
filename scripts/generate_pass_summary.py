@@ -20,16 +20,32 @@ logger = logging.getLogger("generate_pass_summary")
 
 def _load_reports(jobs_dir: Path) -> list[tuple[Path, dict]]:
     reports: list[tuple[Path, dict]] = []
-    for trial in sorted(jobs_dir.iterdir()):
-        if not trial.is_dir():
-            continue
+    seen: set[Path] = set()
+
+    def _consume(trial: Path) -> None:
         report_path = trial / "report.json"
-        if not report_path.exists():
-            continue
+        if not report_path.is_file():
+            return
+        resolved = report_path.resolve()
+        if resolved in seen:
+            return
+        seen.add(resolved)
         try:
-            reports.append((trial, json.loads(report_path.read_text())))
+            reports.append((trial, json.loads(report_path.read_text(encoding="utf-8"))))
         except Exception as e:  # noqa: BLE001
             logger.warning("%s: could not parse report.json: %s", trial.name, e)
+
+    for trial in sorted(jobs_dir.iterdir()):
+        if trial.is_dir() and trial.name not in {"trajectory", "logs", ".sources"}:
+            _consume(trial)
+
+    trajectory = jobs_dir / "trajectory"
+    if trajectory.is_dir():
+        for trial in sorted(trajectory.iterdir()):
+            if trial.is_dir():
+                _consume(trial)
+
+    reports.sort(key=lambda pair: pair[1].get("run_index") or 0)
     return reports
 
 

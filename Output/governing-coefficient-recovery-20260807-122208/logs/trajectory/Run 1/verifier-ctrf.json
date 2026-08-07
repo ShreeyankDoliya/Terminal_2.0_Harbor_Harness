@@ -1,0 +1,80 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "8.4.1"
+    },
+    "summary": {
+      "tests": 12,
+      "passed": 2,
+      "failed": 10,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "overall_score": 0.1538,
+      "weighted_percentage": 15.3846
+    },
+    "tests": [
+      {
+        "name": "test_answer_matches_solution",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_answer_correct_length",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_answer_all_integers",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_answer_in_expected_range",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_answer_first_element",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_answer_last_element",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_answer_sum_of_squares",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_output_missing",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_output_malformed",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_degenerate_all_equal",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_degenerate_arithmetic_sequence",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_degenerate_naive_solve",
+        "status": "failed",
+        "duration": 0
+      }
+    ]
+  }
+}

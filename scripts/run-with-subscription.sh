@@ -262,6 +262,13 @@ if [ -n "$_job_name" ]; then
     _ok "for live trial output from another terminal: scripts/tail_run.sh"
 fi
 
+# Catch up any orphan bundles left by earlier bare `harbor run` invocations
+# before starting a new run. finalize_pending.sh silently exits when there is
+# nothing pending, so this is a no-op on a clean tree.
+if [ -d "$_jobs_root" ] && [ -x "$_script_dir/finalize_pending.sh" ]; then
+    bash "$_script_dir/finalize_pending.sh" "$_jobs_root" --quiet || _warn "finalize_pending pre-sweep exited non-zero (continuing with main run)"
+fi
+
 # --- judge routing --------------------------------------------------------
 # rewardkit runs inside the *verifier* container and calls litellm, which reads
 # ANTHROPIC_API_BASE from its environment. Harbor's --ve injects env there, so
@@ -476,6 +483,17 @@ if [ -n "$_this_job_dir" ]; then
     fi
     _ok "results: $_this_job_dir"
     [ -f "$_this_job_dir/pass_summary.json" ] && _ok "summary: $_this_job_dir/pass_summary.json"
+fi
+
+if [ -n "$_this_job_dir" ] && [ -x "$_script_dir/reshape_trajectories.py" ]; then
+    "$PYTHON" "$_script_dir/reshape_trajectories.py" "$_this_job_dir/.." --quiet 2>/dev/null || _warn "reshape_trajectories.py exited non-zero"
+fi
+
+# Belt-and-suspenders: sweep the whole jobs-dir for any other bundle that
+# finished but didn't get finalized (e.g. parallel bare `harbor run` that
+# completed while this wrapper was busy). No-op when nothing is pending.
+if [ -d "$_jobs_root" ] && [ -x "$_script_dir/finalize_pending.sh" ]; then
+    bash "$_script_dir/finalize_pending.sh" "$_jobs_root" --quiet || _warn "finalize_pending post-sweep exited non-zero"
 fi
 
 exit "$_run_status"

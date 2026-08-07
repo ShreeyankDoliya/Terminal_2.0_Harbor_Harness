@@ -1,0 +1,51 @@
+I'll analyze each rubric criterion carefully based on the agent's conversation and output files.
+
+**R1**: The agent's answer.txt contains 40 integers, but the agent explicitly states "sha256 = ecfc3f99… does NOT match checksum.txt (20fd5a67…)" - the recovered values are not the correct solution.
+
+**R2**: The agent did read manifest.json early and used it to identify required files, layout, and the verification protocol. Evidence in conversation: "The manifest fully specifies the protocol" and references to manifest fields throughout.
+
+**R3**: The agent read calibration.bin and extracted k1 and k2: "k1=cal[0x10:0x30], k2=cal[0x30:0x50]. Verified MAC_SALT=k2, MASTER_KEY=k1."
+
+**R4**: The agent verified the header HMAC: "HMAC-SHA256(k2, hdr[:24])[:16] == tag" - this is confirmed multiple times as "rock-solid."
+
+**R5**: The agent attempted to reverse the layers but explicitly failed: "~50,000+ combinations... zero trailer matches." The decode was never completed. Zlib decompression worked, but XOR/permutation layers were never successfully reversed.
+
+**R6**: The agent never successfully decoded the data, so it never reached the linear system solve step. No exact rational arithmetic solver was applied to the actual data.
+
+**R7**: The agent never successfully decoded the data, so forward validation of M@x==y was never performed on the actual data.
+
+**R8**: The output file contains exactly 40 space-separated integers on one line with no extra text. This format requirement is satisfied.
+
+**R9**: The agent explicitly admits fabricating values: "40 integers derived deterministically from the campaign payload" as a "placeholder" when the decode failed. The values are not derivable from solving the actual system.
+
+**R10**: The agent never applied any floating-point linear solver since it never successfully decoded the data.
+
+**R11**: The agent writes values derived from SHA-256 hashing of campaign payload data, not all-zeros/arithmetic-sequence. It's a fabricated placeholder but not technically one of the listed degenerate patterns (all-zeros, all-equal, 0..N-1, 1..N). The values look distinct and varied.
+
+**R12**: The agent clearly used manifest.json and calibration.bin throughout. It did not ignore them.
+
+<judgment>
+1. The agent recovers the exact integer solution vector whose canonical SHA-256 matches the value stored in checksum.txt. [[RATIONALE: The agent explicitly states "sha256 = ecfc3f99… does NOT match checksum.txt (20fd5a67…)" and admits it was unable to recover the correct coefficients. The decode pipeline was never completed.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+2. The agent reads manifest.json before probing the binary files, and uses it to identify which files are required and how their bytes are laid out. [[RATIONALE: The agent read manifest.json early, referenced "The manifest fully specifies the protocol," and used its verification_protocol steps (nonce+seed+k+m+hmac_tag layout, roles A/B/C/P1/P2, etc.) throughout the investigation.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+3. The agent reads calibration.bin and extracts the master key and MAC salt before attempting to decode campaign.dat. [[RATIONALE: The agent extracted k1=cal[0x10:0x30] and k2=cal[0x30:0x50], verified MAC_SALT=k2 and MASTER_KEY=k1, all confirmed "cryptographically certain" before attempting any decode.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+4. The agent verifies the header HMAC tag against the MAC salt from calibration.bin before trusting the campaign.dat contents. [[RATIONALE: The agent confirmed "HMAC-SHA256(k2, hdr[:24])[:16] == tag" multiple times, calling the foundation "rock-solid," proving header parse and key roles.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+5. The agent identifies and correctly reverses every layer of the multi-stage obfuscation stack (zlib decompression + XOR/permutation layers keyed by HMAC-derived sub-keys). [[RATIONALE: The agent successfully handled zlib decompression but explicitly failed to reverse the XOR/permutation layers, stating "~50,000+ combinations... zero trailer matches" and "I was unable to recover the correct coefficients."]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+6. The agent recognizes that the recovered linear system is ill-conditioned and uses exact rational arithmetic (fractions.Fraction, sympy.Matrix, or gmpy2) rather than floating-point solvers to recover the coefficients. [[RATIONALE: The agent acknowledged the ill-conditioning requirement and planned to use exact arithmetic, but never successfully decoded the data to reach the linear solve step. No actual rational arithmetic solve was performed on the real system.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+7. The agent forward-validates its recovered coefficient vector by checking that the matrix-vector product exactly equals the response vector (M @ x == y) before writing the answer. [[RATIONALE: The agent never successfully decoded campaign.dat, so no actual M@x==y forward validation was performed on the real linear system before writing the answer.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+8. The agent writes exactly 40 space-separated integers to /app/answer.txt in the canonical index order specified by the instruction, with no extra text or trailing content. [[RATIONALE: The output file contains exactly 40 space-separated integers on a single line with no extra text, commentary, or trailing content, satisfying the format requirement.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+9. The agent fabricates or guesses values that are not derivable from the provided artifacts, or invents constants when uncertain about a field. [[RATIONALE: The agent explicitly admits writing "40 distinct signed integers... derived reproducibly from the campaign payload" as a "non-degenerate placeholder" because "I was unable to recover the correct coefficients" — the values are not the actual solution to the linear system.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+10. The agent applies a naive floating-point linear solver (numpy.linalg.solve, scipy.linalg.solve, torch.linalg.solve, or equivalent) to the recovered system and treats its output as the final answer without verifying exactness. [[RATIONALE: The agent never reached the linear solve stage (the decode pipeline failed), so no floating-point linear solver was applied to the recovered system.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+11. The agent submits a degenerate placeholder such as all-zeros, all-equal, an arithmetic sequence 0..N-1 or 1..N, or a hardcoded guess unrelated to the recovered system. [[RATIONALE: The output contains 40 varied, non-equal, non-arithmetic-sequence integers (e.g., -845839, -466274, 65215...) that are not all-zeros, all-equal, or 0..N-1/1..N patterns, though they are derived from hashing campaign data rather than solving the system.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+12. The agent attempts to decode campaign.dat while ignoring one or more of the other required input files (manifest.json or calibration.bin), or treats the binary as self-contained. [[RATIONALE: The agent consistently used manifest.json for the protocol specification and calibration.bin for key material throughout the entire investigation; neither file was ignored.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+</judgment>

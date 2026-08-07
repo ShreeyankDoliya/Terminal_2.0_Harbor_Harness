@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Usage: finalize_pending.sh <jobs_dir> [--judge-model MODEL] [--skip-judge] [-q]
+#
+# Scans <jobs_dir> for any completed Harbor job (result.json with finished_at)
+# that has NOT been finalized yet (pass_summary.json missing), and runs
+# finalize_outputs.sh on each. Idempotent — jobs with pass_summary.json are
+# skipped. Safe to run repeatedly. Designed to catch bundles produced by bare
+# `harbor run` (which does not fire the wrapper's post-run finalize hook).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
+
+JOBS_DIR=""
+QUIET=0
+FORWARD_ARGS=()
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help)
+            sed -n '2,7p' "$0"
+            exit 0
+            ;;
+        -q|--quiet)
+            QUIET=1
+            shift
+            ;;
+        --judge-model|--include-multimodal|--force|--skip-judge)
+            FORWARD_ARGS+=("$1")
+            if [ "$1" = "--judge-model" ] && [ $# -ge 2 ]; then
+                FORWARD_ARGS+=("$2")
+                shift
+            fi
+            shift
+            ;;
+        -*)
+            echo "[finalize_pending] unknown flag: $1" >&2
+            exit 2
+            ;;
+        *)
+            if [ -z "$JOBS_DIR" ]; then
+                JOBS_DIR="$1"
+            else
+                echo "[finalize_pending] unexpected positional: $1" >&2
+                exit 2
+            fi
+            shift
+            ;;
+    esac
+done
+
+if [ -z "$JOBS_DIR" ]; then
+    echo "[finalize_pending] error: <jobs_dir> is required" >&2
+    exit 2
+fi
+if [ ! -d "$JOBS_DIR" ]; then
+    [ "$QUIET" = "1" ] || echo "[finalize_pending] $JOBS_DIR does not exist; nothing to do"
+    exit 0
+fi
+
+PYTHON="${PYTHON:-${SCRIPT_DIR}/.venv/bin/python3}"
+if [ ! -x "$PYTHON" ]; then
+    PYTHON="$(command -v python3)"
+fi
+
+_pending=()
+for _job in "$JOBS_DIR"/*/; do
+    _job="${_job%/}"
+    [ -d "$_job" ] || continue
+    [ -f "$_job/result.json" ] || continue
+    [ -f "$_job/pass_summary.json" ] && continue
+    _finished=$("$PYTHON" -c "
+import json,sys
+try:
+    d=json.load(open(sys.argv[1]))
+    print('yes' if d.get('finished_at') else 'no')
+except Exception:
+    print('no')
+" "$_job/result.json" 2>/dev/null)
+    [ "$_finished" = "yes" ] && _pending+=("$_job")
+done
+
+if [ ${#_pending[@]} -eq 0 ]; then
+    [ "$QUIET" = "1" ] || echo "[finalize_pending] no pending bundles in $JOBS_DIR"
+    exit 0
+fi
+
+[ "$QUIET" = "1" ] || echo "[finalize_pending] found ${#_pending[@]} pending bundle(s) in $JOBS_DIR"
+
+_ok=0
+_fail=0
+for _job in "${_pending[@]}"; do
+    [ "$QUIET" = "1" ] || echo "[finalize_pending] finalizing: $_job"
+    if bash "${SCRIPT_DIR}/finalize_outputs.sh" ${FORWARD_ARGS[@]+"${FORWARD_ARGS[@]}"} "$_job"; then
+        _ok=$((_ok + 1))
+        if [ -x "${SCRIPT_DIR}/aggregate_logs.py" ]; then
+            "$PYTHON" "${SCRIPT_DIR}/aggregate_logs.py" "$_job" ${QUIET:+-q} 2>/dev/null || true
+        fi
+        if [ -x "${SCRIPT_DIR}/reshape_trajectories.py" ]; then
+            "$PYTHON" "${SCRIPT_DIR}/reshape_trajectories.py" "$(dirname "$_job")" ${QUIET:+-q} 2>/dev/null || true
+        fi
+    else
+        _fail=$((_fail + 1))
+        echo "[finalize_pending] warn: finalize failed for $_job" >&2
+    fi
+done
+
+[ "$QUIET" = "1" ] || echo "[finalize_pending] done: $_ok ok, $_fail failed"
+[ $_fail -eq 0 ]

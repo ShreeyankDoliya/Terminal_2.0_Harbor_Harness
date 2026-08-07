@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/governing-coefficient-recovery"
+    },
+    "trial_name": "governing-coefficient-recovery__PgV2xXG",
+    "trials_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output/governing-coefficient-recovery-20260807-122208",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "9ced6388-9812-4753-8077-59f42ce58697"
+}
