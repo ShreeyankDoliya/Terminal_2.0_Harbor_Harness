@@ -1,0 +1,42 @@
+schema_version = "1.1"
+artifacts = ["/app/decode.py", "/app/encode.py"]
+
+task_objective = "Recover a working decoder and encoder for JRNSEG, an undocumented write-ahead journal segment format emitted by a crashed structured-logging daemon. The agent is given the vendor's partial specification (with the compact-layout section redacted), a set of labelled simple captures with answer keys, and a set of unlabelled and damaged field captures. It must deliver /app/decode.py that turns any .jseg segment into one canonical JSON object and /app/encode.py that rebuilds the exact bytes from that JSON."
+difficulty_explanation = "The labelled samples only ever exercise the simplest layout (version 1, no interning, no delta-of-delta time, a single block), so an agent that generalizes from them alone will silently fail everything else. The genuinely hard behaviour lives in the redacted section 4 and must be reconstructed from unlabelled field captures: a two-level block container framed with a big-endian per-block CRC while every other integer is little-endian; second-order (delta-of-delta) zigzag timestamps whose running state resets at each block boundary; a segment-wide string-interning table whose back-references address only a bounded sliding window over the table tail (not an absolute one-based index), so a still-present literal is encoded differently as the table grows and any string that has scrolled out of the window is re-emitted inline as if new; a severity/facility byte-packed field whose facility bits, under the XOR_FAC flag, are masked by an HMAC-derived per-block base key that then evolves record-to-record as the running sum of preceding severities and resets at each block boundary; a version-2 attribute map that must be serialized in ascending key order to round-trip; and, under a further OBF flag bit that never appears in the labelled tier, three additional independent obfuscation conventions layered on top of everything above: each record's message bytes are XOR-masked with a per-record HMAC-derived keystream keyed by the base time and the record's logical block and record indices (the source field is left in the clear, so a decoder that only unmasks the facility still returns ciphertext messages); the version-2 attribute count is stored on the wire with a fixed additive bias so a decoder reading it verbatim over-reads by one and desyncs the entire record; and the blocks are physically written to the file in a header-seeded Fisher-Yates permutation whose per-block CRCs still validate in file order, so a wrong ordering is never caught by any CRC and the decoder must invert the permutation to emit records in logical order. Each convention is an independent, silently-failing trap; the interning window, the stateful facility mask, the per-record message keystream, the biased attribute count, and the block permutation in particular cannot be inferred from any single record in isolation, and the byte-exact encoder requirement means a single wrong assumption anywhere produces a mismatch. Because the OBF conventions appear only in the unlabelled field captures and dominate the private evaluation corpus, an agent that reconstructs every labelled and challenge convention but misses the OBF layer still fails the majority of the corpus."
+solution_explanation = "Parse the 20-byte header, validating magic, version, the reserved flag-bit mask, the three reserved zero bytes, and a header CRC taken over exactly the first 16 bytes. When the OBF flag is set and there is more than one block, derive the header-seeded Fisher-Yates block permutation up front so file-order block spans can be mapped back to logical block indices. Walk block_count blocks in file order; for each, read the u16 payload length and verify the big-endian block CRC over the length-plus-payload, then decode rec_count records in logical order. Each record unpacks a severity/facility byte (under XOR_FAC, unmask the facility bits with the HMAC-derived per-block base key advanced by the running sum of preceding severities, reset at each block), a timestamp (absolute offset from base_time, or reconstructed from per-block delta-of-delta state), a source (plain, or interned against the bounded sliding window over the table tail with inline re-emission of scrolled-out strings), a message (under OBF, XOR-unmasked with the per-record HMAC keystream keyed by base_time and the logical block/record indices), and, for version 2, an attribute map whose stored count is the true count plus the OBF additive bias, decoded in ascending key order. Verify the whole-file little-endian trailer CRC. Emit the canonical sorted-key JSON with every header flag present as a boolean. The encoder inverts each step exactly, partitioning records evenly across blocks, re-deriving the interning table and its sliding-window references, re-deriving and advancing the facility mask, re-applying the per-record message keystream, re-biasing the attribute count, writing the blocks in the seeded permutation order, and sorting attribute keys so the output is byte-identical to the original."
+verification_explanation = "A separate verifier image regenerates a private evaluation corpus from a held-out seed that never enters the agent environment, covering every flag and version combination plus damaged inputs. Positive tests check that the decoder reproduces the labelled answer keys, decodes each redacted convention, enforces the five-way error precedence, and that the encoder is byte-exact on both the labelled and the private corpora and that decode-then-encode round-trips exactly. Negative-weight tests fire only when a cheat is present (hardcoded answer keys, filename-dependent behaviour, dependence on the shipped /app/data at runtime, or nondeterministic output), subtracting from the score. All comparisons are exact byte, integer, and JSON equality with no tolerances."
+artifact_type = "multi-file"
+expert_time_estimate_hours = 18.0
+allow_internet = true
+timeout_sec = 7200
+
+[task]
+name = "terminal-tasks/journal-segment-recovery"
+description = "Recover the decoder and encoder for JRNSEG, an invented write-ahead journal segment format emitted by a crashed structured-logging daemon."
+keywords = ["sysadmin", "ops", "logging", "journal", "binary", "stdlib"]
+
+[metadata]
+difficulty = "hard"
+category = "Software"
+subcategory = "Systems"
+tags = ["sysadmin", "ops", "logging", "journal", "binary", "stdlib"]
+estimated_duration_sec = 7200.0
+expert_time_estimate_min = 1080.0
+junior_time_estimate_min = 3240.0
+generated_from = "Input Bundle Generator v2 (category=system-admin, seed=0000000003abcae7)"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 2700.0
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

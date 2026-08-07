@@ -1,0 +1,53 @@
+{
+  "base_time": 1670148346,
+  "block_count": 1,
+  "flags": {
+    "dod_time": false,
+    "interned": false,
+    "obf": false,
+    "xor_fac": false
+  },
+  "records": [
+    {
+      "attrs": null,
+      "facility": 10,
+      "message": "accepted mount #6331",
+      "severity": 5,
+      "source": "redis",
+      "timestamp": 1670148459
+    },
+    {
+      "attrs": null,
+      "facility": 0,
+      "message": "rotated timer #1203",
+      "severity": 2,
+      "source": "kubelet",
+      "timestamp": 1670148487
+    },
+    {
+      "attrs": null,
+      "facility": 5,
+      "message": "failed timer #5413",
+      "severity": 5,
+      "source": "sshd",
+      "timestamp": 1670148501
+    },
+    {
+      "attrs": null,
+      "facility": 17,
+      "message": "stopped mount #3590",
+      "severity": 4,
+      "source": "firewalld",
+      "timestamp": 1670148608
+    },
+    {
+      "attrs": null,
+      "facility": 3,
+      "message": "accepted unit #5535",
+      "severity": 1,
+      "source": "postgres",
+      "timestamp": 1670148688
+    }
+  ],
+  "version": 1
+}

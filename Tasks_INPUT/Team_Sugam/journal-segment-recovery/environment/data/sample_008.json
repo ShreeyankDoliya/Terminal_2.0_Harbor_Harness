@@ -1,0 +1,101 @@
+{
+  "base_time": 1677348958,
+  "block_count": 1,
+  "flags": {
+    "dod_time": false,
+    "interned": false,
+    "obf": false,
+    "xor_fac": false
+  },
+  "records": [
+    {
+      "attrs": null,
+      "facility": 3,
+      "message": "denied lease #4066",
+      "severity": 5,
+      "source": "kernel",
+      "timestamp": 1677349048
+    },
+    {
+      "attrs": null,
+      "facility": 17,
+      "message": "stopped session #1446",
+      "severity": 3,
+      "source": "rsyslogd",
+      "timestamp": 1677349063
+    },
+    {
+      "attrs": null,
+      "facility": 17,
+      "message": "failed socket #6875",
+      "severity": 1,
+      "source": "containerd",
+      "timestamp": 1677349168
+    },
+    {
+      "attrs": null,
+      "facility": 18,
+      "message": "accepted lease #5986",
+      "severity": 2,
+      "source": "postgres",
+      "timestamp": 1677349273
+    },
+    {
+      "attrs": null,
+      "facility": 11,
+      "message": "flushed mount #2195",
+      "severity": 4,
+      "source": "kernel",
+      "timestamp": 1677349299
+    },
+    {
+      "attrs": null,
+      "facility": 2,
+      "message": "stopped lease #9484",
+      "severity": 0,
+      "source": "redis",
+      "timestamp": 1677349389
+    },
+    {
+      "attrs": null,
+      "facility": 18,
+      "message": "denied mount #7520",
+      "severity": 4,
+      "source": "haproxy",
+      "timestamp": 1677349467
+    },
+    {
+      "attrs": null,
+      "facility": 1,
+      "message": "stopped unit #1335",
+      "severity": 1,
+      "source": "kubelet",
+      "timestamp": 1677349492
+    },
+    {
+      "attrs": null,
+      "facility": 5,
+      "message": "rotated mount #5182",
+      "severity": 6,
+      "source": "nginx",
+      "timestamp": 1677349524
+    },
+    {
+      "attrs": null,
+      "facility": 9,
+      "message": "rotated connection #5507",
+      "severity": 2,
+      "source": "redis",
+      "timestamp": 1677349576
+    },
+    {
+      "attrs": null,
+      "facility": 2,
+      "message": "stopped socket #1358",
+      "severity": 0,
+      "source": "celery.worker",
+      "timestamp": 1677349609
+    }
+  ],
+  "version": 1
+}
