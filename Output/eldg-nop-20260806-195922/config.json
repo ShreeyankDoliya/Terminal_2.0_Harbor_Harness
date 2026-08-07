@@ -1,0 +1,15 @@
+{
+    "job_name": "eldg-nop-20260806-195922",
+    "jobs_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output",
+    "n_concurrent_trials": 1,
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/event-ledger-recovery"
+        }
+    ]
+}

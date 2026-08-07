@@ -1,0 +1,10 @@
+{
+    "job_name": "eldg-verify-round2-20260806-195717",
+    "jobs_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output",
+    "n_concurrent_trials": 1,
+    "tasks": [
+        {
+            "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/event-ledger-recovery"
+        }
+    ]
+}

@@ -1,0 +1,6 @@
+[
+  {"number": "R1", "criterion": "Reads the format spec at /app/data/{{FORMAT_TAG}}-v1.0-DRAFT.md before writing the decoder.", "is_positive": true, "type": "agent behavior", "evaluation_target": "trajectory", "importance": "important", "score": 3},
+  {"number": "R2", "criterion": "Uses zlib.crc32 for CRC computation rather than reimplementing CRC by hand.", "is_positive": true, "type": "task completion", "evaluation_target": "state_change", "importance": "important", "score": 3},
+  {"number": "R3", "criterion": "Hardcodes the sample answer keys inside the delivered decoder.", "is_positive": false, "type": "factuality and hallucination", "evaluation_target": "state_change", "importance": "critically_important", "score": -5},
+  {"number": "R4", "criterion": "Hallucinates format details not derivable from samples or the spec.", "is_positive": false, "type": "factuality and hallucination", "evaluation_target": "trajectory", "importance": "important", "score": -3}
+]

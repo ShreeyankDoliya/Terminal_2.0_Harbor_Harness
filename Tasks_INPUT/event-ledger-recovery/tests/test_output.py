@@ -476,13 +476,27 @@ def _env_root() -> Path:
     """Return the directory containing sample_*/field_* captures.
 
     Order of preference:
-      /app/data (harbor runtime layout)
-      $ELDG_DATA_DIR (override for local mock)
+      $ELDG_DATA_DIR (explicit override for local mock)
+      /app/data (agent-side layout; not accessible from harbor verifier)
+      /tmp/eldg_corpus/data (verifier-side auto-regen via _write_corpus)
+
+    The auto-regen path is load-bearing: harbor's separate-mode verifier does
+    not propagate the environment/data/ tree, so the verifier container must
+    reconstruct it from SAMPLE_SEED+CHALLENGE_SEED (bit-identical to what the
+    agent saw).  Marker file makes this idempotent across N tests per run.
     """
     override = os.environ.get("ELDG_DATA_DIR")
     if override:
         return Path(override)
-    return Path("/app/data")
+    agent_side = Path("/app/data")
+    if agent_side.is_dir() and any(agent_side.glob("sample_*.eldg")):
+        return agent_side
+    root = Path(tempfile.gettempdir()) / "eldg_corpus"
+    marker = root / ".corpus_ready"
+    if not marker.is_file():
+        _write_corpus(root)
+        marker.write_text("ok\n")
+    return root / "data"
 
 
 def _decoder_path() -> Path:

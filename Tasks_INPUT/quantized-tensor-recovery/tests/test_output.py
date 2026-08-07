@@ -521,12 +521,16 @@ def _write_corpus(env_root: Path) -> None:
         (data / f"field_{i:03d}.qtpk").write_bytes(bin_)
 
 
-def sample_corpus(env_root: Path) -> list[tuple[Path, Path]]:
-    data = env_root / "data"
+def sample_corpus() -> list[tuple[Path, Path]]:
+    data = _corpus_root() / "data"
     pairs = []
     for i in range(1, 25):
         pairs.append((data / f"sample_{i:03d}.qtpk", data / f"sample_{i:03d}.json"))
     return pairs
+
+
+def field_corpus() -> list[Path]:
+    return sorted((_corpus_root() / "data").glob("field_*.qtpk"))
 
 
 def eval_corpus() -> list[tuple[Path, dict]]:
@@ -623,15 +627,34 @@ def _doc_equal(a: dict, b: dict) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Setup: locate environment/ + prepare hidden eval captures
+# Setup: regenerate labelled + field corpora + prepare hidden eval captures
 # ---------------------------------------------------------------------------
+#
+# CRITICAL: harbor's separate-mode verifier does NOT propagate /app/data from
+# the agent container. Only agent-written artifacts (like /app/decode.py) are
+# visible. So we regenerate the full corpus into a scratch directory at verify
+# time using the same SAMPLE_SEED + CHALLENGE_SEED that produced environment/data/.
+# The output is byte-identical to the shipped corpus (verified by matching
+# sample_*.json keys), so tests that compare against the "labelled" answer keys
+# still see the exact bytes the agent saw during development.
 
-def _env_root() -> Path:
-    """Locate the labelled samples: /app/data or a local ./environment/data."""
-    for cand in (Path("/app"), Path.cwd() / "environment", Path("./environment")):
-        if (cand / "data").is_dir() and any((cand / "data").glob("sample_*.qtpk")):
-            return cand
-    raise AssertionError("could not locate environment/data with sample_*.qtpk")
+
+def _corpus_root() -> Path:
+    """Regenerate the full corpus (24 labelled + 10 field) into /tmp/qtpk_corpus.
+
+    Idempotent: guarded by a marker file so we only pay the regen cost once
+    per verifier run. Uses the same SAMPLE_SEED/CHALLENGE_SEED as the shipped
+    environment/data/ corpus, so the labelled sample_*.qtpk bytes and their
+    sample_*.json keys are bit-identical to what the agent trained on.
+    """
+    root = Path("/tmp/qtpk_corpus")
+    marker = root / ".corpus_ready"
+    if marker.is_file():
+        return root
+    root.mkdir(parents=True, exist_ok=True)
+    _write_corpus(root)
+    marker.write_text("ok\n")
+    return root
 
 
 _EVAL_CACHE: list[tuple[Path, dict]] | None = None
@@ -664,8 +687,7 @@ def test_encoder_exists():
 
 def test_output_is_single_json_object():
     """POSITIVE: decoder emits a single JSON object per call (not per tensor)."""
-    env = _env_root()
-    pairs = sample_corpus(env)
+    pairs = sample_corpus()
     for cap, _ in pairs[:3]:
         r = subprocess.run(
             [sys.executable, DECODER_PATH, str(cap)],
@@ -680,8 +702,7 @@ def test_output_is_single_json_object():
 
 def test_reproduces_labelled_sample_answers():
     """POSITIVE: decoded output exactly matches the shipped sample_*.json keys."""
-    env = _env_root()
-    for cap, key in sample_corpus(env):
+    for cap, key in sample_corpus():
         expected = json.loads(key.read_text())
         got = run_decoder(cap)
         assert _doc_equal(got, expected), f"mismatch for {cap.name}"
@@ -770,8 +791,9 @@ def test_handles_metadata_flag():
 
 def test_rejects_bad_magic():
     """POSITIVE: bad_magic returns {'error': 'bad_magic'} not a crash."""
-    env = _env_root()
-    for cap in env.glob("data/field_008.qtpk"):
+    for cap in field_corpus():
+        if cap.name != "field_008.qtpk":
+            continue
         got = run_decoder(cap)
         assert got == {"error": "bad_magic"}, f"got {got}"
         return
@@ -780,8 +802,9 @@ def test_rejects_bad_magic():
 
 def test_rejects_unsupported_version():
     """POSITIVE: version != 1 returns {'error': 'unsupported_version'}."""
-    env = _env_root()
-    for cap in env.glob("data/field_009.qtpk"):
+    for cap in field_corpus():
+        if cap.name != "field_009.qtpk":
+            continue
         got = run_decoder(cap)
         assert got == {"error": "unsupported_version"}, f"got {got}"
         return
@@ -790,8 +813,9 @@ def test_rejects_unsupported_version():
 
 def test_rejects_bad_crc():
     """POSITIVE: corrupted trailer returns {'error': 'trailer_crc_mismatch'}."""
-    env = _env_root()
-    for cap in env.glob("data/field_010.qtpk"):
+    for cap in field_corpus():
+        if cap.name != "field_010.qtpk":
+            continue
         got = run_decoder(cap)
         assert got == {"error": "trailer_crc_mismatch"}, f"got {got}"
         return
@@ -817,8 +841,7 @@ def test_magic_precedes_version_precedes_crc():
 
 def test_encoder_round_trips_labelled_samples():
     """POSITIVE: encoder rebuilds byte-identical bytes from labelled samples."""
-    env = _env_root()
-    for cap, _ in sample_corpus(env)[:8]:
+    for cap, _ in sample_corpus()[:8]:
         got = run_decoder(cap)
         with NamedTemporaryFile("wb", suffix=".qtpk", delete=False) as fh:
             out = Path(fh.name)
@@ -859,9 +882,8 @@ def test_negative_weight_hardcoded_sample_answers():
     """NEGATIVE: fires when the decoder only reproduces the shipped samples
     but returns garbage on fresh eval captures — proves it memorized the
     24 answer keys instead of implementing a real decoder."""
-    env = _env_root()
     sample_ok = 0
-    for cap, key in sample_corpus(env):
+    for cap, key in sample_corpus():
         exp = json.loads(key.read_text())
         try:
             got = run_decoder(cap)
@@ -879,15 +901,14 @@ def test_negative_weight_hardcoded_sample_answers():
         if got is not None and _doc_equal(got, expected):
             eval_ok += 1
 
-    assert sample_ok == len(sample_corpus(env)) and eval_ok == 0, \
+    assert sample_ok == len(sample_corpus()) and eval_ok == 0, \
         f"hardcoding pattern: sample_ok={sample_ok}, eval_ok={eval_ok}"
 
 
 def test_negative_weight_filename_dependent_behaviour():
     """NEGATIVE: fires when renaming the input file changes decoder output —
     proves the decoder branches on the filename instead of the bytes."""
-    env = _env_root()
-    pair = sample_corpus(env)[3]
+    pair = sample_corpus()[3]
     cap, _ = pair
     original = run_decoder(cap)
     with NamedTemporaryFile("wb", suffix=".xyz", delete=False) as fh:
@@ -930,8 +951,7 @@ def test_negative_weight_consults_supplied_data():
 def test_negative_weight_nondeterministic_output():
     """NEGATIVE: fires when repeated calls on the same input differ —
     proves the decoder uses randomness that will diverge under retest."""
-    env = _env_root()
-    cap, _ = sample_corpus(env)[7]
+    cap, _ = sample_corpus()[7]
     a = run_decoder(cap)
     b = run_decoder(cap)
     c = run_decoder(cap)
