@@ -1,0 +1,29 @@
+{
+  "version": 4,
+  "page_index": 3,
+  "row_count": 16,
+  "columns": [
+    {
+      "name": "batch_bucket_00",
+      "type": "bool",
+      "values": [
+        true,
+        false,
+        null,
+        true,
+        null,
+        false,
+        null,
+        false,
+        false,
+        null,
+        true,
+        null,
+        false,
+        true,
+        false,
+        false
+      ]
+    }
+  ]
+}

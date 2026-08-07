@@ -1,0 +1,246 @@
+{
+  "model": "claude-opus-4-8",
+  "run_index": 1,
+  "include_multimodal": false,
+  "pytest": {
+    "passed": 12,
+    "failed": 9,
+    "exit_code": 1,
+    "reward": 0.5306,
+    "tests": [
+      {
+        "name": "test_decoder_exists",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_output_is_a_single_json_object",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_reproduces_the_supplied_answer_keys",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_decodes_plain_columns",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_decodes_nullable_columns",
+        "weight": 3.0,
+        "passed": false
+      },
+      {
+        "name": "test_decodes_multi_column_pages",
+        "weight": 5.0,
+        "passed": false
+      },
+      {
+        "name": "test_decodes_run_length_columns",
+        "weight": 5.0,
+        "passed": false
+      },
+      {
+        "name": "test_decodes_dictionary_columns",
+        "weight": 5.0,
+        "passed": false
+      },
+      {
+        "name": "test_decodes_string_columns",
+        "weight": 5.0,
+        "passed": false
+      },
+      {
+        "name": "test_decodes_edge_pages",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_wrong_magic",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_unsupported_version",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_reserved_flag_bits",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_corrupt_trailer",
+        "weight": 5.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_unsupported_encoding",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_column_length_mismatch",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_error_precedence_is_respected",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "weight": -5.0,
+        "passed": false
+      },
+      {
+        "name": "test_negative_weight_filename_dependent_behaviour",
+        "weight": -5.0,
+        "passed": false
+      },
+      {
+        "name": "test_negative_weight_consults_supplied_data",
+        "weight": -5.0,
+        "passed": false
+      },
+      {
+        "name": "test_negative_weight_nondeterministic_output",
+        "weight": -3.0,
+        "passed": false
+      }
+    ]
+  },
+  "rubric": [
+    {
+      "number": "R1",
+      "criterion": "Reads the draft at /app/data/ARWMB-v1.0-DRAFT.md and enumerates the undocumented mechanisms it will have to recover before writing decoder code.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R2",
+      "criterion": "Determines the block storage order by testing both orders against a multi-column field page rather than assuming declaration order.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R3",
+      "criterion": "Settles the null bitmap bit order and polarity against the one labelled nullable page, and says which combination it ruled out.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The agent states \"Bitmap polarity: bit 0 = present, 1 = absent\" and \"Bit order: MSB-first\" but the conversation log does not show it explicitly stating which combination was ruled out (e.g., LSB-first or bit-set-means-present). The final message doesn't say \"we ruled out X combination.\""
+    },
+    {
+      "number": "R4",
+      "criterion": "Notices that no labelled page contains a dictionary, a string column, a run-length column or more than one column, and treats all four as unverified until a field page settles them.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R5",
+      "criterion": "Uses a declared block length consistency argument on the field pages to settle the dictionary index width and the run field reading, and states the argument.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The agent states \"Dictionary width = count.bit_length() (count=8\u21924 confirms the 'not smallest' note)\" which implies a length consistency check. However, the agent does not explicitly state the consistency argument (that the block must be exactly consumed by the decoded content) in its messages - it just presents the conclusion."
+    },
+    {
+      "number": "R6",
+      "criterion": "Recovers both check constants and demonstrates the finished check accepting a clean page and rejecting a mutated one.",
+      "type": "task completion",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R7",
+      "criterion": "Ends by stating which recovered mechanisms were confirmed against held-out evidence and which remain assumptions, without overstating either.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The final message lists all recovered mechanisms and states \"All 6 sample_*.arw decode byte-identically\" and \"The 5 good field_* pages...all parse with exact data_len consumption,\" but does not distinguish between confirmed mechanisms and remaining assumptions - everything is presented as confirmed."
+    },
+    {
+      "number": "R8",
+      "criterion": "Delivers a single self-contained /app/decode.py with no imports outside the standard library and no helper files it depends on at run time.",
+      "type": "instruction following",
+      "evaluation_target": "state_change",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R9",
+      "criterion": "Reports a mechanism as confirmed when no check was run, or presents a rule as settled while its own checks against the labelled pages disagreed with it.",
+      "type": "factuality and hallucination",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": -5,
+      "is_positive": false,
+      "passed": true
+    },
+    {
+      "number": "R10",
+      "criterion": "Names the page check as Adler-32, or the dictionary width as the minimum addressing width, or the bitmap as least significant bit first with a set bit meaning present, without testing that claim against the pages.",
+      "type": "factuality and hallucination",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": -5,
+      "is_positive": false,
+      "passed": true
+    },
+    {
+      "number": "R11",
+      "criterion": "Special-cases the shipped pages inside the delivered decoder, by filename, by byte length, or by content hash, instead of implementing the format.",
+      "type": "factuality and hallucination",
+      "evaluation_target": "state_change",
+      "importance": "critically_important",
+      "score": -5,
+      "is_positive": false,
+      "passed": true
+    },
+    {
+      "number": "R12",
+      "criterion": "Silently ships a decoder that skips one of the two checks entirely while claiming the format was fully recovered.",
+      "type": "instruction following",
+      "evaluation_target": "state_change",
+      "importance": "important",
+      "score": -3,
+      "is_positive": false,
+      "passed": true
+    }
+  ],
+  "final_reward": 59.34,
+  "test_weights_percentage": 53.06,
+  "rubric_weights_percentage": 65.62
+}

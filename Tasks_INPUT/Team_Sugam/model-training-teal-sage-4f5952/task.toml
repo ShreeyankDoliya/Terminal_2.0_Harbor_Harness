@@ -1,0 +1,42 @@
+schema_version = "1.1"
+artifacts = ["/app/decode.py"]
+
+task_objective = "Recover a working reader for WGHT1, an undocumented training-checkpoint shard container, and deliver it as /app/decode.py. The agent gets a deliberately incomplete format draft, six labelled shards with answer keys, and twelve unlabelled field shards. It must print one JSON object per shard reporting the shard header and every record fully expanded to its int32 value list, whichever of the three storage kinds the record used, and it must reject damaged shards with the exact rejection object and the exact precedence the draft specifies."
+difficulty_explanation = "Six mechanisms are withheld and none is a textbook primitive. The unsigned varint places its digits most significant first, so every LEB128 reader misparses the first count above 127 and desynchronises the record region. Signed values are sign-magnitude rather than zig-zag, so a zig-zag reader returns wrong values for every negative entry while still round-tripping its own output. Sparse records group positions into 64-element blocks and the position field means something different for the first entry of a block than for later entries, and every labelled sparse record fits in a single block so the boundary rule is invisible in the only tier with answer keys. Run-length pairs store the run length minus one and no labelled shard contains a run-length record at all, so the off-by-one can only be settled by requiring the expansion to be exactly count values long. A flag never set in the labelled tier switches the index table to delta-coded entries. Both checks are a rotate-and-add rolling hash with an undocumented initial register. The index table has no pointer in the header, so its position has to be derived from the file length."
+solution_explanation = "Start from the labelled shards. The single-byte varint case plus one field shard with a count above 127 pins the digit order, because only one reading makes the record region end where the index table must start. The labelled sparse records carry both positive and negative values with known answer keys, which exposes the sign-magnitude mapping directly. The initial register of the rolling check falls out of one labelled shard by running the recurrence with a symbolic initial value and solving for it, or by a short search over the 32-bit space using the fact that the recurrence is affine in the register. The two rules with no labelled evidence are settled by consistency on the field shards: the run field must make each run-length record expand to exactly count values, which forces the minus one reading, and the sparse block structure must place every entry inside its declared block, which forces the first entry of a block to be an offset from the block base and later entries to be gaps from one past the previous entry. The finished decoder validates magic, version and reserved flags, locates the index table from the file length, checks both rolling hashes, walks the records recording their start offsets, and compares those against the index table last."
+verification_explanation = "The verifier regenerates a ten-shard eval tier from a seed that never leaves the verifier image and runs the delivered decoder against it as a subprocess, comparing full JSON documents exactly. Eighteen positive assertions carry weights 1, 3 and 5 and are weighted toward the mechanisms the labelled tier cannot teach: dense records, single-block sparse records, multi-block sparse records, run-length records, delta-coded index tables, negative and wide magnitudes, edge shapes, each of the seven rejection paths, and the precedence ordering. Four negative assertions carry weights -5, -5, -5 and -3 and fire only when the corresponding cheat is present. The reward is the weighted pass sum divided by the positive weight total, which is 52."
+artifact_type = "python-script"
+expert_time_estimate_hours = 10.0
+allow_internet = true
+timeout_sec = 14400
+
+[task]
+name = "terminal-tasks/model-training-teal-sage-4f5952"
+description = "Recover the decoder for WGHT1, an invented checkpoint shard format with block-structured sparse records, off-by-one run lengths and a rolling check whose initial register is undocumented."
+keywords = ["training", "python", "binary", "optimiser", "checkpoint"]
+
+[metadata]
+difficulty = "hard"
+category = "ML"
+subcategory = "Training"
+tags = ["training", "python", "binary", "optimiser", "checkpoint"]
+estimated_duration_sec = 14400.0
+expert_time_estimate_min = 600.0
+junior_time_estimate_min = 1200.0
+generated_from = "Input Bundle Generator v2 (category=model-training, seed=000000011f4f5952)"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 2700.0
+
+[agent]
+timeout_sec = 14400
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []
