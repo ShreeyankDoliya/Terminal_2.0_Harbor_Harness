@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Usage: finalize_outputs.sh <jobs_dir> [--judge-model MODEL] [--include-multimodal] [--force] [--skip-judge]
+# Usage: finalize_outputs.sh <jobs_dir> [--judge-model MODEL] [--include-multimodal]
+#                            [--include-errored] [--force] [--skip-judge]
 #
 # Post-processes a Harbor jobs_dir in three steps:
 #   1. rescale_rewards.py — reward.txt/json in each trial from [-1,1] to [-100,100]
@@ -24,6 +25,10 @@ while [ $# -gt 0 ]; do
             ;;
         --include-multimodal)
             EXTRA_JUDGE_ARGS+=("--include-multimodal")
+            shift
+            ;;
+        --include-errored)
+            EXTRA_JUDGE_ARGS+=("--include-errored")
             shift
             ;;
         --force)
@@ -104,12 +109,23 @@ else
     # --container-host 127.0.0.1: judge_trajectory.py runs on the HOST (not in a
     # container), so ANTHROPIC_BASE_URL must use loopback. Launcher's default is
     # host.docker.internal, which the host itself cannot resolve (DNS failure).
+    # judge_trajectory.py exits 1 when ANY trial fails to grade, but the trials
+    # it DID grade still have report.json written. Under `set -e` that non-zero
+    # exit killed the script before step 3, leaving a job with per-trial reports
+    # and no pass_summary.json. Capture the status instead and carry on; the
+    # summary step simply aggregates whatever reports exist.
+    set +e
     "$PYTHON" -m claude_oauth.launcher \
         --container-host 127.0.0.1 \
         -- "$PYTHON" "${SCRIPT_DIR}/judge_trajectory.py" \
             --model "$JUDGE_MODEL" \
             ${EXTRA_JUDGE_ARGS[@]+"${EXTRA_JUDGE_ARGS[@]}"} \
             "$JOBS_DIR"
+    JUDGE_STATUS=$?
+    set -e
+    if [ "$JUDGE_STATUS" -ne 0 ]; then
+        echo "[finalize] warning: judge exited $JUDGE_STATUS (some trials ungraded); continuing to step 3"
+    fi
 fi
 
 echo "[finalize] step 4/4: generate_pass_summary.py"

@@ -23,9 +23,15 @@ if [[ "${TASK_PATH}" != /* ]]; then
     TASK_PATH="${HARNESS_ROOT}/${TASK_PATH}"
 fi
 
-HARBOR_BIN="${HARBOR_BIN:-/Users/macbookpro/.local/bin/harbor}"
-if [[ ! -x "${HARBOR_BIN}" ]]; then
+# Resolution order: explicit HARBOR_BIN -> PATH -> the harness's own venv.
+# (An absolute default pinned to one developer's home directory silently
+# skipped PATH on every other machine.)
+HARBOR_BIN="${HARBOR_BIN:-}"
+if [[ -z "${HARBOR_BIN}" || ! -x "${HARBOR_BIN}" ]]; then
     HARBOR_BIN="$(command -v harbor || true)"
+fi
+if [[ -z "${HARBOR_BIN}" && -x "${HARNESS_ROOT}/.venv/bin/harbor" ]]; then
+    HARBOR_BIN="${HARNESS_ROOT}/.venv/bin/harbor"
 fi
 if [[ -z "${HARBOR_BIN}" ]]; then
     echo "error: harbor CLI not found. Install with: uv tool install harbor" >&2

@@ -393,6 +393,14 @@ def main() -> int:
     parser.add_argument("--model", default="claude-sonnet-4-6", help="Judge model")
     parser.add_argument("--include-multimodal", action="store_true")
     parser.add_argument("--force", action="store_true", help="Regenerate report.json even if it exists")
+    parser.add_argument(
+        "--include-errored",
+        action="store_true",
+        help=(
+            "Also grade trials that raised (exception.txt present). Their 0.0 "
+            "reflects an infra failure, not the agent, so they are excluded by default."
+        ),
+    )
     parser.add_argument("--quiet", "-q", action="store_true")
     args = parser.parse_args()
 
@@ -413,12 +421,29 @@ def main() -> int:
         logger.error("not a directory: %s", jobs_dir)
         return 2
 
-    trial_dirs = sorted(
+    candidates = sorted(
         p for p in jobs_dir.iterdir()
         if p.is_dir()
         and (p / "agent/trajectory.json").exists()
         and (p / "verifier/ctrf.json").exists()
     )
+
+    # A trial killed mid-run (auth 401, timeout) still leaves a ctrf.json --
+    # full of failures, because the agent never wrote its artifacts. Its 0.0 is
+    # an infrastructure failure, indistinguishable from genuine incapability
+    # once it lands in pass_summary.json. Exclude by default so the difficulty
+    # signal stays honest; --include-errored grades them anyway.
+    trial_dirs = []
+    for p in candidates:
+        if (p / "exception.txt").exists() and not args.include_errored:
+            logger.warning(
+                "%s: skipping -- trial errored (exception.txt present); its 0.0 "
+                "is an infra failure, not a score. Use --include-errored to grade it.",
+                p.name,
+            )
+            continue
+        trial_dirs.append(p)
+
     if not trial_dirs:
         logger.warning("no gradable trials found under %s", jobs_dir)
         return 0

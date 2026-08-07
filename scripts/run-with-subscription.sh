@@ -20,10 +20,19 @@
 # Usage — every argument is passed through to `harbor run`:
 #
 #   source scripts/anubis-auth login
-#   scripts/run-with-subscription.sh --dataset terminal-bench@2.0 \
-#       --model anthropic/claude-opus-4-1 --n-concurrent 4
+#   scripts/run-with-subscription.sh -p Tasks_INPUT/<task> -o Output -k 3
+#
+# Trials run SEQUENTIALLY by default (--n-concurrent 1). Do not raise this
+# casually: concurrent trials each install Claude Code inside their own
+# container, and three at once blew the 360s agent-setup ceiling, failing an
+# entire pass@3 with AgentSetupTimeoutError.
+#
+# Grading runs automatically after the job (finalize_outputs.sh): rescale ->
+# Sonnet 4.6 rubric judge -> pass_summary.json. No second command needed.
 #
 # Options consumed by this script (everything else goes to harbor):
+#   --no-grade            skip the automatic post-run grading step
+#   --skip-preflight      skip the subscription quota check before starting
 #   --judge-with [MODEL]  Route rubric judging through the same bridge, so the
 #                         LLM judge also bills the subscription. Defaults to
 #                         claude-sonnet-4-6. Only affects tasks whose verifier
@@ -44,6 +53,20 @@ _ok()   { printf '\033[32m[subscription]\033[0m %s\n' "$*";        _log_line "$*
 _warn() { printf '\033[33m[subscription]\033[0m %s\n' "$*";        _log_line "$*"; }
 _err()  { printf '\033[31m[subscription]\033[0m %s\n' "$*" >&2;    _log_line "$*"; }
 
+# Read the value of a flag already collected into HARBOR_ARGS, handling both
+# `--flag value` and `--flag=value`. Prints nothing (and returns 1) if absent.
+_harbor_arg_value() {
+    local _want="$1" _prev="" _arg
+    for _arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
+        [ "$_prev" = "$_want" ] && { printf '%s' "$_arg"; return 0; }
+        case "$_arg" in
+            "$_want"=*) printf '%s' "${_arg#*=}"; return 0 ;;
+        esac
+        _prev="$_arg"
+    done
+    return 1
+}
+
 usage() {
     sed -n '2,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
@@ -62,6 +85,8 @@ DEFAULT_JUDGE="claude-sonnet-4-6"
 main() {
 DRY_RUN=0
 JUDGE_MODEL=""
+NO_GRADE=0
+SKIP_PREFLIGHT=0
 HARBOR_ARGS=()
 BRIDGE_PORT=""
 CONTAINER_HOST=""
@@ -69,6 +94,8 @@ JUDGE_BASE_URL=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run) DRY_RUN=1 ;;
+        --no-grade) NO_GRADE=1 ;;
+        --skip-preflight) SKIP_PREFLIGHT=1 ;;
         -h|--help) usage; exit 0 ;;
         --judge-with)
             # Optional value: `--judge-with` alone takes the default, and
@@ -280,12 +307,112 @@ PY
     fi
 fi
 
+# --- concurrency ----------------------------------------------------------
+# Force sequential trials unless the caller says otherwise. Harbor defaults to
+# 4, and concurrent trials each run their own `apt-get install` plus a Claude
+# Code download; three at once exceeded the 360s agent-setup ceiling and killed
+# every trial in a pass@3 with AgentSetupTimeoutError. Sequential costs wall
+# clock, not correctness -- and a lost run costs far more of both.
+_has_concurrency=0
+for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
+    case "$arg" in
+        -n|--n-concurrent|--n-concurrent=*) _has_concurrency=1 ;;
+    esac
+done
+if [ "$_has_concurrency" -eq 0 ]; then
+    HARBOR_ARGS+=("--n-concurrent" "1")
+    _ok "concurrency: 1 (sequential; pass -n N to override)"
+fi
+
+# The post-run finalize step below can only locate the job directory when it
+# knows the job name, and harbor otherwise picks an unpredictable timestamp.
+# Without this, omitting --job-name silently skipped grading altogether.
+_has_job_name=0
+for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
+    case "$arg" in
+        --job-name|--job-name=*) _has_job_name=1 ;;
+    esac
+done
+if [ "$_has_job_name" -eq 0 ]; then
+    _gen_task=""
+    _gen_prev=""
+    for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
+        case "$_gen_prev" in
+            -p|--path) _gen_task="$arg" ;;
+        esac
+        case "$arg" in
+            --path=*) _gen_task="${arg#*=}" ;;
+        esac
+        _gen_prev="$arg"
+    done
+    _gen_name="$(basename "${_gen_task:-job}")-$(date +%Y%m%d-%H%M%S)"
+    HARBOR_ARGS+=("--job-name" "$_gen_name")
+    _ok "job name: $_gen_name (generated so grading can locate the output)"
+fi
+
 CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
 
 if [ "$DRY_RUN" -eq 1 ]; then
     _ok "would run:"
     printf '  %q' "${CMD[@]}"; printf '\n'
     exit 0
+fi
+
+# --- pre-flight: is the subscription actually spendable? -------------------
+# A trial whose account is exhausted does not fail fast: Claude Code retries
+# against the dead credential for the better part of an hour, then records
+# reward 0.0 -- indistinguishable from genuine agent failure. One ~30-token
+# call up front turns a 45-minute silent write-off into an immediate abort.
+# Deliberately conservative: only a confirmed 401/exhausted response blocks the
+# run. Anything else (network blip, bridge hiccup) warns and continues, so
+# pre-flight can never become a new way for a good run to fail.
+if [ "$SKIP_PREFLIGHT" -eq 0 ]; then
+    _ok "pre-flight: checking subscription quota"
+    export PYTHONPATH="$_script_dir${PYTHONPATH:+:$PYTHONPATH}"
+    _pf_model="$(_harbor_arg_value --model || true)"
+    [ -n "$_pf_model" ] || _pf_model="$DEFAULT_MODEL"
+    set +e
+    _pf_out="$("$PYTHON" -m claude_oauth.launcher --container-host 127.0.0.1 -- \
+        "$PYTHON" - "$_pf_model" <<'PYPF' 2>&1
+import os, sys
+try:
+    import httpx
+except ImportError:
+    print("SKIP no httpx"); sys.exit(0)
+base = os.environ.get("ANTHROPIC_BASE_URL", "").strip()
+key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+if not base or not key:
+    print("SKIP bridge env missing"); sys.exit(0)
+try:
+    r = httpx.post(base.rstrip("/") + "/v1/messages", timeout=60,
+        headers={"x-api-key": key, "anthropic-version": "2023-06-01",
+                 "content-type": "application/json"},
+        json={"model": sys.argv[1], "max_tokens": 4,
+              "messages": [{"role": "user", "content": "ok"}]})
+except Exception as e:
+    print(f"SKIP probe error: {e}"); sys.exit(0)
+if r.status_code == 200:
+    print("OK"); sys.exit(0)
+if r.status_code in (401, 429) or "exhausted" in r.text.lower():
+    print(f"EXHAUSTED http {r.status_code}: {r.text[:200]}"); sys.exit(9)
+print(f"SKIP http {r.status_code}: {r.text[:200]}")
+PYPF
+)"
+    _pf_status=$?
+    set -e
+    if [ "$_pf_status" -eq 9 ]; then
+        _err "subscription is not spendable right now:"
+        _err "  $(printf '%s' "$_pf_out" | grep -m1 EXHAUSTED)"
+        _err "Every trial would burn wall-clock and then record a bogus 0.0."
+        _err "Wait for the quota window, add a second account"
+        _err "('scripts/anubis-auth add account_b'), or pass --skip-preflight."
+        exit 4
+    fi
+    case "$_pf_out" in
+        *OK*)   _ok "pre-flight: quota OK ($_pf_model)" ;;
+        *SKIP*) _warn "pre-flight inconclusive, continuing: $(printf '%s' "$_pf_out" | grep -m1 SKIP)" ;;
+        *)      _warn "pre-flight inconclusive, continuing" ;;
+    esac
 fi
 
 _ok "starting bridge, then: $HARBOR_BIN run ${HARBOR_ARGS[*]-}"
@@ -315,11 +442,40 @@ _this_job_dir=""
 if [ -n "$_job_name" ] && [ -d "$_jobs_root/$_job_name" ]; then
     _this_job_dir="$_jobs_root/$_job_name"
 fi
-if [ -n "$_this_job_dir" ] && [ -x "$_script_dir/finalize_outputs.sh" ]; then
+if [ "$NO_GRADE" -eq 1 ]; then
+    [ -n "$_this_job_dir" ] && _warn "grading skipped (--no-grade). Run later: scripts/finalize_outputs.sh $_this_job_dir"
+elif [ -n "$_this_job_dir" ] && [ -x "$_script_dir/finalize_outputs.sh" ]; then
     "$_script_dir/finalize_outputs.sh" "$_this_job_dir" || _warn "finalize_outputs.sh exited non-zero (post-run only, harbor exit is preserved)"
 fi
 if [ -n "$_this_job_dir" ]; then
     "$PYTHON" "$_script_dir/aggregate_logs.py" "$_this_job_dir" || _warn "aggregate_logs.py exited non-zero"
+fi
+
+# --- integrity report ------------------------------------------------------
+# A trial killed by auth or timeout still writes reward 0.0, and harbor folds
+# that into result.json's mean and pass_at_k. pass_summary.json excludes them,
+# but the two files then disagree and the harbor one reads lower. Say so
+# explicitly rather than letting a corrupted mean be quoted as a result.
+if [ -n "$_this_job_dir" ]; then
+    _n_err=$(find "$_this_job_dir" -maxdepth 2 -name exception.txt 2>/dev/null | wc -l | tr -d ' ')
+    _n_ok=$(find "$_this_job_dir" -maxdepth 3 -path '*/verifier/reward.json' 2>/dev/null | wc -l | tr -d ' ')
+    echo
+    if [ "$_n_err" -gt 0 ]; then
+        _warn "INTEGRITY: $_n_err trial(s) errored and recorded a bogus 0.0."
+        _warn "  Those 0.0s are infrastructure failures, not agent scores."
+        _warn "  pass_summary.json excludes them; result.json does NOT --"
+        _warn "  do not quote result.json's mean or pass_at_k for this job."
+        for _e in "$_this_job_dir"/*/exception.txt; do
+            [ -f "$_e" ] || continue
+            _reason=$(grep -oE '"?api_error_status"?:? ?[0-9]+|AgentSetupTimeoutError|AgentTimeoutError|all [0-9]+ accounts exhausted' "$_e" 2>/dev/null | head -1)
+            _warn "  - $(basename "$(dirname "$_e")"): ${_reason:-see exception.txt}"
+        done
+        _warn "  Valid trials: $((_n_ok - _n_err)) of $_n_ok"
+    else
+        _ok "INTEGRITY: all $_n_ok trial(s) completed cleanly; scores are trustworthy."
+    fi
+    _ok "results: $_this_job_dir"
+    [ -f "$_this_job_dir/pass_summary.json" ] && _ok "summary: $_this_job_dir/pass_summary.json"
 fi
 
 exit "$_run_status"
