@@ -1,0 +1,113 @@
+{
+    "id": "0fc87768-bfcc-4519-adef-5e78bfdd6e7b",
+    "task_name": "terminal-tasks/system-admin-clever-beacon-018be6",
+    "trial_name": "system-admin-clever-beacon-018be__J84wbk5",
+    "trial_uri": "file:///Users/apple/Desktop/Terminal%20Tasks/Terminal_2.0_Harbor_Harness/Output/system-admin-clever-beacon-018-190252/system-admin-clever-beacon-018be__J84wbk5",
+    "task_id": {
+        "path": "/Users/apple/Desktop/Terminal Tasks/Terminal_2.0_Harbor_Harness/Tasks_INPUT/7 Aug/Harshank/system-admin-clever-beacon-018be6"
+    },
+    "source": null,
+    "task_checksum": "04010017609ebfff6f61b08007e0947c8353faec82e514567b63b33b4ccce6af",
+    "config": {
+        "task": {
+            "path": "/Users/apple/Desktop/Terminal Tasks/Terminal_2.0_Harbor_Harness/Tasks_INPUT/7 Aug/Harshank/system-admin-clever-beacon-018be6",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "system-admin-clever-beacon-018be__J84wbk5",
+        "trials_dir": "Output/system-admin-clever-beacon-018-190252",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": 6.0,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "claude-code",
+            "import_path": null,
+            "model_name": "claude-opus-4-8",
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "job_id": "596ad503-fff4-48f2-9a39-68504ac04a99"
+    },
+    "agent_info": {
+        "name": "claude-code",
+        "version": "2.1.224",
+        "model_info": {
+            "name": "claude-opus-4-8",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 1136531,
+        "n_cache_tokens": 1068684,
+        "n_output_tokens": 26484,
+        "cost_usd": 1.6204345000000002,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.23333333333333334
+        }
+    },
+    "exception_info": null,
+    "started_at": "2026-08-07T13:33:09.157836Z",
+    "finished_at": "2026-08-07T13:40:02.560413Z",
+    "environment_setup": {
+        "started_at": "2026-08-07T13:33:09.194563Z",
+        "finished_at": "2026-08-07T13:33:11.502907Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-08-07T13:33:11.503017Z",
+        "finished_at": "2026-08-07T13:33:12.014708Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-08-07T13:33:12.014971Z",
+        "finished_at": "2026-08-07T13:39:31.721198Z"
+    },
+    "verifier": {
+        "started_at": "2026-08-07T13:39:44.273469Z",
+        "finished_at": "2026-08-07T13:40:02.560314Z"
+    },
+    "step_results": null
+}

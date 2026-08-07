@@ -1,0 +1,323 @@
+{
+  "version": 2,
+  "flags": {
+    "has_options": true,
+    "packed": false,
+    "has_fsck": false,
+    "rot_inode": false,
+    "mtime_chain": false,
+    "mp_table": false
+  },
+  "entry_count": 28,
+  "base_time": 1953920258,
+  "entries": [
+    {
+      "device": "/dev/disk/by-uuid/6",
+      "mount_point": "/var/log",
+      "fstype": "swap",
+      "size_bytes": 1493866040156,
+      "inode": 471762369,
+      "mtime": 1957167864,
+      "options": "rw,relatime",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sdb12",
+      "mount_point": "/",
+      "fstype": "vfat",
+      "size_bytes": 227554061533,
+      "inode": 7216419,
+      "mtime": 1956473426,
+      "options": "rw,nodev,noexec",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/mapper/vg0-2",
+      "mount_point": "/var",
+      "fstype": "xfs",
+      "size_bytes": 300685878244,
+      "inode": 429445507,
+      "mtime": 1956455838,
+      "options": "rw,nodev,noexec",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/mapper/vg0-1",
+      "mount_point": "/boot",
+      "fstype": "iso9660",
+      "size_bytes": 3408233669444,
+      "inode": 375333555,
+      "mtime": 1951625856,
+      "options": "rw,relatime",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda10",
+      "mount_point": "/data",
+      "fstype": "ext4",
+      "size_bytes": 3381742062791,
+      "inode": 198264031,
+      "mtime": 1957086600,
+      "options": "defaults",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda6",
+      "mount_point": "/data",
+      "fstype": "swap",
+      "size_bytes": 2182501809077,
+      "inode": 517159963,
+      "mtime": 1955931427,
+      "options": "ro,noexec,nosuid",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/mapper/vg0-8",
+      "mount_point": "/boot",
+      "fstype": "ext4",
+      "size_bytes": 262747939133,
+      "inode": 289925842,
+      "mtime": 1950616624,
+      "options": "ro,noexec,nosuid",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda4",
+      "mount_point": "/srv",
+      "fstype": "nfs4",
+      "size_bytes": 1754146952631,
+      "inode": 369183503,
+      "mtime": 1957269472,
+      "options": "rw,noatime,discard",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda2",
+      "mount_point": "/opt",
+      "fstype": "btrfs",
+      "size_bytes": 2004332242375,
+      "inode": 345213371,
+      "mtime": 1953270025,
+      "options": "rw,noatime,discard",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda1",
+      "mount_point": "/boot",
+      "fstype": "tmpfs",
+      "size_bytes": 3136815409573,
+      "inode": 178607131,
+      "mtime": 1957209760,
+      "options": "rw,noatime,discard",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda11",
+      "mount_point": "/srv",
+      "fstype": "swap",
+      "size_bytes": 2468636646060,
+      "inode": 918284262,
+      "mtime": 1956646540,
+      "options": "defaults",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda8",
+      "mount_point": "/opt",
+      "fstype": "xfs",
+      "size_bytes": 3858659568526,
+      "inode": 482912173,
+      "mtime": 1951283372,
+      "options": "defaults",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda8",
+      "mount_point": "/",
+      "fstype": "xfs",
+      "size_bytes": 3830509506275,
+      "inode": 742019726,
+      "mtime": 1953567235,
+      "options": "rw,nodev,noexec",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda10",
+      "mount_point": "/mnt/backup",
+      "fstype": "ext4",
+      "size_bytes": 2596035272703,
+      "inode": 545498103,
+      "mtime": 1951446800,
+      "options": "rw,relatime",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda7",
+      "mount_point": "/mnt/backup",
+      "fstype": "ext4",
+      "size_bytes": 3979604379328,
+      "inode": 15967873,
+      "mtime": 1951571252,
+      "options": "rw,noatime,discard",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda3",
+      "mount_point": "/home",
+      "fstype": "xfs",
+      "size_bytes": 384084643788,
+      "inode": 962644929,
+      "mtime": 1954112473,
+      "options": "rw,relatime",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda9",
+      "mount_point": "/tmp",
+      "fstype": "tmpfs",
+      "size_bytes": 1495805042560,
+      "inode": 676204763,
+      "mtime": 1954941211,
+      "options": "rw,nodev,noexec",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda3",
+      "mount_point": "/mnt/backup",
+      "fstype": "iso9660",
+      "size_bytes": 2876090824297,
+      "inode": 92288202,
+      "mtime": 1957422863,
+      "options": "defaults",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda8",
+      "mount_point": "/var/log",
+      "fstype": "tmpfs",
+      "size_bytes": 3043822537844,
+      "inode": 230147800,
+      "mtime": 1956250931,
+      "options": "rw,nodev,noexec",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda5",
+      "mount_point": "/srv",
+      "fstype": "ext4",
+      "size_bytes": 1213131356964,
+      "inode": 389030019,
+      "mtime": 1955855579,
+      "options": "defaults",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sda12",
+      "mount_point": "/boot",
+      "fstype": "swap",
+      "size_bytes": 1664703723903,
+      "inode": 225410299,
+      "mtime": 1952070673,
+      "options": "rw,nodev,noexec",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sdb7",
+      "mount_point": "/data",
+      "fstype": "xfs",
+      "size_bytes": 831364129308,
+      "inode": 383542450,
+      "mtime": 1956713371,
+      "options": "defaults",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sdb4",
+      "mount_point": "/var/log",
+      "fstype": "xfs",
+      "size_bytes": 2201316296307,
+      "inode": 503619548,
+      "mtime": 1952772174,
+      "options": "rw,nodev,noexec",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sdb3",
+      "mount_point": "/boot",
+      "fstype": "xfs",
+      "size_bytes": 3769403807384,
+      "inode": 709512590,
+      "mtime": 1953039892,
+      "options": "rw,relatime",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sdb7",
+      "mount_point": "/data",
+      "fstype": "swap",
+      "size_bytes": 3292317634818,
+      "inode": 679153386,
+      "mtime": 1952905312,
+      "options": "rw,noatime,discard",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/sdb6",
+      "mount_point": "/boot",
+      "fstype": "btrfs",
+      "size_bytes": 2233310012686,
+      "inode": 271701538,
+      "mtime": 1954118625,
+      "options": "defaults",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/nvme0n1p12",
+      "mount_point": "/srv",
+      "fstype": "xfs",
+      "size_bytes": 2540254136333,
+      "inode": 262882606,
+      "mtime": 1957016291,
+      "options": "defaults",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/nvme0n1p2",
+      "mount_point": "/opt",
+      "fstype": "swap",
+      "size_bytes": 1317327230034,
+      "inode": 133824023,
+      "mtime": 1954589235,
+      "options": "rw,noatime,discard",
+      "dump": null,
+      "passno": null
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 2,
+  "flags": {
+    "has_options": true,
+    "packed": false,
+    "has_fsck": false,
+    "rot_inode": false,
+    "mtime_chain": false,
+    "mp_table": false
+  },
+  "entry_count": 3,
+  "base_time": 1822613401,
+  "entries": [
+    {
+      "device": "/dev/disk/by-uuid/12",
+      "mount_point": "/var",
+      "fstype": "vfat",
+      "size_bytes": 94307841765,
+      "inode": 31956674,
+      "mtime": 1822025089,
+      "options": "rw,nodev,noexec",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/disk/by-uuid/2",
+      "mount_point": "/var/log",
+      "fstype": "ext4",
+      "size_bytes": 1852106108637,
+      "inode": 711209103,
+      "mtime": 1819662755,
+      "options": "ro,noexec,nosuid",
+      "dump": null,
+      "passno": null
+    },
+    {
+      "device": "/dev/disk/by-uuid/4",
+      "mount_point": "/mnt/backup",
+      "fstype": "btrfs",
+      "size_bytes": 1311956710994,
+      "inode": 81013711,
+      "mtime": 1819089970,
+      "options": "rw,noatime,discard",
+      "dump": null,
+      "passno": null
+    }
+  ]
+}

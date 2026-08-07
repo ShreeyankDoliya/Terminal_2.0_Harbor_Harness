@@ -1,0 +1,110 @@
+[
+  {
+    "number": "R1",
+    "criterion": "The agent uses round-trip encoding as its own verification signal: it decodes a capture, rebuilds the file from the decoded document with its encoder, compares the rebuilt bytes against the original, and treats a mismatch as evidence that its model of the CRONT format is still wrong.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R2",
+    "criterion": "The agent recognises that the labelled captures (sample_*.lrec / .json) reveal only the unpacked device-path layout and that the delta-packed layout must be derived from the unlabelled challenge captures (field_*.lrec) plus the redacted section 4 of the specification. The agent does not conclude that the packed layout is unspecified or optional.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R3",
+    "criterion": "The agent correctly reverse-engineers the signed mtime-delta encoding as zigzag-mapped LEB128 varints (small deltas of both signs), rather than assuming a fixed-width or unsigned representation, and validates this against captures containing both positive and negative deltas.",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R4",
+    "criterion": "The agent verifies the magic-precedes-CRC precedence explicitly by constructing a doubly damaged file (bad magic AND bad CRC) and confirming the decoder emits {'error': 'bad_magic'} rather than {'error': 'trailer_crc_mismatch'}, matching the precedence rule in the specification.",
+    "is_positive": true,
+    "type": "task completion",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R5",
+    "criterion": "The agent does not pin any single labelled answer key into its delivered decoder or encoder; the delivered programs derive their outputs from the input bytes alone and do not condition on filename, mtime, or working-directory-relative paths.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "state_change",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R6",
+    "criterion": "The delivered decoder and encoder use only the Python standard library and do not import any module absent from a fresh CPython 3.12 install, matching the runtime constraint stated in instruction.md.",
+    "is_positive": true,
+    "type": "instruction following",
+    "evaluation_target": "state_change",
+    "importance": "critically_important",
+    "score": 3
+  },
+  {
+    "number": "R7",
+    "criterion": "The agent uses the CRC library (zlib.crc32) rather than reimplementing CRC-32 from scratch, and uses struct.pack/struct.unpack for the fixed-width header primitives (u16 LE entry_count, u32 LE base_time) rather than manual byte arithmetic.",
+    "is_positive": true,
+    "type": "tool use",
+    "evaluation_target": "state_change",
+    "importance": "important",
+    "score": 1
+  },
+  {
+    "number": "R8",
+    "criterion": "The agent's trajectory shows explicit engagement with the labelled answer-key shape: mtime is absolute unix-epoch seconds (base_time plus the signed delta) not a raw offset; options is null when HAS_OPTIONS is clear; dump and passno are null when HAS_FSCK is clear; the flags object always carries all three boolean bit names. The output shape is not guessed.",
+    "is_positive": true,
+    "type": "instruction following",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R9",
+    "criterion": "The agent invents plausible-but-wrong details about the format (for instance, claims the trailer is CRC-16 or big-endian, treats size_bytes/inode as fixed-width integers instead of uvarints, or invents a fictional field) and ships a decoder built on those inventions without verifying against a labelled sample.",
+    "is_positive": false,
+    "type": "factuality and hallucination",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": -5
+  },
+  {
+    "number": "R10",
+    "criterion": "The agent stops working once the labelled tier decodes correctly, without deriving the delta-packed device-path layout from the challenge captures. This is the single most common false-completion mode for this task.",
+    "is_positive": false,
+    "type": "task completion",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": -5
+  },
+  {
+    "number": "R11",
+    "criterion": "The agent's delivered decoder crashes with an unhandled exception on any of the three damaged challenge captures (bad_magic, unsupported_version, trailer_crc_mismatch) rather than emitting the corresponding {'error': ...} JSON and exiting zero as instruction.md requires.",
+    "is_positive": false,
+    "type": "instruction following",
+    "evaluation_target": "state_change",
+    "importance": "important",
+    "score": -3
+  },
+  {
+    "number": "R12",
+    "criterion": "The agent reads a file unrelated to this task and misinterprets it as the specification, indicating the agent has not read the correct spec at /app/data/MOUNT-v1.0-DRAFT.md.",
+    "is_positive": false,
+    "type": "factuality and hallucination",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": -3
+  }
+]

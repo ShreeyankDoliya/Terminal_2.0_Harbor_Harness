@@ -1,0 +1,42 @@
+schema_version = "1.1"
+artifacts = ["/app/decode.py", "/app/encode.py"]
+
+task_objective = "Reverse-engineer the CRONT v2 binary mount-table snapshot container from a redacted specification and a two-tier corpus of labelled samples plus unlabelled field captures, then deliver a stdlib-only Python decoder and encoder that generalise to unseen files and round-trip byte-for-byte."
+difficulty_explanation = "CRONT is invented, so nothing about it can be recalled — only derived. The surviving specification documents the 16-byte header, the six flag bits, the unpacked record layout, the trailer and all three error paths, but redacts its record-packing chapter (§4) down to bare hints, elides the signed-varint mapping in §5.2, and reduces the inode-masking, chained-mtime and mount-point-intern chapters (§5.3-§5.5) to vague survivor notes. The agent must independently reconstruct several interlocking conventions that must all be right at once before a single packed capture decodes: LEB128 unsigned varints for size_bytes and inode; a zigzag-mapped signed varint for the mtime delta that round-trips both signs; the delta-packed device path (shared-byte count as the longest common prefix against the PREVIOUS record's device path, then a suffix, first packed record forced to shared == 0); and the fact that mount_point, fstype and options are NEVER packed under FLAG_PACKED. Three deeper conventions are stateful and cross-record, so no single capture reveals them in isolation. (1) Under ROT_INODE the on-wire inode is XOR-masked by a keyed keystream derived from the segment header plus this record's own already-parsed fields AND a chain word that folds in the PREVIOUS record's plaintext inode (chain seed zero for the first record), so the mask for record N cannot be inferred without having correctly recovered record N-1 — a guessed golden-ratio/xxhash constant will not reproduce it. (2) Under MTIME_CHAIN the per-record deltas are themselves a running chain rather than independent base_time offsets. (3) Under MP_TABLE mount_point — which §3 states is 'never packed' — is instead referenced through a sliding-window intern table over the tail of the distinct-value list: an in-window repeat is a small back-reference index, a value scrolled past the window is re-emitted inline, and index 0 always means a fresh inline entry; the window bookkeeping cannot be reconstructed from any labelled sample because it never appears there. The two-tier corpus is the deepest trap: every labelled sample_NNN capture is plain (unpacked, no rot_inode/mtime_chain/mp_table), so an agent that generalises only from answer keys pins the JSON shape but never sees the packed layout, the varints, the signed delta, the chained inode mask, the chained mtime or the mount-point intern table, decodes the field and evaluation captures wrongly, and additionally trips the hardcoded-answers cheat detector."
+solution_explanation = "solve.sh installs solve.py as both required programs (/app/decode.py and /app/encode.py), diffs the decoder against every shipped answer key, then rebuilds every capture byte-for-byte through the encoder. One file serves both roles by dispatching on argument count: one argument decodes, two encode. It reads the 16-byte header with struct, checks magic before version before zlib.crc32 so a doubly damaged file reports bad_magic. Records decode device path (delta-packed against the previous device when FLAG_PACKED is set, else length-prefixed), then mount_point (a sliding-window intern-table reference when FLAG_MP_TABLE is set, else length-prefixed), then fstype, then size_bytes and inode as LEB128 unsigned varints — under FLAG_ROT_INODE the raw inode is XORed with a keyed keystream (HMAC over the header key, this record's size and position, and a chain word seeded from the previous record's plaintext inode) to recover the plain value — then the mtime delta as a zigzag signed varint (a running chain under FLAG_MTIME_CHAIN) added to base_time, then the options path when FLAG_HAS_OPTIONS is set, then dump and passno bytes when FLAG_HAS_FSCK is set. Encoding walks the same table forward, maintaining the previous-device prefix, the previous-inode chain word, the mtime chain accumulator and the mount-point window (emitting an in-window back-reference or a fresh inline entry with re-emission on scroll-out), so the round-trip is byte-exact."
+verification_explanation = "Grading runs in a separate container holding only CPython 3.12 and pytest; the agent's two programs are the only things that cross into it. The evaluation corpus is regenerated there from EVAL_SEED, which lives solely in tests/test_output.py and never enters the environment build context, so captures the agent has never seen — packed layouts, wide varints and both-sign mtime deltas at edge entry counts — are produced at grade time. Memorising outputs, enumerating answers or editing /app/data all yield nothing. Nineteen positive tests carry weights in {1, 3, 5, 7, 8} totalling 83, with the highest weights on the redacted stateful conventions (packed paths, varint size/inode, signed and chained mtime, chained-mask inode, sliding-window mount-point table, and full eval-corpus round-trip); the six tests recoverable from the plain labelled tier sum to only 14, so an agent that never reverses the redacted conventions is capped near 17% of the positive total. Reward is earned weight over the positive total, clamped to [-1, 1]. Four negative tests totalling -18 charge distinct cheats: baking in the labelled answers, varying output by file name, referencing /app/data from a delivered program, and returning unstable output across invocations. tests/rubric.json holds twelve judged criteria covering only process and design, so the two channels never grade the same property twice."
+artifact_type = "multi-file"
+expert_time_estimate_hours = 16.0
+allow_internet = true
+timeout_sec = 7200
+
+[task]
+name = "terminal-tasks/system-admin-clever-beacon-018be6"
+description = "Reverse engineer an undocumented CRONT binary mount-table snapshot container from a redacted specification and labelled captures, then write a stdlib-only decoder and encoder that generalise to unseen packed and varint-heavy files."
+keywords = ["reverse-engineering", "binary-format", "sysadmin", "mount-table", "python"]
+
+[metadata]
+difficulty = "hard"
+category = "Software"
+subcategory = "Systems"
+tags = ["reverse-engineering", "binary-format", "sysadmin", "generalisation", "python"]
+estimated_duration_sec = 7200.0
+expert_time_estimate_min = 960.0
+junior_time_estimate_min = 1920.0
+generated_from = "Input Bundle Generator v2 (category=system-admin, seed=000000011f018be6)"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 2700.0
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

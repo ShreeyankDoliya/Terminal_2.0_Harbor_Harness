@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "flags": {
+    "has_options": false,
+    "packed": false,
+    "has_fsck": true,
+    "rot_inode": false,
+    "mtime_chain": false,
+    "mp_table": false
+  },
+  "entry_count": 2,
+  "base_time": 1681422631,
+  "entries": [
+    {
+      "device": "/dev/sdb8",
+      "mount_point": "/tmp",
+      "fstype": "iso9660",
+      "size_bytes": 1472421942211,
+      "inode": 929657116,
+      "mtime": 1681915648,
+      "options": null,
+      "dump": 1,
+      "passno": 0
+    },
+    {
+      "device": "/dev/sdb3",
+      "mount_point": "/home",
+      "fstype": "tmpfs",
+      "size_bytes": 817771519272,
+      "inode": 252609387,
+      "mtime": 1681056763,
+      "options": null,
+      "dump": 1,
+      "passno": 2
+    }
+  ]
+}
