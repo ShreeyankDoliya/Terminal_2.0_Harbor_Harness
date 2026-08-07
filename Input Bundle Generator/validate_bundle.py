@@ -230,6 +230,22 @@ def c_1_exec(ctx: Context) -> tuple[bool, str]:
     return fail(f"not executable: {bad}") if bad else ok("solve.sh and test.sh executable")
 
 
+def c_1_no_crlf(ctx: Context) -> tuple[bool, str]:
+    offenders: list[str] = []
+    for path in sorted(ctx.bundle.rglob("*")):
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        is_binary = b"\x00" in data
+        if not is_binary and b"\r\n" in data:
+            offenders.append(str(path.relative_to(ctx.bundle)))
+    if not offenders:
+        return ok("all text files use LF")
+    shown = ", ".join(offenders[:5])
+    more = f" (+{len(offenders) - 5} more)" if len(offenders) > 5 else ""
+    return fail(f"CRLF line endings in {len(offenders)} file(s): {shown}{more}")
+
+
 def c_2_exists(ctx: Context) -> tuple[bool, str]:
     return ok("instruction.md exists") if exists_file(ctx, "instruction.md") else fail("instruction.md missing")
 
@@ -677,6 +693,7 @@ RULES: list[Rule] = [
     ("§1.7", "environment/data/ is non-empty", c_1_data_nonempty),
     ("§1.8", "No __pycache__ dirs anywhere", c_1_no_pycache),
     ("§1.9", "solve.sh and test.sh are executable", c_1_exec),
+    ("§1.10", "No CRLF line endings in text files", c_1_no_crlf),
     ("§2.1", "instruction.md exists", c_2_exists),
     ("§2.2", "instruction.md size is < 6000 chars", c_2_size),
     ("§2.3", "instruction.md contains an absolute path in backticks", c_2_abs_paths),
@@ -758,6 +775,11 @@ def run(ctx: Context) -> tuple[int, int, int, int]:
             print(f"WARN[{ref}] {description}: {detail}")
     print("=" * 60)
     print(f"SUMMARY: {passed} passed, {failed} failed, {warnings} warnings")
+    blocking = failed + (warnings if ctx.strict else 0)
+    if blocking:
+        print(f"GATE: FAIL - {blocking} blocking issue(s); this bundle MUST NOT ship")
+    else:
+        print("GATE: PASS - bundle may ship")
     print("=" * 60)
     return passed, failed, warnings, infos
 
@@ -766,7 +788,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Validate an Input Bundle Format Spec bundle.")
     parser.add_argument("bundle_dir", help="Path to bundle directory")
     parser.add_argument("--verbose", action="store_true", help="Accepted for compatibility; rule refs are always printed")
-    parser.add_argument("--strict", action="store_true", help="Upgrade warnings to failures")
+    parser.add_argument("--strict", action="store_true", help="Accepted for compatibility; strict is now the default")
+    parser.add_argument("--lenient", action="store_true", help="Do not treat warnings as blocking (result is NOT shippable)")
     return parser.parse_args(argv)
 
 
@@ -782,8 +805,9 @@ def main(argv: list[str]) -> int:
     if not bundle.is_dir():
         print(f"usage error: bundle path is not a directory: {bundle}", file=sys.stderr)
         return 2
-    _, failed, warnings, _ = run(Context(bundle.resolve(), strict=args.strict))
-    if failed or (args.strict and warnings):
+    strict = not args.lenient
+    _, failed, warnings, _ = run(Context(bundle.resolve(), strict=strict))
+    if failed or (strict and warnings):
         return 1
     return 0
 

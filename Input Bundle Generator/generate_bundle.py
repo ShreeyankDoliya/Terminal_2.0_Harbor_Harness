@@ -56,7 +56,7 @@ _SKIP_FILE_SUFFIXES = (".pyc", ".pyo")
 
 _TEXT_SUFFIXES = {
     ".md", ".py", ".sh", ".toml", ".json", ".txt", ".yaml", ".yml",
-    ".cfg", ".ini", ".dockerfile", "",  # empty suffix covers "Dockerfile"
+    ".cfg", ".ini", ".dockerfile",
 }
 
 
@@ -472,6 +472,8 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
 def _is_text_file(path: Path) -> bool:
     if path.name == "Dockerfile":
         return True
+    if path.suffix == "":
+        return False
     return path.suffix.lower() in _TEXT_SUFFIXES
 
 
@@ -612,7 +614,13 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
 
         if _is_text_file(src):
             text = src.read_text(encoding="utf-8")
-            dst.write_text(_apply_substitutions(text, subs), encoding="utf-8")
+            # newline="\n" is load-bearing: write_text() defaults to
+            # newline=None, which translates "\n" to os.linesep (CRLF on
+            # Windows).  CRLF in tests/test.sh breaks bash, and the bundle
+            # then scores nothing regardless of agent quality.
+            dst.write_text(
+                _apply_substitutions(text, subs), encoding="utf-8", newline="\n"
+            )
         else:
             shutil.copy2(src, dst)
 

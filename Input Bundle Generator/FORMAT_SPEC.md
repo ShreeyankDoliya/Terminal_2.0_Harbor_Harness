@@ -275,6 +275,34 @@ had it — which it does not, because `test_output.py` is in the verifier
 overlay only). `EVAL_SEED` lives ONLY in the verifier image and never
 appears in the agent build context.
 
+### §9.3 Redacted values MUST NOT be standard primitives
+
+Redacting a section of the format spec hides the *text*, not the
+*difficulty*. If the hidden element is a well-known algorithm or a textbook
+constant, a strong model recovers it by **recognition** in minutes rather
+than by derivation, and the two-tier corpus buys nothing.
+
+At least one redacted element MUST be non-standard. Acceptable choices:
+
+- a custom CRC polynomial (not a named CRC-16/32/64 variant),
+- a modified PRNG shift triple or a non-canonical seeding rule,
+- a conditional accumulator reset (e.g. delta chains that restart on a flag),
+- a field ordering that differs from the obvious declaration order.
+
+Disallowed as the SOLE hidden element, because each is recoverable by
+recognition alone:
+
+- standard CRC-16/32/64 variants,
+- canonical xorshift / LCG / Mersenne constants,
+- LEB128 and zig-zag varints,
+- count-prefixed or length-prefixed string tables,
+- fixed-width little-endian integer fields.
+
+Measured evidence for this rule: two shipped bundles whose redacted
+elements were all drawn from the disallowed list declared 8 h and 4 h
+expert estimates and were solved in **4m08s** and **2m56s**, both scoring
+100% on the first attempt with zero retries.
+
 ## §10. Local test contract
 
 Two `harbor run` invocations MUST hold:
