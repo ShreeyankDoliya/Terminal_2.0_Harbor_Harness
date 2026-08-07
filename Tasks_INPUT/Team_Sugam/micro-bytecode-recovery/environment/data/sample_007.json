@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": false,
+    "packed": false
+  },
+  "instr_count": 4,
+  "base_addr": 890547482,
+  "instructions": [
+    {
+      "opcode": "RET",
+      "addr_off": 15312522,
+      "abs_addr": 905860004,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": 251648
+        },
+        {
+          "kind": "IMM",
+          "value": -2147483648
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": -7258552,
+      "abs_addr": 883288930,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 269585
+        },
+        {
+          "kind": "REG",
+          "value": 566547
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": 116380,
+      "abs_addr": 890663862,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": 13591032,
+      "abs_addr": 904138514,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": 0
+        }
+      ],
+      "label": null
+    }
+  ]
+}

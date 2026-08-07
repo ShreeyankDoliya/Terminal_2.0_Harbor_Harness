@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": false,
+    "packed": false
+  },
+  "instr_count": 6,
+  "base_addr": 1902562537,
+  "instructions": [
+    {
+      "opcode": "BRANCH",
+      "addr_off": 16022480,
+      "abs_addr": 1918585017,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": -556573
+        },
+        {
+          "kind": "MEM",
+          "value": -218702
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "BRANCH",
+      "addr_off": -8802021,
+      "abs_addr": 1893760516,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": 785963
+        },
+        {
+          "kind": "MEM",
+          "value": -781647
+        },
+        {
+          "kind": "REG",
+          "value": -265814
+        },
+        {
+          "kind": "IMM",
+          "value": 641063
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "BRANCH",
+      "addr_off": -21763,
+      "abs_addr": 1902540774,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": -623706
+        },
+        {
+          "kind": "IMM",
+          "value": -586409
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "BRANCH",
+      "addr_off": 10235140,
+      "abs_addr": 1912797677,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": 763000
+        },
+        {
+          "kind": "REG",
+          "value": -13402
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "JUMP",
+      "addr_off": -2147483648,
+      "abs_addr": 4050046185,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -211438
+        },
+        {
+          "kind": "IMM",
+          "value": -261192
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -2147483648
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "JUMP",
+      "addr_off": 0,
+      "abs_addr": 1902562537,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 633466
+        }
+      ],
+      "label": null
+    }
+  ]
+}

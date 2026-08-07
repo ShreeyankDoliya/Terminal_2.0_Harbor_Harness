@@ -1,0 +1,23 @@
+{
+  "version": 5,
+  "flags": {
+    "has_cmdlines": false,
+    "delta_pids": false,
+    "scaled_rss": false
+  },
+  "page_kb": 4,
+  "entry_count": 1,
+  "base_pid": 18878,
+  "boot_time": 1728566078,
+  "entries": [
+    {
+      "pid": 5753,
+      "ppid": 23957,
+      "state": "sleeping",
+      "rss_kb": 226,
+      "start_time": 1728543329,
+      "name": "rsyslogd/4:0",
+      "cmdline": null
+    }
+  ]
+}

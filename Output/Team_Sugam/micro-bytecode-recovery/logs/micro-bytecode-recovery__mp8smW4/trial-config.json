@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "/Users/apple/Desktop/Anubis07/Terminal_2.0_Harbor_Harness/Tasks_INPUT/micro-bytecode-recovery"
+    },
+    "trial_name": "micro-bytecode-recovery__mp8smW4",
+    "trials_dir": "/Users/apple/Desktop/Anubis07/Terminal_2.0_Harbor_Harness/Output/mbcr-oracle-verify-20260807-133238",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "75bb3e90-3791-4e81-be63-54d87d81b0cb"
+}

@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": true,
+    "packed": false
+  },
+  "instr_count": 5,
+  "base_addr": 3055707353,
+  "instructions": [
+    {
+      "opcode": "BRANCH",
+      "addr_off": 16752261,
+      "abs_addr": 3072459614,
+      "operands": [],
+      "label": ""
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": -2147483648,
+      "abs_addr": 908223705,
+      "operands": [],
+      "label": "_c"
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -7449368,
+      "abs_addr": 3048257985,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": -2147483648
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -206643
+        },
+        {
+          "kind": "IMM",
+          "value": 0
+        }
+      ],
+      "label": "_c_d"
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -6478562,
+      "abs_addr": 3049228791,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": 0
+        },
+        {
+          "kind": "MEM",
+          "value": -831494
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -775308
+        }
+      ],
+      "label": "_c_d_end"
+    },
+    {
+      "opcode": "RET",
+      "addr_off": 7213746,
+      "abs_addr": 3062921099,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": -191950
+        },
+        {
+          "kind": "IMM",
+          "value": 237724
+        }
+      ],
+      "label": "_c_d_end_2"
+    }
+  ]
+}

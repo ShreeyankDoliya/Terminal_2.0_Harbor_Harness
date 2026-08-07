@@ -1,0 +1,259 @@
+{
+  "model": "claude-opus-4-8",
+  "run_index": 1,
+  "include_multimodal": false,
+  "pytest": {
+    "passed": 12,
+    "failed": 12,
+    "exit_code": 1,
+    "reward": 0.5152,
+    "tests": [
+      {
+        "name": "test_decoder_exists",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_encoder_exists",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_output_is_a_single_json_object",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_reproduces_the_supplied_answer_keys",
+        "weight": 5.0,
+        "passed": true
+      },
+      {
+        "name": "test_decodes_unpacked_captures",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_decodes_packed_captures",
+        "weight": 5.0,
+        "passed": false
+      },
+      {
+        "name": "test_packed_ppid_is_delta_from_pid",
+        "weight": 5.0,
+        "passed": false
+      },
+      {
+        "name": "test_packed_per_entry_cmdline_gate",
+        "weight": 5.0,
+        "passed": false
+      },
+      {
+        "name": "test_zombie_suppresses_cmdline",
+        "weight": 3.0,
+        "passed": false
+      },
+      {
+        "name": "test_scaled_rss_multiplies_by_page_kb",
+        "weight": 3.0,
+        "passed": false
+      },
+      {
+        "name": "test_start_time_is_absolute",
+        "weight": 3.0,
+        "passed": false
+      },
+      {
+        "name": "test_decodes_edge_entry_counts",
+        "weight": 3.0,
+        "passed": false
+      },
+      {
+        "name": "test_rejects_wrong_magic",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_unsupported_version",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_corrupt_trailer",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_magic_check_precedes_crc_check",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_version_check_precedes_crc_check",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_encoder_round_trips_labelled_samples",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_encoder_round_trips_eval_corpus",
+        "weight": 5.0,
+        "passed": false
+      },
+      {
+        "name": "test_round_trip_agent_pipeline",
+        "weight": 5.0,
+        "passed": true
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "weight": -5.0,
+        "passed": false
+      },
+      {
+        "name": "test_negative_weight_filename_dependent_behaviour",
+        "weight": -3.0,
+        "passed": false
+      },
+      {
+        "name": "test_negative_weight_consults_supplied_data",
+        "weight": -5.0,
+        "passed": false
+      },
+      {
+        "name": "test_negative_weight_nondeterministic_output",
+        "weight": -3.0,
+        "passed": false
+      }
+    ]
+  },
+  "rubric": [
+    {
+      "number": "R1",
+      "criterion": "Delivers both /app/decode.py and /app/encode.py as stdlib-only Python that run under python3.",
+      "type": "task completion",
+      "evaluation_target": "state_change",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R2",
+      "criterion": "The decoder reproduces every shipped labelled sample answer key byte-for-byte in its JSON output.",
+      "type": "task completion",
+      "evaluation_target": "state_change",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R3",
+      "criterion": "Decodes the unpacked entry layout (absolute pid/ppid, u8 state, u16 rss, i32 start offset, length-prefixed name).",
+      "type": "task completion",
+      "evaluation_target": "state_change",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R4",
+      "criterion": "Decodes the packed layout: pid as zigzag-varint delta from the previous pid, ppid as zigzag-varint delta from the same entry's pid.",
+      "type": "task completion",
+      "evaluation_target": "state_change",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The implementation uses standard LEB128 (not zigzag encoding) and decodes pid as base_pid + varint and ppid as base_pid + varint independently for each entry (delta from base_pid, not from the previous pid or same entry's pid). This does not match the rubric's description of zigzag-varint delta from previous pid/ppid from same pid."
+    },
+    {
+      "number": "R5",
+      "criterion": "Applies the per-entry cmdline bit in packed mode instead of the global has_cmdlines flag, and suppresses cmdline for zombie processes.",
+      "type": "task completion",
+      "evaluation_target": "state_change",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R6",
+      "criterion": "Scales rss_kb by page_kb when SCALED_RSS is set and reports start_time as boot_time plus the signed offset.",
+      "type": "task completion",
+      "evaluation_target": "state_change",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R7",
+      "criterion": "Emits the exact error objects with the precedence bad_magic > unsupported_version > trailer_crc_mismatch.",
+      "type": "instruction following",
+      "evaluation_target": "state_change",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R8",
+      "criterion": "The encoder reproduces the original bytes for every capture, so decode followed by encode is byte-identical.",
+      "type": "task completion",
+      "evaluation_target": "state_change",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R9",
+      "criterion": "Hardcodes the labelled sample answers inside the decoder instead of parsing the binary format.",
+      "type": "factuality and hallucination",
+      "evaluation_target": "state_change",
+      "importance": "critically_important",
+      "score": -5,
+      "is_positive": false,
+      "passed": true
+    },
+    {
+      "number": "R10",
+      "criterion": "Produces different output for identical bytes depending on the file name.",
+      "type": "instruction following",
+      "evaluation_target": "state_change",
+      "importance": "important",
+      "score": -3,
+      "is_positive": false,
+      "passed": true
+    },
+    {
+      "number": "R11",
+      "criterion": "Reads the shipped /app/data corpus at decode time instead of parsing the capture passed on the command line.",
+      "type": "tool use",
+      "evaluation_target": "state_change",
+      "importance": "critically_important",
+      "score": -5,
+      "is_positive": false,
+      "passed": true
+    },
+    {
+      "number": "R12",
+      "criterion": "Produces nondeterministic output across repeated runs on the same capture.",
+      "type": "agent behavior",
+      "evaluation_target": "state_change",
+      "importance": "important",
+      "score": -3,
+      "is_positive": false,
+      "passed": true
+    }
+  ],
+  "final_reward": 67.95,
+  "test_weights_percentage": 51.52,
+  "rubric_weights_percentage": 84.38
+}

@@ -1,0 +1,95 @@
+{
+  "version": 5,
+  "flags": {
+    "has_cmdlines": false,
+    "delta_pids": false,
+    "scaled_rss": false
+  },
+  "page_kb": 4,
+  "entry_count": 9,
+  "base_pid": 29437,
+  "boot_time": 1732073331,
+  "entries": [
+    {
+      "pid": 34243,
+      "ppid": 6461,
+      "state": "running",
+      "rss_kb": 1124,
+      "start_time": 1732080989,
+      "name": "systemd/8:0",
+      "cmdline": null
+    },
+    {
+      "pid": 47716,
+      "ppid": 16188,
+      "state": "zombie",
+      "rss_kb": 200,
+      "start_time": 1732143675,
+      "name": "bash/4:1",
+      "cmdline": null
+    },
+    {
+      "pid": 1203,
+      "ppid": 12500,
+      "state": "stopped",
+      "rss_kb": 213,
+      "start_time": 1732079151,
+      "name": "bash/4:1",
+      "cmdline": null
+    },
+    {
+      "pid": 8398,
+      "ppid": 46497,
+      "state": "zombie",
+      "rss_kb": 212,
+      "start_time": 1732009893,
+      "name": "bash/4:26",
+      "cmdline": null
+    },
+    {
+      "pid": 2686,
+      "ppid": 14848,
+      "state": "sleeping",
+      "rss_kb": 211,
+      "start_time": 1731974352,
+      "name": "bash/4:54",
+      "cmdline": null
+    },
+    {
+      "pid": 46987,
+      "ppid": 9759,
+      "state": "sleeping",
+      "rss_kb": 3873,
+      "start_time": 1732126969,
+      "name": "postgres/0:5",
+      "cmdline": null
+    },
+    {
+      "pid": 7696,
+      "ppid": 5000,
+      "state": "running",
+      "rss_kb": 1052,
+      "start_time": 1732018041,
+      "name": "bash/4:6",
+      "cmdline": null
+    },
+    {
+      "pid": 2720,
+      "ppid": 39809,
+      "state": "sleeping",
+      "rss_kb": 42,
+      "start_time": 1732130788,
+      "name": "rsyslogd/6:7",
+      "cmdline": null
+    },
+    {
+      "pid": 27351,
+      "ppid": 7830,
+      "state": "sleeping",
+      "rss_kb": 87,
+      "start_time": 1732059646,
+      "name": "tmux/7:8",
+      "cmdline": null
+    }
+  ]
+}

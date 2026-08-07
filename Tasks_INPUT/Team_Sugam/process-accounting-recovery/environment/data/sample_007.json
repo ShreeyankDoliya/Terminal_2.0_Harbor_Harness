@@ -1,0 +1,77 @@
+{
+  "version": 5,
+  "flags": {
+    "has_cmdlines": true,
+    "delta_pids": false,
+    "scaled_rss": true
+  },
+  "page_kb": 1,
+  "entry_count": 7,
+  "base_pid": 13494,
+  "boot_time": 1674445216,
+  "entries": [
+    {
+      "pid": 43992,
+      "ppid": 23309,
+      "state": "zombie",
+      "rss_kb": 246,
+      "start_time": 1674371391,
+      "name": "bash/4:0",
+      "cmdline": null
+    },
+    {
+      "pid": 24342,
+      "ppid": 31120,
+      "state": "sleeping",
+      "rss_kb": 223,
+      "start_time": 1674508861,
+      "name": "bash/4:34",
+      "cmdline": "postgres --no-fork"
+    },
+    {
+      "pid": 30301,
+      "ppid": 55347,
+      "state": "zombie",
+      "rss_kb": 1583,
+      "start_time": 1674504179,
+      "name": "kworker/2:2",
+      "cmdline": null
+    },
+    {
+      "pid": 54875,
+      "ppid": 17984,
+      "state": "stopped",
+      "rss_kb": 1370,
+      "start_time": 1674383896,
+      "name": "kworker/2:8",
+      "cmdline": "rsyslogd -c 'sleep 30'"
+    },
+    {
+      "pid": 41894,
+      "ppid": 44049,
+      "state": "stopped",
+      "rss_kb": 2751,
+      "start_time": 1674536155,
+      "name": "kworker/2:40",
+      "cmdline": "kworker --workers 4"
+    },
+    {
+      "pid": 18115,
+      "ppid": 29185,
+      "state": "sleeping",
+      "rss_kb": 1,
+      "start_time": 1674377166,
+      "name": "bash/1:5",
+      "cmdline": "tmux --no-fork"
+    },
+    {
+      "pid": 57498,
+      "ppid": 30601,
+      "state": "sleeping",
+      "rss_kb": 3253,
+      "start_time": 1674450114,
+      "name": "bash/8:6",
+      "cmdline": "init --daemon"
+    }
+  ]
+}

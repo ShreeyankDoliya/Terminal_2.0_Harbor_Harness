@@ -1,0 +1,13 @@
+{
+    "task": {
+        "path": "/Users/apple/Desktop/Terminal Tasks/Terminal_2.0_Harbor_Harness/Tasks_INPUT/7 Aug/Harshank/process-accounting-recovery"
+    },
+    "trial_name": "process-accounting-recovery__GCNKAbE",
+    "trials_dir": "Output/process-accounting-recovery-154051",
+    "agent_setup_timeout_multiplier": 6.0,
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "0e642807-da86-4812-a6bb-5713a8454a29"
+}

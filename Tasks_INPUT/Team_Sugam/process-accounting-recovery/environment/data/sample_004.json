@@ -1,0 +1,50 @@
+{
+  "version": 5,
+  "flags": {
+    "has_cmdlines": true,
+    "delta_pids": false,
+    "scaled_rss": true
+  },
+  "page_kb": 4,
+  "entry_count": 4,
+  "base_pid": 2678,
+  "boot_time": 1775978613,
+  "entries": [
+    {
+      "pid": 10490,
+      "ppid": 36771,
+      "state": "sleeping",
+      "rss_kb": 136,
+      "start_time": 1776061268,
+      "name": "chronyd/4:0",
+      "cmdline": "bash -l 0.0.0.0:8080"
+    },
+    {
+      "pid": 49869,
+      "ppid": 39687,
+      "state": "sleeping",
+      "rss_kb": 864,
+      "start_time": 1775994827,
+      "name": "chronyd/4:46",
+      "cmdline": "containerd --workers 4"
+    },
+    {
+      "pid": 4806,
+      "ppid": 53059,
+      "state": "sleeping",
+      "rss_kb": 3376,
+      "start_time": 1776034806,
+      "name": "chronyd/4:51",
+      "cmdline": "kworker -l 0.0.0.0:8080"
+    },
+    {
+      "pid": 10910,
+      "ppid": 5564,
+      "state": "zombie",
+      "rss_kb": 912,
+      "start_time": 1775962873,
+      "name": "python3/5:3",
+      "cmdline": null
+    }
+  ]
+}

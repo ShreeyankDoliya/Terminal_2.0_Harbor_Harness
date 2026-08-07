@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": true,
+    "packed": false
+  },
+  "instr_count": 1,
+  "base_addr": 1017031292,
+  "instructions": [
+    {
+      "opcode": "CALL",
+      "addr_off": 7795684,
+      "abs_addr": 1024826976,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": -556045
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 107333
+        },
+        {
+          "kind": "REG",
+          "value": -699464
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 287405
+        }
+      ],
+      "label": "main"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": false,
+    "packed": false
+  },
+  "instr_count": 1,
+  "base_addr": 2302120261,
+  "instructions": [
+    {
+      "opcode": "RET",
+      "addr_off": -15123359,
+      "abs_addr": 2286996902,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": 2147483647
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 2147483647
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -510324
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 1037259
+        }
+      ],
+      "label": null
+    }
+  ]
+}

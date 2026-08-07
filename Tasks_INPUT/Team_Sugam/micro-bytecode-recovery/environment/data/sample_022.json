@@ -1,0 +1,583 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": false,
+    "packed": false
+  },
+  "instr_count": 40,
+  "base_addr": 2502164837,
+  "instructions": [
+    {
+      "opcode": "STORE",
+      "addr_off": 16647285,
+      "abs_addr": 2518812122,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": -944012
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": 0,
+      "abs_addr": 2502164837,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": 0
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -4432175,
+      "abs_addr": 2497732662,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -246244
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 316927
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -4893636,
+      "abs_addr": 2497271201,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": 2195974,
+      "abs_addr": 2504360811,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -306615
+        },
+        {
+          "kind": "REG",
+          "value": 873932
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 369586
+        },
+        {
+          "kind": "IMM",
+          "value": -489959
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -11288939,
+      "abs_addr": 2490875898,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": -194458
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": -3090354,
+      "abs_addr": 2499074483,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 557404
+        },
+        {
+          "kind": "REG",
+          "value": 980280
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "RET",
+      "addr_off": -9896214,
+      "abs_addr": 2492268623,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": 0
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "BRANCH",
+      "addr_off": 7363321,
+      "abs_addr": 2509528158,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "LOAD",
+      "addr_off": -2147483648,
+      "abs_addr": 354681189,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 83908
+        },
+        {
+          "kind": "REG",
+          "value": -539168
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -653518
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -2624356,
+      "abs_addr": 2499540481,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -4404655,
+      "abs_addr": 2497760182,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -8626189,
+      "abs_addr": 2493538648,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": -370172
+        },
+        {
+          "kind": "MEM",
+          "value": 549560
+        },
+        {
+          "kind": "REG",
+          "value": -519723
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 0
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": -7257244,
+      "abs_addr": 2494907593,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": 670284
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 1016951
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "LOAD",
+      "addr_off": 7195622,
+      "abs_addr": 2509360459,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -322137
+        },
+        {
+          "kind": "MEM",
+          "value": 2147483647
+        },
+        {
+          "kind": "IMM",
+          "value": 2147483647
+        },
+        {
+          "kind": "MEM",
+          "value": -103232
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": -12147428,
+      "abs_addr": 2490017409,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": 922847
+        },
+        {
+          "kind": "REG",
+          "value": -2147483648
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -2147483648
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -241818
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": 12429641,
+      "abs_addr": 2514594478,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "JUMP",
+      "addr_off": 9534237,
+      "abs_addr": 2511699074,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": 539028
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": 4794518,
+      "abs_addr": 2506959355,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -2147483648,
+      "abs_addr": 354681189,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 21660
+        },
+        {
+          "kind": "IMM",
+          "value": 603655
+        },
+        {
+          "kind": "IMM",
+          "value": 445292
+        },
+        {
+          "kind": "REG",
+          "value": 2147483647
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": 0,
+      "abs_addr": 2502164837,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": 2147483647
+        },
+        {
+          "kind": "REG",
+          "value": 655781
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -761975
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": 7100654,
+      "abs_addr": 2509265491,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": -265270
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "JUMP",
+      "addr_off": -2147483648,
+      "abs_addr": 354681189,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": -195531
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 983574
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "JUMP",
+      "addr_off": -11746242,
+      "abs_addr": 2490418595,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": 188354
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "LOAD",
+      "addr_off": -3099937,
+      "abs_addr": 2499064900,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -2147483648
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 733915
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": -13952704,
+      "abs_addr": 2488212133,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": 7095903,
+      "abs_addr": 2509260740,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": 169081
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": 12809318,
+      "abs_addr": 2514974155,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 735994
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 140894
+        },
+        {
+          "kind": "IMM",
+          "value": 853090
+        },
+        {
+          "kind": "REG",
+          "value": 862125
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": -6561360,
+      "abs_addr": 2495603477,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -1045742
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": 0,
+      "abs_addr": 2502164837,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 576101
+        },
+        {
+          "kind": "MEM",
+          "value": -497932
+        },
+        {
+          "kind": "IMM",
+          "value": 769928
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": 11016156,
+      "abs_addr": 2513180993,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": 103901
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -2147483648
+        },
+        {
+          "kind": "REG",
+          "value": -477406
+        },
+        {
+          "kind": "MEM",
+          "value": -830278
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": -2147483648,
+      "abs_addr": 354681189,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": 649184
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 821561
+        },
+        {
+          "kind": "IMM",
+          "value": 556001
+        },
+        {
+          "kind": "IMM",
+          "value": 780299
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": -13948220,
+      "abs_addr": 2488216617,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "LOAD",
+      "addr_off": 2147483647,
+      "abs_addr": 354681188,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "LOAD",
+      "addr_off": -2147483648,
+      "abs_addr": 354681189,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 975189
+        },
+        {
+          "kind": "IMM",
+          "value": 2147483647
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -2147483648
+        },
+        {
+          "kind": "IMM",
+          "value": 0
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": 2825617,
+      "abs_addr": 2504990454,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": 12339790,
+      "abs_addr": 2514504627,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -363628
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": 12944863,
+      "abs_addr": 2515109700,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": -281521
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "BRANCH",
+      "addr_off": -9608448,
+      "abs_addr": 2492556389,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "LOAD",
+      "addr_off": -9659542,
+      "abs_addr": 2492505295,
+      "operands": [],
+      "label": null
+    }
+  ]
+}

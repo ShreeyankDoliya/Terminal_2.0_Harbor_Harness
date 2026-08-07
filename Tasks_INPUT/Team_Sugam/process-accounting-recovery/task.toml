@@ -1,0 +1,42 @@
+schema_version = "1.1"
+artifacts = ["/app/decode.py", "/app/encode.py"]
+
+task_objective = "Reverse-engineer the PACCT v5 process-accounting snapshot format from a redacted spec plus labelled and unlabelled binary captures, then deliver a stdlib-only decoder (/app/decode.py) that emits the exact JSON document for every capture and an encoder (/app/encode.py) that reproduces the original bytes, so that decode followed by encode is byte-identical."
+difficulty_explanation = "The labelled samples only ever show the fully-documented unpacked entry layout; the redacted section 4 of the spec (the packed layout) appears solely in the unlabelled field captures. Recovering it requires deducing several simultaneous conventions from bytes alone: zigzag-varint pid deltas relative to the previous entry, a ppid encoded as a zigzag-varint delta from the same entry's own decoded pid, a bit-packed state/command byte whose bit 2 (not the global flag) gates the per-entry command line, suppression of command lines for zombies, and a tail (rss, signed start offset, length-prefixed name) that is byte-identical to the unpacked layout. Missing any one convention still decodes the labelled samples yet fails the hidden eval tier, and byte-exact re-encoding forces the reasoning to be exactly right rather than approximately right."
+solution_explanation = "Parse the 24-byte header (magic, version, flags, page_kb, entry_count, base_pid, boot_time). Enforce the error precedence bad_magic > unsupported_version > trailer_crc_mismatch, verifying the trailer as a little-endian zlib.crc32 over header+body. For unpacked entries read absolute pid/ppid, a u8 state, u16 raw_rss, i32 signed start offset, and a length-prefixed name, taking the command line only when has_cmdlines is set and the state is not zombie. For packed entries read a zigzag-varint pid delta from the previous pid (base_pid for entry 0), a zigzag-varint ppid delta from this entry's pid, and a state/command byte (low two bits = state, bit 2 = per-entry command-line flag), then the identical tail, taking the command line only when the per-entry bit is set and the state is not zombie. Report rss_kb as raw_rss*page_kb when scaled_rss is set and start_time as boot_time plus the signed offset. The encoder inverts every step to reproduce the original bytes."
+verification_explanation = "A separate verifier image regenerates a hidden eval corpus from a seed the agent never sees and checks the delivered decoder and encoder against it. Positive tests award weight for decoding unpacked and packed captures, the packed pid/ppid delta chain, the per-entry command-line gate, zombie command-line suppression, scaled RSS, absolute start time, the three error paths and their precedence, and byte-exact re-encoding. Negative-weighted tests subtract score when the solution hardcodes the labelled answers, changes output based on the file name, reads /app/data at decode time, or is nondeterministic. The reward is the positive weight earned minus triggered penalties over the positive total, clamped to [-1, 1]."
+artifact_type = "multi-file"
+expert_time_estimate_hours = 8.0
+allow_internet = true
+timeout_sec = 7200
+
+[task]
+name = "terminal-tasks/process-accounting-recovery"
+description = "Reverse-engineer the redacted packed layout of the PACCT v5 process-accounting snapshot format from binary captures and deliver a stdlib-only decoder and byte-exact encoder."
+keywords = ["sysadmin", "monitoring", "log-parsing", "snapshot", "binary", "python", "stdlib"]
+
+[metadata]
+difficulty = "hard"
+category = "Software"
+subcategory = "Systems"
+tags = ["sysadmin", "monitoring", "log-parsing", "snapshot", "binary", "python", "stdlib"]
+estimated_duration_sec = 7200.0
+expert_time_estimate_min = 480.0
+junior_time_estimate_min = 1440.0
+generated_from = "Input Bundle Generator v2 (category=system-admin, seed=000000000433f6f7)"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 2700.0
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

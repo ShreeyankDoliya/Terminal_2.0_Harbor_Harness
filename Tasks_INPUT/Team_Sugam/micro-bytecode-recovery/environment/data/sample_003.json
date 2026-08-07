@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": false,
+    "packed": false
+  },
+  "instr_count": 2,
+  "base_addr": 255261231,
+  "instructions": [
+    {
+      "opcode": "JUMP",
+      "addr_off": -14130840,
+      "abs_addr": 241130391,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 0
+        },
+        {
+          "kind": "IMM",
+          "value": 2147483647
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -2147483648
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": -16292246,
+      "abs_addr": 238968985,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -138922
+        },
+        {
+          "kind": "MEM",
+          "value": 331407
+        },
+        {
+          "kind": "REG",
+          "value": 915728
+        }
+      ],
+      "label": null
+    }
+  ]
+}

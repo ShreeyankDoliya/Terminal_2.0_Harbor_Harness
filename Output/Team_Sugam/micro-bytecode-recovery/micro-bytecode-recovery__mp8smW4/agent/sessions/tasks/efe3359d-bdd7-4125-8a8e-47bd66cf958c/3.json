@@ -1,0 +1,8 @@
+{
+  "id": "3",
+  "subject": "Handle error paths & damaged inputs",
+  "description": "bad_magic, unsupported_version, trailer_crc_mismatch precedence; structural failures; never crash on damaged inputs.",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

@@ -1,0 +1,41 @@
+{
+  "version": 5,
+  "flags": {
+    "has_cmdlines": false,
+    "delta_pids": false,
+    "scaled_rss": true
+  },
+  "page_kb": 4,
+  "entry_count": 3,
+  "base_pid": 12064,
+  "boot_time": 1708721336,
+  "entries": [
+    {
+      "pid": 10334,
+      "ppid": 22906,
+      "state": "zombie",
+      "rss_kb": 400,
+      "start_time": 1708778545,
+      "name": "postgres/5:0",
+      "cmdline": null
+    },
+    {
+      "pid": 5232,
+      "ppid": 23613,
+      "state": "running",
+      "rss_kb": 2940,
+      "start_time": 1708795185,
+      "name": "postgres/5:42",
+      "cmdline": null
+    },
+    {
+      "pid": 6480,
+      "ppid": 5751,
+      "state": "sleeping",
+      "rss_kb": 100,
+      "start_time": 1708661266,
+      "name": "postgres/5:29",
+      "cmdline": null
+    }
+  ]
+}

@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": true,
+    "packed": false
+  },
+  "instr_count": 9,
+  "base_addr": 3115106827,
+  "instructions": [
+    {
+      "opcode": "NOP",
+      "addr_off": -1631804,
+      "abs_addr": 3113475023,
+      "operands": [],
+      "label": ""
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": -1087648,
+      "abs_addr": 3114019179,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": -489236
+        },
+        {
+          "kind": "REG",
+          "value": 195257
+        },
+        {
+          "kind": "REG",
+          "value": 654966
+        },
+        {
+          "kind": "MEM",
+          "value": -994086
+        }
+      ],
+      "label": "_next"
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": 15976149,
+      "abs_addr": 3131082976,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -334044
+        },
+        {
+          "kind": "REG",
+          "value": 0
+        },
+        {
+          "kind": "REG",
+          "value": 563114
+        }
+      ],
+      "label": "_next_a"
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": 2275759,
+      "abs_addr": 3117382586,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": 498511
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 2147483647
+        },
+        {
+          "kind": "REG",
+          "value": 0
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 939983
+        }
+      ],
+      "label": "_nexmain84"
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": 9037003,
+      "abs_addr": 3124143830,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": -927682
+        }
+      ],
+      "label": "_nexmain84_b"
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -11753253,
+      "abs_addr": 3103353574,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": -382673
+        },
+        {
+          "kind": "MEM",
+          "value": -357755
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 452099
+        },
+        {
+          "kind": "IMM",
+          "value": -2147483648
+        }
+      ],
+      "label": "_nexmain84_b_x"
+    },
+    {
+      "opcode": "JUMP",
+      "addr_off": -14028908,
+      "abs_addr": 3101077919,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": 872393
+        },
+        {
+          "kind": "IMM",
+          "value": -2147483648
+        }
+      ],
+      "label": "main633"
+    },
+    {
+      "opcode": "JUMP",
+      "addr_off": 326672,
+      "abs_addr": 3115433499,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": -2147483648
+        },
+        {
+          "kind": "IMM",
+          "value": -728078
+        },
+        {
+          "kind": "MEM",
+          "value": 299470
+        },
+        {
+          "kind": "REG",
+          "value": 2147483647
+        }
+      ],
+      "label": "epilog168"
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": 2147483647,
+      "abs_addr": 967623178,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": -117418
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 321079
+        }
+      ],
+      "label": "epilog168_c"
+    }
+  ]
+}

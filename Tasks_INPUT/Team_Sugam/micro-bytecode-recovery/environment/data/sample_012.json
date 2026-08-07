@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": false,
+    "packed": false
+  },
+  "instr_count": 8,
+  "base_addr": 3799843099,
+  "instructions": [
+    {
+      "opcode": "BRANCH",
+      "addr_off": 752358,
+      "abs_addr": 3800595457,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": -328172
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "BRANCH",
+      "addr_off": -9193816,
+      "abs_addr": 3790649283,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -2147483648
+        },
+        {
+          "kind": "REG",
+          "value": -129879
+        },
+        {
+          "kind": "MEM",
+          "value": 375248
+        },
+        {
+          "kind": "REG",
+          "value": 992813
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "BRANCH",
+      "addr_off": -6484930,
+      "abs_addr": 3793358169,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -2147483648
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "BRANCH",
+      "addr_off": 9603461,
+      "abs_addr": 3809446560,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": -2147483648
+        },
+        {
+          "kind": "IMM",
+          "value": -259022
+        },
+        {
+          "kind": "MEM",
+          "value": -710577
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "JUMP",
+      "addr_off": 14698391,
+      "abs_addr": 3814541490,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": 909383
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 147806
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": -407047
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -13849057,
+      "abs_addr": 3785994042,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": 689092
+        },
+        {
+          "kind": "LABEL_REF",
+          "value": 687473
+        },
+        {
+          "kind": "MEM",
+          "value": 151429
+        }
+      ],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": -2147483648,
+      "abs_addr": 1652359451,
+      "operands": [],
+      "label": null
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": 7308502,
+      "abs_addr": 3807151601,
+      "operands": [],
+      "label": null
+    }
+  ]
+}

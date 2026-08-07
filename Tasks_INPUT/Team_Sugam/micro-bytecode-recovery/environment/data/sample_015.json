@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "flags": {
+    "has_labels": true,
+    "packed": false
+  },
+  "instr_count": 12,
+  "base_addr": 1621693057,
+  "instructions": [
+    {
+      "opcode": "LOAD",
+      "addr_off": 4177722,
+      "abs_addr": 1625870779,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -2147483648
+        },
+        {
+          "kind": "MEM",
+          "value": 2147483647
+        }
+      ],
+      "label": "handler60"
+    },
+    {
+      "opcode": "NOP",
+      "addr_off": -1824744,
+      "abs_addr": 1619868313,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": 361305
+        },
+        {
+          "kind": "IMM",
+          "value": -2147483648
+        },
+        {
+          "kind": "IMM",
+          "value": 246039
+        }
+      ],
+      "label": "loop741"
+    },
+    {
+      "opcode": "BRANCH",
+      "addr_off": -16359904,
+      "abs_addr": 1605333153,
+      "operands": [],
+      "label": "call"
+    },
+    {
+      "opcode": "RET",
+      "addr_off": 8354833,
+      "abs_addr": 1630047890,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": -120215
+        },
+        {
+          "kind": "MEM",
+          "value": 922455
+        },
+        {
+          "kind": "REG",
+          "value": -293890
+        },
+        {
+          "kind": "IMM",
+          "value": -686846
+        }
+      ],
+      "label": "main591"
+    },
+    {
+      "opcode": "STORE",
+      "addr_off": -2603799,
+      "abs_addr": 1619089258,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 1045971
+        },
+        {
+          "kind": "REG",
+          "value": 262648
+        }
+      ],
+      "label": "prolog504"
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": 7929074,
+      "abs_addr": 1629622131,
+      "operands": [
+        {
+          "kind": "REG",
+          "value": -337492
+        },
+        {
+          "kind": "MEM",
+          "value": 1025167
+        },
+        {
+          "kind": "MEM",
+          "value": -2147483648
+        },
+        {
+          "kind": "REG",
+          "value": 2147483647
+        }
+      ],
+      "label": "prolguard88"
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": -2782347,
+      "abs_addr": 1618910710,
+      "operands": [],
+      "label": "prolguard88_y"
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": 11281964,
+      "abs_addr": 1632975021,
+      "operands": [
+        {
+          "kind": "MEM",
+          "value": 2147483647
+        },
+        {
+          "kind": "IMM",
+          "value": -355272
+        }
+      ],
+      "label": "prolguard88_y_end"
+    },
+    {
+      "opcode": "CALL",
+      "addr_off": -2147483648,
+      "abs_addr": 3769176705,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": -2147483648
+        },
+        {
+          "kind": "IMM",
+          "value": -30495
+        }
+      ],
+      "label": "prolguard88_y_ehandler11"
+    },
+    {
+      "opcode": "RET",
+      "addr_off": 7478035,
+      "abs_addr": 1629171092,
+      "operands": [
+        {
+          "kind": "LABEL_REF",
+          "value": -482215
+        }
+      ],
+      "label": "prolguard88_y_ehandler11_top"
+    },
+    {
+      "opcode": "LOAD",
+      "addr_off": 3598219,
+      "abs_addr": 1625291276,
+      "operands": [],
+      "label": "prolguard88_y_eloop62"
+    },
+    {
+      "opcode": "LOAD",
+      "addr_off": 0,
+      "abs_addr": 1621693057,
+      "operands": [
+        {
+          "kind": "IMM",
+          "value": 0
+        },
+        {
+          "kind": "MEM",
+          "value": 808519
+        },
+        {
+          "kind": "REG",
+          "value": -131450
+        }
+      ],
+      "label": "prolguard88_y_eloop62_b"
+    }
+  ]
+}

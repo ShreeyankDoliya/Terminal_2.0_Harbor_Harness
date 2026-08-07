@@ -1,0 +1,32 @@
+{
+  "version": 5,
+  "flags": {
+    "has_cmdlines": true,
+    "delta_pids": false,
+    "scaled_rss": false
+  },
+  "page_kb": 4,
+  "entry_count": 2,
+  "base_pid": 20526,
+  "boot_time": 1713710803,
+  "entries": [
+    {
+      "pid": 11684,
+      "ppid": 26119,
+      "state": "running",
+      "rss_kb": 191,
+      "start_time": 1713726505,
+      "name": "vim/1:0",
+      "cmdline": "init -p 5432 -h /var/run"
+    },
+    {
+      "pid": 24169,
+      "ppid": 28952,
+      "state": "stopped",
+      "rss_kb": 1600,
+      "start_time": 1713775398,
+      "name": "cron/8:1",
+      "cmdline": "postgres -c 'sleep 30'"
+    }
+  ]
+}
