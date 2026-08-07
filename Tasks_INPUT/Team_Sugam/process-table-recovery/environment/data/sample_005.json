@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "flags": {
+    "delta_pid": false,
+    "lcp_cmd": false,
+    "has_tid": false,
+    "xor_ppid": false,
+    "rss_delta": false,
+    "cmd_xor": false
+  },
+  "proc_count": 5,
+  "boot_time": 1608124260,
+  "processes": [
+    {
+      "pid": 557525,
+      "ppid": 3494721,
+      "state": "R",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1688617544,
+      "rss_bytes": 725053440,
+      "cmd": "/opt/app/bin/dockerd -k start",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 2811133,
+      "ppid": 3258247,
+      "state": "R",
+      "kernel_thread": false,
+      "session_leader": true,
+      "traced": false,
+      "start": 1619604534,
+      "rss_bytes": 709148672,
+      "cmd": "/usr/lib/systemd/containerd --daemon",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 2580804,
+      "ppid": 1051680,
+      "state": "R",
+      "kernel_thread": true,
+      "session_leader": false,
+      "traced": false,
+      "start": 1769159429,
+      "rss_bytes": 486957056,
+      "cmd": "[kworker/u8:0]",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 277040,
+      "ppid": 3445796,
+      "state": "I",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1660636948,
+      "rss_bytes": 733716480,
+      "cmd": "[kworker/chronyd --daemon",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 692928,
+      "ppid": 1009112,
+      "state": "Z",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1638595247,
+      "rss_bytes": 199380992,
+      "cmd": "[kworker/systemd",
+      "tid": null,
+      "nice": null
+    }
+  ]
+}

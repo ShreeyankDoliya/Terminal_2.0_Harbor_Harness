@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "flags": {
+    "delta_pid": false,
+    "lcp_cmd": false,
+    "has_tid": false,
+    "xor_ppid": false,
+    "rss_delta": false,
+    "cmd_xor": false
+  },
+  "proc_count": 2,
+  "boot_time": 1659862673,
+  "processes": [
+    {
+      "pid": 3583362,
+      "ppid": 3684147,
+      "state": "R",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": true,
+      "start": 1668704625,
+      "rss_bytes": 671858688,
+      "cmd": "/opt/app/bin/celery --config /etc/app.conf",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 1271648,
+      "ppid": 2712963,
+      "state": "I",
+      "kernel_thread": true,
+      "session_leader": false,
+      "traced": true,
+      "start": 1702203078,
+      "rss_bytes": 653586432,
+      "cmd": "[kworker/u8:0]",
+      "tid": null,
+      "nice": null
+    }
+  ]
+}

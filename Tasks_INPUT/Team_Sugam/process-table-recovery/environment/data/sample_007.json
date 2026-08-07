@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "flags": {
+    "delta_pid": false,
+    "lcp_cmd": false,
+    "has_tid": false,
+    "xor_ppid": false,
+    "rss_delta": false,
+    "cmd_xor": false
+  },
+  "proc_count": 8,
+  "boot_time": 1690021420,
+  "processes": [
+    {
+      "pid": 223237,
+      "ppid": 1839175,
+      "state": "R",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1762813123,
+      "rss_bytes": 906223616,
+      "cmd": "/bin/cron --daemon",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 3166256,
+      "ppid": 3482958,
+      "state": "Z",
+      "kernel_thread": true,
+      "session_leader": false,
+      "traced": false,
+      "start": 1764714766,
+      "rss_bytes": 565403648,
+      "cmd": "[kworker/u8:0]",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 3882071,
+      "ppid": 164888,
+      "state": "I",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": true,
+      "start": 1611924560,
+      "rss_bytes": 234393600,
+      "cmd": "/usr/bin/auditd --config /etc/app.conf",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 1398936,
+      "ppid": 1716486,
+      "state": "R",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1750615309,
+      "rss_bytes": 566960128,
+      "cmd": "/usr/bin/systemd --no-fork",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 1368928,
+      "ppid": 385997,
+      "state": "I",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1719000803,
+      "rss_bytes": 1042767872,
+      "cmd": "/usr/bin/systemd",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 1586265,
+      "ppid": 3502822,
+      "state": "R",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1628748917,
+      "rss_bytes": 968839168,
+      "cmd": "/usr/bin/celery",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 2868375,
+      "ppid": 1901535,
+      "state": "T",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1634299117,
+      "rss_bytes": 916676608,
+      "cmd": "/bin/kworker",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 2983167,
+      "ppid": 630920,
+      "state": "I",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1764932530,
+      "rss_bytes": 1021177856,
+      "cmd": "/usr/sbin/auditd -k start",
+      "tid": null,
+      "nice": null
+    }
+  ]
+}

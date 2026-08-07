@@ -1,0 +1,145 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "9.1.1"
+    },
+    "summary": {
+      "tests": 25,
+      "passed": 12,
+      "failed": 13,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "overall_score": 0.3061,
+      "weighted_percentage": 30.6122
+    },
+    "tests": [
+      {
+        "name": "test_decoder_exists",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_encoder_exists",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_output_is_a_single_json_object",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_reproduces_the_supplied_answer_keys",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_plain_layout",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_delta_pid_layout",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_lcp_cmd_layout",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_has_tid_column",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_version_two_nice",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_xor_ppid_layout",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_rss_delta_layout",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_edge_proc_counts",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_wrong_magic",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_unsupported_version",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_corrupt_header",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_corrupt_trailer",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_magic_check_precedes_crc_check",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_version_check_precedes_header_crc_check",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_encoder_reproduces_labelled_samples",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_encoder_reproduces_eval_corpus",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_round_trip_agent_pipeline",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_filename_dependent_behaviour",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_consults_supplied_data",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_nondeterministic_output",
+        "status": "failed",
+        "duration": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "flags": {
+    "delta_pid": false,
+    "lcp_cmd": false,
+    "has_tid": false,
+    "xor_ppid": false,
+    "rss_delta": false,
+    "cmd_xor": false
+  },
+  "proc_count": 4,
+  "boot_time": 1672246264,
+  "processes": [
+    {
+      "pid": 1901383,
+      "ppid": 3978637,
+      "state": "D",
+      "kernel_thread": true,
+      "session_leader": false,
+      "traced": false,
+      "start": 1694790640,
+      "rss_bytes": 758587392,
+      "cmd": "[kworker/u8:0]",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 863130,
+      "ppid": 1015304,
+      "state": "R",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1638481731,
+      "rss_bytes": 1063104512,
+      "cmd": "/usr/sbin/haproxy worker",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 946260,
+      "ppid": 1489661,
+      "state": "R",
+      "kernel_thread": false,
+      "session_leader": true,
+      "traced": false,
+      "start": 1762089656,
+      "rss_bytes": 892936192,
+      "cmd": "/usr/sbin/haproxy --config /etc/app.conf",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 116947,
+      "ppid": 2905600,
+      "state": "T",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1714249265,
+      "rss_bytes": 298962944,
+      "cmd": "/usr/sbin/haproxy --config /etc/nginx --daemon",
+      "tid": null,
+      "nice": null
+    }
+  ]
+}

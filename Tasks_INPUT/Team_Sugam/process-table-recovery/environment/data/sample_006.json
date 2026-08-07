@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "flags": {
+    "delta_pid": false,
+    "lcp_cmd": false,
+    "has_tid": false,
+    "xor_ppid": false,
+    "rss_delta": false,
+    "cmd_xor": false
+  },
+  "proc_count": 6,
+  "boot_time": 1624403636,
+  "processes": [
+    {
+      "pid": 1975897,
+      "ppid": 3859779,
+      "state": "T",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1718125473,
+      "rss_bytes": 335933440,
+      "cmd": "/bin/journald --config /etc/app.conf",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 3060020,
+      "ppid": 895161,
+      "state": "D",
+      "kernel_thread": true,
+      "session_leader": false,
+      "traced": false,
+      "start": 1673430156,
+      "rss_bytes": 1024868352,
+      "cmd": "[kworker/u8:0]",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 307938,
+      "ppid": 398153,
+      "state": "D",
+      "kernel_thread": true,
+      "session_leader": false,
+      "traced": false,
+      "start": 1621293936,
+      "rss_bytes": 1007079424,
+      "cmd": "[kworker/u8:0]",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 2835195,
+      "ppid": 2360802,
+      "state": "T",
+      "kernel_thread": false,
+      "session_leader": true,
+      "traced": false,
+      "start": 1742670988,
+      "rss_bytes": 43450368,
+      "cmd": "[kworker/dockerd --daemon",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 2456913,
+      "ppid": 1597499,
+      "state": "I",
+      "kernel_thread": false,
+      "session_leader": true,
+      "traced": false,
+      "start": 1787568241,
+      "rss_bytes": 1067393024,
+      "cmd": "[kworker/kworker --no-fork",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 2820571,
+      "ppid": 2384570,
+      "state": "R",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": true,
+      "start": 1725615437,
+      "rss_bytes": 138473472,
+      "cmd": "[kworker/bash worker",
+      "tid": null,
+      "nice": null
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "flags": {
+    "delta_pid": false,
+    "lcp_cmd": false,
+    "has_tid": false,
+    "xor_ppid": false,
+    "rss_delta": false,
+    "cmd_xor": false
+  },
+  "proc_count": 1,
+  "boot_time": 1689027356,
+  "processes": [
+    {
+      "pid": 2086342,
+      "ppid": 2445133,
+      "state": "I",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1789485999,
+      "rss_bytes": 907325440,
+      "cmd": "/usr/sbin/kworker",
+      "tid": null,
+      "nice": null
+    }
+  ]
+}

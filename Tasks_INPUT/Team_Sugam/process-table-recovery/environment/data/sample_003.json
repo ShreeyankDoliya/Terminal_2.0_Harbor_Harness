@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "flags": {
+    "delta_pid": false,
+    "lcp_cmd": false,
+    "has_tid": false,
+    "xor_ppid": false,
+    "rss_delta": false,
+    "cmd_xor": false
+  },
+  "proc_count": 3,
+  "boot_time": 1611746559,
+  "processes": [
+    {
+      "pid": 3615102,
+      "ppid": 57495,
+      "state": "D",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1643722421,
+      "rss_bytes": 1011441664,
+      "cmd": "/bin/python3 worker",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 856969,
+      "ppid": 496270,
+      "state": "D",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1679886349,
+      "rss_bytes": 986341376,
+      "cmd": "/bin/chronyd worker",
+      "tid": null,
+      "nice": null
+    },
+    {
+      "pid": 2787533,
+      "ppid": 1175478,
+      "state": "Z",
+      "kernel_thread": false,
+      "session_leader": false,
+      "traced": false,
+      "start": 1731591610,
+      "rss_bytes": 1000906752,
+      "cmd": "/sbin/haproxy -D",
+      "tid": null,
+      "nice": null
+    }
+  ]
+}
