@@ -1,0 +1,20 @@
+# GENERATED projection. DO NOT HAND-EDIT.
+checker_metadata: []
+closure:
+  canary_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+  evaluation_instant: '2026-08-09T22:00:00Z'
+  hardness_digest: 21829db8dd664676c948df5171d1e790ff06053452e100c4bb25bcfe7eace4eb
+  ledger_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+  roots_versions: &id001
+    exclusion_list: null
+    freeze_date_table: null
+    near_duplicate_index: null
+    source_attestation: null
+  supersessions_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+integrity_priorities: []
+proof_digests: []
+provenance_manifests: []
+screening_roots: *id001
+task_artifact_hashes: []
+upstream_provenance: []
+view: CRUCIBLE_VIEW

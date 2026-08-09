@@ -1,0 +1,4 @@
+# Volatile raw transcripts live here and are gitignored.
+results/
+.venv/
+__pycache__/

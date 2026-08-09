@@ -1,0 +1,35 @@
+# GENERATED from filesystem and conformance results. DO NOT HAND-EDIT.
+bucket_d_status:
+  checkpointer:
+    bytes_present: true
+    implemented: true
+    liveness_proven: true
+  freshener:
+    bytes_present: true
+    implemented: true
+    liveness_proven: true
+  ingestor:
+    bytes_present: true
+    implemented: true
+    liveness_proven: true
+  provenance_gate:
+    bytes_present: true
+    implemented: true
+    liveness_proven: true
+  recovery_procedure:
+    bytes_present: true
+    implemented: true
+    liveness_proven: true
+  signature_verifier:
+    bytes_present: true
+    implemented: true
+    liveness_proven: true
+optional:
+  contamination:
+    state: default
+  multi_operator_witness:
+    state: default
+  orthogonality:
+    state: default
+  stronger_identity_policy:
+    state: default

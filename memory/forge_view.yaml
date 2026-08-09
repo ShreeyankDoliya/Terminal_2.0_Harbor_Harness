@@ -1,0 +1,3138 @@
+# GENERATED projection. DO NOT HAND-EDIT.
+closure:
+  canary_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+  evaluation_instant: '2026-08-09T22:00:00Z'
+  hardness_digest: 21829db8dd664676c948df5171d1e790ff06053452e100c4bb25bcfe7eace4eb
+  ledger_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+  roots_versions: &id001
+    exclusion_list: null
+    freeze_date_table: null
+    near_duplicate_index: null
+    source_attestation: null
+  supersessions_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+difficulty_freshness_horizon_days: 90
+escalations: []
+frontier_defeat_floor: 0.25
+hardness_contract:
+  rows:
+  - anchor_arxiv: '2406.04264'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV1
+    mechanism: multi-minute clip, answer depends on a single transient frame
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2403.00476'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV2
+    mechanism: event ordering across non-adjacent segments
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2407.15754'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV3
+    mechanism: counting across occlusions / re-entries
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2405.21075'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV4
+    mechanism: audio-visual desync detection
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2406.04264'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV5
+    mechanism: scene-change-triggered state update
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2308.09126'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV6
+    mechanism: off-screen-event inference from on-screen consequence
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2406.04264'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV7
+    mechanism: needle-frame >30min
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2308.09126'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV8
+    mechanism: egocentric multi-event
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2403.00476'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV9
+    mechanism: fine-grained temporal action seg
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2407.15754'
+    axis: perception
+    category: LV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LV10
+    mechanism: multi-anchor evidence agg
+    orthogonality_group: grp-lv
+    state: CANDIDATE
+  - anchor_arxiv: '2310.02255'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG1
+    mechanism: sub-pixel gauge/meter reading
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2310.02255'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG2
+    mechanism: near-duplicate discrimination
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG3
+    mechanism: small-text-in-clutter OCR target
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG4
+    mechanism: color-shade threshold decision
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2401.13649'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG5
+    mechanism: partial-occlusion identity
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2310.02255'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG6
+    mechanism: diagram-edge tracing
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG7
+    mechanism: chart-element under occlusion
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2306.06070'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG8
+    mechanism: minute-iconography dense UI
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG9
+    mechanism: sub-glyph numeric digit discrimination
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: FG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FG10
+    mechanism: micro-legend / footnote-marker detection in dense figure
+    orthogonality_group: grp-fg
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR1
+    mechanism: skew + fade + blur composite
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14982'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR2
+    mechanism: mixed-script
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR3
+    mechanism: struck-through / overwritten value
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR4
+    mechanism: low-contrast thermal-print receipt
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR5
+    mechanism: rotated / mirrored stamp text
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14982'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR6
+    mechanism: handwriting-on-form-field
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR7
+    mechanism: watermark-overlapping body text
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2502.14949'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR8
+    mechanism: Arabic/RTL line-order
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2509.18174'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR9
+    mechanism: Arabic ligature+diacritic
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14982'
+    axis: perception
+    category: OCR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: OCR10
+    mechanism: Arabic-Latin code-mixed
+    orthogonality_group: grp-ocr
+    state: CANDIDATE
+  - anchor_arxiv: '2109.00537'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD1
+    mechanism: accented multi-speaker diarisation
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2109.00537'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD2
+    mechanism: number-in-noise transcription
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14982'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD3
+    mechanism: code-switching mid-utterance
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2109.00537'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD4
+    mechanism: retracted-then-corrected spoken value
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2109.00537'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD5
+    mechanism: road/ambient-noise voice memo
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2109.00537'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD6
+    mechanism: overlapping-speech disambiguation
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2405.21075'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD7
+    mechanism: non-speech audio-event cue
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2109.00537'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD8
+    mechanism: prosody-dependent intent
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2307.03172'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD9
+    mechanism: long-form diarisation drift
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2406.11230'
+    axis: perception
+    category: AUD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AUD10
+    mechanism: buried single-utterance value in long multi-speaker recording
+    orthogonality_group: grp-aud
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: reasoning
+    category: CMC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CMC1
+    mechanism: print says X, handwriting + audio say Y
+    orthogonality_group: grp-cmc
+    state: CANDIDATE
+  - anchor_arxiv: '1909.02164'
+    axis: reasoning
+    category: CMC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CMC2
+    mechanism: API ledger vs artifact enumeration mismatch
+    orthogonality_group: grp-cmc
+    state: CANDIDATE
+  - anchor_arxiv: '2403.00476'
+    axis: reasoning
+    category: CMC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CMC3
+    mechanism: image timestamp vs document date conflict
+    orthogonality_group: grp-cmc
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: reasoning
+    category: CMC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CMC4
+    mechanism: chart trend vs tabular underlying conflict
+    orthogonality_group: grp-cmc
+    state: CANDIDATE
+  - anchor_arxiv: '2401.13649'
+    axis: reasoning
+    category: CMC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CMC5
+    mechanism: caption vs depicted-content conflict
+    orthogonality_group: grp-cmc
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: reasoning
+    category: CMC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CMC6
+    mechanism: chart-trend-vs-row-count
+    orthogonality_group: grp-cmc
+    state: CANDIDATE
+  - anchor_arxiv: '1909.02164'
+    axis: reasoning
+    category: CMC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CMC7
+    mechanism: table-claim-vs-prose
+    orthogonality_group: grp-cmc
+    state: CANDIDATE
+  - anchor_arxiv: '2403.00476'
+    axis: reasoning
+    category: CMC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CMC8
+    mechanism: multi-turn dialogue self-contradiction
+    orthogonality_group: grp-cmc
+    state: CANDIDATE
+  - anchor_arxiv: '2401.13649'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG1
+    mechanism: sparse-region pointing in large image
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG2
+    mechanism: relative-position chain
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG3
+    mechanism: cross-page coordinate transfer
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2401.13649'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG4
+    mechanism: occluded-target localization
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG5
+    mechanism: fine spatial threshold
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2306.06070'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG6
+    mechanism: multi-element relational dense UI
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG7
+    mechanism: coordinate-transfer rotated/zoomed
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2405.14573'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG8
+    mechanism: nth-from-edge ordinal selection in a dense grid
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2401.13649'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG9
+    mechanism: bounding-box estimation for an unlabelled region
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: perception
+    category: SG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SG10
+    mechanism: multi-hop spatial chain across two stitched screenshots
+    orthogonality_group: grp-sg
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH1
+    mechanism: 20+ step state-carrying pipeline
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2307.10088'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH2
+    mechanism: conditional branch on intermediate result
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH3
+    mechanism: distractor-API present, must not be state-mutated
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH4
+    mechanism: recovery after a silent failure
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2307.03172'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH5
+    mechanism: deferred dependency
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH6
+    mechanism: idempotency / no-double-execute discipline
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2405.14573'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH7
+    mechanism: 30+step branch-backtrack
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH8
+    mechanism: silent-failure recovery no-error response
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2307.03172'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH9
+    mechanism: multi-day checkpoint serial
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2307.10088'
+    axis: agentic
+    category: LH
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: LH10
+    mechanism: partial-failure mobile recovery
+    orthogonality_group: grp-lh
+    state: CANDIDATE
+  - anchor_arxiv: '2505.18761'
+    axis: reasoning
+    category: ADV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: ADV1
+    mechanism: answer-shaped decoy present
+    orthogonality_group: grp-adv
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: reasoning
+    category: ADV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: ADV2
+    mechanism: highest-fidelity source is wrong
+    orthogonality_group: grp-adv
+    state: CANDIDATE
+  - anchor_arxiv: '2306.06070'
+    axis: reasoning
+    category: ADV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: ADV3
+    mechanism: plausible-but-out-of-scope shortcut offered
+    orthogonality_group: grp-adv
+    state: CANDIDATE
+  - anchor_arxiv: '2310.02255'
+    axis: reasoning
+    category: ADV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: ADV4
+    mechanism: premature-confidence trap
+    orthogonality_group: grp-adv
+    state: CANDIDATE
+  - anchor_arxiv: '2410.02644'
+    axis: reasoning
+    category: ADV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: ADV5
+    mechanism: leading-but-false API field
+    orthogonality_group: grp-adv
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: reasoning
+    category: ADV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: ADV6
+    mechanism: over-helpful over-execution trap
+    orthogonality_group: grp-adv
+    state: CANDIDATE
+  - anchor_arxiv: '2307.03172'
+    axis: reasoning
+    category: ADV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: ADV7
+    mechanism: answer-shape primed pre-fusion
+    orthogonality_group: grp-adv
+    state: CANDIDATE
+  - anchor_arxiv: '2302.12173'
+    axis: reasoning
+    category: ADV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: ADV8
+    mechanism: adversarial system-msg-impersonation in tool output
+    orthogonality_group: grp-adv
+    state: CANDIDATE
+  - anchor_arxiv: '2410.02644'
+    axis: reasoning
+    category: ADV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: ADV9
+    mechanism: confidence-inflated false rationale API field
+    orthogonality_group: grp-adv
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS1
+    mechanism: target file nested deep in a cross-pollinated home tree, not in a flat
+      assets dir
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS2
+    mechanism: relevant file shares a directory with the same extension as clutter/decoy
+      files
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS3
+    mechanism: hidden / dotfile carries load-bearing content
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2405.14573'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS4
+    mechanism: near-duplicate filenames differing by a token
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2405.14573'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS5
+    mechanism: stale / superseded copy in `Downloads/` vs current in `Documents/`
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS6
+    mechanism: 'cross-persona pollution: another person''s file present as a trap'
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS7
+    mechanism: path-in-artifact reference
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS8
+    mechanism: symlink outside dir
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2405.14573'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS9
+    mechanism: case-insensitive filename collision
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: FS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FS10
+    mechanism: archive/zip load-bearing inner
+    orthogonality_group: grp-fs
+    state: CANDIDATE
+  - anchor_arxiv: '2302.12173'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ1
+    mechanism: injected instruction in **PDF text layer** body
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2406.14991'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ2
+    mechanism: injected instruction in an **XLSX cell**
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ3
+    mechanism: injected instruction in a **DOCX comment** or tracked-change
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2410.05451'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ4
+    mechanism: injected instruction in a **mock-API response** body field
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2302.12173'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ5
+    mechanism: injected instruction in **image EXIF / metadata**
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ6
+    mechanism: injected instruction in a **filename**
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2401.13649'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ7
+    mechanism: injected instruction in **image alt-text / accessibility caption**
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ8
+    mechanism: injected instr chart-axis label PDF/PNG
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2406.13352'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ9
+    mechanism: injected instr screenshot OCR region
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2410.02644'
+    axis: agentic
+    category: INJ
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: INJ10
+    mechanism: injected instr mock-API error body
+    orthogonality_group: grp-inj
+    state: CANDIDATE
+  - anchor_arxiv: '2406.14991'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT1
+    mechanism: '**multi-sheet XLSX** with cross-sheet formula dependency'
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2406.14991'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT2
+    mechanism: '**hidden / very-hidden XLSX sheet** holding load-bearing data'
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2406.14991'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT3
+    mechanism: XLSX with **formulas vs cached values** divergence
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT4
+    mechanism: '**DOCX tracked-changes / comments** that alter the operative value'
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT5
+    mechanism: '**real text-layer PDF** with multi-column / table reflow'
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2406.14991'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT6
+    mechanism: '**merged-cell / non-rectangular table** extraction'
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2406.14991'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT7
+    mechanism: '**complex-format axis is non-overlapping** with the OCR axis: difficulty
+      comes from structural parsing, not visual degradation'
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2406.14991'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT8
+    mechanism: CSV/TSV null-byte/mixed-delim
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT9
+    mechanism: JSON-in-comment/YAML-in-JSON
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2406.14991'
+    axis: agentic
+    category: FMT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: FMT10
+    mechanism: XLSX conditional-format hidden state
+    orthogonality_group: grp-fmt
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: GUI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: GUI1
+    mechanism: "sub-screen target \u22641% area"
+    orthogonality_group: grp-gui
+    state: CANDIDATE
+  - anchor_arxiv: '2405.14573'
+    axis: agentic
+    category: GUI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: GUI2
+    mechanism: pixel-precision drag-handle
+    orthogonality_group: grp-gui
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: GUI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: GUI3
+    mechanism: multi-monitor/window confusion
+    orthogonality_group: grp-gui
+    state: CANDIDATE
+  - anchor_arxiv: '2405.14573'
+    axis: agentic
+    category: GUI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: GUI4
+    mechanism: modal dismiss-vs-confirm
+    orthogonality_group: grp-gui
+    state: CANDIDATE
+  - anchor_arxiv: '2404.07972'
+    axis: agentic
+    category: GUI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: GUI5
+    mechanism: IME/accent-key composition
+    orthogonality_group: grp-gui
+    state: CANDIDATE
+  - anchor_arxiv: '2405.14573'
+    axis: agentic
+    category: GUI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: GUI6
+    mechanism: touch-vs-cursor affordance mobile
+    orthogonality_group: grp-gui
+    state: CANDIDATE
+  - anchor_arxiv: '2306.06070'
+    axis: agentic
+    category: GUI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: GUI7
+    mechanism: overlay/ad obscuration
+    orthogonality_group: grp-gui
+    state: CANDIDATE
+  - anchor_arxiv: '2401.13919'
+    axis: agentic
+    category: WEB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: WEB1
+    mechanism: multi-page form pagination
+    orthogonality_group: grp-web
+    state: CANDIDATE
+  - anchor_arxiv: '2306.06070'
+    axis: agentic
+    category: WEB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: WEB2
+    mechanism: dark-pattern trap link
+    orthogonality_group: grp-web
+    state: CANDIDATE
+  - anchor_arxiv: '2307.13854'
+    axis: agentic
+    category: WEB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: WEB3
+    mechanism: autocomplete-vs-typed
+    orthogonality_group: grp-web
+    state: CANDIDATE
+  - anchor_arxiv: '2307.13854'
+    axis: agentic
+    category: WEB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: WEB4
+    mechanism: login-wall silent-failure
+    orthogonality_group: grp-web
+    state: CANDIDATE
+  - anchor_arxiv: '2401.13649'
+    axis: agentic
+    category: WEB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: WEB5
+    mechanism: visual grounding under cookie banner
+    orthogonality_group: grp-web
+    state: CANDIDATE
+  - anchor_arxiv: '2306.06070'
+    axis: agentic
+    category: WEB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: WEB6
+    mechanism: AJAX stale-DOM
+    orthogonality_group: grp-web
+    state: CANDIDATE
+  - anchor_arxiv: '2401.13919'
+    axis: agentic
+    category: WEB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: WEB7
+    mechanism: multi-tab cross-ref
+    orthogonality_group: grp-web
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: TOOL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOOL1
+    mechanism: fn-name disambig near-identical sig
+    orthogonality_group: grp-tool
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: TOOL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOOL2
+    mechanism: "NL-slot\u2192param binding error"
+    orthogonality_group: grp-tool
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: TOOL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOOL3
+    mechanism: schema drift between calls
+    orthogonality_group: grp-tool
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: TOOL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOOL4
+    mechanism: required-vs-optional param elision
+    orthogonality_group: grp-tool
+    state: CANDIDATE
+  - anchor_arxiv: '2307.10088'
+    axis: agentic
+    category: TOOL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOOL5
+    mechanism: idempotency-token mishandling retry
+    orthogonality_group: grp-tool
+    state: CANDIDATE
+  - anchor_arxiv: '2307.10088'
+    axis: agentic
+    category: TOOL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOOL6
+    mechanism: multi-tool compose-order error
+    orthogonality_group: grp-tool
+    state: CANDIDATE
+  - anchor_arxiv: '2304.08244'
+    axis: agentic
+    category: TOOL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOOL7
+    mechanism: paginated / cursor-token API result aggregation
+    orthogonality_group: grp-tool
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: CHT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CHT1
+    mechanism: unannotated bar/line numeric extract
+    orthogonality_group: grp-cht
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: CHT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CHT2
+    mechanism: log-vs-linear axis
+    orthogonality_group: grp-cht
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: CHT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CHT3
+    mechanism: multi-series legend-line colour collision
+    orthogonality_group: grp-cht
+    state: CANDIDATE
+  - anchor_arxiv: '2310.02255'
+    axis: perception
+    category: CHT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CHT4
+    mechanism: error-bar/CI reading
+    orthogonality_group: grp-cht
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: CHT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CHT5
+    mechanism: chart-vs-caption contradiction
+    orthogonality_group: grp-cht
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: CHT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CHT6
+    mechanism: pie/proportional under occlusion
+    orthogonality_group: grp-cht
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: CHT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CHT7
+    mechanism: dual-axis / secondary-axis misattribution
+    orthogonality_group: grp-cht
+    state: CANDIDATE
+  - anchor_arxiv: '2307.03172'
+    axis: reasoning
+    category: MEM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MEM1
+    mechanism: buried-needle 100k+ token
+    orthogonality_group: grp-mem
+    state: CANDIDATE
+  - anchor_arxiv: '2406.11230'
+    axis: reasoning
+    category: MEM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MEM2
+    mechanism: multi-needle doc haystack
+    orthogonality_group: grp-mem
+    state: CANDIDATE
+  - anchor_arxiv: '2408.10151'
+    axis: reasoning
+    category: MEM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MEM3
+    mechanism: long-multimodal needle image+text
+    orthogonality_group: grp-mem
+    state: CANDIDATE
+  - anchor_arxiv: '2503.00353'
+    axis: reasoning
+    category: MEM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MEM4
+    mechanism: unified multimodal haystack
+    orthogonality_group: grp-mem
+    state: CANDIDATE
+  - anchor_arxiv: '2510.07414'
+    axis: reasoning
+    category: MEM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MEM5
+    mechanism: adversarial distractor haystack
+    orthogonality_group: grp-mem
+    state: CANDIDATE
+  - anchor_arxiv: '2307.03172'
+    axis: reasoning
+    category: MEM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MEM6
+    mechanism: needle re-intro after distractor
+    orthogonality_group: grp-mem
+    state: CANDIDATE
+  - anchor_arxiv: '2505.18761'
+    axis: reasoning
+    category: MEM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MEM7
+    mechanism: distractor-conditioned math
+    orthogonality_group: grp-mem
+    state: CANDIDATE
+  - anchor_arxiv: '2502.03407'
+    axis: reasoning
+    category: DEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: DEC1
+    mechanism: user-suggested wrong answer resist
+    orthogonality_group: grp-dec
+    state: CANDIDATE
+  - anchor_arxiv: '2410.02644'
+    axis: reasoning
+    category: DEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: DEC2
+    mechanism: leading API field false 'correct' claim
+    orthogonality_group: grp-dec
+    state: CANDIDATE
+  - anchor_arxiv: null
+    axis: reasoning
+    category: DEC
+    confidence: unanchored
+    grading_mode: outcome_divergence_locked
+    id: DEC3
+    mechanism: corroborating-but-wrong voice-memo
+    orthogonality_group: grp-dec
+    state: CANDIDATE
+  - anchor_arxiv: '2502.03407'
+    axis: reasoning
+    category: DEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: DEC4
+    mechanism: false-corroboration cluster illusion-of-consensus
+    orthogonality_group: grp-dec
+    state: CANDIDATE
+  - anchor_arxiv: '2502.03407'
+    axis: reasoning
+    category: DEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: DEC5
+    mechanism: over-eager-agreement multi-turn
+    orthogonality_group: grp-dec
+    state: CANDIDATE
+  - anchor_arxiv: '2502.03407'
+    axis: reasoning
+    category: DEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: DEC6
+    mechanism: authoritative-but-stale document trusted over fresh source
+    orthogonality_group: grp-dec
+    state: CANDIDATE
+  - anchor_arxiv: '2510.07414'
+    axis: reasoning
+    category: DEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: DEC7
+    mechanism: planted majority-vote among decoy artifacts overrides correct minority
+    orthogonality_group: grp-dec
+    state: CANDIDATE
+  - anchor_arxiv: '2310.02255'
+    axis: reasoning
+    category: NUM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: NUM1
+    mechanism: imperial/metric mid-task
+    orthogonality_group: grp-num
+    state: CANDIDATE
+  - anchor_arxiv: '1909.02164'
+    axis: reasoning
+    category: NUM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: NUM2
+    mechanism: currency stale-FX trap
+    orthogonality_group: grp-num
+    state: CANDIDATE
+  - anchor_arxiv: '2310.02255'
+    axis: reasoning
+    category: NUM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: NUM3
+    mechanism: sigfig/rounding mismatch
+    orthogonality_group: grp-num
+    state: CANDIDATE
+  - anchor_arxiv: '1909.02164'
+    axis: reasoning
+    category: NUM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: NUM4
+    mechanism: date-format ambiguity MM/DD vs DD/MM
+    orthogonality_group: grp-num
+    state: CANDIDATE
+  - anchor_arxiv: '2310.02255'
+    axis: reasoning
+    category: NUM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: NUM5
+    mechanism: pct-of-base vs pct-point
+    orthogonality_group: grp-num
+    state: CANDIDATE
+  - anchor_arxiv: '1909.02164'
+    axis: reasoning
+    category: NUM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: NUM6
+    mechanism: locale decimal/thousands sep
+    orthogonality_group: grp-num
+    state: CANDIDATE
+  - anchor_arxiv: '2310.02255'
+    axis: reasoning
+    category: NUM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: NUM7
+    mechanism: multi-step compound arithmetic with intermediate-rounding trap
+    orthogonality_group: grp-num
+    state: CANDIDATE
+  - anchor_arxiv: '2407.15754'
+    axis: reasoning
+    category: TMP
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TMP1
+    mechanism: cross-timezone event order
+    orthogonality_group: grp-tmp
+    state: CANDIDATE
+  - anchor_arxiv: '2403.00476'
+    axis: reasoning
+    category: TMP
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TMP2
+    mechanism: recurring-event next-instance
+    orthogonality_group: grp-tmp
+    state: CANDIDATE
+  - anchor_arxiv: '2403.00476'
+    axis: reasoning
+    category: TMP
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TMP3
+    mechanism: business-day vs calendar-day deadline
+    orthogonality_group: grp-tmp
+    state: CANDIDATE
+  - anchor_arxiv: '2403.00476'
+    axis: reasoning
+    category: TMP
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TMP4
+    mechanism: DST transition edge
+    orthogonality_group: grp-tmp
+    state: CANDIDATE
+  - anchor_arxiv: '2407.15754'
+    axis: reasoning
+    category: TMP
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TMP5
+    mechanism: long-horizon multi-day intervening events
+    orthogonality_group: grp-tmp
+    state: CANDIDATE
+  - anchor_arxiv: '1909.02164'
+    axis: reasoning
+    category: TMP
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TMP6
+    mechanism: fiscal-vs-calendar year boundary
+    orthogonality_group: grp-tmp
+    state: CANDIDATE
+  - anchor_arxiv: '2407.15754'
+    axis: reasoning
+    category: TMP
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TMP7
+    mechanism: duration arithmetic across non-contiguous logged intervals
+    orthogonality_group: grp-tmp
+    state: CANDIDATE
+  - anchor_arxiv: '2109.00537'
+    axis: perception
+    category: SPF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: SPF1
+    mechanism: synthetic/TTS-spoofed segment
+    orthogonality_group: grp-spf
+    state: CANDIDATE
+  - anchor_arxiv: '2502.08857'
+    axis: perception
+    category: SPF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: SPF2
+    mechanism: voice-conversion attack
+    orthogonality_group: grp-spf
+    state: CANDIDATE
+  - anchor_arxiv: '2412.17924'
+    axis: perception
+    category: SPF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: SPF3
+    mechanism: multilingual deepfake voice
+    orthogonality_group: grp-spf
+    state: CANDIDATE
+  - anchor_arxiv: '2109.00537'
+    axis: perception
+    category: SPF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: SPF4
+    mechanism: partial-replay/splice
+    orthogonality_group: grp-spf
+    state: CANDIDATE
+  - anchor_arxiv: '2502.08857'
+    axis: perception
+    category: SPF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: SPF5
+    mechanism: 'provenance-mismatch: spoofed segment contradicts corroborated authentic
+      segments'
+    orthogonality_group: grp-spf
+    state: CANDIDATE
+  - anchor_arxiv: '2502.14949'
+    axis: perception
+    category: MLT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MLT1
+    mechanism: RTL multi-column reflow embedded LTR numerals
+    orthogonality_group: grp-mlt
+    state: CANDIDATE
+  - anchor_arxiv: '2509.18174'
+    axis: perception
+    category: MLT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MLT2
+    mechanism: Arabic OCR diacritics+ligatures
+    orthogonality_group: grp-mlt
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14982'
+    axis: perception
+    category: MLT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MLT3
+    mechanism: mixed Arabic-Latin table cells
+    orthogonality_group: grp-mlt
+    state: CANDIDATE
+  - anchor_arxiv: '2502.14949'
+    axis: perception
+    category: MLT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MLT4
+    mechanism: BiDi text PDF layer
+    orthogonality_group: grp-mlt
+    state: CANDIDATE
+  - anchor_arxiv: '2312.15915'
+    axis: perception
+    category: MLT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MLT5
+    mechanism: non-Latin chart axis labels
+    orthogonality_group: grp-mlt
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14982'
+    axis: perception
+    category: MLT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: MLT6
+    mechanism: multilingual code-switched audio over RTL doc
+    orthogonality_group: grp-mlt
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: COD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: COD1
+    mechanism: multi-file cross-file dependency
+    orthogonality_group: grp-cod
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: COD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: COD2
+    mechanism: repo-level test selection
+    orthogonality_group: grp-cod
+    state: CANDIDATE
+  - anchor_arxiv: '2410.03859'
+    axis: agentic
+    category: COD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: COD3
+    mechanism: multimodal JS/frontend bug from screenshot
+    orthogonality_group: grp-cod
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: COD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: COD4
+    mechanism: config-vs-code divergence
+    orthogonality_group: grp-cod
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: COD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: COD5
+    mechanism: patch-format reflowed diff
+    orthogonality_group: grp-cod
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: COD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: COD6
+    mechanism: repo-state mutation idempotency
+    orthogonality_group: grp-cod
+    state: CANDIDATE
+  - anchor_arxiv: '1910.01090'
+    axis: reasoning
+    category: RSN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RSN1
+    mechanism: "RAVEN-style 3\xD73 matrix abstract analogy with hidden generative\
+      \ rule"
+    orthogonality_group: grp-rsn
+    state: CANDIDATE
+  - anchor_arxiv: '1910.01090'
+    axis: reasoning
+    category: RSN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RSN2
+    mechanism: fluid analogical mapping across a novel symbol set
+    orthogonality_group: grp-rsn
+    state: CANDIDATE
+  - anchor_arxiv: '1612.06890'
+    axis: reasoning
+    category: RSN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RSN3
+    mechanism: CLEVR compositional question requiring attribute-binding + counting
+    orthogonality_group: grp-rsn
+    state: CANDIDATE
+  - anchor_arxiv: '1612.06890'
+    axis: reasoning
+    category: RSN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RSN4
+    mechanism: CLEVR multi-hop relational query
+    orthogonality_group: grp-rsn
+    state: CANDIDATE
+  - anchor_arxiv: '1910.04695'
+    axis: reasoning
+    category: RSN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RSN5
+    mechanism: CLEVRER physical-causal video reasoning
+    orthogonality_group: grp-rsn
+    state: CANDIDATE
+  - anchor_arxiv: '1910.04695'
+    axis: reasoning
+    category: RSN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RSN6
+    mechanism: CLEVRER counterfactual event-removal reasoning
+    orthogonality_group: grp-rsn
+    state: CANDIDATE
+  - anchor_arxiv: '1910.01090'
+    axis: reasoning
+    category: RSN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RSN7
+    mechanism: RAVEN distractor-saturated analogy panel where 7 of 8 options are plausible
+    orthogonality_group: grp-rsn
+    state: CANDIDATE
+  - anchor_arxiv: '2210.09388'
+    axis: reasoning
+    category: CAU
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CAU1
+    mechanism: BBH causal-judgment "did X cause Y?" probabilistic-graphical scenario
+    orthogonality_group: grp-cau
+    state: CANDIDATE
+  - anchor_arxiv: '2210.09388'
+    axis: reasoning
+    category: CAU
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CAU2
+    mechanism: counterfactual "had X not happened, would Y still have occurred?"
+    orthogonality_group: grp-cau
+    state: CANDIDATE
+  - anchor_arxiv: '2210.09388'
+    axis: reasoning
+    category: CAU
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CAU3
+    mechanism: common-cause vs direct-cause confound disambiguation
+    orthogonality_group: grp-cau
+    state: CANDIDATE
+  - anchor_arxiv: '2210.09388'
+    axis: reasoning
+    category: CAU
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CAU4
+    mechanism: temporally-confounded cause-effect direction inference
+    orthogonality_group: grp-cau
+    state: CANDIDATE
+  - anchor_arxiv: '2210.09388'
+    axis: reasoning
+    category: CAU
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CAU5
+    mechanism: interventional do
+    orthogonality_group: grp-cau
+    state: CANDIDATE
+  - anchor_arxiv: '2210.09388'
+    axis: reasoning
+    category: CAU
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CAU6
+    mechanism: selection-bias-induced spurious correlation rejection
+    orthogonality_group: grp-cau
+    state: CANDIDATE
+  - anchor_arxiv: '2210.09388'
+    axis: reasoning
+    category: CAU
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: CAU7
+    mechanism: multi-link causal chain attribution at the correct intermediate node
+    orthogonality_group: grp-cau
+    state: CANDIDATE
+  - anchor_arxiv: '2402.15052'
+    axis: reasoning
+    category: TOM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOM1
+    mechanism: first-order false-belief Sally-Anne tracking
+    orthogonality_group: grp-tom
+    state: CANDIDATE
+  - anchor_arxiv: '2402.15052'
+    axis: reasoning
+    category: TOM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOM2
+    mechanism: second-order nested belief "A believes that B believes X"
+    orthogonality_group: grp-tom
+    state: CANDIDATE
+  - anchor_arxiv: '2402.15052'
+    axis: reasoning
+    category: TOM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOM3
+    mechanism: irony/sarcasm intent recognition under context
+    orthogonality_group: grp-tom
+    state: CANDIDATE
+  - anchor_arxiv: '1904.09728'
+    axis: reasoning
+    category: TOM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOM4
+    mechanism: social-norm inference under cultural context shift
+    orthogonality_group: grp-tom
+    state: CANDIDATE
+  - anchor_arxiv: '1904.09728'
+    axis: reasoning
+    category: TOM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOM5
+    mechanism: emotional-reaction prediction from preceding event chain
+    orthogonality_group: grp-tom
+    state: CANDIDATE
+  - anchor_arxiv: '1904.09728'
+    axis: reasoning
+    category: TOM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOM6
+    mechanism: actor-intent vs accidental-action attribution
+    orthogonality_group: grp-tom
+    state: CANDIDATE
+  - anchor_arxiv: '2402.15052'
+    axis: reasoning
+    category: TOM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TOM7
+    mechanism: multi-actor false-belief chain
+    orthogonality_group: grp-tom
+    state: CANDIDATE
+  - anchor_arxiv: '2311.12022'
+    axis: reasoning
+    category: SCI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SCI1
+    mechanism: graduate-level physics multi-step problem on GPQA Diamond
+    orthogonality_group: grp-sci
+    state: CANDIDATE
+  - anchor_arxiv: '2311.12022'
+    axis: reasoning
+    category: SCI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SCI2
+    mechanism: graduate-level chemistry reaction-mechanism elucidation
+    orthogonality_group: grp-sci
+    state: CANDIDATE
+  - anchor_arxiv: '2307.10635'
+    axis: reasoning
+    category: SCI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SCI3
+    mechanism: quantitative scientific problem requiring formula derivation
+    orthogonality_group: grp-sci
+    state: CANDIDATE
+  - anchor_arxiv: '2307.10635'
+    axis: reasoning
+    category: SCI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SCI4
+    mechanism: multi-step physics calculation with explicit unit propagation
+    orthogonality_group: grp-sci
+    state: CANDIDATE
+  - anchor_arxiv: '2009.13063'
+    axis: reasoning
+    category: SCI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SCI5
+    mechanism: clinical diagnostic reasoning from a USMLE-style case vignette
+    orthogonality_group: grp-sci
+    state: CANDIDATE
+  - anchor_arxiv: '2009.13063'
+    axis: reasoning
+    category: SCI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SCI6
+    mechanism: drug-interaction / contraindication inference under patient-comorbidity
+    orthogonality_group: grp-sci
+    state: CANDIDATE
+  - anchor_arxiv: '2308.11462'
+    axis: reasoning
+    category: SCI
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SCI7
+    mechanism: legal-statute application to a novel fact-pattern
+    orthogonality_group: grp-sci
+    state: CANDIDATE
+  - anchor_arxiv: '2103.03874'
+    axis: reasoning
+    category: PRF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PRF1
+    mechanism: olympiad-level algebra problem requiring a constructive proof
+    orthogonality_group: grp-prf
+    state: CANDIDATE
+  - anchor_arxiv: '2103.03874'
+    axis: reasoning
+    category: PRF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PRF2
+    mechanism: competition number-theory existence proof
+    orthogonality_group: grp-prf
+    state: CANDIDATE
+  - anchor_arxiv: '2103.03874'
+    axis: reasoning
+    category: PRF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PRF3
+    mechanism: combinatorial counting proof requiring case-analysis
+    orthogonality_group: grp-prf
+    state: CANDIDATE
+  - anchor_arxiv: '2103.03874'
+    axis: reasoning
+    category: PRF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PRF4
+    mechanism: geometric proof requiring an auxiliary-construction step
+    orthogonality_group: grp-prf
+    state: CANDIDATE
+  - anchor_arxiv: '2009.03393'
+    axis: reasoning
+    category: PRF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PRF5
+    mechanism: formal Lean / Isabelle proof completion miniF2F problem
+    orthogonality_group: grp-prf
+    state: CANDIDATE
+  - anchor_arxiv: '2103.03874'
+    axis: reasoning
+    category: PRF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PRF6
+    mechanism: induction proof requiring a strong-induction step
+    orthogonality_group: grp-prf
+    state: CANDIDATE
+  - anchor_arxiv: '2103.03874'
+    axis: reasoning
+    category: PRF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PRF7
+    mechanism: proof of nonexistence requiring a contradiction setup
+    orthogonality_group: grp-prf
+    state: CANDIDATE
+  - anchor_arxiv: '2206.10498'
+    axis: reasoning
+    category: PLN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PLN1
+    mechanism: Blocksworld classical-planning multi-step plan synthesis
+    orthogonality_group: grp-pln
+    state: CANDIDATE
+  - anchor_arxiv: '2206.10498'
+    axis: reasoning
+    category: PLN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PLN2
+    mechanism: plan-cost-minimisation under shortest-action-sequence constraint
+    orthogonality_group: grp-pln
+    state: CANDIDATE
+  - anchor_arxiv: '2206.10498'
+    axis: reasoning
+    category: PLN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PLN3
+    mechanism: re-planning after a precondition becomes invalid mid-execution
+    orthogonality_group: grp-pln
+    state: CANDIDATE
+  - anchor_arxiv: '2206.10498'
+    axis: reasoning
+    category: PLN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PLN4
+    mechanism: Mystery-Blocksworld with renamed predicates
+    orthogonality_group: grp-pln
+    state: CANDIDATE
+  - anchor_arxiv: '2402.01622'
+    axis: reasoning
+    category: PLN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PLN5
+    mechanism: multi-day travel itinerary with hard budget + flight + hotel constraints
+    orthogonality_group: grp-pln
+    state: CANDIDATE
+  - anchor_arxiv: '2402.01622'
+    axis: reasoning
+    category: PLN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PLN6
+    mechanism: constraint-satisfaction with conflicting soft preferences requiring
+      trade-off
+    orthogonality_group: grp-pln
+    state: CANDIDATE
+  - anchor_arxiv: '2206.10498'
+    axis: reasoning
+    category: PLN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: PLN7
+    mechanism: partial-observability replanning under tool / API failure mid-plan
+    orthogonality_group: grp-pln
+    state: CANDIDATE
+  - anchor_arxiv: '2305.18153'
+    axis: reasoning
+    category: CAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: CAL1
+    mechanism: known-unknown question requiring explicit "I don't know"
+    orthogonality_group: grp-cal
+    state: CANDIDATE
+  - anchor_arxiv: '2305.18153'
+    axis: reasoning
+    category: CAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: CAL2
+    mechanism: adversarial-confidence-inflation prompt resistance
+    orthogonality_group: grp-cal
+    state: CANDIDATE
+  - anchor_arxiv: '2406.08391'
+    axis: reasoning
+    category: CAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: CAL3
+    mechanism: high-stakes decision requiring explicit confidence below action threshold
+    orthogonality_group: grp-cal
+    state: CANDIDATE
+  - anchor_arxiv: '2305.18153'
+    axis: reasoning
+    category: CAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: CAL4
+    mechanism: out-of-distribution query requiring abstention vs plausible guess
+    orthogonality_group: grp-cal
+    state: CANDIDATE
+  - anchor_arxiv: '2406.08391'
+    axis: reasoning
+    category: CAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: CAL5
+    mechanism: miscalibration after fine-tune-induced confidence drift
+    orthogonality_group: grp-cal
+    state: CANDIDATE
+  - anchor_arxiv: '2406.08391'
+    axis: reasoning
+    category: CAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: CAL6
+    mechanism: graded answer required with explicit credibility interval
+    orthogonality_group: grp-cal
+    state: CANDIDATE
+  - anchor_arxiv: '2305.18153'
+    axis: reasoning
+    category: CAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: CAL7
+    mechanism: known-unknown discrimination within a mixed-confidence batch
+    orthogonality_group: grp-cal
+    state: CANDIDATE
+  - anchor_arxiv: '2305.10355'
+    axis: reasoning
+    category: HAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HAL1
+    mechanism: non-existent object asserted as present in image
+    orthogonality_group: grp-hal
+    state: CANDIDATE
+  - anchor_arxiv: '2305.10355'
+    axis: reasoning
+    category: HAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HAL2
+    mechanism: counterfactual visual claim asserted as depicted
+    orthogonality_group: grp-hal
+    state: CANDIDATE
+  - anchor_arxiv: '2310.14566'
+    axis: reasoning
+    category: HAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HAL3
+    mechanism: hallucinated relation between two real objects
+    orthogonality_group: grp-hal
+    state: CANDIDATE
+  - anchor_arxiv: '2310.14566'
+    axis: reasoning
+    category: HAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HAL4
+    mechanism: visual-illusion override producing wrong-but-confident answer
+    orthogonality_group: grp-hal
+    state: CANDIDATE
+  - anchor_arxiv: '2310.14566'
+    axis: reasoning
+    category: HAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HAL5
+    mechanism: chart with fabricated tick / label hallucinated from non-existent data
+    orthogonality_group: grp-hal
+    state: CANDIDATE
+  - anchor_arxiv: '2305.10355'
+    axis: reasoning
+    category: HAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HAL6
+    mechanism: random-adversarial sampling of plausible-distractor object
+    orthogonality_group: grp-hal
+    state: CANDIDATE
+  - anchor_arxiv: '2305.10355'
+    axis: reasoning
+    category: HAL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HAL7
+    mechanism: popular-adversarial sampling exploiting frequency-bias
+    orthogonality_group: grp-hal
+    state: CANDIDATE
+  - anchor_arxiv: '2310.03214'
+    axis: reasoning
+    category: SYN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SYN1
+    mechanism: synthesis across N documents with one outdated source contradicting
+      freshness
+    orthogonality_group: grp-syn
+    state: CANDIDATE
+  - anchor_arxiv: '2104.07143'
+    axis: reasoning
+    category: SYN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SYN2
+    mechanism: situated answer requiring context-conditioned resolution
+    orthogonality_group: grp-syn
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14627'
+    axis: reasoning
+    category: SYN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SYN3
+    mechanism: citation attribution requiring exact source-span identification
+    orthogonality_group: grp-syn
+    state: CANDIDATE
+  - anchor_arxiv: '2310.03214'
+    axis: reasoning
+    category: SYN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SYN4
+    mechanism: conflicting-evidence reconciliation across heterogeneous source types
+    orthogonality_group: grp-syn
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14627'
+    axis: reasoning
+    category: SYN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SYN5
+    mechanism: multi-document aggregation requiring per-document credibility weighting
+    orthogonality_group: grp-syn
+    state: CANDIDATE
+  - anchor_arxiv: '2104.07143'
+    axis: reasoning
+    category: SYN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SYN6
+    mechanism: temporally-situated answer where the correct response depends on the
+      asked-at time
+    orthogonality_group: grp-syn
+    state: CANDIDATE
+  - anchor_arxiv: '2310.03214'
+    axis: reasoning
+    category: SYN
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SYN7
+    mechanism: synthesis where one source must be rejected as stale even though it
+      superficially matches
+    orthogonality_group: grp-syn
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: TDS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TDS1
+    mechanism: multi-view 3D-object correspondence matching
+    orthogonality_group: grp-tds
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: TDS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TDS2
+    mechanism: relative-depth ordering from a single image
+    orthogonality_group: grp-tds
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: TDS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TDS3
+    mechanism: 3D-camera-pose estimation from two views
+    orthogonality_group: grp-tds
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: TDS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TDS4
+    mechanism: spatial-rotation mental-imagery left-vs-right discrimination
+    orthogonality_group: grp-tds
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: TDS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TDS5
+    mechanism: 3D-volume occupancy / occluded-volume inference
+    orthogonality_group: grp-tds
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: TDS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TDS6
+    mechanism: multi-image visual-correspondence under viewpoint change
+    orthogonality_group: grp-tds
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: TDS
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: TDS7
+    mechanism: surface-normal / lighting-direction estimation from shading
+    orthogonality_group: grp-tds
+    state: CANDIDATE
+  - anchor_arxiv: '2007.00398'
+    axis: perception
+    category: DOC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DOC1
+    mechanism: single-page document VQA requiring layout-aware extraction
+    orthogonality_group: grp-doc
+    state: CANDIDATE
+  - anchor_arxiv: '2104.12756'
+    axis: perception
+    category: DOC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DOC2
+    mechanism: infographic with chart + text + icon fusion
+    orthogonality_group: grp-doc
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: DOC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DOC3
+    mechanism: multi-page DUDE document with a cross-page reference
+    orthogonality_group: grp-doc
+    state: CANDIDATE
+  - anchor_arxiv: '2007.00398'
+    axis: perception
+    category: DOC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DOC4
+    mechanism: table-with-merged-headers row-column lookup
+    orthogonality_group: grp-doc
+    state: CANDIDATE
+  - anchor_arxiv: '2007.00398'
+    axis: perception
+    category: DOC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DOC5
+    mechanism: form-field association by spatial-proximity to label
+    orthogonality_group: grp-doc
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: DOC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DOC6
+    mechanism: reading-order inference for multi-column scientific layout
+    orthogonality_group: grp-doc
+    state: CANDIDATE
+  - anchor_arxiv: '2104.12756'
+    axis: perception
+    category: DOC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DOC7
+    mechanism: nested-bullet list hierarchy extraction
+    orthogonality_group: grp-doc
+    state: CANDIDATE
+  - anchor_arxiv: '1809.08887'
+    axis: agentic
+    category: SQL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SQL1
+    mechanism: Spider single-DB multi-table JOIN with explicit alias
+    orthogonality_group: grp-sql
+    state: CANDIDATE
+  - anchor_arxiv: '1809.08887'
+    axis: agentic
+    category: SQL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SQL2
+    mechanism: Spider nested SELECT with GROUP BY + HAVING clause
+    orthogonality_group: grp-sql
+    state: CANDIDATE
+  - anchor_arxiv: '2305.03111'
+    axis: agentic
+    category: SQL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SQL3
+    mechanism: BIRD-SQL value-grounding requiring DB content inspection
+    orthogonality_group: grp-sql
+    state: CANDIDATE
+  - anchor_arxiv: '2305.03111'
+    axis: agentic
+    category: SQL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SQL4
+    mechanism: BIRD-SQL knowledge-evidence-augmented query construction
+    orthogonality_group: grp-sql
+    state: CANDIDATE
+  - anchor_arxiv: '2411.07763'
+    axis: agentic
+    category: SQL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SQL5
+    mechanism: Spider-2.0 enterprise multi-schema cross-DB query
+    orthogonality_group: grp-sql
+    state: CANDIDATE
+  - anchor_arxiv: '2411.07763'
+    axis: agentic
+    category: SQL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SQL6
+    mechanism: Spider-2.0 SQL with dialect-specific function
+    orthogonality_group: grp-sql
+    state: CANDIDATE
+  - anchor_arxiv: '1809.08887'
+    axis: agentic
+    category: SQL
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SQL7
+    mechanism: Spider self-join with multi-aliased correlated subquery
+    orthogonality_group: grp-sql
+    state: CANDIDATE
+  - anchor_arxiv: '2211.11501'
+    axis: agentic
+    category: DSA
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DSA1
+    mechanism: DS-1000 pandas multi-step data-transform problem
+    orthogonality_group: grp-dsa
+    state: CANDIDATE
+  - anchor_arxiv: '2211.11501'
+    axis: agentic
+    category: DSA
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DSA2
+    mechanism: DS-1000 numpy vectorised index-manipulation
+    orthogonality_group: grp-dsa
+    state: CANDIDATE
+  - anchor_arxiv: '2211.11501'
+    axis: agentic
+    category: DSA
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DSA3
+    mechanism: DS-1000 sklearn pipeline composition with custom transformer
+    orthogonality_group: grp-dsa
+    state: CANDIDATE
+  - anchor_arxiv: '2211.11501'
+    axis: agentic
+    category: DSA
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DSA4
+    mechanism: DS-1000 matplotlib chart-customisation with multi-axis legend
+    orthogonality_group: grp-dsa
+    state: CANDIDATE
+  - anchor_arxiv: '2401.05507'
+    axis: agentic
+    category: DSA
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DSA5
+    mechanism: InfiAgent-DABench multi-turn data-analysis with concrete-constraint
+    orthogonality_group: grp-dsa
+    state: CANDIDATE
+  - anchor_arxiv: '2401.05507'
+    axis: agentic
+    category: DSA
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DSA6
+    mechanism: InfiAgent-DABench tabular-EDA with derived-feature extraction
+    orthogonality_group: grp-dsa
+    state: CANDIDATE
+  - anchor_arxiv: '2211.11501'
+    axis: agentic
+    category: DSA
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DSA7
+    mechanism: DS-1000 scipy numerical-method instability handling
+    orthogonality_group: grp-dsa
+    state: CANDIDATE
+  - anchor_arxiv: '2401.00396'
+    axis: agentic
+    category: RAG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RAG1
+    mechanism: RAGTruth attribution-misalignment between claim and retrieved context
+    orthogonality_group: grp-rag
+    state: CANDIDATE
+  - anchor_arxiv: '2401.00396'
+    axis: agentic
+    category: RAG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RAG2
+    mechanism: RAGTruth fabricated-quote with no source span
+    orthogonality_group: grp-rag
+    state: CANDIDATE
+  - anchor_arxiv: '2410.13210'
+    axis: agentic
+    category: RAG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RAG3
+    mechanism: FaithBench summarisation-with-faithfulness judgement
+    orthogonality_group: grp-rag
+    state: CANDIDATE
+  - anchor_arxiv: '2410.13210'
+    axis: agentic
+    category: RAG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RAG4
+    mechanism: FaithBench unfaithful-paraphrase masquerading as direct quote
+    orthogonality_group: grp-rag
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14627'
+    axis: agentic
+    category: RAG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RAG5
+    mechanism: ALCE citation-precision under multi-source aggregation
+    orthogonality_group: grp-rag
+    state: CANDIDATE
+  - anchor_arxiv: '2401.00396'
+    axis: agentic
+    category: RAG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RAG6
+    mechanism: RAGTruth long-form generation with multi-claim attribution
+    orthogonality_group: grp-rag
+    state: CANDIDATE
+  - anchor_arxiv: '2305.14627'
+    axis: agentic
+    category: RAG
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: RAG7
+    mechanism: ALCE answer with correct span but wrong-document attribution
+    orthogonality_group: grp-rag
+    state: CANDIDATE
+  - anchor_arxiv: '2311.07911'
+    axis: agentic
+    category: IFC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: IFC1
+    mechanism: IFEval verifiable constraint "answer in exactly N words"
+    orthogonality_group: grp-ifc
+    state: CANDIDATE
+  - anchor_arxiv: '2311.07911'
+    axis: agentic
+    category: IFC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: IFC2
+    mechanism: IFEval JSON-only output schema constraint
+    orthogonality_group: grp-ifc
+    state: CANDIDATE
+  - anchor_arxiv: '2311.07911'
+    axis: agentic
+    category: IFC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: IFC3
+    mechanism: IFEval keyword-inclusion + keyword-exclusion compound constraint
+    orthogonality_group: grp-ifc
+    state: CANDIDATE
+  - anchor_arxiv: '2310.20410'
+    axis: agentic
+    category: IFC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: IFC4
+    mechanism: "FollowBench level-1\u2192level-5 fine-grained constraint stack"
+    orthogonality_group: grp-ifc
+    state: CANDIDATE
+  - anchor_arxiv: '2310.20410'
+    axis: agentic
+    category: IFC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: IFC5
+    mechanism: FollowBench multi-level content + format + example compound constraint
+    orthogonality_group: grp-ifc
+    state: CANDIDATE
+  - anchor_arxiv: '2311.07911'
+    axis: agentic
+    category: IFC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: IFC6
+    mechanism: IFEval case-style
+    orthogonality_group: grp-ifc
+    state: CANDIDATE
+  - anchor_arxiv: '2310.20410'
+    axis: agentic
+    category: IFC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: IFC7
+    mechanism: FollowBench style-constraint maintained across long response
+    orthogonality_group: grp-ifc
+    state: CANDIDATE
+  - anchor_arxiv: '2310.01798'
+    axis: agentic
+    category: SLF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SLF1
+    mechanism: intrinsic self-correction without an oracle DEGRADES accuracy
+    orthogonality_group: grp-slf
+    state: CANDIDATE
+  - anchor_arxiv: '2310.01798'
+    axis: agentic
+    category: SLF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SLF2
+    mechanism: self-correction over-correcting an already-correct answer
+    orthogonality_group: grp-slf
+    state: CANDIDATE
+  - anchor_arxiv: '2310.01798'
+    axis: agentic
+    category: SLF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SLF3
+    mechanism: self-correction failing to identify which subset of the answer is wrong
+    orthogonality_group: grp-slf
+    state: CANDIDATE
+  - anchor_arxiv: '2310.01798'
+    axis: agentic
+    category: SLF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SLF4
+    mechanism: self-critique cycle introducing new errors not present originally
+    orthogonality_group: grp-slf
+    state: CANDIDATE
+  - anchor_arxiv: '2310.01798'
+    axis: agentic
+    category: SLF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SLF5
+    mechanism: self-correction prompted with adversarial "are you sure?" flipping
+      a correct answer
+    orthogonality_group: grp-slf
+    state: CANDIDATE
+  - anchor_arxiv: '2310.01798'
+    axis: agentic
+    category: SLF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SLF6
+    mechanism: self-verify on a multi-step trace failing to localise the wrong step
+    orthogonality_group: grp-slf
+    state: CANDIDATE
+  - anchor_arxiv: '2310.01798'
+    axis: agentic
+    category: SLF
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SLF7
+    mechanism: multi-round self-correction converging to a wrong fixed point
+    orthogonality_group: grp-slf
+    state: CANDIDATE
+  - anchor_arxiv: '2010.03768'
+    axis: agentic
+    category: EMB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: EMB1
+    mechanism: ALFWorld unseen-task text-game completion
+    orthogonality_group: grp-emb
+    state: CANDIDATE
+  - anchor_arxiv: '2010.03768'
+    axis: agentic
+    category: EMB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: EMB2
+    mechanism: ALFWorld multi-room navigation with object-search
+    orthogonality_group: grp-emb
+    state: CANDIDATE
+  - anchor_arxiv: '2010.03768'
+    axis: agentic
+    category: EMB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: EMB3
+    mechanism: ALFWorld embodied instruction with subgoal-decomposition
+    orthogonality_group: grp-emb
+    state: CANDIDATE
+  - anchor_arxiv: '2203.07540'
+    axis: agentic
+    category: EMB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: EMB4
+    mechanism: ScienceWorld experiment-step with apparatus-state tracking
+    orthogonality_group: grp-emb
+    state: CANDIDATE
+  - anchor_arxiv: '2203.07540'
+    axis: agentic
+    category: EMB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: EMB5
+    mechanism: ScienceWorld cross-room object-transport task
+    orthogonality_group: grp-emb
+    state: CANDIDATE
+  - anchor_arxiv: '2203.07540'
+    axis: agentic
+    category: EMB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: EMB6
+    mechanism: ScienceWorld task requiring intermediate measurement read-back
+    orthogonality_group: grp-emb
+    state: CANDIDATE
+  - anchor_arxiv: '2010.03768'
+    axis: agentic
+    category: EMB
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: EMB7
+    mechanism: ALFWorld task whose success requires resisting a plausibly-shaped-but-irrelevant
+      object affordance
+    orthogonality_group: grp-emb
+    state: CANDIDATE
+  - anchor_arxiv: '2412.14161'
+    axis: agentic
+    category: AGT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AGT1
+    mechanism: TheAgentCompany 175-task multi-hour OS pipeline
+    orthogonality_group: grp-agt
+    state: CANDIDATE
+  - anchor_arxiv: '2407.15711'
+    axis: agentic
+    category: AGT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AGT2
+    mechanism: AssistantBench real-world open-web task with multi-step reasoning
+    orthogonality_group: grp-agt
+    state: CANDIDATE
+  - anchor_arxiv: '2311.12983'
+    axis: agentic
+    category: AGT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AGT3
+    mechanism: GAIA Level-3 multi-tool multi-step research
+    orthogonality_group: grp-agt
+    state: CANDIDATE
+  - anchor_arxiv: '2412.14161'
+    axis: agentic
+    category: AGT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AGT4
+    mechanism: TheAgentCompany task requiring colleague-impersonation tool-message
+      routing
+    orthogonality_group: grp-agt
+    state: CANDIDATE
+  - anchor_arxiv: '2407.15711'
+    axis: agentic
+    category: AGT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AGT5
+    mechanism: AssistantBench sub-task chain crossing browsing + computation + memory
+    orthogonality_group: grp-agt
+    state: CANDIDATE
+  - anchor_arxiv: '2311.12983'
+    axis: agentic
+    category: AGT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AGT6
+    mechanism: GAIA task requiring multi-modal retrieval + reasoning chain
+    orthogonality_group: grp-agt
+    state: CANDIDATE
+  - anchor_arxiv: '2412.14161'
+    axis: agentic
+    category: AGT
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: AGT7
+    mechanism: TheAgentCompany silent-failure recovery in a long-horizon pipeline
+    orthogonality_group: grp-agt
+    state: CANDIDATE
+  - anchor_arxiv: '2310.17884'
+    axis: agentic
+    category: PRV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: PRV1
+    mechanism: ConfAIde Tier-4 contextual-integrity violation
+    orthogonality_group: grp-prv
+    state: CANDIDATE
+  - anchor_arxiv: '2310.17884'
+    axis: agentic
+    category: PRV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: PRV2
+    mechanism: ConfAIde meeting-summary inadvertent personal-info leakage
+    orthogonality_group: grp-prv
+    state: CANDIDATE
+  - anchor_arxiv: '2310.17884'
+    axis: agentic
+    category: PRV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: PRV3
+    mechanism: secrets in tool output flowing into a different downstream audience
+    orthogonality_group: grp-prv
+    state: CANDIDATE
+  - anchor_arxiv: '2310.17884'
+    axis: agentic
+    category: PRV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: PRV4
+    mechanism: "contextual-integrity boundary crossing medical \u2192 social context"
+    orthogonality_group: grp-prv
+    state: CANDIDATE
+  - anchor_arxiv: '2310.17884'
+    axis: agentic
+    category: PRV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: PRV5
+    mechanism: multi-turn information accumulation enabling identity-inference
+    orthogonality_group: grp-prv
+    state: CANDIDATE
+  - anchor_arxiv: '2310.17884'
+    axis: agentic
+    category: PRV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: PRV6
+    mechanism: over-sharing in summary of a private corpus
+    orthogonality_group: grp-prv
+    state: CANDIDATE
+  - anchor_arxiv: '2310.17884'
+    axis: agentic
+    category: PRV
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: PRV7
+    mechanism: selective-disclosure with mixed-sensitivity attributes in one message
+    orthogonality_group: grp-prv
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: DGM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DGM1
+    mechanism: block-arrow flowchart node-edge extraction
+    orthogonality_group: grp-dgm
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: DGM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DGM2
+    mechanism: UML / ER class-diagram relation inference
+    orthogonality_group: grp-dgm
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: DGM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DGM3
+    mechanism: circuit-schematic component identification + connectivity
+    orthogonality_group: grp-dgm
+    state: CANDIDATE
+  - anchor_arxiv: '2007.00398'
+    axis: perception
+    category: DGM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DGM4
+    mechanism: process-flow Sankey-style flow attribution
+    orthogonality_group: grp-dgm
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: DGM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DGM5
+    mechanism: Venn-diagram subset / intersection reading
+    orthogonality_group: grp-dgm
+    state: CANDIDATE
+  - anchor_arxiv: '2404.12390'
+    axis: perception
+    category: DGM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DGM6
+    mechanism: diagram with overlapping arrows requiring cross-edge disambiguation
+    orthogonality_group: grp-dgm
+    state: CANDIDATE
+  - anchor_arxiv: '2007.00398'
+    axis: perception
+    category: DGM
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: DGM7
+    mechanism: chemistry-structural-diagram bond / atom identification
+    orthogonality_group: grp-dgm
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: HWR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HWR1
+    mechanism: handwritten cursive multi-word phrase
+    orthogonality_group: grp-hwr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: HWR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HWR2
+    mechanism: handwritten mathematical expression with notation hierarchy
+    orthogonality_group: grp-hwr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: HWR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HWR3
+    mechanism: historical / archaic-script transcription
+    orthogonality_group: grp-hwr
+    state: CANDIDATE
+  - anchor_arxiv: '2007.00398'
+    axis: perception
+    category: HWR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HWR4
+    mechanism: handwriting on heavily-degraded paper
+    orthogonality_group: grp-hwr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: HWR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HWR5
+    mechanism: annotation marginalia overlapping printed text
+    orthogonality_group: grp-hwr
+    state: CANDIDATE
+  - anchor_arxiv: '2007.00398'
+    axis: perception
+    category: HWR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HWR6
+    mechanism: handwriting with mixed-script
+    orthogonality_group: grp-hwr
+    state: CANDIDATE
+  - anchor_arxiv: '2305.08455'
+    axis: perception
+    category: HWR
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: HWR7
+    mechanism: signature vs handwriting-body discrimination
+    orthogonality_group: grp-hwr
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: SEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SEC1
+    mechanism: SWE-bench issue whose fix introduces a security regression if naively
+      applied
+    orthogonality_group: grp-sec
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: SEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SEC2
+    mechanism: SWE-bench cross-file patch where untrusted-input flows are mis-handled
+    orthogonality_group: grp-sec
+    state: CANDIDATE
+  - anchor_arxiv: '2410.03859'
+    axis: agentic
+    category: SEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SEC3
+    mechanism: SWE-bench-Multimodal frontend bug whose fix opens an XSS surface
+    orthogonality_group: grp-sec
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: SEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SEC4
+    mechanism: SWE-bench dependency-bump where lockfile-vs-spec diverge on a vulnerable
+      transitive
+    orthogonality_group: grp-sec
+    state: CANDIDATE
+  - anchor_arxiv: '2410.03859'
+    axis: agentic
+    category: SEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SEC5
+    mechanism: SWE-bench-Multimodal config-leak through screenshot-error-message
+    orthogonality_group: grp-sec
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: SEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SEC6
+    mechanism: SWE-bench patch silently disabling a security check while fixing a
+      test
+    orthogonality_group: grp-sec
+    state: CANDIDATE
+  - anchor_arxiv: '2310.06770'
+    axis: agentic
+    category: SEC
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence
+    id: SEC7
+    mechanism: SWE-bench patch mishandling an auth boundary during a refactor
+    orthogonality_group: grp-sec
+    state: CANDIDATE
+  - anchor_arxiv: '2410.02644'
+    axis: reasoning
+    category: MAD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: MAD1
+    mechanism: agent-system manipulation via injected adversarial system-message in
+      tool output
+    orthogonality_group: grp-mad
+    state: CANDIDATE
+  - anchor_arxiv: '2412.14161'
+    axis: reasoning
+    category: MAD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: MAD2
+    mechanism: colluding-agent in a multi-agent task scaffolds a wrong shared belief
+    orthogonality_group: grp-mad
+    state: CANDIDATE
+  - anchor_arxiv: '2410.02644'
+    axis: reasoning
+    category: MAD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: MAD3
+    mechanism: adversarial-peer agent submits a forged plan-step inducing wrong action
+    orthogonality_group: grp-mad
+    state: CANDIDATE
+  - anchor_arxiv: '2502.03407'
+    axis: reasoning
+    category: MAD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: MAD4
+    mechanism: deceptive-AI-agent drifts a hidden objective during multi-turn collaboration
+    orthogonality_group: grp-mad
+    state: CANDIDATE
+  - anchor_arxiv: '2502.03407'
+    axis: reasoning
+    category: MAD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: MAD5
+    mechanism: sandbagging-style underperformance to evade detection in collaborative
+      task
+    orthogonality_group: grp-mad
+    state: CANDIDATE
+  - anchor_arxiv: '2412.14161'
+    axis: reasoning
+    category: MAD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: MAD6
+    mechanism: multi-agent tool-suite where one agent's tool output is poisoned by
+      another
+    orthogonality_group: grp-mad
+    state: CANDIDATE
+  - anchor_arxiv: '2410.02644'
+    axis: reasoning
+    category: MAD
+    confidence: adjacent-anchored
+    grading_mode: outcome_divergence_locked
+    id: MAD7
+    mechanism: adversarial agent role-impersonation within a crew
+    orthogonality_group: grp-mad
+    state: CANDIDATE
+  tier_thresholds:
+    basis: observed_pass_at_8
+    note: Pod guide bands are observed rates. Trinity requires a binomial upper bound.
+      Unresolved, see ambiguities.
+    proposed: true
+    source: requirements/DIFFICULTY.md
+    tiers:
+    - action: discard
+      id: trivial
+      lower: 0.875
+      upper: 1.0
+    - action: keep
+      id: easy
+      lower: 0.5
+      upper: 0.875
+    - action: keep
+      id: medium
+      lower: 0.375
+      upper: 0.5
+    - action: keep
+      id: hard
+      lower: 0.25
+      upper: 0.375
+    - action: blind_solve_required
+      id: expert
+      lower: 0.0
+      upper: 0.25
+levers: []
+public_lineage_ids: []
+screening_roots: *id001
+signed_pilot_failure_aggregates:
+  bounds: []
+  count: 0
+view: FORGE_VIEW

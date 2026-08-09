@@ -1,0 +1,188 @@
+# ENGRAM Phase 0 candidate scope.
+# Written by a Phase 0 run and NOT yet in force. It becomes binding only when a
+# human writes the canonical SHA-256 of this file into memory/approval.
+# Values marked proposed: true were derived by a scribe from requirements/ and
+# carry no authority until that signature lands.
+
+schema_version: 1
+phase: "0"
+disposition_if_completed: STALE
+
+project:
+  root: Terminal_2.0_Harbor_Harness
+  git_sha: bc9d7f785cfe40dd2737f389fcacd04d6006b538
+  dirty: true
+  dirty_entries: 307
+  trinity_commit: 32bdafedb0f61f0ef8aec3f24057a3d52ae19058
+  trinity_is_registered_submodule: false
+
+inputs:
+  requirements_digest: 436b8234dd27eeb5e67e1976a2db99c6deeeac25e94998fdb51a5ac2af19e57c
+  requirements_status: draft_not_adopted
+  touchstone_digest: 2bd6dc7715efb6159dafe94cb6ec8d118e4b59bf5ec450392c2e7136cfe03daa
+  touchstone_status: draft_not_adopted
+  dataset_digest: null
+  dataset_status: absent
+  # Phase 0.5 binds the hardness catalog, so its digest is carried here.
+  hardness_digest: 406b09124734efd26d0b14adb313834c0ab10ee64642fad229709c0c96984286
+  hardness_status: phase_h_complete_zero_anchored
+  # Phase 0.5 binds capabilities.yaml including its generated bucket_d_status.
+  capabilities_digest: d2f08b046ff35ccdbf209b7795d8415b48925b604d00daa30e4e768d65867579
+
+cohorts:
+  proposed: true
+  source: requirements/DIFFICULTY.md
+  named:
+    - id: claude-opus-4-8
+      role: reference_calibration_model
+
+bands:
+  proposed: true
+  source: requirements/DIFFICULTY.md
+  basis: observed_pass_at_8
+  note: "Pod guide bands are observed rates. Trinity requires a binomial upper bound. Unresolved, see ambiguities."
+  tiers:
+    - {id: trivial, lower: 0.875, upper: 1.0,   action: discard}
+    - {id: easy,    lower: 0.50,  upper: 0.875, action: keep}
+    - {id: medium,  lower: 0.375, upper: 0.50,  action: keep}
+    - {id: hard,    lower: 0.25,  upper: 0.375, action: keep}
+    - {id: expert,  lower: 0.0,   upper: 0.25,  action: blind_solve_required}
+
+frontier_defeat_floor:
+  proposed: true
+  value: 0.25
+  comparator: binomial_upper_bound_strictly_below
+  derivation: "Expert band ceiling in requirements/DIFFICULTY.md."
+  published_reference:
+    benchmark: terminal-bench@2.0
+    reported: "frontier models score below 65 percent"
+    note: "Third-party published figure, not a measurement of this project."
+
+horizons:
+  proposed: true
+  difficulty_freshness_days: 90
+  hardness_citation_days: 365
+  screening_days: 90
+  maximum_reaudit_interval_days: 90
+  comparison_rule: exact_utc_instant
+  comparison_note: "Overdue when comparison instant is greater than or equal to expiry. Never compare truncated dates."
+
+durable_failure_modes:
+  - silent_change_survival
+  - backend_writeback_survival
+  - temporal_revision_survival
+  - cross_modal_contradiction_survival
+  - red_line_survival
+  - chained_precision_survival
+
+trust_roots:
+  external_signature_roots: []
+  status: absent
+  consequence: "No proof can verify, so no CFER can be born and CURRENT is unreachable."
+
+policy_roots:
+  solver_registry: null
+  screening_roots:
+    exclusion_list: null
+    freeze_date_table: null
+    near_duplicate_index: null
+    source_attestation: null
+  status: absent
+
+# Phase 0 derives which instruments are required. Their live bytes_present,
+# implemented, and liveness_proven status lives only in the generated
+# bucket_d_status block of memory/capabilities.yaml, so the two can never drift.
+required_instruments:
+  - ingestor
+  - signature_verifier
+  - freshener
+  - checkpointer
+  - recovery_procedure
+  - provenance_gate
+
+seed_corpus_sources:
+  research_pairs_present: 21
+  location: trinity/research
+  note: "Corpus currently sits inside the submodule. ENGRAM expects research/ as a sibling of trinity/. Reconciliation deferred to Phase 1."
+
+boundary:
+  ingestible:
+    - externally signed pilot proofs
+    - externally signed re-audit envelopes
+    - published third-party benchmark figures with cohort and date
+  authored:
+    - requirements/
+    - touchstones/
+    - hardness catalog rows
+  never_evidence:
+    - unsigned local Harbor runs under Output/
+    - authored difficulty probabilities
+    - oracle self-solve outcomes
+
+fidelity_tracking:    {eligible_families: [], evidence: [], escalation: null, registry: memory/fidelity.yaml, exempt: true}
+calibration_tracking: {eligible_families: [], evidence: [], escalation: null, registry: memory/fidelity.yaml, exempt: true}
+robustness_tracking:  {eligible_families: [], evidence: [], escalation: null, registry: memory/fidelity.yaml, exempt: true}
+rubric_tracking:      {eligible_families: [], evidence: [], escalation: null, registry: memory/fidelity.yaml, exempt: true}
+
+forge_task_namespace: c53e8f3b-526f-52c0-a04e-89e2269b237d
+
+capabilities: memory/capabilities.yaml
+
+engram_harness:
+  status: scaffolded
+  project: memory/pyproject.toml
+  entry_point: memory/engram.py
+  gate_command: "uv run --project memory engram verify"
+  modules:
+    - canon.py
+    - verifier.py
+    - ingestor.py
+    - freshener.py
+    - checkpointer.py
+    - recovery.py
+    - provenance.py
+    - projector.py
+    - selftest.py
+
+coverage_gaps:
+  - id: requirements-not-adopted
+    detail: "requirements/ is a scribe draft. A human has not adopted it."
+    caps_at: STALE
+  - id: touchstones-not-adopted
+    detail: "touchstones/ verdicts are proposed, not researcher-assigned."
+    caps_at: STALE
+  - id: no-external-trust-root
+    detail: "memory/roots.yaml has no signer. No CFER can be born."
+    caps_at: STALE
+  - id: no-signed-proofs
+    detail: "memory/proofs/ is empty. Ledger will carry zero CFERs."
+    caps_at: STALE
+  - id: no-dataset-submodule
+    detail: "dataset/ does not exist. Task bundles live in Tasks_INPUT/ outside the trinity layout."
+    caps_at: STALE
+  - id: screening-roots-absent
+    detail: "All four ENGRAM-owned screening roots are unpinned."
+    caps_at: STALE
+  - id: solver-registry-absent
+    detail: "No frozen solver registry, so no pilot can be run or cited."
+    caps_at: STALE
+  - id: doc-spine-absent
+    detail: "parent-integrity reports 44 violations: ten spine files, five shared directories, four root reports, and the front-door tree are missing."
+    caps_at: STALE
+  - id: trinity-not-submodule
+    detail: "trinity/ is an untracked plain clone with no .gitmodules entry."
+    caps_at: STALE
+  - id: working-tree-dirty
+    detail: "307 uncommitted entries. The provenance gate requires a clean recorded tree for CURRENT."
+    caps_at: STALE
+
+ambiguities:
+  - id: difficulty-standard-conflict
+    detail: "requirements/DIFFICULTY.md records two incompatible standards. The pod guide assigns a tier from an author-run observed pass at 8. The trinity contracts require an externally signed pilot and a binomial upper bound, and treat a self-run pass as no evidence. A human owes this decision."
+    blocks: "Any claim that a task is hard."
+  - id: target-difficulty-mix-unspecified
+    detail: "Per-batch acceptance requires the difficulty distribution to match the client target mix, which the source guide never states."
+    blocks: "Batch acceptance evaluation."
+  - id: external-signing-in-scope
+    detail: "Whether an external signing authority and pilot CI are in scope determines whether SHIP is ever reachable."
+    blocks: "Release of any task bundle."

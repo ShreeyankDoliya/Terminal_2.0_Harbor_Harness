@@ -1,0 +1,31 @@
+[project]
+name = "engram"
+version = "0.1.0"
+description = "ENGRAM memory harness: ledger, projections, and the six Bucket-D instruments."
+requires-python = ">=3.11"
+dependencies = [
+    "cryptography>=42",
+    "pyyaml>=6",
+    "typer>=0.12",
+]
+
+[project.scripts]
+engram = "engram:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+include = [
+    "engram.py",
+    "canon.py",
+    "verifier.py",
+    "ingestor.py",
+    "freshener.py",
+    "checkpointer.py",
+    "recovery.py",
+    "provenance.py",
+    "projector.py",
+    "selftest.py",
+]
