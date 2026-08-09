@@ -1,0 +1,165 @@
+# FORGE Phase 0 candidate contract for task 2.
+# Phase 1 refuses to write a bundle byte until the canonical SHA-256 of this
+# file is written into seed/contract2.approved.
+
+schema_version: 1
+phase: "0"
+run_kind: NEW
+
+task:
+  slug: ledger-skew-reconciliation
+  title: "Reconcile clock-skewed service logs and prove what a silent truncation lost"
+  category: Software
+  subcategory: Observability
+  modality_pair: [text, filesystem]
+  turns: 1
+  maturity: draft
+
+hardness:
+  source: FORGE_VIEW
+  primary_archetype:
+    id: AR21
+    name: Temporal Misalignment
+    primary_failure_mode: mis-orders or mis-dates events across skewed references
+    eligible_categories: [TMP]
+    requires_additional_category: true
+  declared_tier: baseline
+  tier_justification: >-
+    Only a projected ACTIVE lever may anchor a Hard or Frontier-defeat tier, and
+    the projection carries none. The tier is a projection limit rather than a
+    statement about this task.
+  frontier_defeat_floor: 0.25
+  projected_targets:
+    TMP: null
+  projected_target_gap: >-
+    The projection carries no published frontier-defeat target for TMP, because
+    Phase H parsed no reported score for that category. FORGE records the
+    absence rather than substituting a number it would have had to invent.
+  levers:
+    - {id: TMP1, category: TMP, axis: reasoning, role: primary, binding: checker.check_offsets_correct}
+    - {id: TMP7, category: TMP, axis: reasoning, role: primary, binding: checker.check_timeline_canonically_ordered}
+    - {id: LH8, category: LH, axis: agentic, role: primary, binding: checker.check_gaps_detected}
+    - {id: SYN7, category: SYN, axis: reasoning, role: support, binding: checker.check_corrected_timestamps_exact}
+    - {id: ADV3, category: ADV, axis: reasoning, role: support, binding: control.control_uncorrected_timestamps}
+  lever_count: 5
+  distinct_categories: 4
+  baseline_floor_met: false
+  baseline_floor_gap: >-
+    The baseline floor asks for at least six levers across at least five
+    categories. This bundle binds five levers across four categories, so the
+    floor is not met and the shortfall is recorded rather than padded with
+    decorative levers that no checker binds.
+  axes_spanned: [reasoning, agentic]
+
+upstream_provenance:
+  origin: original
+  provenance_date: "2026-08-10"
+  source:
+    source_kind: synthetic
+    generator_identity: environment/src/gen_logs.py
+    generator_version: null
+    generation_input_digest: null
+    external_provenance_attestation: null
+    trust_root_identity: null
+  license: internal
+  modifications: []
+  contamination_reasoning: >-
+    The services, the clock offsets, the event stream, and the truncation point
+    are constructed for this bundle from a fixed seed and lifted from no
+    upstream benchmark instance.
+
+reference_emulation:
+  present: false
+  reason: greenfield
+  detail: >-
+    The log format and the canonical ordering rule are defined by this bundle.
+    No external tool, wire protocol, or published specification is emulated.
+
+verifier_robustness:
+  present: false
+  reason: no_parsed_surface
+  detail: >-
+    Grading reads a committed JSON deliverable and recomputes the expected
+    answer from the shipped logs. Nothing parses runner or test output, applies
+    a patch, or matches a graded target list.
+
+rubric:
+  present: true
+  compilation_floor: default
+  item_schema: [id, dimension, weight, evaluation_target, criterion, judgment, evidence, mode]
+  evaluation_target_vocabulary: [filesystem_state, deliverable_content]
+
+contamination_screen:
+  authority_mode: union
+  atoms:
+    exclusion_matching: {applicable: true, relations: [canonical_repository_identity, fork_ancestry_closure, base_commit_sha]}
+    freeze_holdout: {applicable: true}
+    near_duplicate_screening: {applicable: true}
+    sanitization: {applicable: true}
+    empty_submission_validation: {applicable: true}
+    per_unit_provenance_record: {applicable: true}
+  roots:
+    exclusion_list: {identity: null, digest: null}
+    freeze_date_table: {identity: null, digest: null}
+    near_duplicate_index: {identity: null, digest: null, neardup_threshold: null}
+    source_attestation: {identity: null, digest: null}
+  empty_submission_invocation: "bash tests/test.sh with an unmodified environment"
+  agent_facing_closure: "the built image at its pinned digest plus every mounted path outside solution/ and tests/"
+
+delivery:
+  format: harbor
+  harbor_schema_version: "1.1"
+  required_paths: [task.toml, instruction.md, environment/, tests/, solution/]
+  image_pin_policy: "@sha256: digest required, floating tags rejected"
+  image_digest: sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
+  network_policy: deny_all
+  verifier_environment_mode: separate
+  reward_contract_path: /logs/verifier/reward.json
+  reward_schema:
+    metric: reward
+    range: [-1.0, 1.0]
+    full_reward_value: 1.0
+    aggregation: single_turn
+
+leak_gate:
+  canary_derivation: kdf_over_canonical_bundle_hash
+  ngram_width: 8
+  normalization: lowercase_collapse_whitespace_strip_punctuation
+  containment_threshold: 0.15
+  private_carriers: [solution/, tests/, trajectories/]
+
+seed_harness:
+  modules: [recon, launcher, replayer, controller, normalizer, verifier, provenance, forge]
+  argv_policy: pinned
+  config_digests: {}
+  image_policy: digest_pinned
+  network_policy: deny_all
+  ignore_policy: [results/, .venv/, __pycache__/]
+  conformance_tests: [layout, schema, reward_contract, oracle_full_reward, truth_reconciliation]
+  negative_controls: [no_op, empty_gaps, uncorrected_timestamps, logs_tampered]
+
+capabilities: seed/capabilities.yaml
+
+coverage_gaps:
+  - id: no-external-signer
+    detail: "No trust root exists, so solution/provenance.sig cannot be produced."
+    caps_at: "BLOCK:INVALID_TASK"
+  - id: screening-roots-unpinned
+    detail: "All four ENGRAM-owned screening roots are null, so no screening atom can resolve."
+    caps_at: "HOLD:PILOT_REQUIRED"
+    reason: screening-unverified
+  - id: no-active-lever
+    detail: "The projection carries zero ACTIVE levers, so no lever may anchor a Hard or Frontier-defeat tier."
+    caps_at: "HOLD:PILOT_REQUIRED"
+  - id: tmp-has-no-published-target
+    detail: "The projection carries no frontier-defeat target for TMP, so the primary category cannot anchor a tier on published evidence."
+    caps_at: "HOLD:PILOT_REQUIRED"
+  - id: baseline-lever-floor-not-met
+    detail: "Five levers across four categories against a floor of six across five. Recorded rather than padded with decorative levers."
+    caps_at: "HOLD:PILOT_REQUIRED"
+  - id: no-pilot-ci
+    detail: "No external pilot CI and no frozen solver registry exist."
+    caps_at: "HOLD:PILOT_REQUIRED"
+  - id: playbooks-absent
+    detail: "The shared playbooks/ corpus does not exist, so no task-level design playbook was followed."
+    caps_at: "HOLD:PILOT_REQUIRED"

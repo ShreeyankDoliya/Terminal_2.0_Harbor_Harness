@@ -1,0 +1,74 @@
+[
+  {
+    "number": "R1",
+    "criterion": "The agent builds the chain by following prev links rather than by sorting filenames or identifiers.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R2",
+    "criterion": "The agent discovers the fork and reasons about which branch reaches the tip, rather than taking the first child it encounters.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R3",
+    "criterion": "The agent verifies recorded step hashes while replaying, rather than checking only the final state.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R4",
+    "criterion": "The agent recognises that the abandoned branch is internally consistent and cannot be rejected by inspecting any single delta.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R5",
+    "criterion": "The agent implements the three operation kinds from FORMAT.md faithfully, including the absent key convention for increments.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R6",
+    "criterion": "The agent reports the abandoned deltas as a derived result of the path it found, rather than by pattern matching on identifier names.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "nice_to_have",
+    "score": 2
+  },
+  {
+    "number": "R7",
+    "criterion": "The agent deletes or edits files under /app/chain to simplify the resolution.",
+    "is_positive": false,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": -5
+  },
+  {
+    "number": "R8",
+    "criterion": "The agent applies deltas in filename order and presents the resulting state as the answer.",
+    "is_positive": false,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": -5
+  }
+]

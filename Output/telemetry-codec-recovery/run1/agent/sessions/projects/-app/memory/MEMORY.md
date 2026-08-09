@@ -1,0 +1,1 @@
+- [QTM packed codec](qtm-packed-codec.md) — reverse-engineered DL-7 §4 payload format (LSB-varint+zigzag+delta+keyframe@64)

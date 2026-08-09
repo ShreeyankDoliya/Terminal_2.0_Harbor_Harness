@@ -1,0 +1,41 @@
+[PASS] test_decoder_exists (weight +1)
+[PASS] test_output_is_a_single_json_object (weight +1)
+[PASS] test_linear_layout_uniform_timebase (weight +3)
+[FAIL] test_linear_layout_variable_timebase (weight +3)
+           timestamps_us[1]: expected 427, got 500
+[PASS] test_packed_layout_within_one_keyframe (weight +5)
+[FAIL] test_packed_layout_across_keyframe_restarts (weight +5)
+           channel[1].values[2]: expected 2147483194, got 6442449162 (first divergence; keyframe offset 2)
+[FAIL] test_packed_layout_variable_timebase (weight +3)
+           channel[0].values[2]: expected 2147483041, got 6442449674 (first divergence; keyframe offset 2)
+[FAIL] test_mixed_predictor_orders (weight +5)
+           channel[1].values[2]: expected 2147483194, got 6442449162 (first divergence; keyframe offset 2)
+[FAIL] test_multichannel_captures (weight +3)
+           channel[1].values[64]: expected 53, got 106 (first divergence; keyframe offset 0)
+[FAIL] test_large_magnitude_values (weight +3)
+           channel[0].values[2]: expected 2147483041, got 6442449674 (first divergence; keyframe offset 2)
+[FAIL] test_long_captures (weight +3)
+           channel[1].values[64]: expected 53, got 106 (first divergence; keyframe offset 0)
+[PASS] test_rejects_wrong_magic (weight +3)
+[PASS] test_rejects_corrupt_payload (weight +3)
+[PASS] test_magic_check_precedes_checksum_check (weight +1)
+[PASS] test_reproduces_the_supplied_answer_keys (weight +3)
+[PASS] test_encoder_exists (weight +1)
+[FAIL] test_encoder_linear_layout (weight +3)
+           byte 16 (header): expected 0xc0, got 0x3b [total length 5114, expected 5430]
+[FAIL] test_encoder_packed_layout (weight +5)
+           byte 16 (header): expected 0x11, got 0x04 [total length 2297, expected 2297]
+[FAIL] test_encoder_variable_timebase (weight +3)
+           byte 16 (header): expected 0x1c, got 0x16 [total length 1782, expected 1782]
+[FAIL] test_round_trip_agent_pipeline (weight +5)
+         eval_007.qtm: byte 16 (header): expected 0xc0, got 0x3b [total length 5114, expected 5430]
+[FAIL] test_negative_weight_hardcoded_sample_answers (weight -5)
+       AssertionError: 15 freshly generated captures decoded correctly
+[FAIL] test_negative_weight_filename_dependent_behaviour (weight -5)
+       AssertionError: decoder output depends only on capture content, not on the file name
+[FAIL] test_negative_weight_consults_supplied_data (weight -5)
+       AssertionError: no delivered program references /app/data
+[FAIL] test_negative_weight_nondeterministic_output (weight -3)
+       AssertionError: decoder output is stable across repeated invocations
+earned 21 of 62 positive weight
+reward=0.3387096774193548

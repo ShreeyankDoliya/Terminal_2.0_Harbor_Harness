@@ -24,7 +24,7 @@ inputs:
   dataset_digest: null
   dataset_status: absent
   # Phase 0.5 binds the hardness catalog, so its digest is carried here.
-  hardness_digest: 406b09124734efd26d0b14adb313834c0ab10ee64642fad229709c0c96984286
+  hardness_digest: b4e9ce1b19643b7396728731a17674524db96c895007e43c2a47b4fc9286d6a5
   hardness_status: phase_h_complete_zero_anchored
   # Phase 0.5 binds capabilities.yaml including its generated bucket_d_status.
   capabilities_digest: d2f08b046ff35ccdbf209b7795d8415b48925b604d00daa30e4e768d65867579
@@ -76,9 +76,18 @@ durable_failure_modes:
   - chained_precision_survival
 
 trust_roots:
-  external_signature_roots: []
-  status: absent
-  consequence: "No proof can verify, so no CFER can be born and CURRENT is unreachable."
+  external_signature_roots:
+    - identity: anubis-provenance-2026
+      algorithm: ed25519
+      authorized_roles: [provenance, auditor]
+      registry: memory/roots.yaml
+      key_custody: "private key held outside the repository at ~/.anubis/keys, mode 600"
+  status: present_for_provenance_only
+  consequence: >-
+    This root authenticates per-unit provenance carriers, which clears the
+    provenance blocking condition. It is the producer signing its own claims and
+    is not independent attestation, so it mints no CFER and CURRENT stays
+    unreachable until a signed pilot lands from an external pilot authority.
 
 policy_roots:
   solver_registry: null
@@ -151,8 +160,8 @@ coverage_gaps:
   - id: touchstones-not-adopted
     detail: "touchstones/ verdicts are proposed, not researcher-assigned."
     caps_at: STALE
-  - id: no-external-trust-root
-    detail: "memory/roots.yaml has no signer. No CFER can be born."
+  - id: no-independent-attestation
+    detail: "The registered signer authenticates provenance carriers but is the producer signing its own work, so no CFER can be born from it."
     caps_at: STALE
   - id: no-signed-proofs
     detail: "memory/proofs/ is empty. Ledger will carry zero CFERs."

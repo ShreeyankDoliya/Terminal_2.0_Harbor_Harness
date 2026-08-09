@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/qtm-format-recovery"
+    },
+    "trial_name": "qtm-format-recovery__BSSoHtZ",
+    "trials_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output/qtm-passat3-20260806-022046",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "5627cd94-b28e-45ea-acd1-ae95ebb299b9"
+}

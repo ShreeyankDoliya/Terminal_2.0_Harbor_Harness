@@ -1,0 +1,49 @@
+{
+  "task_id": "snapshot-index-recovery",
+  "run_count": 1,
+  "jobs": {
+    "snapshot-index-recovery-20260806-133521": {
+      "job_log": false,
+      "n_attempts": null,
+      "n_concurrent_trials": 1,
+      "retry": null,
+      "agents": [
+        {
+          "name": "claude-code",
+          "model_name": "claude-opus-4-8"
+        }
+      ],
+      "tasks": [
+        {
+          "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/snapshot-index-recovery"
+        }
+      ],
+      "harbor_version": "0.20.0",
+      "harbor_git_commit": "72bc40b1e58b47a9cc6e0f14c29aced3a9e53767",
+      "harbor_is_editable": true,
+      "created_at": "2026-08-06T08:05:25.299500Z",
+      "task_digest": "sha256:061a18c0d447a212298b04d1177474e288b8a57772a0613f5505be5a77e6ff79",
+      "n_total_trials": 1,
+      "n_completed_trials": 1,
+      "n_errored_trials": 0,
+      "n_retries": 0,
+      "n_cancelled_trials": 0,
+      "n_input_tokens": 787589,
+      "n_cache_tokens": 727484,
+      "n_output_tokens": 19780,
+      "cost_usd": 1.23077325
+    }
+  },
+  "runs": [
+    {
+      "run": "run1",
+      "origin_job": "snapshot-index-recovery-20260806-133521",
+      "origin_trial": "snapshot-index-recovery__B6VaXHG",
+      "started_at": "2026-08-06T08:05:25.479832Z",
+      "finished_at": "2026-08-06T08:12:35.576106Z",
+      "reward": 0.82,
+      "task_checksum": "40ea839b280d2250de13ac0726a63cbd70de9ab2c0e8c200f1f5e928eb0361dc",
+      "agent": "claude-code"
+    }
+  ]
+}

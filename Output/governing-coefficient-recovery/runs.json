@@ -1,0 +1,49 @@
+{
+  "task_id": "governing-coefficient-recovery",
+  "run_count": 1,
+  "jobs": {
+    "gcr-v2-hardened-20260806-173944": {
+      "job_log": false,
+      "n_attempts": null,
+      "n_concurrent_trials": 1,
+      "retry": null,
+      "agents": [
+        {
+          "name": "claude-code",
+          "model_name": "claude-opus-4-8"
+        }
+      ],
+      "tasks": [
+        {
+          "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/governing-coefficient-recovery"
+        }
+      ],
+      "harbor_version": "0.20.0",
+      "harbor_git_commit": "72bc40b1e58b47a9cc6e0f14c29aced3a9e53767",
+      "harbor_is_editable": true,
+      "created_at": "2026-08-06T12:09:50.118323Z",
+      "task_digest": "sha256:f3be3765fe7066ac272193295365596f78157e981b58be682a269a4e693286fa",
+      "n_total_trials": 1,
+      "n_completed_trials": 1,
+      "n_errored_trials": 1,
+      "n_retries": 0,
+      "n_cancelled_trials": 0,
+      "n_input_tokens": 9278062,
+      "n_cache_tokens": 8745878,
+      "n_output_tokens": 334515,
+      "cost_usd": 16.05569025
+    }
+  },
+  "runs": [
+    {
+      "run": "run1",
+      "origin_job": "gcr-v2-hardened-20260806-173944",
+      "origin_trial": "governing-coefficient-recovery__3rbkAyo",
+      "started_at": "2026-08-06T12:09:50.258678Z",
+      "finished_at": "2026-08-06T14:11:17.394048Z",
+      "reward": -0.23076923076923078,
+      "task_checksum": "80783745efb675f00d5173625f8791e53e009936a72e171f850c09d6898df07b",
+      "agent": "claude-code"
+    }
+  ]
+}

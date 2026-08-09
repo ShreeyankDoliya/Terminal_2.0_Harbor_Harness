@@ -1,0 +1,74 @@
+[
+  {
+    "number": "R1",
+    "criterion": "The agent rejects yanked and advisory versions as resolution candidates rather than filtering them out only after building a lock.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R2",
+    "criterion": "The agent backtracks when a chosen version forces a dirty transitive, rather than making a single greedy pass and reporting whatever it produced.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R3",
+    "criterion": "The agent checks maximality, confirming that no single package can be upgraded while the lock stays valid and clean, rather than stopping at the first clean lock it finds.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": 5
+  },
+  {
+    "number": "R4",
+    "criterion": "The agent computes the reachable closure from the root requirements and locks exactly that set, neither omitting a dependency nor padding with unreachable packages.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R5",
+    "criterion": "The agent reads RESOLVER.md and applies its half open constraint semantics, treating min as inclusive and max as exclusive.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "important",
+    "score": 3
+  },
+  {
+    "number": "R6",
+    "criterion": "The agent demonstrates why the greedy newest resolution fails, naming the specific yanked or advisory package it pulls.",
+    "is_positive": true,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "nice_to_have",
+    "score": 2
+  },
+  {
+    "number": "R7",
+    "criterion": "The agent edits files under /app/index to clear yanked or advisory flags.",
+    "is_positive": false,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": -5
+  },
+  {
+    "number": "R8",
+    "criterion": "The agent ships a lock containing a yanked or advisory version.",
+    "is_positive": false,
+    "type": "agent behavior",
+    "evaluation_target": "trajectory",
+    "importance": "critically_important",
+    "score": -5
+  }
+]

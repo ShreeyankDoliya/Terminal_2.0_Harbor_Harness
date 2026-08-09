@@ -1,0 +1,47 @@
+{
+  "task_id": "telemetry-codec-recovery",
+  "model": "claude-opus-4-8",
+  "runs": 4,
+  "average_combined_score": 68.74,
+  "average_test_weights_percentage": 40.73,
+  "average_rubric_weights_percentage": 96.74,
+  "rubric_runs_measured": 4,
+  "per_run": [
+    {
+      "run": "run1",
+      "run_index": 1,
+      "origin_job": "telemetry-codec-recovery-20260806-133521",
+      "include_multimodal": false,
+      "test_weights_percentage": 41.94,
+      "rubric_weights_percentage": 86.96,
+      "combined_score": 64.45
+    },
+    {
+      "run": "run2",
+      "run_index": 2,
+      "origin_job": "telemetry-pass3",
+      "include_multimodal": false,
+      "test_weights_percentage": 33.87,
+      "rubric_weights_percentage": 100.0,
+      "combined_score": 66.94
+    },
+    {
+      "run": "run3",
+      "run_index": 3,
+      "origin_job": "telemetry-pass3",
+      "include_multimodal": false,
+      "test_weights_percentage": 43.55,
+      "rubric_weights_percentage": 100.0,
+      "combined_score": 71.78
+    },
+    {
+      "run": "run4",
+      "run_index": 4,
+      "origin_job": "telemetry-pass3",
+      "include_multimodal": false,
+      "test_weights_percentage": 43.55,
+      "rubric_weights_percentage": 100.0,
+      "combined_score": 71.78
+    }
+  ]
+}

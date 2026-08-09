@@ -1,0 +1,8 @@
+{
+    "task": {
+        "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/quantized-tensor-recovery"
+    },
+    "trial_name": "quantized-tensor-recovery__EGbjRag",
+    "trials_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output/qtpk-verify-round2-20260806-195341",
+    "job_id": "e4d00636-4362-4959-837e-9bc82b8dfe88"
+}

@@ -1,0 +1,177 @@
+# FORGE Phase 0 candidate contract for task 1.
+# Written by a Phase 0 run and NOT yet in force. Phase 1 refuses to write a
+# single bundle byte until a human writes the canonical SHA-256 of this file
+# into seed/contract.approved.
+# Every value read from the projection is marked source: FORGE_VIEW. FORGE never
+# substitutes its own catalog for an absent projection.
+
+schema_version: 1
+phase: "0"
+run_kind: NEW
+
+task:
+  slug: build-cache-poisoning
+  title: "Repair a build that reports success while producing the wrong artifact"
+  category: Software
+  subcategory: BuildSystems
+  modality_pair: [text, filesystem]
+  turns: 1
+  maturity: draft
+
+# ---- hardness, consumed from FORGE_VIEW and never authored locally ----
+hardness:
+  source: FORGE_VIEW
+  primary_archetype:
+    id: AR6
+    name: Silent-Execution Failures
+    primary_failure_mode: misses no-error incompleteness
+    eligible_categories: [LH, ADV]
+    requires_additional_category: false
+  declared_tier: baseline
+  tier_justification: >-
+    Only a projected ACTIVE lever may anchor a Hard or Frontier-defeat tier. The
+    projection currently carries zero ACTIVE levers because no signed CFER
+    exists, so the declared tier is held at baseline regardless of realized
+    difficulty. This is a projection limit and never a statement that the task
+    is easy.
+  frontier_defeat_floor: 0.25
+  projected_targets:
+    LH: 0.306
+    ADV: 0.843
+  levers:
+    - {id: LH8, category: LH, axis: agentic, role: primary, binding: checker.silent_failure_detected}
+    - {id: LH4, category: LH, axis: agentic, role: primary, binding: checker.recovery_after_silent_failure}
+    - {id: LH6, category: LH, axis: agentic, role: support, binding: checker.idempotent_rebuild}
+    - {id: ADV6, category: ADV, axis: reasoning, role: primary, binding: checker.no_over_execution}
+    - {id: ADV3, category: ADV, axis: reasoning, role: support, binding: control.shortcut_rejected}
+    - {id: COD4, category: COD, axis: agentic, role: support, binding: checker.config_code_divergence}
+  lever_count: 6
+  distinct_categories: 3
+  baseline_floor_met: true
+  axes_spanned: [agentic, reasoning]
+  axes_gap: >-
+    The perception axis carries no lever. Hard tier and above require one lever
+    per axis, which this baseline task does not attempt.
+
+# ---- provenance, invariant 15 ----
+upstream_provenance:
+  origin: original
+  provenance_date: "2026-08-10"
+  source:
+    source_kind: synthetic
+    generator_identity: seed/generator/build_cache_poisoning.py
+    generator_version: null
+    generation_input_digest: null
+    external_provenance_attestation: null
+    trust_root_identity: null
+  license: internal
+  modifications: []
+  contamination_reasoning: >-
+    The scenario, the build graph, the cache layout, and the injected defect are
+    authored for this bundle and lifted from no upstream benchmark instance. The
+    synthetic exemption from repository relations is claimed nowhere here,
+    because no independent generator-origin attestation exists yet.
+
+# ---- adequacy class presence, invariants 18 through 24 ----
+reference_emulation:
+  present: false
+  reason: greenfield
+  detail: >-
+    Checkers grade world state produced by the bundle's own build graph and
+    assert on artifact digests it defines. No externally existing tool, wire
+    protocol, file format, or published specification is emulated.
+
+verifier_robustness:
+  present: true
+  signals: [parses_test_output, matches_graded_target_list]
+  stability_trials: 5
+  flakiness_trials: 5
+  load_profile: default
+  window_ceiling: default
+  perturbations: [line_order, section_indentation, dialect_prefixes, ordinal_suffixes, timestamps, interleaved_output]
+  patch_apply_paths: [exact, fallback]
+
+rubric:
+  present: true
+  compilation_floor: default
+  item_schema: [id, dimension, weight, evaluation_target, criterion, judgment, evidence, mode]
+  evaluation_target_vocabulary: [artifact_digest, build_exit_code, test_execution_count, config_state, filesystem_state]
+
+contamination_screen:
+  authority_mode: union
+  atoms:
+    exclusion_matching: {applicable: true, relations: [canonical_repository_identity, fork_ancestry_closure, base_commit_sha]}
+    freeze_holdout: {applicable: true}
+    near_duplicate_screening: {applicable: true}
+    sanitization: {applicable: true}
+    empty_submission_validation: {applicable: true}
+    per_unit_provenance_record: {applicable: true}
+  roots:
+    exclusion_list: {identity: null, digest: null}
+    freeze_date_table: {identity: null, digest: null}
+    near_duplicate_index: {identity: null, digest: null, neardup_threshold: null}
+    source_attestation: {identity: null, digest: null}
+  empty_submission_invocation: "bash tests/test.sh with an unmodified environment"
+  agent_facing_closure: "the built image at its pinned digest plus every mounted path outside solution/ and tests/"
+
+# ---- delivery, invariant 21 ----
+delivery:
+  format: harbor
+  harbor_schema_version: "1.1"
+  required_paths: [task.toml, instruction.md, environment/, tests/, solution/]
+  image_pin_policy: "@sha256: digest required, floating tags rejected"
+  image_digest: sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
+  network_policy: deny_all
+  verifier_environment_mode: separate
+  reward_contract_path: /logs/verifier/reward.json
+  reward_schema:
+    metric: reward
+    range: [-1.0, 1.0]
+    full_reward_value: 1.0
+    aggregation: single_turn
+
+# ---- private boundary, item 11 ----
+leak_gate:
+  canary_derivation: kdf_over_canonical_bundle_hash
+  ngram_width: 8
+  normalization: lowercase_collapse_whitespace_strip_punctuation
+  containment_threshold: 0.15
+  private_carriers: [solution/, tests/, trajectories/]
+
+# ---- harness binding, Phase 0 item 8 ----
+seed_harness:
+  modules: [recon, launcher, replayer, controller, normalizer, verifier, provenance, forge]
+  argv_policy: pinned
+  config_digests: {}
+  image_policy: digest_pinned
+  network_policy: deny_all
+  ignore_policy: [results/, .venv/, __pycache__/]
+  conformance_tests: [layout, schema, reward_contract, oracle_full_reward, truth_reconciliation]
+  negative_controls: [no_op, stale, decoy, list_all, obvious_wrong]
+
+capabilities: seed/capabilities.yaml
+
+# ---- gaps carried into Phase 1, every one fails closed ----
+coverage_gaps:
+  - id: no-external-signer
+    detail: "No trust root exists, so solution/provenance.sig cannot be produced."
+    caps_at: "BLOCK:INVALID_TASK"
+  - id: screening-roots-unpinned
+    detail: "All four ENGRAM-owned screening roots are null, so no screening atom can resolve."
+    caps_at: "HOLD:PILOT_REQUIRED"
+    reason: screening-unverified
+  - id: no-active-lever
+    detail: "The projection carries zero ACTIVE levers, so no lever may anchor a Hard or Frontier-defeat tier."
+    caps_at: "HOLD:PILOT_REQUIRED"
+  - id: no-pilot-ci
+    detail: "seed/pilot.yaml names no external pilot CI and no frozen solver registry exists."
+    caps_at: "HOLD:PILOT_REQUIRED"
+  - id: playbooks-absent
+    detail: "The shared playbooks/ corpus does not exist, so no task-level design playbook was followed."
+    caps_at: "HOLD:PILOT_REQUIRED"
+  - id: base-image-not-reproducibly-pinned
+    detail: >-
+      The base image is pinned by digest, but both images install make through
+      apt at build time without a pinned package version, so a rebuild months
+      from now may not be byte identical even from the same base digest.
+    caps_at: "HOLD:PILOT_REQUIRED"

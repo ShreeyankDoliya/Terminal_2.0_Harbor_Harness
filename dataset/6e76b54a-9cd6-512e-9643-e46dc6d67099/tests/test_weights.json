@@ -1,0 +1,14 @@
+{
+  "test_check_output_is_single_json_object": 3,
+  "test_check_offsets_correct": 10,
+  "test_check_alpha_offset_is_zero": 2,
+  "test_check_timeline_complete": 8,
+  "test_check_timeline_canonically_ordered": 10,
+  "test_check_corrected_timestamps_exact": 9,
+  "test_check_gaps_detected": 10,
+  "test_check_logs_untouched": 3,
+  "test_control_no_op": -5,
+  "test_control_empty_gaps": -5,
+  "test_control_uncorrected_timestamps": -5,
+  "test_control_logs_tampered": -4
+}

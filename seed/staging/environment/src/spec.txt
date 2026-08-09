@@ -1,0 +1,11 @@
+# key value
+alpha 1
+bravo 256
+charlie 65536
+delta 4294967295
+echo 0
+foxtrot 42
+golf 1000000
+hotel 7
+india 999999999
+juliet 123456

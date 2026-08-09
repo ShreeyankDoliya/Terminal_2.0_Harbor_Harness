@@ -1,0 +1,42 @@
+{
+  "task_id": "quantized-tensor-recovery",
+  "model": null,
+  "runs": 3,
+  "average_combined_score": null,
+  "average_test_weights_percentage": 54.0,
+  "average_rubric_weights_percentage": null,
+  "rubric_runs_measured": 0,
+  "per_run": [
+    {
+      "run": "run1",
+      "run_index": 1,
+      "origin_job": "qtpk-oracle-verify-20260806-193740",
+      "include_multimodal": null,
+      "test_weights_percentage": 62.0,
+      "rubric_weights_percentage": null,
+      "combined_score": null,
+      "rubric_status": "judge pass not run for this trial; no report.json emitted"
+    },
+    {
+      "run": "run2",
+      "run_index": 2,
+      "origin_job": "qtpk-verify-round2-20260806-195341",
+      "include_multimodal": null,
+      "test_weights_percentage": 100.0,
+      "rubric_weights_percentage": null,
+      "combined_score": null,
+      "rubric_status": "judge pass not run for this trial; no report.json emitted"
+    },
+    {
+      "run": "run3",
+      "run_index": 3,
+      "origin_job": "qtpk-nop-20260806-195828",
+      "include_multimodal": null,
+      "test_weights_percentage": 0.0,
+      "rubric_weights_percentage": null,
+      "combined_score": null,
+      "rubric_status": "judge pass not run for this trial; no report.json emitted"
+    }
+  ],
+  "note": "No run of this task carried a judge pass, so rubric and combined scores are unmeasured rather than zero."
+}

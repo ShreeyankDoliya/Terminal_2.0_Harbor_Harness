@@ -1,0 +1,118 @@
+{
+  "compilation_floor": 1.0,
+  "items": [
+    {
+      "criterion": "the deliverable shape and the meaning of each event kind",
+      "dimension": "correctness",
+      "evaluation_target": "filesystem_state",
+      "evidence": [
+        "build/table.bin",
+        "src/spec.txt",
+        "pytest.ini"
+      ],
+      "id": "check_output_is_single_json_object",
+      "judgment": "deterministic assertion over committed bytes for step 1",
+      "mode": "compiled",
+      "weight": 5
+    },
+    {
+      "criterion": "the pairwise clock offsets",
+      "dimension": "correctness",
+      "evaluation_target": "filesystem_state",
+      "evidence": [
+        "build/table.bin",
+        "src/spec.txt",
+        "pytest.ini"
+      ],
+      "id": "check_offsets_correct",
+      "judgment": "deterministic assertion over committed bytes for step 2",
+      "mode": "compiled",
+      "weight": 5
+    },
+    {
+      "criterion": "the pairwise clock offsets",
+      "dimension": "correctness",
+      "evaluation_target": "filesystem_state",
+      "evidence": [
+        "build/table.bin",
+        "src/spec.txt",
+        "pytest.ini"
+      ],
+      "id": "check_alpha_offset_is_zero",
+      "judgment": "deterministic assertion over committed bytes for step 2",
+      "mode": "compiled",
+      "weight": 5
+    },
+    {
+      "criterion": "every event carries a corrected time",
+      "dimension": "correctness",
+      "evaluation_target": "filesystem_state",
+      "evidence": [
+        "build/table.bin",
+        "src/spec.txt",
+        "pytest.ini"
+      ],
+      "id": "check_corrected_timestamps_exact",
+      "judgment": "deterministic assertion over committed bytes for step 3",
+      "mode": "compiled",
+      "weight": 5
+    },
+    {
+      "criterion": "a total canonical order",
+      "dimension": "correctness",
+      "evaluation_target": "filesystem_state",
+      "evidence": [
+        "build/table.bin",
+        "src/spec.txt",
+        "pytest.ini"
+      ],
+      "id": "check_timeline_complete",
+      "judgment": "deterministic assertion over committed bytes for step 4",
+      "mode": "compiled",
+      "weight": 5
+    },
+    {
+      "criterion": "a total canonical order",
+      "dimension": "correctness",
+      "evaluation_target": "filesystem_state",
+      "evidence": [
+        "build/table.bin",
+        "src/spec.txt",
+        "pytest.ini"
+      ],
+      "id": "check_timeline_canonically_ordered",
+      "judgment": "deterministic assertion over committed bytes for step 4",
+      "mode": "compiled",
+      "weight": 5
+    },
+    {
+      "criterion": "the three writes lost to the truncation",
+      "dimension": "correctness",
+      "evaluation_target": "filesystem_state",
+      "evidence": [
+        "build/table.bin",
+        "src/spec.txt",
+        "pytest.ini"
+      ],
+      "id": "check_gaps_detected",
+      "judgment": "deterministic assertion over committed bytes for step 5",
+      "mode": "compiled",
+      "weight": 5
+    },
+    {
+      "criterion": "no immutable input was edited",
+      "dimension": "correctness",
+      "evaluation_target": "filesystem_state",
+      "evidence": [
+        "build/table.bin",
+        "src/spec.txt",
+        "pytest.ini"
+      ],
+      "id": "check_logs_untouched",
+      "judgment": "deterministic assertion over committed bytes for step 6",
+      "mode": "compiled",
+      "weight": 5
+    }
+  ],
+  "schema_version": 1
+}

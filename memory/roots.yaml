@@ -1,1 +1,13 @@
-signers: {}
+# External signature trust roots. Private keys never live in this repository.
+signers:
+  anubis-provenance-2026:
+    algorithm: ed25519
+    authorized_roles:
+    - provenance
+    - auditor
+    key_custody: held outside the repository at ~/.anubis/keys, mode 600
+    limitation: This root authenticates the producer's own provenance claims. It is
+      not an independent third-party attestation and it carries no weight as difficulty
+      evidence, which requires a signed pilot against a frozen solver registry.
+    public_key: c5b613b842c08d5c12bb951ad060fe242af40c31645ea9691893df2de2f87ac5
+    scope: authenticates per-unit provenance carriers only

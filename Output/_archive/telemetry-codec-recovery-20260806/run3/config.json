@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "Tasks_INPUT/telemetry-codec-recovery"
+    },
+    "trial_name": "telemetry-codec-recovery__AaCWBgt",
+    "trials_dir": "Output/telemetry-pass3",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "35943fbb-805a-4ea6-ac4d-75717c89262a"
+}

@@ -1,0 +1,20 @@
+{
+  "task_id": "snapshot-index-recovery",
+  "model": "claude-opus-4-8",
+  "runs": 1,
+  "average_combined_score": 83.85,
+  "average_test_weights_percentage": 82.0,
+  "average_rubric_weights_percentage": 85.71,
+  "rubric_runs_measured": 1,
+  "per_run": [
+    {
+      "run": "run1",
+      "run_index": 1,
+      "origin_job": "snapshot-index-recovery-20260806-133521",
+      "include_multimodal": false,
+      "test_weights_percentage": 82.0,
+      "rubric_weights_percentage": 85.71,
+      "combined_score": 83.85
+    }
+  ]
+}

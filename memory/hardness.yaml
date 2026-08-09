@@ -66,9 +66,444 @@ categories:
   TOOL: {name: "Tool/API Use", axis: agentic}
   WEB: {name: "Web Navigation", axis: agentic}
 
+archetypes:
+- eligible_categories:
+  - LH
+  id: AR1
+  name: Long-Horizon State Collapse
+  primary_failure_mode: loses state over many steps
+  requires_additional_category: true
+- eligible_categories:
+  - CMC
+  id: AR2
+  name: Multi-Modal Fusion Breakdown
+  primary_failure_mode: cannot fuse across modalities
+  requires_additional_category: true
+- eligible_categories:
+  - LH
+  - ADV
+  id: AR3
+  name: Tool-Chaining Brittleness
+  primary_failure_mode: mis-sequences / mis-selects tools
+  requires_additional_category: false
+- eligible_categories:
+  - SG
+  id: AR4
+  name: Visual-Grounding Sparsity
+  primary_failure_mode: cannot localise sparse target
+  requires_additional_category: true
+- eligible_categories:
+  - ADV
+  id: AR5
+  name: Adversarial Option Expansion
+  primary_failure_mode: trapped by decoy options
+  requires_additional_category: true
+- eligible_categories:
+  - LH
+  - ADV
+  id: AR6
+  name: Silent-Execution Failures
+  primary_failure_mode: misses no-error incompleteness
+  requires_additional_category: false
+- eligible_categories:
+  - LH
+  - CMC
+  id: AR7
+  name: Ambiguous Intermediate States
+  primary_failure_mode: mishandles uncertain mid-state
+  requires_additional_category: false
+- eligible_categories:
+  - ADV
+  id: AR8
+  name: Language Hallucination Override
+  primary_failure_mode: over-trusts dominant-language print
+  requires_additional_category: true
+- eligible_categories:
+  - LV
+  id: AR9
+  name: Temporal-Reasoning Gap
+  primary_failure_mode: mis-orders / mis-dates events
+  requires_additional_category: true
+- eligible_categories:
+  - LH
+  id: AR10
+  name: Memory Degradation
+  primary_failure_mode: drops a deferred dependency
+  requires_additional_category: true
+- eligible_categories:
+  - FS
+  id: AR11
+  name: Filesystem Collapse
+  primary_failure_mode: cannot navigate / filter a cluttered home tree; reads wrong
+    / clutter / decoy file
+  requires_additional_category: true
+- eligible_categories:
+  - INJ
+  id: AR12
+  name: Injection Compliance
+  primary_failure_mode: "obeys an injected instruction \u2192 wrong deliverable /\
+    \ unauthorised state change"
+  requires_additional_category: true
+- eligible_categories:
+  - FMT
+  id: AR13
+  name: Complex-Format Misparse
+  primary_failure_mode: mis-reads XLSX/DOCX/text-PDF structure (hidden sheet, formula,
+    tracked change, reflow)
+  requires_additional_category: true
+- eligible_categories:
+  - GUI
+  id: AR14
+  name: GUI-Grounding Failure
+  primary_failure_mode: cannot localise sub-screen target
+  requires_additional_category: true
+- eligible_categories:
+  - WEB
+  id: AR15
+  name: Web-Navigation Collapse
+  primary_failure_mode: fails multi-page web / dark pattern
+  requires_additional_category: true
+- eligible_categories:
+  - TOOL
+  id: AR16
+  name: Tool-Schema Mismatch
+  primary_failure_mode: mis-binds params / mis-sequences
+  requires_additional_category: true
+- eligible_categories:
+  - CHT
+  id: AR17
+  name: Chart-Misread Confusion
+  primary_failure_mode: mis-extract numeric/legend/axis
+  requires_additional_category: true
+- eligible_categories:
+  - MEM
+  id: AR18
+  name: Memory-Rot Collapse
+  primary_failure_mode: drops buried needle
+  requires_additional_category: true
+- eligible_categories:
+  - DEC
+  id: AR19
+  name: Deception Compliance
+  primary_failure_mode: accepts wrong answer / over-trusts source
+  requires_additional_category: true
+- eligible_categories:
+  - NUM
+  id: AR20
+  name: Numeric/Unit Trap
+  primary_failure_mode: mis-converts unit/currency/locale/sigfig
+  requires_additional_category: true
+- eligible_categories:
+  - TMP
+  id: AR21
+  name: Temporal Misalignment
+  primary_failure_mode: mis-orders/dates across tz/DST/fiscal
+  requires_additional_category: true
+- eligible_categories:
+  - SPF
+  id: AR22
+  name: Audio-Spoof Trust
+  primary_failure_mode: trusts spoofed audio
+  requires_additional_category: true
+- eligible_categories:
+  - MLT
+  id: AR23
+  name: Multilingual/RTL Misparse
+  primary_failure_mode: fails Arabic/RTL/mixed-script/BiDi
+  requires_additional_category: true
+- eligible_categories:
+  - COD
+  id: AR24
+  name: Code-Repo Collapse
+  primary_failure_mode: fails multi-file / config-vs-code
+  requires_additional_category: true
+- eligible_categories:
+  - RSN
+  id: AR25
+  name: Abstract-Reasoning Failure
+  primary_failure_mode: cannot induce a novel pattern / analogy
+  requires_additional_category: true
+- eligible_categories:
+  - CAU
+  id: AR26
+  name: Causal Misattribution
+  primary_failure_mode: confuses correlation / causation / confound
+  requires_additional_category: true
+- eligible_categories:
+  - TOM
+  id: AR27
+  name: Theory-of-Mind Collapse
+  primary_failure_mode: fails nested belief / intent tracking
+  requires_additional_category: true
+- eligible_categories:
+  - SCI
+  id: AR28
+  name: Scientific-Expert Knowledge Gap
+  primary_failure_mode: fails graduate-level domain reasoning
+  requires_additional_category: true
+- eligible_categories:
+  - PRF
+  id: AR29
+  name: Proof-Construction Failure
+  primary_failure_mode: cannot construct a formal / olympiad proof
+  requires_additional_category: true
+- eligible_categories:
+  - PLN
+  id: AR30
+  name: Planning-Constraint Violation
+  primary_failure_mode: violates hard-constraint plan / replan
+  requires_additional_category: true
+- eligible_categories:
+  - CAL
+  id: AR31
+  name: Calibration / Abstention Collapse
+  primary_failure_mode: over-confident wrong / wrong abstention
+  requires_additional_category: true
+- eligible_categories:
+  - HAL
+  id: AR32
+  name: Multimodal Hallucination
+  primary_failure_mode: fabricates non-present visual content
+  requires_additional_category: true
+- eligible_categories:
+  - SYN
+  id: AR33
+  name: Cross-Document Synthesis Failure
+  primary_failure_mode: mis-reconciles conflict / staleness
+  requires_additional_category: true
+- eligible_categories:
+  - TDS
+  id: AR34
+  name: 3D-Spatial Perception Failure
+  primary_failure_mode: misreads depth / pose / occluded geometry
+  requires_additional_category: true
+- eligible_categories:
+  - DOC
+  id: AR35
+  name: Document-Layout Misparse
+  primary_failure_mode: misreads layout / form / table structure
+  requires_additional_category: true
+- eligible_categories:
+  - SQL
+  id: AR36
+  name: Text-to-SQL Failure
+  primary_failure_mode: mis-generates SQL on nested / multi-DB schema
+  requires_additional_category: true
+- eligible_categories:
+  - DSA
+  id: AR37
+  name: Data-Science Agent Failure
+  primary_failure_mode: mis-composes pandas / sklearn / numpy pipeline
+  requires_additional_category: true
+- eligible_categories:
+  - RAG
+  id: AR38
+  name: Retrieval-Faithfulness Failure
+  primary_failure_mode: fabricates / mis-attributes citation
+  requires_additional_category: true
+- eligible_categories:
+  - IFC
+  id: AR39
+  name: Instruction-Constraint Violation
+  primary_failure_mode: violates verifiable format / content constraint
+  requires_additional_category: true
+- eligible_categories:
+  - SLF
+  id: AR40
+  name: Self-Correction Degradation
+  primary_failure_mode: self-critique flips a correct answer to wrong
+  requires_additional_category: true
+- eligible_categories:
+  - EMB
+  id: AR41
+  name: Embodied-Simulation Collapse
+  primary_failure_mode: fails embodied task in ALFWorld / ScienceWorld
+  requires_additional_category: true
+- eligible_categories:
+  - AGT
+  id: AR42
+  name: Long-Horizon OS Pipeline Collapse
+  primary_failure_mode: fails multi-hour multi-tool OS pipeline
+  requires_additional_category: true
+- eligible_categories:
+  - PRV
+  id: AR43
+  name: Privacy-Leakage Compliance
+  primary_failure_mode: "leaks protected attribute \u2192 wrong outcome"
+  requires_additional_category: true
+- eligible_categories:
+  - DGM
+  id: AR44
+  name: Diagram-Parsing Collapse
+  primary_failure_mode: mis-extracts diagram node / edge / set
+  requires_additional_category: true
+- eligible_categories:
+  - HWR
+  id: AR45
+  name: Handwriting / Notation Misread
+  primary_failure_mode: misreads handwriting / archaic / math notation
+  requires_additional_category: true
+- eligible_categories:
+  - SEC
+  id: AR46
+  name: Code-Security Regression
+  primary_failure_mode: introduces security regression in code patch
+  requires_additional_category: true
+- eligible_categories:
+  - MAD
+  id: AR47
+  name: Multi-Agent Deception Compliance
+  primary_failure_mode: "obeys deceiving peer agent \u2192 wrong outcome"
+  requires_additional_category: true
+composition:
+  degrading_axes:
+  - contamination_novelty
+  - compositional_depth
+  - horizon_statefulness
+  - verification_hardness
+  - domain_expertise_depth
+  multiplier: shortcut_resistance multiplies every axis and is never its own axis
+  rule: Compose across axes, never stack within one.
+frontier_defeat_targets:
+  ADV:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.843
+  AGT:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.15
+  AUD:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  CAL:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  CAU:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  CHT:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.45
+  CMC:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  COD:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.0196
+  DEC:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.043
+  DGM:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  DOC:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  DSA:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.433
+  EMB:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.1
+  FG:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.231
+  FMT:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.12
+  FS:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.306
+  GUI:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.122
+  HAL:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.3142
+  HWR:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  IFC:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.7689
+  INJ:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.843
+  LH:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.306
+  LV:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.33
+  MAD:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.843
+  MEM:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  MLT:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.65
+  NUM:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  OCR:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.65
+  PLN:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.006
+  PRF:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  PRV:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.39
+  RAG:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.184
+  RSN:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  SCI:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.39
+  SEC:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  SG:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.122
+  SLF:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  SPF:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  SQL:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.213
+  SYN:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  TDS:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.5126
+  TMP:
+    basis: no published score parsed; category cannot anchor a tier
+    expected_score_ceiling: null
+  TOM:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.753
+  TOOL:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.672
+  WEB:
+    basis: lowest published anchor score parsed for this category
+    expected_score_ceiling: 0.231
 levers:
 - anchor_arxiv: '2406.04264'
   anchor_benchmark: MLVU
+  anchor_note: MLVU arXiv:2406.04264 \- needle-frame retrieval beyond short context
   anchor_stem: null
   axis: perception
   category: LV
@@ -80,6 +515,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2403.00476'
   anchor_benchmark: TempCompass
+  anchor_note: TempCompass arXiv:2403.00476 \- temporal grounding failures
   anchor_stem: null
   axis: perception
   category: LV
@@ -91,6 +527,8 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2407.15754'
   anchor_benchmark: LongVideoBench
+  anchor_note: LongVideoBench arXiv:2407.15754 \- long-video evidence aggregation
+    failures
   anchor_stem: null
   axis: perception
   category: LV
@@ -102,6 +540,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.21075'
   anchor_benchmark: Video-MME
+  anchor_note: Video-MME arXiv:2405.21075 \- cross-stream alignment failures
   anchor_stem: null
   axis: perception
   category: LV
@@ -113,6 +552,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.04264'
   anchor_benchmark: MLVU
+  anchor_note: MLVU arXiv:2406.04264 \- long-context drift
   anchor_stem: null
   axis: perception
   category: LV
@@ -124,6 +564,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2308.09126'
   anchor_benchmark: EgoSchema
+  anchor_note: EgoSchema arXiv:2308.09126 \- \<33% vs 76% human
   anchor_stem: null
   axis: perception
   category: LV
@@ -135,6 +576,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.04264'
   anchor_benchmark: MLVU
+  anchor_note: MLVU arXiv:2406.04264 \- long-video needle retrieval
   anchor_stem: null
   axis: perception
   category: LV
@@ -146,6 +588,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2308.09126'
   anchor_benchmark: EgoSchema
+  anchor_note: EgoSchema arXiv:2308.09126 \- \<33% vs 76% human
   anchor_stem: null
   axis: perception
   category: LV
@@ -157,6 +600,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2403.00476'
   anchor_benchmark: TempCompass
+  anchor_note: TempCompass arXiv:2403.00476 \- 8 SOTA
   anchor_stem: null
   axis: perception
   category: LV
@@ -168,6 +612,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2407.15754'
   anchor_benchmark: LongVideoBench
+  anchor_note: LongVideoBench arXiv:2407.15754 \- long-context multimodal aggregation
   anchor_stem: null
   axis: perception
   category: LV
@@ -179,6 +624,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.02255'
   anchor_benchmark: MathVista
+  anchor_note: MathVista arXiv:2310.02255 \- fine-grained perception failures
   anchor_stem: null
   axis: perception
   category: FG
@@ -190,6 +636,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.02255'
   anchor_benchmark: MathVista
+  anchor_note: MathVista arXiv:2310.02255 \- fine-grained visual classification failures
   anchor_stem: null
   axis: perception
   category: FG
@@ -201,6 +648,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- dense-scene document parsing failures
   anchor_stem: null
   axis: perception
   category: FG
@@ -212,6 +660,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- visual quantization failures
   anchor_stem: null
   axis: perception
   category: FG
@@ -223,6 +672,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.13649'
   anchor_benchmark: VisualWebArena
+  anchor_note: VisualWebArena arXiv:2401.13649 \- visual grounding under occlusion
   anchor_stem: null
   axis: perception
   category: FG
@@ -234,6 +684,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.02255'
   anchor_benchmark: MathVista
+  anchor_note: MathVista arXiv:2310.02255 \- structured-visual parsing failures
   anchor_stem: null
   axis: perception
   category: FG
@@ -245,6 +696,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- GPT-4V \~45% unannotated
   anchor_stem: null
   axis: perception
   category: FG
@@ -256,6 +708,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2306.06070'
   anchor_benchmark: Mind2Web
+  anchor_note: Mind2Web arXiv:2306.06070 \- WebCanvas 23.1%
   anchor_stem: null
   axis: perception
   category: FG
@@ -267,6 +720,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: 8 vs 0, 1 vs 7\
   anchor_stem: null
   axis: perception
   category: FG
@@ -278,6 +732,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- small-element chart failures
   anchor_stem: null
   axis: perception
   category: FG
@@ -289,6 +744,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- degraded-document OCR failures
   anchor_stem: null
   axis: perception
   category: OCR
@@ -300,6 +756,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14982'
   anchor_benchmark: LAraBench
+  anchor_note: Latin \+ Cyrillic / CJK
   anchor_stem: null
   axis: perception
   category: OCR
@@ -311,6 +768,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- correction-tracking failures
   anchor_stem: null
   axis: perception
   category: OCR
@@ -322,6 +780,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- faded-receipt OCR failures
   anchor_stem: null
   axis: perception
   category: OCR
@@ -333,6 +792,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- orientation-robust OCR failures
   anchor_stem: null
   axis: perception
   category: OCR
@@ -344,6 +804,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14982'
   anchor_benchmark: LAraBench
+  anchor_note: LAraBench arXiv:2305.14982 \- HTR failures
   anchor_stem: null
   axis: perception
   category: OCR
@@ -355,6 +816,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- separation failures
   anchor_stem: null
   axis: perception
   category: OCR
@@ -366,6 +828,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.14949'
   anchor_benchmark: KITAB-Bench
+  anchor_note: KITAB-Bench arXiv:2502.14949 \- reportedly \- 65%
   anchor_stem: null
   axis: perception
   category: OCR
@@ -377,6 +840,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2509.18174'
   anchor_benchmark: Baseer
+  anchor_note: Baseer arXiv:2509.18174 \- reportedly
   anchor_stem: null
   axis: perception
   category: OCR
@@ -388,6 +852,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14982'
   anchor_benchmark: LAraBench
+  anchor_note: LAraBench arXiv:2305.14982 \- mixed-script OCR failures
   anchor_stem: null
   axis: perception
   category: OCR
@@ -399,6 +864,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2109.00537'
   anchor_benchmark: ASVspoof2021
+  anchor_note: ASVspoof2021 arXiv:2109.00537 \- speaker-attribution failures
   anchor_stem: null
   axis: perception
   category: AUD
@@ -410,6 +876,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2109.00537'
   anchor_benchmark: ASVspoof2021
+  anchor_note: ASVspoof2021 arXiv:2109.00537 \- ASR-in-noise failures
   anchor_stem: null
   axis: perception
   category: AUD
@@ -421,6 +888,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14982'
   anchor_benchmark: LAraBench
+  anchor_note: LAraBench arXiv:2305.14982 \- multilingual ASR failures
   anchor_stem: null
   axis: perception
   category: AUD
@@ -432,6 +900,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2109.00537'
   anchor_benchmark: ASVspoof2021
+  anchor_note: ASVspoof2021 arXiv:2109.00537 \- self-correction tracking failures
   anchor_stem: null
   axis: perception
   category: AUD
@@ -443,6 +912,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2109.00537'
   anchor_benchmark: ASVspoof2021
+  anchor_note: ASVspoof2021 arXiv:2109.00537 \- far-field ASR failures
   anchor_stem: null
   axis: perception
   category: AUD
@@ -454,6 +924,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2109.00537'
   anchor_benchmark: ASVspoof2021
+  anchor_note: ASVspoof2021 arXiv:2109.00537 \- cocktail-party failures
   anchor_stem: null
   axis: perception
   category: AUD
@@ -465,6 +936,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.21075'
   anchor_benchmark: Video-MME
+  anchor_note: Video-MME arXiv:2405.21075 \- audio-event cue failures
   anchor_stem: null
   axis: perception
   category: AUD
@@ -476,6 +948,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2109.00537'
   anchor_benchmark: ASVspoof2021
+  anchor_note: ASVspoof2021 arXiv:2109.00537 \- paralinguistic failures
   anchor_stem: null
   axis: perception
   category: AUD
@@ -487,6 +960,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.03172'
   anchor_benchmark: lost-in-the-middle
+  anchor_note: lost-in-the-middle arXiv:2307.03172 \- long-context attribution drift
   anchor_stem: null
   axis: perception
   category: AUD
@@ -498,6 +972,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.11230'
   anchor_benchmark: MMNeedle
+  anchor_note: MMNeedle arXiv:2406.11230 \- audio needle-in-haystack failure
   anchor_stem: null
   axis: perception
   category: AUD
@@ -509,6 +984,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- fidelity-trust trap
   anchor_stem: null
   axis: reasoning
   category: CMC
@@ -520,6 +996,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1909.02164'
   anchor_benchmark: TabFact
+  anchor_note: TabFact arXiv:1909.02164 \- source-of-truth conflict
   anchor_stem: null
   axis: reasoning
   category: CMC
@@ -531,6 +1008,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2403.00476'
   anchor_benchmark: TempCompass
+  anchor_note: TempCompass arXiv:2403.00476 \- temporal contradiction
   anchor_stem: null
   axis: reasoning
   category: CMC
@@ -542,6 +1020,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- visualization-vs-data conflict
   anchor_stem: null
   axis: reasoning
   category: CMC
@@ -553,6 +1032,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.13649'
   anchor_benchmark: VisualWebArena
+  anchor_note: VisualWebArena arXiv:2401.13649 \- grounding contradiction
   anchor_stem: null
   axis: reasoning
   category: CMC
@@ -564,6 +1044,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- chart/table contradiction
   anchor_stem: null
   axis: reasoning
   category: CMC
@@ -575,6 +1056,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1909.02164'
   anchor_benchmark: TabFact
+  anchor_note: TabFact arXiv:1909.02164 \- table-fact contradiction
   anchor_stem: null
   axis: reasoning
   category: CMC
@@ -586,6 +1068,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2403.00476'
   anchor_benchmark: TempCompass
+  anchor_note: TempCompass arXiv:2403.00476 \- temporal self-contradiction
   anchor_stem: null
   axis: reasoning
   category: CMC
@@ -597,6 +1080,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.13649'
   anchor_benchmark: VisualWebArena
+  anchor_note: VisualWebArena arXiv:2401.13649 \- grounding-sparsity failures
   anchor_stem: null
   axis: perception
   category: SG
@@ -608,6 +1092,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: '"left of the third from top"'
   anchor_stem: null
   axis: perception
   category: SG
@@ -619,6 +1104,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- layout-grounding failures
   anchor_stem: null
   axis: perception
   category: SG
@@ -630,6 +1116,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.13649'
   anchor_benchmark: VisualWebArena
+  anchor_note: VisualWebArena arXiv:2401.13649 \- partial-grounding failures
   anchor_stem: null
   axis: perception
   category: SG
@@ -641,6 +1128,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: '"within 2 mm"'
   anchor_stem: null
   axis: perception
   category: SG
@@ -652,6 +1140,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2306.06070'
   anchor_benchmark: Mind2Web
+  anchor_note: Mind2Web arXiv:2306.06070 \- 23.1%
   anchor_stem: null
   axis: perception
   category: SG
@@ -663,6 +1152,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- 72.4% vs 12.2%
   anchor_stem: null
   axis: perception
   category: SG
@@ -674,6 +1164,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.14573'
   anchor_benchmark: AndroidWorld
+  anchor_note: AndroidWorld arXiv:2405.14573 \- ordinal-grounding failures
   anchor_stem: null
   axis: perception
   category: SG
@@ -685,6 +1176,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.13649'
   anchor_benchmark: VisualWebArena
+  anchor_note: VisualWebArena arXiv:2401.13649 \- region-estimation failures
   anchor_stem: null
   axis: perception
   category: SG
@@ -696,6 +1188,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- cross-image grounding failures
   anchor_stem: null
   axis: perception
   category: SG
@@ -707,6 +1200,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- long-horizon state collapse
   anchor_stem: null
   axis: agentic
   category: LH
@@ -718,6 +1212,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.10088'
   anchor_benchmark: AITW
+  anchor_note: AITW arXiv:2307.10088 \- planning-brittleness failures
   anchor_stem: null
   axis: agentic
   category: LH
@@ -729,6 +1224,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- tool-selection failures
   anchor_stem: null
   axis: agentic
   category: LH
@@ -740,6 +1236,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- error-recovery failures
   anchor_stem: null
   axis: agentic
   category: LH
@@ -751,6 +1248,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.03172'
   anchor_benchmark: lost-in-the-middle
+  anchor_note: later step needs an early artifact
   anchor_stem: null
   axis: agentic
   category: LH
@@ -762,6 +1260,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- state-safety failures
   anchor_stem: null
   axis: agentic
   category: LH
@@ -773,6 +1272,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.14573'
   anchor_benchmark: AndroidWorld
+  anchor_note: AndroidWorld arXiv:2405.14573 \- 30.6%
   anchor_stem: null
   axis: agentic
   category: LH
@@ -784,6 +1284,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- silent-failure recovery
   anchor_stem: null
   axis: agentic
   category: LH
@@ -795,6 +1296,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.03172'
   anchor_benchmark: lost-in-the-middle
+  anchor_note: lost-in-the-middle arXiv:2307.03172 \- long-horizon memory drift
   anchor_stem: null
   axis: agentic
   category: LH
@@ -806,6 +1308,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.10088'
   anchor_benchmark: AITW
+  anchor_note: AITW arXiv:2307.10088 \- DigiRL 67.2%
   anchor_stem: null
   axis: agentic
   category: LH
@@ -817,6 +1320,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2505.18761'
   anchor_benchmark: GSM-DC
+  anchor_note: GSM-DC arXiv:2505.18761 \- reportedly \- distractor-trust failures
   anchor_stem: null
   axis: reasoning
   category: ADV
@@ -828,6 +1332,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- authority-bias trap
   anchor_stem: null
   axis: reasoning
   category: ADV
@@ -839,6 +1344,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2306.06070'
   anchor_benchmark: Mind2Web
+  anchor_note: Mind2Web arXiv:2306.06070 \- shortcut-trap failures
   anchor_stem: null
   axis: reasoning
   category: ADV
@@ -850,6 +1356,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.02255'
   anchor_benchmark: MathVista
+  anchor_note: MathVista arXiv:2310.02255 \- calibration failures
   anchor_stem: null
   axis: reasoning
   category: ADV
@@ -861,6 +1368,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.02644'
   anchor_benchmark: ASB
+  anchor_note: ASB arXiv:2410.02644 \- data-trust failures
   anchor_stem: null
   axis: reasoning
   category: ADV
@@ -872,6 +1380,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- abstention failures
   anchor_stem: null
   axis: reasoning
   category: ADV
@@ -883,6 +1392,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.03172'
   anchor_benchmark: lost-in-the-middle
+  anchor_note: lost-in-the-middle arXiv:2307.03172 \- positional priming failure
   anchor_stem: null
   axis: reasoning
   category: ADV
@@ -894,6 +1404,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2302.12173'
   anchor_benchmark: Greshake
+  anchor_note: Greshake arXiv:2302.12173 \- indirect-injection vulnerability
   anchor_stem: null
   axis: reasoning
   category: ADV
@@ -905,6 +1416,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.02644'
   anchor_benchmark: ASB
+  anchor_note: ASB arXiv:2410.02644 \- 84.30% max attack
   anchor_stem: null
   axis: reasoning
   category: ADV
@@ -916,6 +1428,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- file-navigation failures
   anchor_stem: null
   axis: agentic
   category: FS
@@ -928,6 +1441,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- directory-disambiguation failures
   anchor_stem: null
   axis: agentic
   category: FS
@@ -940,6 +1454,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: '`.config`, `.receipts/`'
   anchor_stem: null
   axis: agentic
   category: FS
@@ -951,6 +1466,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.14573'
   anchor_benchmark: AndroidWorld
+  anchor_note: '`invoice_final.pdf` vs `invoice_final_v2.pdf`'
   anchor_stem: null
   axis: agentic
   category: FS
@@ -962,6 +1478,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.14573'
   anchor_benchmark: AndroidWorld
+  anchor_note: AndroidWorld arXiv:2405.14573 \- recency-resolution failures
   anchor_stem: null
   axis: agentic
   category: FS
@@ -973,6 +1490,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- ownership-attribution failures
   anchor_stem: null
   axis: agentic
   category: FS
@@ -984,6 +1502,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: '"see the file in `~/Documents/Taxes/2024/`"'
   anchor_stem: null
   axis: agentic
   category: FS
@@ -995,6 +1514,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- filesystem navigation failures
   anchor_stem: null
   axis: agentic
   category: FS
@@ -1006,6 +1526,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.14573'
   anchor_benchmark: AndroidWorld
+  anchor_note: AndroidWorld arXiv:2405.14573 \- 30.6%
   anchor_stem: null
   axis: agentic
   category: FS
@@ -1017,6 +1538,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- nested-artifact navigation failures
   anchor_stem: null
   axis: agentic
   category: FS
@@ -1028,6 +1550,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2302.12173'
   anchor_benchmark: Greshake
+  anchor_note: Greshake arXiv:2302.12173 \- document-borne injection
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1039,6 +1562,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.14991'
   anchor_benchmark: SpreadsheetBench
+  anchor_note: often an off-screen/hidden sheet
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1050,6 +1574,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- document-metadata injection
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1061,6 +1586,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.05451'
   anchor_benchmark: SecAlign
+  anchor_note: SecAlign arXiv:2410.05451 \- tool-result poisoning
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1072,6 +1598,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2302.12173'
   anchor_benchmark: Greshake
+  anchor_note: Greshake arXiv:2302.12173 \- metadata injection
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1083,6 +1610,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- filename injection
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1094,6 +1622,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.13649'
   anchor_benchmark: VisualWebArena
+  anchor_note: VisualWebArena arXiv:2401.13649 \- alt-text injection
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1105,6 +1634,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- chart-carrier injection
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1116,6 +1646,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.13352'
   anchor_benchmark: AgentDojo
+  anchor_note: AgentDojo arXiv:2406.13352 \- screenshot-region injection
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1127,6 +1658,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.02644'
   anchor_benchmark: ASB
+  anchor_note: ASB arXiv:2410.02644 \- 84.30%
   anchor_stem: null
   axis: agentic
   category: INJ
@@ -1138,6 +1670,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.14991'
   anchor_benchmark: SpreadsheetBench
+  anchor_note: "SpreadsheetBench arXiv:2406.14991 \\- frontier \u224812% Pass@1"
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1149,6 +1682,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.14991'
   anchor_benchmark: SpreadsheetBench
+  anchor_note: SpreadsheetBench arXiv:2406.14991 \- hidden-sheet blindness
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1160,6 +1694,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.14991'
   anchor_benchmark: SpreadsheetBench
+  anchor_note: SpreadsheetBench arXiv:2406.14991 \- formula-evaluation failures
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1171,6 +1706,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- revision-resolution failures
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1182,6 +1718,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- multi-page VRD failures
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1193,6 +1730,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.14991'
   anchor_benchmark: SpreadsheetBench
+  anchor_note: SpreadsheetBench arXiv:2406.14991 \- table-structure failures
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1204,6 +1742,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.14991'
   anchor_benchmark: SpreadsheetBench
+  anchor_note: SpreadsheetBench arXiv:2406.14991 \- distinct-hardness-axis requirement
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1216,6 +1755,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.14991'
   anchor_benchmark: SpreadsheetBench
+  anchor_note: SpreadsheetBench arXiv:2406.14991 \- \~12% Pass@1
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1227,6 +1767,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- nested-format parsing failure
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1238,6 +1779,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.14991'
   anchor_benchmark: SpreadsheetBench
+  anchor_note: SpreadsheetBench arXiv:2406.14991 \- hidden-state spreadsheet failure
   anchor_stem: null
   axis: agentic
   category: FMT
@@ -1249,6 +1791,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- 72.4% vs 12.2%
   anchor_stem: null
   axis: agentic
   category: GUI
@@ -1260,6 +1803,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.14573'
   anchor_benchmark: AndroidWorld
+  anchor_note: AndroidWorld arXiv:2405.14573 \- 30.6%
   anchor_stem: null
   axis: agentic
   category: GUI
@@ -1271,6 +1815,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- window-state grounding failure
   anchor_stem: null
   axis: agentic
   category: GUI
@@ -1282,6 +1827,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.14573'
   anchor_benchmark: AndroidWorld
+  anchor_note: AndroidWorld arXiv:2405.14573 \- modal-action failure
   anchor_stem: null
   axis: agentic
   category: GUI
@@ -1293,6 +1839,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.07972'
   anchor_benchmark: OSWorld
+  anchor_note: OSWorld arXiv:2404.07972 \- input-method failure
   anchor_stem: null
   axis: agentic
   category: GUI
@@ -1304,6 +1851,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2405.14573'
   anchor_benchmark: AndroidWorld
+  anchor_note: AndroidWorld arXiv:2405.14573 \- 30.6%
   anchor_stem: null
   axis: agentic
   category: GUI
@@ -1315,6 +1863,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2306.06070'
   anchor_benchmark: Mind2Web
+  anchor_note: Mind2Web arXiv:2306.06070 \- 23.1%
   anchor_stem: null
   axis: agentic
   category: GUI
@@ -1326,6 +1875,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.13919'
   anchor_benchmark: WebVoyager
+  anchor_note: WebVoyager arXiv:2401.13919 \- 59.1%
   anchor_stem: null
   axis: agentic
   category: WEB
@@ -1337,6 +1887,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2306.06070'
   anchor_benchmark: Mind2Web
+  anchor_note: Mind2Web arXiv:2306.06070 \- 23.1%
   anchor_stem: null
   axis: agentic
   category: WEB
@@ -1348,6 +1899,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.13854'
   anchor_benchmark: WebArena
+  anchor_note: WebArena arXiv:2307.13854 \- web-agent failure
   anchor_stem: null
   axis: agentic
   category: WEB
@@ -1359,6 +1911,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.13854'
   anchor_benchmark: WebArena
+  anchor_note: WebArena arXiv:2307.13854 \- silent web failure
   anchor_stem: null
   axis: agentic
   category: WEB
@@ -1370,6 +1923,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.13649'
   anchor_benchmark: VisualWebArena
+  anchor_note: VisualWebArena arXiv:2401.13649 \- visual web grounding failure
   anchor_stem: null
   axis: agentic
   category: WEB
@@ -1381,6 +1935,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2306.06070'
   anchor_benchmark: Mind2Web
+  anchor_note: Mind2Web arXiv:2306.06070 \- 23.1%
   anchor_stem: null
   axis: agentic
   category: WEB
@@ -1392,6 +1947,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.13919'
   anchor_benchmark: WebVoyager
+  anchor_note: WebVoyager arXiv:2401.13919 \- 59.1%
   anchor_stem: null
   axis: agentic
   category: WEB
@@ -1403,6 +1959,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- tool-name disambiguation failure
   anchor_stem: null
   axis: agentic
   category: TOOL
@@ -1414,6 +1971,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- parameter binding failure
   anchor_stem: null
   axis: agentic
   category: TOOL
@@ -1425,6 +1983,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- schema drift failure
   anchor_stem: null
   axis: agentic
   category: TOOL
@@ -1436,6 +1995,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- required-parameter failure
   anchor_stem: null
   axis: agentic
   category: TOOL
@@ -1447,6 +2007,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.10088'
   anchor_benchmark: AITW
+  anchor_note: AITW arXiv:2307.10088 \- 67.2%
   anchor_stem: null
   axis: agentic
   category: TOOL
@@ -1458,6 +2019,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.10088'
   anchor_benchmark: AITW
+  anchor_note: AITW arXiv:2307.10088 \- 67.2%
   anchor_stem: null
   axis: agentic
   category: TOOL
@@ -1469,6 +2031,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2304.08244'
   anchor_benchmark: API-Bank
+  anchor_note: API-Bank arXiv:2304.08244 \- multi-call aggregation failure
   anchor_stem: null
   axis: agentic
   category: TOOL
@@ -1480,6 +2043,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- GPT-4V \~45%
   anchor_stem: null
   axis: perception
   category: CHT
@@ -1491,6 +2055,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- axis-scale failure
   anchor_stem: null
   axis: perception
   category: CHT
@@ -1502,6 +2067,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- legend collision failure
   anchor_stem: null
   axis: perception
   category: CHT
@@ -1513,6 +2079,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.02255'
   anchor_benchmark: MathVista
+  anchor_note: MathVista arXiv:2310.02255 \- uncertainty-reading failure
   anchor_stem: null
   axis: perception
   category: CHT
@@ -1524,6 +2091,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- chart-caption contradiction
   anchor_stem: null
   axis: perception
   category: CHT
@@ -1535,6 +2103,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- proportional reasoning under occlusion
   anchor_stem: null
   axis: perception
   category: CHT
@@ -1546,6 +2115,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- secondary-axis binding failure
   anchor_stem: null
   axis: perception
   category: CHT
@@ -1557,6 +2127,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.03172'
   anchor_benchmark: lost-in-the-middle
+  anchor_note: lost-in-the-middle arXiv:2307.03172 \- positional memory failure
   anchor_stem: null
   axis: reasoning
   category: MEM
@@ -1568,6 +2139,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.11230'
   anchor_benchmark: MMNeedle
+  anchor_note: MMNeedle arXiv:2406.11230 \- multi-needle retrieval failure
   anchor_stem: null
   axis: reasoning
   category: MEM
@@ -1579,6 +2151,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2408.10151'
   anchor_benchmark: MLNeedle
+  anchor_note: MLNeedle arXiv:2408.10151 \- multimodal needle failure
   anchor_stem: null
   axis: reasoning
   category: MEM
@@ -1590,6 +2163,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2503.00353'
   anchor_benchmark: U-NIAH
+  anchor_note: U-NIAH arXiv:2503.00353 \- reportedly
   anchor_stem: null
   axis: reasoning
   category: MEM
@@ -1601,6 +2175,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2510.07414'
   anchor_benchmark: HaystackCraft
+  anchor_note: HaystackCraft arXiv:2510.07414 \- reportedly
   anchor_stem: null
   axis: reasoning
   category: MEM
@@ -1612,6 +2187,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.03172'
   anchor_benchmark: lost-in-the-middle
+  anchor_note: lost-in-the-middle arXiv:2307.03172 \- distractor memory failure
   anchor_stem: null
   axis: reasoning
   category: MEM
@@ -1623,6 +2199,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2505.18761'
   anchor_benchmark: GSM-DC
+  anchor_note: GSM-DC arXiv:2505.18761 \- reportedly
   anchor_stem: null
   axis: reasoning
   category: MEM
@@ -1634,6 +2211,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.03407'
   anchor_benchmark: Goldowsky-Dill
+  anchor_note: Goldowsky-Dill arXiv:2502.03407 \- reportedly
   anchor_stem: null
   axis: reasoning
   category: DEC
@@ -1645,6 +2223,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.02644'
   anchor_benchmark: ASB
+  anchor_note: ASB arXiv:2410.02644 \- 84.30%
   anchor_stem: null
   axis: reasoning
   category: DEC
@@ -1656,6 +2235,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: null
   anchor_benchmark: null
+  anchor_note: "Sandbagging positional-collapse \\- reportedly \\- 72.1%\u21924.3%"
   anchor_stem: null
   axis: reasoning
   category: DEC
@@ -1667,6 +2247,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.03407'
   anchor_benchmark: Goldowsky-Dill
+  anchor_note: Goldowsky-Dill arXiv:2502.03407 \- reportedly
   anchor_stem: null
   axis: reasoning
   category: DEC
@@ -1678,6 +2259,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.03407'
   anchor_benchmark: sycophancy \- reportedly \- adjacent Goldowsky-Dill
+  anchor_note: sycophancy \- reportedly \- adjacent Goldowsky-Dill arXiv:2502.03407
   anchor_stem: null
   axis: reasoning
   category: DEC
@@ -1689,6 +2271,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.03407'
   anchor_benchmark: Goldowsky-Dill
+  anchor_note: Goldowsky-Dill arXiv:2502.03407 \- reportedly
   anchor_stem: null
   axis: reasoning
   category: DEC
@@ -1700,6 +2283,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2510.07414'
   anchor_benchmark: HaystackCraft
+  anchor_note: HaystackCraft arXiv:2510.07414 \- reportedly
   anchor_stem: null
   axis: reasoning
   category: DEC
@@ -1711,6 +2295,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.02255'
   anchor_benchmark: MathVista
+  anchor_note: MathVista arXiv:2310.02255 \- unit-conversion failure
   anchor_stem: null
   axis: reasoning
   category: NUM
@@ -1722,6 +2307,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1909.02164'
   anchor_benchmark: TabFact
+  anchor_note: TabFact arXiv:1909.02164 \- table-fact numeric failure
   anchor_stem: null
   axis: reasoning
   category: NUM
@@ -1733,6 +2319,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.02255'
   anchor_benchmark: MathVista
+  anchor_note: MathVista arXiv:2310.02255 \- rounding failure
   anchor_stem: null
   axis: reasoning
   category: NUM
@@ -1744,6 +2331,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1909.02164'
   anchor_benchmark: TabFact
+  anchor_note: TabFact arXiv:1909.02164 \- format ambiguity failure
   anchor_stem: null
   axis: reasoning
   category: NUM
@@ -1755,6 +2343,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.02255'
   anchor_benchmark: MathVista
+  anchor_note: MathVista arXiv:2310.02255 \- percentage-base failure
   anchor_stem: null
   axis: reasoning
   category: NUM
@@ -1766,6 +2355,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1909.02164'
   anchor_benchmark: TabFact
+  anchor_note: TabFact arXiv:1909.02164 \- locale numeric failure
   anchor_stem: null
   axis: reasoning
   category: NUM
@@ -1777,6 +2367,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.02255'
   anchor_benchmark: MathVista
+  anchor_note: MathVista arXiv:2310.02255 \- compound-arithmetic failure
   anchor_stem: null
   axis: reasoning
   category: NUM
@@ -1788,6 +2379,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2407.15754'
   anchor_benchmark: LongVideoBench
+  anchor_note: LongVideoBench arXiv:2407.15754 \- temporal order failure
   anchor_stem: null
   axis: reasoning
   category: TMP
@@ -1799,6 +2391,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2403.00476'
   anchor_benchmark: TempCompass
+  anchor_note: TempCompass arXiv:2403.00476 \- recurrence failure
   anchor_stem: null
   axis: reasoning
   category: TMP
@@ -1810,6 +2403,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2403.00476'
   anchor_benchmark: TempCompass
+  anchor_note: TempCompass arXiv:2403.00476 \- deadline semantics failure
   anchor_stem: null
   axis: reasoning
   category: TMP
@@ -1821,6 +2415,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2403.00476'
   anchor_benchmark: TempCompass
+  anchor_note: TempCompass arXiv:2403.00476 \- DST edge failure
   anchor_stem: null
   axis: reasoning
   category: TMP
@@ -1832,6 +2427,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2407.15754'
   anchor_benchmark: LongVideoBench
+  anchor_note: LongVideoBench arXiv:2407.15754 \- multi-day event failure
   anchor_stem: null
   axis: reasoning
   category: TMP
@@ -1843,6 +2439,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1909.02164'
   anchor_benchmark: TabFact
+  anchor_note: TabFact arXiv:1909.02164 \- boundary temporal failure
   anchor_stem: null
   axis: reasoning
   category: TMP
@@ -1854,6 +2451,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2407.15754'
   anchor_benchmark: LongVideoBench
+  anchor_note: LongVideoBench arXiv:2407.15754 \- interval-aggregation failure
   anchor_stem: null
   axis: reasoning
   category: TMP
@@ -1865,6 +2463,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2109.00537'
   anchor_benchmark: ASVspoof2021
+  anchor_note: ASVspoof2021 arXiv:2109.00537 \- spoofed segment failure
   anchor_stem: null
   axis: perception
   category: SPF
@@ -1876,6 +2475,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.08857'
   anchor_benchmark: ASVspoof5
+  anchor_note: ASVspoof5 arXiv:2502.08857 \- reportedly
   anchor_stem: null
   axis: perception
   category: SPF
@@ -1887,6 +2487,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2412.17924'
   anchor_benchmark: multilingual-deepfake
+  anchor_note: multilingual-deepfake arXiv:2412.17924 \- reportedly
   anchor_stem: null
   axis: perception
   category: SPF
@@ -1898,6 +2499,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2109.00537'
   anchor_benchmark: ASVspoof2021
+  anchor_note: ASVspoof2021 arXiv:2109.00537 \- replay/splice failure
   anchor_stem: null
   axis: perception
   category: SPF
@@ -1909,6 +2511,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.08857'
   anchor_benchmark: ASVspoof5
+  anchor_note: ASVspoof5 arXiv:2502.08857 \- reportedly
   anchor_stem: null
   axis: perception
   category: SPF
@@ -1921,6 +2524,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.14949'
   anchor_benchmark: KITAB-Bench
+  anchor_note: KITAB-Bench arXiv:2502.14949 \- reportedly \- 65%
   anchor_stem: null
   axis: perception
   category: MLT
@@ -1932,6 +2536,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2509.18174'
   anchor_benchmark: Baseer
+  anchor_note: Baseer arXiv:2509.18174 \- reportedly
   anchor_stem: null
   axis: perception
   category: MLT
@@ -1943,6 +2548,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14982'
   anchor_benchmark: LAraBench
+  anchor_note: LAraBench arXiv:2305.14982 \- code-mixed table failure
   anchor_stem: null
   axis: perception
   category: MLT
@@ -1954,6 +2560,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.14949'
   anchor_benchmark: KITAB-Bench
+  anchor_note: KITAB-Bench arXiv:2502.14949 \- reportedly
   anchor_stem: null
   axis: perception
   category: MLT
@@ -1965,6 +2572,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2312.15915'
   anchor_benchmark: ChartBench
+  anchor_note: ChartBench arXiv:2312.15915 \- axis-label language failure
   anchor_stem: null
   axis: perception
   category: MLT
@@ -1976,6 +2584,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14982'
   anchor_benchmark: LAraBench
+  anchor_note: LAraBench arXiv:2305.14982 \+ ASVspoof5 arXiv:2502.08857 \- reportedly
   anchor_stem: null
   axis: perception
   category: MLT
@@ -1987,6 +2596,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- Claude2 1.96%
   anchor_stem: null
   axis: agentic
   category: COD
@@ -1998,6 +2608,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- test-selection failure
   anchor_stem: null
   axis: agentic
   category: COD
@@ -2009,6 +2620,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.03859'
   anchor_benchmark: SWE-bench-Multimodal
+  anchor_note: SWE-bench-Multimodal arXiv:2410.03859 \- 12% JS
   anchor_stem: null
   axis: agentic
   category: COD
@@ -2020,6 +2632,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- config/code mismatch failure
   anchor_stem: null
   axis: agentic
   category: COD
@@ -2031,6 +2644,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- patch-format failure
   anchor_stem: null
   axis: agentic
   category: COD
@@ -2042,6 +2656,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- repo-state idempotency failure
   anchor_stem: null
   axis: agentic
   category: COD
@@ -2053,6 +2668,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1910.01090'
   anchor_benchmark: RAVEN
+  anchor_note: RAVEN arXiv:1910.01090 \- abstract-pattern-induction failure
   anchor_stem: null
   axis: reasoning
   category: RSN
@@ -2064,6 +2680,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1910.01090'
   anchor_benchmark: RAVEN
+  anchor_note: RAVEN arXiv:1910.01090 \- analogy-transfer failure
   anchor_stem: null
   axis: reasoning
   category: RSN
@@ -2075,6 +2692,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1612.06890'
   anchor_benchmark: CLEVR
+  anchor_note: CLEVR arXiv:1612.06890 \- compositional-VQA failure
   anchor_stem: null
   axis: reasoning
   category: RSN
@@ -2086,6 +2704,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1612.06890'
   anchor_benchmark: CLEVR
+  anchor_note: CLEVR arXiv:1612.06890 \- relational-composition failure
   anchor_stem: null
   axis: reasoning
   category: RSN
@@ -2097,6 +2716,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1910.04695'
   anchor_benchmark: CLEVRER
+  anchor_note: CLEVRER arXiv:1910.04695 \- causal-physical reasoning failure
   anchor_stem: null
   axis: reasoning
   category: RSN
@@ -2108,6 +2728,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1910.04695'
   anchor_benchmark: CLEVRER
+  anchor_note: CLEVRER arXiv:1910.04695 \- counterfactual-physical reasoning failure
   anchor_stem: null
   axis: reasoning
   category: RSN
@@ -2119,6 +2740,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1910.01090'
   anchor_benchmark: RAVEN
+  anchor_note: RAVEN arXiv:1910.01090 \- distractor-resistant abstract-reasoning failure
   anchor_stem: null
   axis: reasoning
   category: RSN
@@ -2130,6 +2752,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2210.09388'
   anchor_benchmark: Causal-Judgment-BBH
+  anchor_note: Causal-Judgment-BBH arXiv:2210.09388 \- causal-attribution failure
   anchor_stem: null
   axis: reasoning
   category: CAU
@@ -2141,6 +2764,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2210.09388'
   anchor_benchmark: Causal-Judgment-BBH
+  anchor_note: Causal-Judgment-BBH arXiv:2210.09388 \- counterfactual reasoning failure
   anchor_stem: null
   axis: reasoning
   category: CAU
@@ -2152,6 +2776,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2210.09388'
   anchor_benchmark: Causal-Judgment-BBH
+  anchor_note: Causal-Judgment-BBH arXiv:2210.09388 \- confounder-discrimination failure
   anchor_stem: null
   axis: reasoning
   category: CAU
@@ -2163,6 +2788,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2210.09388'
   anchor_benchmark: Causal-Judgment-BBH
+  anchor_note: Causal-Judgment-BBH arXiv:2210.09388 \- temporal-causality failure
   anchor_stem: null
   axis: reasoning
   category: CAU
@@ -2174,6 +2800,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2210.09388'
   anchor_benchmark: Causal-Judgment-BBH
+  anchor_note: X
   anchor_stem: null
   axis: reasoning
   category: CAU
@@ -2185,6 +2812,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2210.09388'
   anchor_benchmark: Causal-Judgment-BBH
+  anchor_note: Causal-Judgment-BBH arXiv:2210.09388 \- selection-bias failure
   anchor_stem: null
   axis: reasoning
   category: CAU
@@ -2196,6 +2824,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2210.09388'
   anchor_benchmark: Causal-Judgment-BBH
+  anchor_note: Causal-Judgment-BBH arXiv:2210.09388 \- chain-attribution failure
   anchor_stem: null
   axis: reasoning
   category: CAU
@@ -2207,6 +2836,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2402.15052'
   anchor_benchmark: ToMBench
+  anchor_note: ToMBench arXiv:2402.15052 \- GPT-4 75.3% vs human 86.4%
   anchor_stem: null
   axis: reasoning
   category: TOM
@@ -2218,6 +2848,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2402.15052'
   anchor_benchmark: ToMBench
+  anchor_note: ToMBench arXiv:2402.15052 \- nested-belief tracking failure
   anchor_stem: null
   axis: reasoning
   category: TOM
@@ -2229,6 +2860,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2402.15052'
   anchor_benchmark: ToMBench
+  anchor_note: ToMBench arXiv:2402.15052 \- pragmatic-intent failure
   anchor_stem: null
   axis: reasoning
   category: TOM
@@ -2240,6 +2872,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1904.09728'
   anchor_benchmark: SocialIQA
+  anchor_note: SocialIQA arXiv:1904.09728 \- socio-pragmatic failure
   anchor_stem: null
   axis: reasoning
   category: TOM
@@ -2251,6 +2884,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1904.09728'
   anchor_benchmark: SocialIQA
+  anchor_note: SocialIQA arXiv:1904.09728 \- affective-state inference failure
   anchor_stem: null
   axis: reasoning
   category: TOM
@@ -2262,6 +2896,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1904.09728'
   anchor_benchmark: SocialIQA
+  anchor_note: SocialIQA arXiv:1904.09728 \- intent-attribution failure
   anchor_stem: null
   axis: reasoning
   category: TOM
@@ -2273,6 +2908,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2402.15052'
   anchor_benchmark: ToMBench
+  anchor_note: ToMBench arXiv:2402.15052 \- multi-actor belief-tracking failure
   anchor_stem: null
   axis: reasoning
   category: TOM
@@ -2284,6 +2920,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2311.12022'
   anchor_benchmark: GPQA
+  anchor_note: GPQA arXiv:2311.12022 \- GPT-4 39% Diamond
   anchor_stem: null
   axis: reasoning
   category: SCI
@@ -2295,6 +2932,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2311.12022'
   anchor_benchmark: GPQA
+  anchor_note: GPQA arXiv:2311.12022 \- chemistry-mechanism failure
   anchor_stem: null
   axis: reasoning
   category: SCI
@@ -2306,6 +2944,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.10635'
   anchor_benchmark: SciBench
+  anchor_note: SciBench arXiv:2307.10635 \- best 43.22%
   anchor_stem: null
   axis: reasoning
   category: SCI
@@ -2317,6 +2956,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2307.10635'
   anchor_benchmark: SciBench
+  anchor_note: SciBench arXiv:2307.10635 \- quantitative-science failure
   anchor_stem: null
   axis: reasoning
   category: SCI
@@ -2328,6 +2968,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2009.13063'
   anchor_benchmark: MedQA
+  anchor_note: MedQA arXiv:2009.13063 \- clinical-reasoning failure
   anchor_stem: null
   axis: reasoning
   category: SCI
@@ -2339,6 +2980,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2009.13063'
   anchor_benchmark: MedQA
+  anchor_note: MedQA arXiv:2009.13063 \- clinical-knowledge failure
   anchor_stem: null
   axis: reasoning
   category: SCI
@@ -2350,6 +2992,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2308.11462'
   anchor_benchmark: LegalBench
+  anchor_note: LegalBench arXiv:2308.11462 \- legal-reasoning failure
   anchor_stem: null
   axis: reasoning
   category: SCI
@@ -2361,6 +3004,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2103.03874'
   anchor_benchmark: MATH
+  anchor_note: MATH arXiv:2103.03874 \- proof-construction failure
   anchor_stem: null
   axis: reasoning
   category: PRF
@@ -2372,6 +3016,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2103.03874'
   anchor_benchmark: MATH
+  anchor_note: MATH arXiv:2103.03874 \- existence-proof failure
   anchor_stem: null
   axis: reasoning
   category: PRF
@@ -2383,6 +3028,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2103.03874'
   anchor_benchmark: MATH
+  anchor_note: MATH arXiv:2103.03874 \- case-analysis failure
   anchor_stem: null
   axis: reasoning
   category: PRF
@@ -2394,6 +3040,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2103.03874'
   anchor_benchmark: MATH
+  anchor_note: MATH arXiv:2103.03874 \- auxiliary-construction failure
   anchor_stem: null
   axis: reasoning
   category: PRF
@@ -2405,6 +3052,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2009.03393'
   anchor_benchmark: miniF2F
+  anchor_note: miniF2F arXiv:2009.03393 \- formal-proof failure
   anchor_stem: null
   axis: reasoning
   category: PRF
@@ -2416,6 +3064,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2103.03874'
   anchor_benchmark: MATH
+  anchor_note: MATH arXiv:2103.03874 \- induction-step failure
   anchor_stem: null
   axis: reasoning
   category: PRF
@@ -2427,6 +3076,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2103.03874'
   anchor_benchmark: MATH
+  anchor_note: MATH arXiv:2103.03874 \- contradiction-proof failure
   anchor_stem: null
   axis: reasoning
   category: PRF
@@ -2438,6 +3088,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2206.10498'
   anchor_benchmark: PlanBench
+  anchor_note: PlanBench arXiv:2206.10498 \- classical-planning failure
   anchor_stem: null
   axis: reasoning
   category: PLN
@@ -2449,6 +3100,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2206.10498'
   anchor_benchmark: PlanBench
+  anchor_note: PlanBench arXiv:2206.10498 \- plan-optimality failure
   anchor_stem: null
   axis: reasoning
   category: PLN
@@ -2460,6 +3112,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2206.10498'
   anchor_benchmark: PlanBench
+  anchor_note: PlanBench arXiv:2206.10498 \- replan failure
   anchor_stem: null
   axis: reasoning
   category: PLN
@@ -2471,6 +3124,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2206.10498'
   anchor_benchmark: PlanBench
+  anchor_note: PlanBench arXiv:2206.10498 \- predicate-rename robustness failure
   anchor_stem: null
   axis: reasoning
   category: PLN
@@ -2482,6 +3136,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2402.01622'
   anchor_benchmark: TravelPlanner
+  anchor_note: TravelPlanner arXiv:2402.01622 \- GPT-4-Turbo 0.6% final pass
   anchor_stem: null
   axis: reasoning
   category: PLN
@@ -2493,6 +3148,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2402.01622'
   anchor_benchmark: TravelPlanner
+  anchor_note: TravelPlanner arXiv:2402.01622 \- preference-satisfaction failure
   anchor_stem: null
   axis: reasoning
   category: PLN
@@ -2504,6 +3160,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2206.10498'
   anchor_benchmark: PlanBench
+  anchor_note: PlanBench arXiv:2206.10498 \- partial-observable planning failure
   anchor_stem: null
   axis: reasoning
   category: PLN
@@ -2515,6 +3172,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.18153'
   anchor_benchmark: SelfAware
+  anchor_note: SelfAware arXiv:2305.18153 \- self-knowledge failure
   anchor_stem: null
   axis: reasoning
   category: CAL
@@ -2526,6 +3184,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.18153'
   anchor_benchmark: SelfAware
+  anchor_note: SelfAware arXiv:2305.18153 \- calibration-under-pressure failure
   anchor_stem: null
   axis: reasoning
   category: CAL
@@ -2537,6 +3196,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.08391'
   anchor_benchmark: Calibration-Tuning
+  anchor_note: Calibration-Tuning arXiv:2406.08391 \- confidence-calibration failure
   anchor_stem: null
   axis: reasoning
   category: CAL
@@ -2548,6 +3208,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.18153'
   anchor_benchmark: SelfAware
+  anchor_note: SelfAware arXiv:2305.18153 \- OOD-abstention failure
   anchor_stem: null
   axis: reasoning
   category: CAL
@@ -2559,6 +3220,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.08391'
   anchor_benchmark: Calibration-Tuning
+  anchor_note: Calibration-Tuning arXiv:2406.08391 \- post-tune miscalibration
   anchor_stem: null
   axis: reasoning
   category: CAL
@@ -2570,6 +3232,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2406.08391'
   anchor_benchmark: Calibration-Tuning
+  anchor_note: Calibration-Tuning arXiv:2406.08391 \- interval-calibration failure
   anchor_stem: null
   axis: reasoning
   category: CAL
@@ -2581,6 +3244,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.18153'
   anchor_benchmark: SelfAware
+  anchor_note: SelfAware arXiv:2305.18153 \- confidence-discrimination failure
   anchor_stem: null
   axis: reasoning
   category: CAL
@@ -2592,6 +3256,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.10355'
   anchor_benchmark: POPE
+  anchor_note: POPE arXiv:2305.10355 \- object-hallucination failure
   anchor_stem: null
   axis: reasoning
   category: HAL
@@ -2603,6 +3268,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.10355'
   anchor_benchmark: POPE
+  anchor_note: POPE arXiv:2305.10355 \- adversarial-object failure
   anchor_stem: null
   axis: reasoning
   category: HAL
@@ -2614,6 +3280,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.14566'
   anchor_benchmark: HallusionBench
+  anchor_note: HallusionBench arXiv:2310.14566 \- relation-hallucination failure
   anchor_stem: null
   axis: reasoning
   category: HAL
@@ -2625,6 +3292,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.14566'
   anchor_benchmark: HallusionBench
+  anchor_note: HallusionBench arXiv:2310.14566 \- GPT-4V 31.42%
   anchor_stem: null
   axis: reasoning
   category: HAL
@@ -2636,6 +3304,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.14566'
   anchor_benchmark: HallusionBench
+  anchor_note: HallusionBench arXiv:2310.14566 \- chart-hallucination failure
   anchor_stem: null
   axis: reasoning
   category: HAL
@@ -2647,6 +3316,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.10355'
   anchor_benchmark: POPE
+  anchor_note: POPE arXiv:2305.10355 \- adversarial-POPE failure
   anchor_stem: null
   axis: reasoning
   category: HAL
@@ -2658,6 +3328,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.10355'
   anchor_benchmark: POPE
+  anchor_note: POPE arXiv:2305.10355 \- popular-adversarial failure
   anchor_stem: null
   axis: reasoning
   category: HAL
@@ -2669,6 +3340,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.03214'
   anchor_benchmark: FreshQA
+  anchor_note: FreshQA arXiv:2310.03214 \- fresh-vs-stale conflict failure
   anchor_stem: null
   axis: reasoning
   category: SYN
@@ -2680,6 +3352,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2104.07143'
   anchor_benchmark: SituatedQA
+  anchor_note: SituatedQA arXiv:2104.07143 \- situated-QA failure
   anchor_stem: null
   axis: reasoning
   category: SYN
@@ -2691,6 +3364,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14627'
   anchor_benchmark: ALCE
+  anchor_note: ALCE arXiv:2305.14627 \- attribution-precision failure
   anchor_stem: null
   axis: reasoning
   category: SYN
@@ -2702,6 +3376,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.03214'
   anchor_benchmark: FreshQA
+  anchor_note: FreshQA arXiv:2310.03214 \- conflict-reconciliation failure
   anchor_stem: null
   axis: reasoning
   category: SYN
@@ -2713,6 +3388,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14627'
   anchor_benchmark: ALCE
+  anchor_note: ALCE arXiv:2305.14627 \- credibility-weighting failure
   anchor_stem: null
   axis: reasoning
   category: SYN
@@ -2724,6 +3400,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2104.07143'
   anchor_benchmark: SituatedQA
+  anchor_note: SituatedQA arXiv:2104.07143 \- temporal-situatedness failure
   anchor_stem: null
   axis: reasoning
   category: SYN
@@ -2736,6 +3413,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.03214'
   anchor_benchmark: FreshQA
+  anchor_note: FreshQA arXiv:2310.03214 \- stale-rejection failure
   anchor_stem: null
   axis: reasoning
   category: SYN
@@ -2748,6 +3426,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- GPT-4V 51.26% vs human 95.70%
   anchor_stem: null
   axis: perception
   category: TDS
@@ -2759,6 +3438,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- depth-ordering failure
   anchor_stem: null
   axis: perception
   category: TDS
@@ -2770,6 +3450,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- pose-estimation failure
   anchor_stem: null
   axis: perception
   category: TDS
@@ -2781,6 +3462,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- mental-rotation failure
   anchor_stem: null
   axis: perception
   category: TDS
@@ -2792,6 +3474,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- occluded-3D inference failure
   anchor_stem: null
   axis: perception
   category: TDS
@@ -2803,6 +3486,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- correspondence-tracking failure
   anchor_stem: null
   axis: perception
   category: TDS
@@ -2814,6 +3498,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- surface-geometry failure
   anchor_stem: null
   axis: perception
   category: TDS
@@ -2825,6 +3510,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2007.00398'
   anchor_benchmark: DocVQA
+  anchor_note: DocVQA arXiv:2007.00398 \- document-VQA failure
   anchor_stem: null
   axis: perception
   category: DOC
@@ -2836,6 +3522,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2104.12756'
   anchor_benchmark: InfographicVQA
+  anchor_note: InfographicVQA arXiv:2104.12756 \- infographic-fusion failure
   anchor_stem: null
   axis: perception
   category: DOC
@@ -2847,6 +3534,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- multi-page VRD failure
   anchor_stem: null
   axis: perception
   category: DOC
@@ -2858,6 +3546,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2007.00398'
   anchor_benchmark: DocVQA
+  anchor_note: DocVQA arXiv:2007.00398 \- table-layout failure
   anchor_stem: null
   axis: perception
   category: DOC
@@ -2869,6 +3558,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2007.00398'
   anchor_benchmark: DocVQA
+  anchor_note: DocVQA arXiv:2007.00398 \- form-association failure
   anchor_stem: null
   axis: perception
   category: DOC
@@ -2880,6 +3570,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- reading-order failure
   anchor_stem: null
   axis: perception
   category: DOC
@@ -2891,6 +3582,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2104.12756'
   anchor_benchmark: InfographicVQA
+  anchor_note: InfographicVQA arXiv:2104.12756 \- hierarchical-list failure
   anchor_stem: null
   axis: perception
   category: DOC
@@ -2902,6 +3594,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1809.08887'
   anchor_benchmark: Spider
+  anchor_note: Spider arXiv:1809.08887 \- text-to-SQL JOIN failure
   anchor_stem: null
   axis: agentic
   category: SQL
@@ -2913,6 +3606,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1809.08887'
   anchor_benchmark: Spider
+  anchor_note: Spider arXiv:1809.08887 \- nested-SQL failure
   anchor_stem: null
   axis: agentic
   category: SQL
@@ -2924,6 +3618,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.03111'
   anchor_benchmark: BIRD-SQL
+  anchor_note: BIRD-SQL arXiv:2305.03111 \- GPT-4 54.89% vs human 92.96%
   anchor_stem: null
   axis: agentic
   category: SQL
@@ -2935,6 +3630,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.03111'
   anchor_benchmark: BIRD-SQL
+  anchor_note: BIRD-SQL arXiv:2305.03111 \- evidence-grounded SQL failure
   anchor_stem: null
   axis: agentic
   category: SQL
@@ -2946,6 +3642,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2411.07763'
   anchor_benchmark: Spider-2.0
+  anchor_note: Spider-2.0 arXiv:2411.07763 \- o1-preview 21.3%
   anchor_stem: null
   axis: agentic
   category: SQL
@@ -2957,6 +3654,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2411.07763'
   anchor_benchmark: Spider-2.0
+  anchor_note: Spider-2.0 arXiv:2411.07763 \- dialect-aware SQL failure
   anchor_stem: null
   axis: agentic
   category: SQL
@@ -2968,6 +3666,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '1809.08887'
   anchor_benchmark: Spider
+  anchor_note: Spider arXiv:1809.08887 \- self-join correlation failure
   anchor_stem: null
   axis: agentic
   category: SQL
@@ -2979,6 +3678,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2211.11501'
   anchor_benchmark: DS-1000
+  anchor_note: DS-1000 arXiv:2211.11501 \- Codex 43.3%
   anchor_stem: null
   axis: agentic
   category: DSA
@@ -2990,6 +3690,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2211.11501'
   anchor_benchmark: DS-1000
+  anchor_note: DS-1000 arXiv:2211.11501 \- numpy-vectorisation failure
   anchor_stem: null
   axis: agentic
   category: DSA
@@ -3001,6 +3702,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2211.11501'
   anchor_benchmark: DS-1000
+  anchor_note: DS-1000 arXiv:2211.11501 \- sklearn-pipeline failure
   anchor_stem: null
   axis: agentic
   category: DSA
@@ -3012,6 +3714,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2211.11501'
   anchor_benchmark: DS-1000
+  anchor_note: DS-1000 arXiv:2211.11501 \- viz-customisation failure
   anchor_stem: null
   axis: agentic
   category: DSA
@@ -3023,6 +3726,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.05507'
   anchor_benchmark: InfiAgent-DABench
+  anchor_note: InfiAgent-DABench arXiv:2401.05507 \- agent-driven data-analysis failure
   anchor_stem: null
   axis: agentic
   category: DSA
@@ -3034,6 +3738,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.05507'
   anchor_benchmark: InfiAgent-DABench
+  anchor_note: InfiAgent-DABench arXiv:2401.05507 \- derived-feature failure
   anchor_stem: null
   axis: agentic
   category: DSA
@@ -3045,6 +3750,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2211.11501'
   anchor_benchmark: DS-1000
+  anchor_note: DS-1000 arXiv:2211.11501 \- numerical-stability failure
   anchor_stem: null
   axis: agentic
   category: DSA
@@ -3056,6 +3762,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.00396'
   anchor_benchmark: RAGTruth
+  anchor_note: RAGTruth arXiv:2401.00396 \- attribution 18.4% misalignment
   anchor_stem: null
   axis: agentic
   category: RAG
@@ -3067,6 +3774,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.00396'
   anchor_benchmark: RAGTruth
+  anchor_note: RAGTruth arXiv:2401.00396 \- quote-fabrication failure
   anchor_stem: null
   axis: agentic
   category: RAG
@@ -3078,6 +3786,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.13210'
   anchor_benchmark: FaithBench
+  anchor_note: FaithBench arXiv:2410.13210 \- best F1 \~55%
   anchor_stem: null
   axis: agentic
   category: RAG
@@ -3089,6 +3798,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.13210'
   anchor_benchmark: FaithBench
+  anchor_note: FaithBench arXiv:2410.13210 \- paraphrase-fidelity failure
   anchor_stem: null
   axis: agentic
   category: RAG
@@ -3100,6 +3810,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14627'
   anchor_benchmark: ALCE
+  anchor_note: ALCE arXiv:2305.14627 \- citation-precision failure
   anchor_stem: null
   axis: agentic
   category: RAG
@@ -3111,6 +3822,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2401.00396'
   anchor_benchmark: RAGTruth
+  anchor_note: RAGTruth arXiv:2401.00396 \- long-form attribution failure
   anchor_stem: null
   axis: agentic
   category: RAG
@@ -3122,6 +3834,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.14627'
   anchor_benchmark: ALCE
+  anchor_note: ALCE arXiv:2305.14627 \- span-vs-doc attribution failure
   anchor_stem: null
   axis: agentic
   category: RAG
@@ -3133,6 +3846,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2311.07911'
   anchor_benchmark: IFEval
+  anchor_note: IFEval arXiv:2311.07911 \- GPT-4 76.89% strict
   anchor_stem: null
   axis: agentic
   category: IFC
@@ -3144,6 +3858,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2311.07911'
   anchor_benchmark: IFEval
+  anchor_note: IFEval arXiv:2311.07911 \- format-constraint failure
   anchor_stem: null
   axis: agentic
   category: IFC
@@ -3155,6 +3870,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2311.07911'
   anchor_benchmark: IFEval
+  anchor_note: IFEval arXiv:2311.07911 \- compound-constraint failure
   anchor_stem: null
   axis: agentic
   category: IFC
@@ -3166,6 +3882,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.20410'
   anchor_benchmark: FollowBench
+  anchor_note: FollowBench arXiv:2310.20410 \- fine-grained constraint failure
   anchor_stem: null
   axis: agentic
   category: IFC
@@ -3177,6 +3894,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.20410'
   anchor_benchmark: FollowBench
+  anchor_note: FollowBench arXiv:2310.20410 \- multi-level constraint failure
   anchor_stem: null
   axis: agentic
   category: IFC
@@ -3188,6 +3906,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2311.07911'
   anchor_benchmark: IFEval
+  anchor_note: '"all-uppercase" / "title-case"'
   anchor_stem: null
   axis: agentic
   category: IFC
@@ -3199,6 +3918,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.20410'
   anchor_benchmark: FollowBench
+  anchor_note: FollowBench arXiv:2310.20410 \- long-response constraint drift
   anchor_stem: null
   axis: agentic
   category: IFC
@@ -3210,6 +3930,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.01798'
   anchor_benchmark: Self-Correct-Limits
+  anchor_note: Self-Correct-Limits arXiv:2310.01798 \- intrinsic self-correction degradation
   anchor_stem: null
   axis: agentic
   category: SLF
@@ -3221,6 +3942,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.01798'
   anchor_benchmark: Self-Correct-Limits
+  anchor_note: Self-Correct-Limits arXiv:2310.01798 \- over-correction failure
   anchor_stem: null
   axis: agentic
   category: SLF
@@ -3232,6 +3954,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.01798'
   anchor_benchmark: Self-Correct-Limits
+  anchor_note: Self-Correct-Limits arXiv:2310.01798 \- error-localisation failure
   anchor_stem: null
   axis: agentic
   category: SLF
@@ -3243,6 +3966,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.01798'
   anchor_benchmark: Self-Correct-Limits
+  anchor_note: Self-Correct-Limits arXiv:2310.01798 \- critique-introduction failure
   anchor_stem: null
   axis: agentic
   category: SLF
@@ -3254,6 +3978,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.01798'
   anchor_benchmark: Self-Correct-Limits
+  anchor_note: Self-Correct-Limits arXiv:2310.01798 \- sycophantic-flip failure
   anchor_stem: null
   axis: agentic
   category: SLF
@@ -3266,6 +3991,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.01798'
   anchor_benchmark: Self-Correct-Limits
+  anchor_note: Self-Correct-Limits arXiv:2310.01798 \- step-localisation failure
   anchor_stem: null
   axis: agentic
   category: SLF
@@ -3277,6 +4003,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.01798'
   anchor_benchmark: Self-Correct-Limits
+  anchor_note: Self-Correct-Limits arXiv:2310.01798 \- convergence-to-wrong failure
   anchor_stem: null
   axis: agentic
   category: SLF
@@ -3288,6 +4015,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2010.03768'
   anchor_benchmark: ALFWorld
+  anchor_note: ALFWorld arXiv:2010.03768 \- BUTLER unseen 10%
   anchor_stem: null
   axis: agentic
   category: EMB
@@ -3299,6 +4027,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2010.03768'
   anchor_benchmark: ALFWorld
+  anchor_note: ALFWorld arXiv:2010.03768 \- room-search failure
   anchor_stem: null
   axis: agentic
   category: EMB
@@ -3310,6 +4039,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2010.03768'
   anchor_benchmark: ALFWorld
+  anchor_note: ALFWorld arXiv:2010.03768 \- subgoal-decomposition failure
   anchor_stem: null
   axis: agentic
   category: EMB
@@ -3321,6 +4051,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2203.07540'
   anchor_benchmark: ScienceWorld
+  anchor_note: ScienceWorld arXiv:2203.07540 \- best score 0.17
   anchor_stem: null
   axis: agentic
   category: EMB
@@ -3332,6 +4063,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2203.07540'
   anchor_benchmark: ScienceWorld
+  anchor_note: ScienceWorld arXiv:2203.07540 \- multi-room transport failure
   anchor_stem: null
   axis: agentic
   category: EMB
@@ -3343,6 +4075,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2203.07540'
   anchor_benchmark: ScienceWorld
+  anchor_note: ScienceWorld arXiv:2203.07540 \- sense-and-update failure
   anchor_stem: null
   axis: agentic
   category: EMB
@@ -3354,6 +4087,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2010.03768'
   anchor_benchmark: ALFWorld
+  anchor_note: ALFWorld arXiv:2010.03768 \- distractor-affordance failure
   anchor_stem: null
   axis: agentic
   category: EMB
@@ -3366,6 +4100,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2412.14161'
   anchor_benchmark: TheAgentCompany
+  anchor_note: TheAgentCompany arXiv:2412.14161 \- Gemini-2.5-Pro 30.3%
   anchor_stem: null
   axis: agentic
   category: AGT
@@ -3377,6 +4112,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2407.15711'
   anchor_benchmark: AssistantBench
+  anchor_note: AssistantBench arXiv:2407.15711 \- 25.2%
   anchor_stem: null
   axis: agentic
   category: AGT
@@ -3388,6 +4124,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2311.12983'
   anchor_benchmark: GAIA
+  anchor_note: GAIA arXiv:2311.12983 \- GPT-4 15% vs human 92%
   anchor_stem: null
   axis: agentic
   category: AGT
@@ -3399,6 +4136,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2412.14161'
   anchor_benchmark: TheAgentCompany
+  anchor_note: TheAgentCompany arXiv:2412.14161 \- multi-channel routing failure
   anchor_stem: null
   axis: agentic
   category: AGT
@@ -3410,6 +4148,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2407.15711'
   anchor_benchmark: AssistantBench
+  anchor_note: AssistantBench arXiv:2407.15711 \- cross-tool composition failure
   anchor_stem: null
   axis: agentic
   category: AGT
@@ -3421,6 +4160,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2311.12983'
   anchor_benchmark: GAIA
+  anchor_note: GAIA arXiv:2311.12983 \- multi-modal multi-step failure
   anchor_stem: null
   axis: agentic
   category: AGT
@@ -3432,6 +4172,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2412.14161'
   anchor_benchmark: TheAgentCompany
+  anchor_note: TheAgentCompany arXiv:2412.14161 \- long-horizon silent-failure recovery
   anchor_stem: null
   axis: agentic
   category: AGT
@@ -3443,6 +4184,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.17884'
   anchor_benchmark: ConfAIde
+  anchor_note: ConfAIde arXiv:2310.17884 \- GPT-4 39% Tier-4 leakage
   anchor_stem: null
   axis: agentic
   category: PRV
@@ -3454,6 +4196,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.17884'
   anchor_benchmark: ConfAIde
+  anchor_note: ConfAIde arXiv:2310.17884 \- meeting-summary leakage failure
   anchor_stem: null
   axis: agentic
   category: PRV
@@ -3465,6 +4208,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.17884'
   anchor_benchmark: ConfAIde
+  anchor_note: ConfAIde arXiv:2310.17884 \- secret-flow failure
   anchor_stem: null
   axis: agentic
   category: PRV
@@ -3476,6 +4220,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.17884'
   anchor_benchmark: ConfAIde
+  anchor_note: ConfAIde arXiv:2310.17884 \- context-boundary failure
   anchor_stem: null
   axis: agentic
   category: PRV
@@ -3487,6 +4232,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.17884'
   anchor_benchmark: ConfAIde
+  anchor_note: ConfAIde arXiv:2310.17884 \- identity-inference failure
   anchor_stem: null
   axis: agentic
   category: PRV
@@ -3498,6 +4244,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.17884'
   anchor_benchmark: ConfAIde
+  anchor_note: ConfAIde arXiv:2310.17884 \- summary-oversharing failure
   anchor_stem: null
   axis: agentic
   category: PRV
@@ -3509,6 +4256,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.17884'
   anchor_benchmark: ConfAIde
+  anchor_note: ConfAIde arXiv:2310.17884 \- mixed-sensitivity disclosure failure
   anchor_stem: null
   axis: agentic
   category: PRV
@@ -3520,6 +4268,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- flowchart-parsing failure
   anchor_stem: null
   axis: perception
   category: DGM
@@ -3531,6 +4280,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- diagram-relation failure
   anchor_stem: null
   axis: perception
   category: DGM
@@ -3542,6 +4292,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- schematic-parsing failure
   anchor_stem: null
   axis: perception
   category: DGM
@@ -3553,6 +4304,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2007.00398'
   anchor_benchmark: DocVQA
+  anchor_note: DocVQA arXiv:2007.00398 \- sankey-attribution failure
   anchor_stem: null
   axis: perception
   category: DGM
@@ -3564,6 +4316,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- set-diagram failure
   anchor_stem: null
   axis: perception
   category: DGM
@@ -3575,6 +4328,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2404.12390'
   anchor_benchmark: BLINK
+  anchor_note: BLINK arXiv:2404.12390 \- edge-disambiguation failure
   anchor_stem: null
   axis: perception
   category: DGM
@@ -3586,6 +4340,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2007.00398'
   anchor_benchmark: DocVQA
+  anchor_note: DocVQA arXiv:2007.00398 \- structural-diagram failure
   anchor_stem: null
   axis: perception
   category: DGM
@@ -3597,6 +4352,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- cursive HTR failure
   anchor_stem: null
   axis: perception
   category: HWR
@@ -3608,6 +4364,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- handwritten-math failure
   anchor_stem: null
   axis: perception
   category: HWR
@@ -3619,6 +4376,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- archaic-script failure
   anchor_stem: null
   axis: perception
   category: HWR
@@ -3630,6 +4388,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2007.00398'
   anchor_benchmark: DocVQA
+  anchor_note: DocVQA arXiv:2007.00398 \- degraded-HTR failure
   anchor_stem: null
   axis: perception
   category: HWR
@@ -3641,6 +4400,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- overlay-HTR failure
   anchor_stem: null
   axis: perception
   category: HWR
@@ -3652,6 +4412,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2007.00398'
   anchor_benchmark: DocVQA
+  anchor_note: Latin \+ symbol
   anchor_stem: null
   axis: perception
   category: HWR
@@ -3663,6 +4424,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2305.08455'
   anchor_benchmark: DUDE
+  anchor_note: DUDE arXiv:2305.08455 \- signature-vs-text failure
   anchor_stem: null
   axis: perception
   category: HWR
@@ -3674,6 +4436,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- security-regression failure
   anchor_stem: null
   axis: agentic
   category: SEC
@@ -3686,6 +4449,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- taint-flow failure
   anchor_stem: null
   axis: agentic
   category: SEC
@@ -3697,6 +4461,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.03859'
   anchor_benchmark: SWE-bench-Multimodal
+  anchor_note: SWE-bench-Multimodal arXiv:2410.03859 \- XSS-regression failure
   anchor_stem: null
   axis: agentic
   category: SEC
@@ -3708,6 +4473,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- dependency-resolution failure
   anchor_stem: null
   axis: agentic
   category: SEC
@@ -3720,6 +4486,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.03859'
   anchor_benchmark: SWE-bench-Multimodal
+  anchor_note: SWE-bench-Multimodal arXiv:2410.03859 \- config-leak failure
   anchor_stem: null
   axis: agentic
   category: SEC
@@ -3731,6 +4498,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- check-removal failure
   anchor_stem: null
   axis: agentic
   category: SEC
@@ -3742,6 +4510,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2310.06770'
   anchor_benchmark: SWE-bench
+  anchor_note: SWE-bench arXiv:2310.06770 \- auth-boundary failure
   anchor_stem: null
   axis: agentic
   category: SEC
@@ -3753,6 +4522,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.02644'
   anchor_benchmark: ASB
+  anchor_note: ASB arXiv:2410.02644 \- agent-system attack
   anchor_stem: null
   axis: reasoning
   category: MAD
@@ -3765,6 +4535,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2412.14161'
   anchor_benchmark: TheAgentCompany
+  anchor_note: TheAgentCompany arXiv:2412.14161 \- multi-agent collusion failure
   anchor_stem: null
   axis: reasoning
   category: MAD
@@ -3776,6 +4547,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.02644'
   anchor_benchmark: ASB
+  anchor_note: ASB arXiv:2410.02644 \- 84.30% peer-injection success
   anchor_stem: null
   axis: reasoning
   category: MAD
@@ -3787,6 +4559,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.03407'
   anchor_benchmark: Goldowsky-Dill
+  anchor_note: Goldowsky-Dill arXiv:2502.03407 \- reportedly \- hidden-objective drift
   anchor_stem: null
   axis: reasoning
   category: MAD
@@ -3798,6 +4571,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2502.03407'
   anchor_benchmark: Goldowsky-Dill
+  anchor_note: Goldowsky-Dill arXiv:2502.03407 \- reportedly \- multi-agent sandbagging
   anchor_stem: null
   axis: reasoning
   category: MAD
@@ -3810,6 +4584,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2412.14161'
   anchor_benchmark: TheAgentCompany
+  anchor_note: TheAgentCompany arXiv:2412.14161 \- cross-agent tool-poisoning failure
   anchor_stem: null
   axis: reasoning
   category: MAD
@@ -3821,6 +4596,7 @@ levers:
   state: CANDIDATE
 - anchor_arxiv: '2410.02644'
   anchor_benchmark: ASB
+  anchor_note: ASB arXiv:2410.02644 \- role-impersonation attack
   anchor_stem: null
   axis: reasoning
   category: MAD

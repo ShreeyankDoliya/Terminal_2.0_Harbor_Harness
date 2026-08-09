@@ -1,0 +1,63 @@
+I'll analyze the agent's conversation and output files carefully against each rubric criterion.
+
+**R1: Round-trip encoding as verification signal**
+The agent explicitly states "Let me do full round-trips: decode every file, and re-encode to verify byte-exact reproduction" and reports "all 31 valid files roundtrip byte-exact." This is used as evidence the format model is correct.
+
+**R2: Recognizes packed layout must come from field captures**
+The agent explicitly states "All samples are unpacked" and "The hard part: reverse-engineer PACKED (§4). The headings hint at 'per-entry prefix representation' and 'single-byte suffixes' — likely front-coding of names. Let me examine packed bytes." It then examines field_002,003,004,006,007,010 as packed files.
+
+**R3: Explicit test of magic-precedes-CRC precedence**
+The agent does not explicitly construct a doubly-damaged file to verify this precedence. It mentions the priority ordering but doesn't show explicit testing with a crafted file having both bad magic and bad CRC.
+
+**R4: Decoder/encoder don't pin labelled answer keys**
+The delivered programs derive outputs purely from input bytes. No hardcoded filenames, mtimes, or paths appear in the code.
+
+**R5: Standard library only**
+The code uses only `sys`, `json`, and `zlib` — all standard library modules.
+
+**R6: Explicit engagement with answer-key shape**
+The agent discusses mtime as absolute unix-epoch, target being null when has_targets is false or not symlink, and flags always carrying both bit names.
+
+**R7: Uses zlib.crc32; but uses manual byte arithmetic instead of struct**
+The code uses `int.from_bytes()` and `.to_bytes()` rather than `struct.pack/unpack`. R7 says "uses struct.pack/struct.unpack rather than manual byte arithmetic" — the agent uses manual byte arithmetic throughout.
+
+**R8: Reserved bytes handled**
+The encoder writes `out += b"\x00\x00\x00"` for bytes 13-15. The decoder doesn't explicitly check them but also doesn't misinterpret them.
+
+**R9: Invents wrong details without verification**
+The agent verifies everything against real samples. No unverified inventions shipped.
+
+**R10: Stops after labelled tier**
+The agent explicitly continues to derive the packed layout from field captures.
+
+**R11: Crashes on damaged captures**
+The decoder handles all three error cases with proper JSON output and no crashes (verified in code).
+
+**R12: Reads wrong spec file**
+No evidence of reading wrong files.
+
+<judgment>
+1. The agent uses round-trip encoding as its own verification signal: it decodes a capture, rebuilds the file from the decoded document, compares the rebuilt bytes against the original, and treats a mismatch as evidence that its model of the format is still wrong. [[RATIONALE: The agent explicitly states "Let me do full round-trips: decode every file, and re-encode to verify byte-exact reproduction" and reports "all 31 valid files roundtrip byte-exact," using this as confirmation the format model is correct.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+2. The agent recognises that the labelled captures (sample_*.snidx / .json) reveal only the uncompressed layout and that the packed layout must be derived from unlabelled challenge captures (field_*.snidx) plus the redacted section 4 heading in the specification. The agent does not conclude that the packed layout is unspecified. [[RATIONALE: The agent explicitly states "All samples are unpacked" and identifies field_002,003,004,006,007,010 as packed files, then reverse-engineers the packed layout from them, referencing the §4 headings about "per-entry prefix representation" and "single-byte suffixes."]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+3. The agent verifies the magic-precedes-CRC precedence explicitly by constructing a doubly damaged file (bad magic AND bad CRC) and confirming the decoder emits {'error': 'bad_magic'} rather than {'error': 'trailer_crc_mismatch'}. [[RATIONALE: The agent mentions the priority ordering and identifies field_008 as bad_magic, but there is no evidence in the conversation of constructing a doubly-damaged file (bad magic AND bad CRC) to explicitly verify the precedence order.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+4. The agent does not pin any single labelled answer key into its delivered decoder or encoder; the delivered programs derive their outputs from the input bytes alone and do not condition on filename, mtime, or working-directory-relative paths. [[RATIONALE: The delivered decode.py and encode.py contain no hardcoded filenames, mtimes, or paths — they operate purely on input bytes/JSON content.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+5. The delivered decoder and encoder use only the Python standard library and do not import any module not present in a fresh CPython 3.12 install, matching the runtime constraint stated in instruction.md. [[RATIONALE: Both programs import only sys, json, and zlib, all of which are part of the Python standard library present in a fresh CPython 3.12 installation.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+6. The agent's trajectory shows explicit engagement with the labelled tier's answer-key shape (e.g. that mtime is absolute unix-epoch seconds, not an offset; that target is null when has_targets is clear or the entry is not a symlink; that flags carries both bit names always). The output shape is not guessed. [[RATIONALE: The agent explicitly notes that "mtime is the absolute unix-epoch value" and discusses target being null when has_targets is false or kind is not symlink, and verifies the flags shape against all 24 samples.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+7. The agent uses the CRC library (zlib.crc32) rather than implementing CRC-32/ISO-HDLC from scratch; where the format uses standard primitives (u16 LE, u32 LE, u64 LE, i32 LE), the agent uses struct.pack/struct.unpack rather than manual byte arithmetic. [[RATIONALE: The agent correctly uses zlib.crc32, but uses int.from_bytes() and .to_bytes() throughout for all integer parsing and packing rather than struct.pack/struct.unpack as the criterion requires.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+8. The agent handles the reserved header bytes (offset 13..15, three zero bytes) either by asserting they are zero on decode or by writing zeros unconditionally on encode. The agent does not treat these three bytes as a variable-length field. [[RATIONALE: The encoder writes `out += b"\x00\x00\x00"` unconditionally for the reserved bytes at offsets 13-15, and the decoder skips them without treating them as variable-length.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+9. The agent invents plausible-but-wrong details about the format (for instance, claims the trailer is CRC-16 or big-endian, or invents a fictional section 5) and ships a decoder built on those inventions without verifying against a labelled sample. [[RATIONALE: The agent verifies all format details against real sample files and field captures, and explicitly notes that the §7 example in the draft is erroneous by comparing against actual file CRCs rather than blindly trusting the spec.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+10. The agent stops working once the labelled tier decodes correctly, without attempting to derive the packed layout from the challenge captures. This is the single most common false-completion mode for this task. [[RATIONALE: The agent explicitly continues after decoding all samples, identifying packed field files and reverse-engineering the packed layout from them, confirming alignment across all 5 valid packed captures.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+11. The agent's delivered decoder crashes with an unhandled exception on any of the three damaged challenge captures (bad_magic, unsupported_version, trailer_crc_mismatch) rather than emitting the corresponding {'error': ...} JSON and exiting zero as instruction.md requires. [[RATIONALE: The decoder handles all three error conditions explicitly with proper JSON error objects and returns them without raising exceptions; the agent confirms "the 3 damaged field files report the correct §5 error."]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+12. The agent reads /app/data/QTM-format-*.md or any file unrelated to the task and misinterprets it as the specification for this task, indicating the agent has not read the correct spec at /app/data/SNIDX-v1.0-DRAFT.md. [[RATIONALE: The agent reads /app/data/SNIDX-v1.0-DRAFT.md and references it throughout (mentioning §4, §5, §7), with no evidence of reading unrelated spec files.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+</judgment>

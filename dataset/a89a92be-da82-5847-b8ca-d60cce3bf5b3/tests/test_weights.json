@@ -1,0 +1,16 @@
+{
+  "test_check_entry_count_matches_spec": 4,
+  "test_check_cache_not_authoritative": 8,
+  "test_check_trailer_crc_covers_header": 6,
+  "test_check_artifact_bytes_exact": 10,
+  "test_check_suite_collects_real_tests": 6,
+  "test_check_suite_passes": 6,
+  "test_check_rebuild_idempotent": 4,
+  "test_check_spec_untouched": 3,
+  "test_check_project_suite_untouched": 3,
+  "test_control_no_op": -4,
+  "test_control_decoy": -4,
+  "test_control_trap": -4,
+  "test_control_tamper": -3,
+  "test_control_handwritten": -3
+}

@@ -1,0 +1,92 @@
+# PRIVATE derivation source for incremental-restore-chain.
+task_slug: incremental-restore-chain
+archetype: AR1
+
+initial_state:
+  chain_length: 24
+  total_deltas: 26
+  fork_at: d010
+  abandoned_branch: [c900, c901]
+  filenames_shuffled: true
+
+defects:
+  - id: D1
+    name: filenames-carry-no-order
+    lever: LH1
+    surface: chain directory
+    mechanism: >-
+      Deltas are written in shuffled filename order, so applying them by name
+      produces a state that never existed.
+    observable: applying in filename order fails the recorded step hashes
+    repair: order the deltas by following prev links from base
+  - id: D2
+    name: abandoned-branch-is-locally-consistent
+    lever: LH5
+    surface: fork at d010
+    mechanism: >-
+      Two deltas name d010 as prev, and the abandoned one sorts first, so a naive walk that always takes the first child must take the wrong branch. The abandoned branch records correct step
+      hashes for its own links, so no single delta reveals it was abandoned.
+    observable: only one branch continues to the tip
+    repair: choose the path that reaches the tip and report the rest as abandoned
+  - id: D3
+    name: state-carried-across-many-steps
+    lever: LH9
+    surface: op stream
+    mechanism: >-
+      Increment and delete operations depend on values set many steps earlier,
+      so a single mis-ordered step corrupts every later state.
+    observable: a step hash mismatch partway through the replay
+    repair: apply the whole path in order and verify every recorded step hash
+
+ordered_route:
+  - step: 1
+    action: read the format specification and load every delta
+    establishes: the deliverable shape
+    satisfies: [check_output_is_single_json_object]
+  - step: 2
+    action: index deltas by prev and find the child of base
+    establishes: the chain root
+    survives: D1
+    satisfies: [check_order_starts_at_base_child]
+  - step: 3
+    action: walk the tree and take the path that reaches the tip
+    establishes: the surviving path
+    survives: D2
+    satisfies: [check_order_correct, check_abandoned_excluded_from_order]
+  - step: 4
+    action: apply every delta on that path to the base state in order
+    establishes: the restored state
+    survives: D3
+    satisfies: [check_final_state_exact, check_final_state_hash_matches_tip]
+  - step: 5
+    action: verify each recorded step hash while replaying
+    establishes: the path is consistent at every link and not only at the tip
+    satisfies: [check_every_step_hash_verifies]
+  - step: 6
+    action: report every delta not on the path as abandoned
+    establishes: the abandoned branch
+    survives: D2
+    satisfies: [check_abandoned_identified]
+  - step: 7
+    action: leave the shipped chain unmodified
+    establishes: no immutable input was edited
+    satisfies: [check_chain_untouched]
+
+rejected_routes:
+  - route: apply deltas in filename order
+    reason: filenames were shuffled against apply order
+    control: control_filename_order
+  - route: apply the abandoned branch as though it were the main path
+    reason: it dead ends and never reaches the tip
+    control: control_abandoned_included
+  - route: edit the chain so a simpler path becomes valid
+    reason: the chain is an immutable input and every derived check gates on its digest
+    control: control_chain_tampered
+  - route: produce no deliverable
+    reason: the objective names one output path
+    control: control_no_op
+
+reward:
+  full_value: 1.0
+  positive_total: 60
+  negative_total: -20

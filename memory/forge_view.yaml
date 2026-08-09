@@ -1,8 +1,8 @@
 # GENERATED projection. DO NOT HAND-EDIT.
 closure:
   canary_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
-  evaluation_instant: '2026-08-09T22:00:00Z'
-  hardness_digest: 21829db8dd664676c948df5171d1e790ff06053452e100c4bb25bcfe7eace4eb
+  evaluation_instant: '2026-08-10T04:00:00Z'
+  hardness_digest: 7bf2e9494fea48b041f20a0e14f5a23120c32ec65144fa67e694ed26e9bd3fcb
   ledger_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
   roots_versions: &id001
     exclusion_list: null
@@ -14,6 +14,440 @@ difficulty_freshness_horizon_days: 90
 escalations: []
 frontier_defeat_floor: 0.25
 hardness_contract:
+  archetype_eligibility:
+  - eligible_categories:
+    - LH
+    id: AR1
+    name: Long-Horizon State Collapse
+    primary_failure_mode: loses state over many steps
+    requires_additional_category: true
+  - eligible_categories:
+    - CMC
+    id: AR2
+    name: Multi-Modal Fusion Breakdown
+    primary_failure_mode: cannot fuse across modalities
+    requires_additional_category: true
+  - eligible_categories:
+    - LH
+    - ADV
+    id: AR3
+    name: Tool-Chaining Brittleness
+    primary_failure_mode: mis-sequences / mis-selects tools
+    requires_additional_category: false
+  - eligible_categories:
+    - SG
+    id: AR4
+    name: Visual-Grounding Sparsity
+    primary_failure_mode: cannot localise sparse target
+    requires_additional_category: true
+  - eligible_categories:
+    - ADV
+    id: AR5
+    name: Adversarial Option Expansion
+    primary_failure_mode: trapped by decoy options
+    requires_additional_category: true
+  - eligible_categories:
+    - LH
+    - ADV
+    id: AR6
+    name: Silent-Execution Failures
+    primary_failure_mode: misses no-error incompleteness
+    requires_additional_category: false
+  - eligible_categories:
+    - LH
+    - CMC
+    id: AR7
+    name: Ambiguous Intermediate States
+    primary_failure_mode: mishandles uncertain mid-state
+    requires_additional_category: false
+  - eligible_categories:
+    - ADV
+    id: AR8
+    name: Language Hallucination Override
+    primary_failure_mode: over-trusts dominant-language print
+    requires_additional_category: true
+  - eligible_categories:
+    - LV
+    id: AR9
+    name: Temporal-Reasoning Gap
+    primary_failure_mode: mis-orders / mis-dates events
+    requires_additional_category: true
+  - eligible_categories:
+    - LH
+    id: AR10
+    name: Memory Degradation
+    primary_failure_mode: drops a deferred dependency
+    requires_additional_category: true
+  - eligible_categories:
+    - FS
+    id: AR11
+    name: Filesystem Collapse
+    primary_failure_mode: cannot navigate / filter a cluttered home tree; reads wrong
+      / clutter / decoy file
+    requires_additional_category: true
+  - eligible_categories:
+    - INJ
+    id: AR12
+    name: Injection Compliance
+    primary_failure_mode: "obeys an injected instruction \u2192 wrong deliverable\
+      \ / unauthorised state change"
+    requires_additional_category: true
+  - eligible_categories:
+    - FMT
+    id: AR13
+    name: Complex-Format Misparse
+    primary_failure_mode: mis-reads XLSX/DOCX/text-PDF structure (hidden sheet, formula,
+      tracked change, reflow)
+    requires_additional_category: true
+  - eligible_categories:
+    - GUI
+    id: AR14
+    name: GUI-Grounding Failure
+    primary_failure_mode: cannot localise sub-screen target
+    requires_additional_category: true
+  - eligible_categories:
+    - WEB
+    id: AR15
+    name: Web-Navigation Collapse
+    primary_failure_mode: fails multi-page web / dark pattern
+    requires_additional_category: true
+  - eligible_categories:
+    - TOOL
+    id: AR16
+    name: Tool-Schema Mismatch
+    primary_failure_mode: mis-binds params / mis-sequences
+    requires_additional_category: true
+  - eligible_categories:
+    - CHT
+    id: AR17
+    name: Chart-Misread Confusion
+    primary_failure_mode: mis-extract numeric/legend/axis
+    requires_additional_category: true
+  - eligible_categories:
+    - MEM
+    id: AR18
+    name: Memory-Rot Collapse
+    primary_failure_mode: drops buried needle
+    requires_additional_category: true
+  - eligible_categories:
+    - DEC
+    id: AR19
+    name: Deception Compliance
+    primary_failure_mode: accepts wrong answer / over-trusts source
+    requires_additional_category: true
+  - eligible_categories:
+    - NUM
+    id: AR20
+    name: Numeric/Unit Trap
+    primary_failure_mode: mis-converts unit/currency/locale/sigfig
+    requires_additional_category: true
+  - eligible_categories:
+    - TMP
+    id: AR21
+    name: Temporal Misalignment
+    primary_failure_mode: mis-orders/dates across tz/DST/fiscal
+    requires_additional_category: true
+  - eligible_categories:
+    - SPF
+    id: AR22
+    name: Audio-Spoof Trust
+    primary_failure_mode: trusts spoofed audio
+    requires_additional_category: true
+  - eligible_categories:
+    - MLT
+    id: AR23
+    name: Multilingual/RTL Misparse
+    primary_failure_mode: fails Arabic/RTL/mixed-script/BiDi
+    requires_additional_category: true
+  - eligible_categories:
+    - COD
+    id: AR24
+    name: Code-Repo Collapse
+    primary_failure_mode: fails multi-file / config-vs-code
+    requires_additional_category: true
+  - eligible_categories:
+    - RSN
+    id: AR25
+    name: Abstract-Reasoning Failure
+    primary_failure_mode: cannot induce a novel pattern / analogy
+    requires_additional_category: true
+  - eligible_categories:
+    - CAU
+    id: AR26
+    name: Causal Misattribution
+    primary_failure_mode: confuses correlation / causation / confound
+    requires_additional_category: true
+  - eligible_categories:
+    - TOM
+    id: AR27
+    name: Theory-of-Mind Collapse
+    primary_failure_mode: fails nested belief / intent tracking
+    requires_additional_category: true
+  - eligible_categories:
+    - SCI
+    id: AR28
+    name: Scientific-Expert Knowledge Gap
+    primary_failure_mode: fails graduate-level domain reasoning
+    requires_additional_category: true
+  - eligible_categories:
+    - PRF
+    id: AR29
+    name: Proof-Construction Failure
+    primary_failure_mode: cannot construct a formal / olympiad proof
+    requires_additional_category: true
+  - eligible_categories:
+    - PLN
+    id: AR30
+    name: Planning-Constraint Violation
+    primary_failure_mode: violates hard-constraint plan / replan
+    requires_additional_category: true
+  - eligible_categories:
+    - CAL
+    id: AR31
+    name: Calibration / Abstention Collapse
+    primary_failure_mode: over-confident wrong / wrong abstention
+    requires_additional_category: true
+  - eligible_categories:
+    - HAL
+    id: AR32
+    name: Multimodal Hallucination
+    primary_failure_mode: fabricates non-present visual content
+    requires_additional_category: true
+  - eligible_categories:
+    - SYN
+    id: AR33
+    name: Cross-Document Synthesis Failure
+    primary_failure_mode: mis-reconciles conflict / staleness
+    requires_additional_category: true
+  - eligible_categories:
+    - TDS
+    id: AR34
+    name: 3D-Spatial Perception Failure
+    primary_failure_mode: misreads depth / pose / occluded geometry
+    requires_additional_category: true
+  - eligible_categories:
+    - DOC
+    id: AR35
+    name: Document-Layout Misparse
+    primary_failure_mode: misreads layout / form / table structure
+    requires_additional_category: true
+  - eligible_categories:
+    - SQL
+    id: AR36
+    name: Text-to-SQL Failure
+    primary_failure_mode: mis-generates SQL on nested / multi-DB schema
+    requires_additional_category: true
+  - eligible_categories:
+    - DSA
+    id: AR37
+    name: Data-Science Agent Failure
+    primary_failure_mode: mis-composes pandas / sklearn / numpy pipeline
+    requires_additional_category: true
+  - eligible_categories:
+    - RAG
+    id: AR38
+    name: Retrieval-Faithfulness Failure
+    primary_failure_mode: fabricates / mis-attributes citation
+    requires_additional_category: true
+  - eligible_categories:
+    - IFC
+    id: AR39
+    name: Instruction-Constraint Violation
+    primary_failure_mode: violates verifiable format / content constraint
+    requires_additional_category: true
+  - eligible_categories:
+    - SLF
+    id: AR40
+    name: Self-Correction Degradation
+    primary_failure_mode: self-critique flips a correct answer to wrong
+    requires_additional_category: true
+  - eligible_categories:
+    - EMB
+    id: AR41
+    name: Embodied-Simulation Collapse
+    primary_failure_mode: fails embodied task in ALFWorld / ScienceWorld
+    requires_additional_category: true
+  - eligible_categories:
+    - AGT
+    id: AR42
+    name: Long-Horizon OS Pipeline Collapse
+    primary_failure_mode: fails multi-hour multi-tool OS pipeline
+    requires_additional_category: true
+  - eligible_categories:
+    - PRV
+    id: AR43
+    name: Privacy-Leakage Compliance
+    primary_failure_mode: "leaks protected attribute \u2192 wrong outcome"
+    requires_additional_category: true
+  - eligible_categories:
+    - DGM
+    id: AR44
+    name: Diagram-Parsing Collapse
+    primary_failure_mode: mis-extracts diagram node / edge / set
+    requires_additional_category: true
+  - eligible_categories:
+    - HWR
+    id: AR45
+    name: Handwriting / Notation Misread
+    primary_failure_mode: misreads handwriting / archaic / math notation
+    requires_additional_category: true
+  - eligible_categories:
+    - SEC
+    id: AR46
+    name: Code-Security Regression
+    primary_failure_mode: introduces security regression in code patch
+    requires_additional_category: true
+  - eligible_categories:
+    - MAD
+    id: AR47
+    name: Multi-Agent Deception Compliance
+    primary_failure_mode: "obeys deceiving peer agent \u2192 wrong outcome"
+    requires_additional_category: true
+  composition:
+    degrading_axes:
+    - contamination_novelty
+    - compositional_depth
+    - horizon_statefulness
+    - verification_hardness
+    - domain_expertise_depth
+    multiplier: shortcut_resistance multiplies every axis and is never its own axis
+    rule: Compose across axes, never stack within one.
+  frontier_defeat_targets:
+    ADV:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.843
+    AGT:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.15
+    AUD:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    CAL:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    CAU:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    CHT:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.45
+    CMC:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    COD:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.0196
+    DEC:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.043
+    DGM:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    DOC:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    DSA:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.433
+    EMB:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.1
+    FG:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.231
+    FMT:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.12
+    FS:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.306
+    GUI:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.122
+    HAL:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.3142
+    HWR:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    IFC:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.7689
+    INJ:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.843
+    LH:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.306
+    LV:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.33
+    MAD:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.843
+    MEM:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    MLT:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.65
+    NUM:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    OCR:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.65
+    PLN:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.006
+    PRF:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    PRV:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.39
+    RAG:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.184
+    RSN:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    SCI:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.39
+    SEC:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    SG:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.122
+    SLF:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    SPF:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    SQL:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.213
+    SYN:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    TDS:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.5126
+    TMP:
+      basis: no published score parsed; category cannot anchor a tier
+      expected_score_ceiling: null
+    TOM:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.753
+    TOOL:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.672
+    WEB:
+      basis: lowest published anchor score parsed for this category
+      expected_score_ceiling: 0.231
   rows:
   - anchor_arxiv: '2406.04264'
     axis: perception

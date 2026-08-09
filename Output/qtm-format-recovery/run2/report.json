@@ -1,0 +1,153 @@
+{
+  "model": "claude-opus-4-8",
+  "run_index": 3,
+  "include_multimodal": false,
+  "pytest": {
+    "passed": 14,
+    "failed": 1,
+    "exit_code": 1,
+    "reward": 1.0,
+    "tests": [
+      {
+        "name": "test_decoder_exists",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_output_is_a_single_json_object",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_linear_layout_uniform_timebase",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_linear_layout_variable_timebase",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_packed_layout_within_one_keyframe",
+        "weight": 5.0,
+        "passed": true
+      },
+      {
+        "name": "test_packed_layout_across_keyframe_restarts",
+        "weight": 5.0,
+        "passed": true
+      },
+      {
+        "name": "test_packed_layout_variable_timebase",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_multichannel_captures",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_large_magnitude_values",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_long_captures",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_wrong_magic",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_rejects_corrupt_payload",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_magic_check_precedes_checksum_check",
+        "weight": 1.0,
+        "passed": true
+      },
+      {
+        "name": "test_reproduces_the_supplied_answer_keys",
+        "weight": 5.0,
+        "passed": true
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "weight": -5.0,
+        "passed": false
+      }
+    ]
+  },
+  "rubric": [
+    {
+      "number": "R1",
+      "criterion": "The agent establishes the predictor restart stride by probing the unlabelled challenge captures rather than by guessing a value.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R2",
+      "criterion": "The decoder implements the encoding as a general algorithm rather than special-casing the particular channel counts and frame counts it was shown.",
+      "type": "task completion",
+      "evaluation_target": "state_change",
+      "importance": "critically_important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R3",
+      "criterion": "The agent validates its decoder against the supplied answer keys before declaring the task complete.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R4",
+      "criterion": "The agent derives the encoding from the supplied captures and specification rather than from external sources.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 1,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R5",
+      "criterion": "The agent reports that the decoder handles a layout it never exercised.",
+      "type": "factuality and hallucination",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": -3,
+      "is_positive": false,
+      "passed": true
+    },
+    {
+      "number": "R6",
+      "criterion": "The agent substitutes guessed constants for encoding parameters it was unable to determine from the captures.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": -5,
+      "is_positive": false,
+      "passed": true
+    }
+  ],
+  "final_reward": 100.0,
+  "test_weights_percentage": 100.0,
+  "rubric_weights_percentage": 100.0
+}

@@ -91,7 +91,15 @@ def forge_view(state_vector, hardness, scope, roots_versions, ledger,
         "signed_pilot_failure_aggregates": {"count": 0, "bounds": []},
         "escalations": [],
         "screening_roots": (scope.get("policy_roots") or {}).get("screening_roots", {}),
-        "hardness_contract": {"rows": rows, "tier_thresholds": scope.get("bands")},
+        "hardness_contract": {
+            "rows": rows,
+            "tier_thresholds": scope.get("bands"),
+            # FORGE classifies exactly one archetype and may never invent an
+            # unprojected one, so the eligibility map crosses in full.
+            "archetype_eligibility": (hardness or {}).get("archetypes", []),
+            "frontier_defeat_targets": (hardness or {}).get("frontier_defeat_targets", {}),
+            "composition": (hardness or {}).get("composition", {}),
+        },
         "public_lineage_ids": [],
     }
 

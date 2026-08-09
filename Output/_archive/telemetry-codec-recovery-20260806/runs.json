@@ -1,0 +1,111 @@
+{
+  "task_id": "telemetry-codec-recovery",
+  "run_count": 4,
+  "jobs": {
+    "telemetry-codec-recovery-20260806-133521": {
+      "job_log": false,
+      "n_attempts": null,
+      "n_concurrent_trials": 1,
+      "retry": null,
+      "agents": [
+        {
+          "name": "claude-code",
+          "model_name": "claude-opus-4-8"
+        }
+      ],
+      "tasks": [
+        {
+          "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/telemetry-codec-recovery"
+        }
+      ],
+      "harbor_version": "0.20.0",
+      "harbor_git_commit": "72bc40b1e58b47a9cc6e0f14c29aced3a9e53767",
+      "harbor_is_editable": true,
+      "created_at": "2026-08-06T08:13:26.114658Z",
+      "task_digest": "sha256:b2ca84cdf071f616677ed0be14e5b5f8c894558b68cf98fc6b0fd7aca66f291e",
+      "n_total_trials": 1,
+      "n_completed_trials": 1,
+      "n_errored_trials": 0,
+      "n_retries": 0,
+      "n_cancelled_trials": 0,
+      "n_input_tokens": 2285105,
+      "n_cache_tokens": 2152119,
+      "n_output_tokens": 84290,
+      "cost_usd": 4.01177825
+    },
+    "telemetry-pass3": {
+      "job_log": true,
+      "n_attempts": 3,
+      "n_concurrent_trials": 1,
+      "retry": {
+        "max_retries": 1
+      },
+      "agents": [
+        {
+          "name": "claude-code",
+          "model_name": "claude-opus-4-8"
+        }
+      ],
+      "tasks": [
+        {
+          "path": "Tasks_INPUT/telemetry-codec-recovery"
+        }
+      ],
+      "harbor_version": "0.20.0",
+      "harbor_is_editable": false,
+      "created_at": "2026-08-06T10:33:39.620713Z",
+      "task_digest": "sha256:8f5162f7be0da882517109827ecf7852d084805c54fdd9245e25b58776fdb292",
+      "n_total_trials": 3,
+      "n_completed_trials": 3,
+      "n_errored_trials": 0,
+      "n_retries": 0,
+      "n_cancelled_trials": 0,
+      "n_input_tokens": 4489452,
+      "n_cache_tokens": 4085328,
+      "n_output_tokens": 214139,
+      "cost_usd": 10.192615500000002
+    }
+  },
+  "runs": [
+    {
+      "run": "run1",
+      "origin_job": "telemetry-codec-recovery-20260806-133521",
+      "origin_trial": "telemetry-codec-recovery__yMZyMyw",
+      "started_at": "2026-08-06T08:13:26.215816Z",
+      "finished_at": "2026-08-06T08:36:16.126695Z",
+      "reward": 0.41935483870967744,
+      "task_checksum": "d6aaeb05fec4ca028ee9a351245aa5a09407811a2f514a0f467dfc06507b6844",
+      "agent": "claude-code"
+    },
+    {
+      "run": "run2",
+      "origin_job": "telemetry-pass3",
+      "origin_trial": "telemetry-codec-recovery__ZuAFcGR",
+      "started_at": "2026-08-06T10:33:39.679329Z",
+      "finished_at": "2026-08-06T10:47:38.623850Z",
+      "reward": 0.3387096774193548,
+      "task_checksum": "646fdec3b92919d2e8670f725bf8b32cdd70d6dbec7fbe083b375ae354009825",
+      "agent": "claude-code"
+    },
+    {
+      "run": "run3",
+      "origin_job": "telemetry-pass3",
+      "origin_trial": "telemetry-codec-recovery__AaCWBgt",
+      "started_at": "2026-08-06T10:47:38.639159Z",
+      "finished_at": "2026-08-06T11:01:30.346761Z",
+      "reward": 0.43548387096774194,
+      "task_checksum": "646fdec3b92919d2e8670f725bf8b32cdd70d6dbec7fbe083b375ae354009825",
+      "agent": "claude-code"
+    },
+    {
+      "run": "run4",
+      "origin_job": "telemetry-pass3",
+      "origin_trial": "telemetry-codec-recovery__9ywWt9v",
+      "started_at": "2026-08-06T11:01:30.361417Z",
+      "finished_at": "2026-08-06T11:33:25.230360Z",
+      "reward": 0.43548387096774194,
+      "task_checksum": "646fdec3b92919d2e8670f725bf8b32cdd70d6dbec7fbe083b375ae354009825",
+      "agent": "claude-code"
+    }
+  ]
+}

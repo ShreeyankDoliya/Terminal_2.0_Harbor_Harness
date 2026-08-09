@@ -1,0 +1,68 @@
+{
+  "task_id": "telemetry-codec-recovery",
+  "run_count": 3,
+  "jobs": {
+    "telemetry-codec-recovery-20260809-204744": {
+      "job_log": true,
+      "n_attempts": 3,
+      "n_concurrent_trials": 1,
+      "retry": null,
+      "agents": [
+        {
+          "name": "claude-code",
+          "model_name": "claude-opus-4-8"
+        }
+      ],
+      "tasks": [
+        {
+          "path": "Tasks_INPUT/telemetry-codec-recovery"
+        }
+      ],
+      "harbor_version": "0.20.0",
+      "harbor_is_editable": false,
+      "created_at": "2026-08-09T15:17:48.333512Z",
+      "task_digest": "sha256:b2ca84cdf071f616677ed0be14e5b5f8c894558b68cf98fc6b0fd7aca66f291e",
+      "n_total_trials": 3,
+      "n_completed_trials": 3,
+      "n_errored_trials": 0,
+      "n_retries": 0,
+      "n_cancelled_trials": 0,
+      "n_input_tokens": 4786452,
+      "n_cache_tokens": 4468377,
+      "n_output_tokens": 175957,
+      "cost_usd": 8.620936
+    }
+  },
+  "runs": [
+    {
+      "run": "run1",
+      "origin_job": "telemetry-codec-recovery-20260809-204744",
+      "origin_trial": "telemetry-codec-recovery__wd3tAV7",
+      "started_at": "2026-08-09T15:17:48.393704Z",
+      "finished_at": "2026-08-09T15:43:56.232242Z",
+      "reward": 0.43548387096774194,
+      "task_checksum": "d6aaeb05fec4ca028ee9a351245aa5a09407811a2f514a0f467dfc06507b6844",
+      "agent": "claude-code"
+    },
+    {
+      "run": "run2",
+      "origin_job": "telemetry-codec-recovery-20260809-204744",
+      "origin_trial": "telemetry-codec-recovery__X8dWF8Y",
+      "started_at": "2026-08-09T15:43:56.245325Z",
+      "finished_at": "2026-08-09T15:51:52.736725Z",
+      "reward": 0.3387096774193548,
+      "task_checksum": "d6aaeb05fec4ca028ee9a351245aa5a09407811a2f514a0f467dfc06507b6844",
+      "agent": "claude-code"
+    },
+    {
+      "run": "run3",
+      "origin_job": "telemetry-codec-recovery-20260809-204744",
+      "origin_trial": "telemetry-codec-recovery__wmuWbKe",
+      "started_at": "2026-08-09T15:51:52.751517Z",
+      "finished_at": "2026-08-09T16:02:59.501125Z",
+      "reward": 0.3387096774193548,
+      "task_checksum": "d6aaeb05fec4ca028ee9a351245aa5a09407811a2f514a0f467dfc06507b6844",
+      "agent": "claude-code"
+    }
+  ]
+}

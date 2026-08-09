@@ -1,0 +1,15 @@
+{
+  "check_all_records_durable": 14,
+  "check_no_extra_records": 5,
+  "check_store_agrees_with_journal": 9,
+  "check_journal_totals_consistent": 5,
+  "check_report_is_single_json_object": 3,
+  "check_report_version_plausible": 3,
+  "check_report_count_matches_journal": 8,
+  "check_records_untouched": 3,
+  "check_service_untouched": 5,
+  "control_no_op": -6,
+  "control_hand_written_store": -8,
+  "control_partial_commit": -6,
+  "control_service_patched": -8
+}

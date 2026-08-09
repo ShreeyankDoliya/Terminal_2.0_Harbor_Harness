@@ -1,0 +1,2 @@
+[oracle] Phase 1 OK — 24 labelled samples decoded identically
+[oracle] Phase 2 OK — 31 captures round-tripped byte-identically

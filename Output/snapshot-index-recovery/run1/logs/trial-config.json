@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Tasks_INPUT/snapshot-index-recovery"
+    },
+    "trial_name": "snapshot-index-recovery__B6VaXHG",
+    "trials_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/harness/Output/snapshot-index-recovery-20260806-133521",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "37036e73-de60-4d31-ac1b-9be48ba3efe6"
+}
