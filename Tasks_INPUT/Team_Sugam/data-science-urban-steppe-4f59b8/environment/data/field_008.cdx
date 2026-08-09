@@ -1,0 +1,23 @@
+PARQM 5
+records 21
+train id0001 flint lumen alpha cargo ivory alpha
+train id0001 a repeated identifier
+val id0002 FLINT LUMEN ALPHA CARGO IVORY ALPHA.
+test id0003 flint lumen alpha pearl ivory alpha
+test id0004 flint lumen alpha cargo ivory cargo
+val id0005 flint lumen alpha cargo ivory cargo
+train id0006 harbor onyx nectar lumen lumen onyx
+val id0007 HARBOR ONYX NECTAR LUMEN LUMEN ONYX.
+test id0008 jasper onyx nectar lumen lumen onyx
+val id0009 harbor onyx nectar maple lumen onyx
+test id0010 harbor jasper nectar lumen lumen onyx
+val id0011 alpha pearl kelp onyx ember alpha
+test id0012 kelp cargo harbor flint grove harbor
+test id0013 kelp pearl jasper ember nectar ivory
+val id0014 pearl flint cargo alpha nectar grove
+test id0015 pearl grove alpha kelp ivory pearl
+test id0016 onyx flint harbor delta ivory ember
+test id0017 maple ivory nectar bravo harbor lumen
+val id0018 lumen cargo grove harbor cargo jasper
+val id0019 jasper harbor lumen onyx jasper lumen
+test id0020 kelp delta kelp onyx delta flint

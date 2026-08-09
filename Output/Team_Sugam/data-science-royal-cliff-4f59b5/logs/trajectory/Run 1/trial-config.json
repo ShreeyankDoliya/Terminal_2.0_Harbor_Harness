@@ -1,0 +1,13 @@
+{
+    "task": {
+        "path": "/Users/apple/Desktop/Terminal Tasks/Terminal_2.0_Harbor_Harness/Tasks_INPUT/9 Aug/Ayush Sah/data-science-royal-cliff-4f59b5"
+    },
+    "trial_name": "data-science-royal-cliff-4f59b5__7oCBDUG",
+    "trials_dir": "Output/data-science-royal-cliff-4f59b-142128",
+    "agent_setup_timeout_multiplier": 6.0,
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "4a48bf6a-1048-4ee9-a1c5-27eb62185678"
+}

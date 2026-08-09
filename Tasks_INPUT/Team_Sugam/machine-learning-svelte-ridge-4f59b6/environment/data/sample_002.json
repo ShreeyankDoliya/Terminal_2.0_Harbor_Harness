@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "vocab_size": 9,
+  "merge_count": 4,
+  "query_count": 4,
+  "results": [
+    {
+      "word": "deaee",
+      "pieces": [
+        "d",
+        "e",
+        "ae",
+        "e"
+      ],
+      "ids": [
+        4,
+        5,
+        7,
+        5
+      ]
+    },
+    {
+      "word": "eceec",
+      "pieces": [
+        "e",
+        "ce",
+        "e",
+        "c"
+      ],
+      "ids": [
+        5,
+        8,
+        5,
+        3
+      ]
+    },
+    {
+      "word": "eebda",
+      "pieces": [
+        "e",
+        "e",
+        "b",
+        "d",
+        "a"
+      ],
+      "ids": [
+        5,
+        5,
+        2,
+        4,
+        1
+      ]
+    },
+    {
+      "word": "cebde",
+      "pieces": [
+        "ce",
+        "b",
+        "d",
+        "e"
+      ],
+      "ids": [
+        8,
+        2,
+        4,
+        5
+      ]
+    }
+  ]
+}

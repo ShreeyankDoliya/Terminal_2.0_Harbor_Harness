@@ -1,0 +1,17 @@
+{
+  "fanout": 2,
+  "mode": "plain",
+  "count": 5,
+  "level_sizes": [
+    5,
+    3,
+    2,
+    1
+  ],
+  "level1": [
+    "0x44ea4000",
+    "0x450e6000",
+    "0x44588000"
+  ],
+  "result": "0x459cd000"
+}

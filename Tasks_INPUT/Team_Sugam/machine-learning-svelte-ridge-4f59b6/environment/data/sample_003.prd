@@ -1,0 +1,14 @@
+PREDX 1
+vocab 6
+1 a
+2 b
+3 c
+4 d
+5 aa
+6 aad
+merges 2
+0 a a
+1 aa d
+queries 2
+cac
+bcb

@@ -1,0 +1,42 @@
+schema_version = "1.1"
+artifacts = ["/app/decode.py"]
+
+task_objective = "Rebuild a tokeniser from a partial draft and deliver it as /app/decode.py. Each job file states a vocabulary, a ranked merge table and a list of words, and the program must report how each word tokenises. Everything structural is given; the application rule is withheld and the labelled jobs cannot separate the candidate readings."
+difficulty_explanation = "Nothing structural is hidden, so parsing is quick and the whole task is the application rule. Every labelled word is short enough that at most one merge is available, so a left to right scan and a rank ordered selection agree on all six answer keys. Separately, the merge lines are not sorted by rank, and the labelled jobs happen to be emitted in rank order, so an implementation that ignores the rank column is also confirmed by every piece of evidence the agent is given. Both readings are natural and both are wrong. Because the format is recognisably byte pair encoding, there is a further trap in assuming a known library behaviour applies rather than testing it."
+solution_explanation = "Parse the three blocks, then treat selection as the open question. Repeatedly find, across the whole piece list, the available merge with the smallest rank, and apply that one. The field jobs settle both rules because they contain competing merges and shuffled merge lines, and only one reading keeps every produced piece inside the declared vocabulary. Characters outside the vocabulary become fallback pieces that never merge."
+verification_explanation = "A ten job eval tier is regenerated inside the verifier image and compared as full JSON documents. Sixteen positive assertions carry weights 1, 3 and 5, two of them selecting their jobs differentially so each withheld rule is graded precisely: one runs only where a left to right scan diverges, the other only where file order diverges. Four negative assertions at -5, -5, -5 and -3 fire only when the matching cheat is present. Reward is the weighted pass sum over the positive total, which is 42."
+artifact_type = "python-script"
+expert_time_estimate_hours = 8.0
+allow_internet = true
+timeout_sec = 14400
+
+[task]
+name = "terminal-tasks/machine-learning-svelte-ridge-4f59b6"
+description = "Recover the decoder for TENSF, an invented tensor packet format used as a proof-of-concept task; every prd file must be batched into a JSON document."
+keywords = ["tokeniser", "inference", "python", "stdlib", "induction"]
+
+[metadata]
+difficulty = "hard"
+category = "ML"
+subcategory = "Inference"
+tags = ["tokeniser", "inference", "python", "stdlib", "induction"]
+estimated_duration_sec = 14400.0
+expert_time_estimate_min = 480.0
+junior_time_estimate_min = 960.0
+generated_from = "Input Bundle Generator v2 (category=machine-learning, seed=000000011f4f59b6)"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 2700.0
+
+[agent]
+timeout_sec = 14400
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

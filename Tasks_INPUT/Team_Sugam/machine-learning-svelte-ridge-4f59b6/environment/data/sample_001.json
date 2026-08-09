@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "vocab_size": 7,
+  "merge_count": 3,
+  "query_count": 3,
+  "results": [
+    {
+      "word": "caaa",
+      "pieces": [
+        "c",
+        "a",
+        "a",
+        "a"
+      ],
+      "ids": [
+        3,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "word": "babd",
+      "pieces": [
+        "b",
+        "a",
+        "b",
+        "d"
+      ],
+      "ids": [
+        2,
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "word": "aacb",
+      "pieces": [
+        "a",
+        "a",
+        "c",
+        "b"
+      ],
+      "ids": [
+        1,
+        1,
+        3,
+        2
+      ]
+    }
+  ]
+}

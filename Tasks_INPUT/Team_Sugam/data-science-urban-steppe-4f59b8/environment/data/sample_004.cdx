@@ -1,0 +1,11 @@
+PARQM 5
+records 9
+train id0001 alpha kelp pearl nectar delta kelp harbor grove
+val id0002 alpha kelp pearl nectar delta kelp harbor grove
+train id0003 nectar bravo pearl alpha ember pearl bravo kelp
+val id0004 nectar bravo pearl alpha ember pearl bravo kelp
+val id0005 lumen nectar flint harbor onyx onyx ember lumen
+train id0006 pearl pearl cargo ember ember ember lumen ember
+train id0007 ivory kelp delta kelp alpha maple kelp alpha
+train id0008 bravo nectar ivory nectar kelp alpha jasper ivory
+test id0009 jasper cargo pearl onyx grove cargo nectar harbor

@@ -1,0 +1,8 @@
+PARQM 5
+records 6
+train id0001 jasper onyx pearl kelp flint bravo
+val id0002 jasper onyx pearl kelp flint bravo
+train id0003 pearl lumen flint cargo ember cargo
+train id0004 alpha bravo lumen jasper alpha onyx
+train id0005 nectar ivory harbor nectar maple alpha
+test id0006 nectar nectar onyx nectar onyx harbor

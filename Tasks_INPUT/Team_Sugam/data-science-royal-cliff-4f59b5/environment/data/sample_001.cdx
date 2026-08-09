@@ -1,0 +1,8 @@
+PARQM 5
+fanout 2
+mode plain
+count 4
+0x42bc0000
+0xc3938000
+0xc3b58000
+0xc48ae000

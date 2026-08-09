@@ -1,0 +1,36 @@
+WRONG 1
+vocab 16
+1 a
+2 b
+3 c
+4 d
+5 e
+6 f
+7 ee
+8 df
+9 db
+10 bb
+11 bbf
+12 fee
+13 fbbf
+14 cfee
+15 fbbfe
+16 cc
+merges 10
+2 d b
+9 c c
+8 fbbf e
+5 f ee
+7 c fee
+1 d f
+3 b b
+4 bb f
+6 f bbf
+0 e e
+queries 6
+bbbbbfbbbbb
+bbbbdbbbbf
+bbbbbbbbbbbbc
+bbbbbdbbbe
+bbbbbbdbbbbe
+bbbbcbbbbe

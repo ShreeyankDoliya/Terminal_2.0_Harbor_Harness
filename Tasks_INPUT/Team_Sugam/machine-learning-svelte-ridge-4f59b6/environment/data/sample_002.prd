@@ -1,0 +1,21 @@
+PREDX 1
+vocab 9
+1 a
+2 b
+3 c
+4 d
+5 e
+6 cc
+7 ae
+8 ce
+9 ced
+merges 4
+0 c c
+1 a e
+2 c e
+3 ce d
+queries 4
+deaee
+eceec
+eebda
+cebde

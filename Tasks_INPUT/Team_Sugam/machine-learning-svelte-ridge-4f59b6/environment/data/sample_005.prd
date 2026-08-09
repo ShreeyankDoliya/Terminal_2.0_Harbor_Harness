@@ -1,0 +1,18 @@
+PREDX 1
+vocab 8
+1 a
+2 b
+3 c
+4 d
+5 e
+6 bb
+7 bba
+8 cbb
+merges 3
+0 b b
+1 bb a
+2 c bb
+queries 3
+bede
+bbdd
+edba

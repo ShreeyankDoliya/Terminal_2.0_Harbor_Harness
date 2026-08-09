@@ -1,0 +1,26 @@
+PARQM 9
+records 24
+train id1 flint alpha ivory nectar cargo jasper
+val id2 FLINT ALPHA IVORY NECTAR CARGO JASPER.
+val id3 flint alpha nectar nectar cargo jasper
+val id4 flint alpha ivory nectar alpha jasper
+train id5 lumen kelp cargo flint flint nectar
+val id6 LUMEN KELP CARGO FLINT FLINT NECTAR.
+test id7 lumen kelp cargo cargo flint nectar
+train id8 lumen kelp cargo flint kelp nectar
+train id9 lumen cargo pearl flint jasper kelp
+val id10 LUMEN CARGO PEARL FLINT JASPER KELP.
+val id11 harbor cargo pearl flint jasper kelp
+val id12 lumen cargo pearl flint ivory kelp
+train id13 delta bravo alpha jasper maple lumen
+val id14 DELTA BRAVO ALPHA JASPER MAPLE LUMEN.
+test id15 delta bravo onyx jasper maple lumen
+val id16 delta bravo alpha jasper maple nectar
+test id17 pearl maple cargo cargo jasper kelp
+train id18 ember flint pearl ember ember grove
+train id19 lumen ivory ivory jasper onyx alpha
+val id20 nectar ivory jasper jasper onyx jasper
+val id21 delta flint bravo flint ember ivory
+val id22 ember harbor ember ivory pearl alpha
+val id23 alpha delta cargo onyx pearl flint
+test id24 grove lumen nectar alpha ember bravo
