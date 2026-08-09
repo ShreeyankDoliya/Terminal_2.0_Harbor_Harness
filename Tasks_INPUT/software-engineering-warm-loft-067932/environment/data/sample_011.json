@@ -1,0 +1,106 @@
+{
+  "version": 4,
+  "flags": {
+    "reserved_bit_0": false
+  },
+  "record_count": 12,
+  "base_value": 249472673,
+  "records": [
+    {
+      "key": 172,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -1861548222,
+      "value": -1861548222
+    },
+    {
+      "key": 172,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": 797519514,
+      "value": 797519514
+    },
+    {
+      "key": 207,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": 466547993,
+      "value": 466547993
+    },
+    {
+      "key": 35,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": 1479384131,
+      "value": 1479384131
+    },
+    {
+      "key": 52,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": 1342331859,
+      "value": 1342331859
+    },
+    {
+      "key": 87,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": 871741768,
+      "value": 871741768
+    },
+    {
+      "key": 185,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": 1867914439,
+      "value": 1867914439
+    },
+    {
+      "key": 35,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -1382879388,
+      "value": -1382879388
+    },
+    {
+      "key": 158,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -1409946529,
+      "value": -1409946529
+    },
+    {
+      "key": 72,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -1405022604,
+      "value": -1405022604
+    },
+    {
+      "key": 58,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -1804544779,
+      "value": -1804544779
+    },
+    {
+      "key": 123,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -662342419,
+      "value": -662342419
+    }
+  ]
+}

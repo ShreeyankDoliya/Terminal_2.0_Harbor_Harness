@@ -380,3 +380,51 @@ Randomized fields (all placeholder-substituted at scaffold time):
 "Operations", "Security", "Hardware", "Media"}` (the frontier-bench
 canonical set). Every one of the 16 user-facing categories in
 `CATEGORIES.md` maps to a member of this set.
+
+## §14. HARDFMT template complexity contract (v3, 2026-08-07)
+
+The template no longer emits a minimal proof-of-concept format. Every generated
+bundle exercises the same complexity levers that beat flagship-class agents in
+the reference runs `governing-coefficient-recovery-20260807-122208`
+(Opus reward 0.154) and `telemetry-codec-recovery-20260806-133521`
+(Opus reward 0.419).
+
+**Required complexity levers baked into every generated bundle:**
+
+- **Multi-mode records with a packed selector byte.** Each record starts with a
+  1-byte selector packing three fields: `mode` (bits 0..1, values `0=raw`,
+  `1=delta`, `2=dict`), `WIDE_VALUE` (bit 2, raw mode only), and `LONG_KEY`
+  (bit 3). Agents must derive the bit assignments from evidence.
+- **Cross-record state.** Delta mode adds a zigzag varint to a running
+  cumulator initialised from the header's `base_value`. Dictionary mode reads
+  a `u8` index into the list of prior record values *and* updates the
+  cumulator to the referenced value (the field semantics that mismatch here
+  cause round-trip test failures; this rule is §6 of the redacted spec).
+- **Sign-extension edge cases.** Raw payload lives in signed `i16`/`i32`.
+  Challenge captures include values near `INT16_MAX` and `INT32_MAX` so that
+  any decoder that treats the payload as unsigned fails on those tests.
+- **Byte-perfect encoder round-trip.** The trailer CRC binds every byte of the
+  header — including flags and reserved bytes — so an encoder that normalises
+  those bytes produces a mismatching CRC.
+- **Three redacted spec sections.** `§4` (delta mode), `§5` (dictionary mode),
+  and `§6` (state semantics) of the shipped `{{FORMAT_TAG}}-v1.0-DRAFT.md`
+  are marked `*(redacted)*`. Labelled `sample_NNN.<ext>` captures use raw mode
+  exclusively; unlabelled `field_NNN.<ext>` captures and the hidden
+  EVAL_SEED-derived corpus exercise the redacted material.
+- **20 tests total** (17 positive summing to 53, four negative summing to
+  -18). Theoretical reward range `[-0.34, 1.00]`.
+
+**Calibration targets:**
+
+| Agent | Expected reward |
+|-------|-----------------|
+| oracle (reference decoder+encoder) | `1.000` |
+| nop | `0.000` |
+| labelled-tier-only solver | `~0.30` |
+| format-partial solver (raw + one of delta/dict) | `~0.45–0.60` |
+| Opus 4.8 target | `< 0.45` |
+
+**Verified end-to-end on real harbor** (2026-08-07):
+- Oracle reward = `1.0` (job `hardf-oracle-20260807-182145`).
+- Nop reward = `0.0` (job `hardf-nop-20260807-182314`).
+- Validator = `43 passed, 0 failed, 0 warnings`.

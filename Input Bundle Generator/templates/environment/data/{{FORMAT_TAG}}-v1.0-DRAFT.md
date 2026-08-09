@@ -1,8 +1,10 @@
 # {{FORMAT_TAG}} Container Format, v1.0 (DRAFT)
 
-This draft describes the tiny starter format used by the bundle scaffolder. Authors should replace or redact sections when adapting the template to a real task.
-
-All multi-byte integers are little-endian. Offsets are byte offsets from the start of the file unless noted otherwise.
+Working draft of the {{FORMAT_TAG}} binary container. Several sections are still
+redacted while the encoding stabilises — reverse-engineer the missing material
+from the labelled samples in `/app/data/` and the unlabelled `field_NNN.{{FORMAT_EXT}}`
+captures. All multi-byte integers are little-endian. Offsets are byte offsets
+from the start of the file unless noted otherwise.
 
 ## §1. File layout
 
@@ -11,63 +13,97 @@ A {{FORMAT_TAG}} container is exactly:
 ```
 +-----------+-------------+---------+
 |  header   |    body     | trailer |
-| (7 bytes) | (variable)  |(4 bytes)|
+| (16 bytes)| (variable)  |(4 bytes)|
 +-----------+-------------+---------+
 ```
 
-The body begins with an entry count and then stores that many entries. The trailer authenticates the header and body.
+The body holds `record_count` records back-to-back. The trailer binds the
+header and body together.
 
 ## §2. Header table
 
-| offset | width   | field    | notes |
-|--------|---------|----------|-------|
-| 0..4   | 5 bytes | magic    | ASCII bytes `{{MAGIC_HEX}}`. Any other value is `bad_magic` (§5). |
-| 5      | u8      | version  | Must be `{{VERSION_NUM}}`. Any other value is `unsupported_version` (§5). |
-| 6      | u8      | reserved | Must be `0x00`. |
+| offset  | width   | field         | notes |
+|---------|---------|---------------|-------|
+| 0..4    | 5 bytes | magic         | ASCII bytes `{{MAGIC_HEX}}`. Any other value is `bad_magic` (§7). |
+| 5       | u8      | version       | Must be `{{VERSION_NUM}}`. Any other value is `unsupported_version` (§7). |
+| 6       | u8      | flags         | Reserved flag byte. Bit 0 has meaning; bits 1..7 must be `0`. See §6. |
+| 7..8    | u16 LE  | record_count  | Number of records that follow in the body. |
+| 9..12   | i32 LE  | base_value    | Signed initial value used by some record modes. See §4. |
+| 13..15  | 3 bytes | reserved      | Must be `0x00 0x00 0x00`. The trailer (§8) binds these bytes. |
 
-## §3. Body (entries)
+## §3. Records — raw mode
 
-The body starts immediately after the header:
+Every record starts with a **1-byte selector** followed by a key and a payload.
+The selector packs three fields:
 
-| width  | field       | notes |
-|--------|-------------|-------|
-| u16 LE | entry_count | Number of entries that follow. |
+- bits `0..1` — payload **mode** (`0` = raw, `1..3` = see §4, §5).
+- bit `2`    — `WIDE_VALUE` flag (raw mode only): `1` = 32-bit payload, `0` = 16-bit.
+- bit `3`    — `LONG_KEY` flag: `1` = varint-length UTF-8 key, `0` = 1-byte key.
+- bits `4..7` must be `0`.
 
-Each entry is emitted back-to-back in file order:
+For **raw mode** (`mode == 0`) the record layout is:
 
-| width           | field     | notes |
-|-----------------|-----------|-------|
-| u8              | key_len   | Length of the ASCII key in bytes. |
-| key_len × bytes | key       | ASCII key bytes. |
-| i32 LE          | value_i32 | Signed integer value. |
+| width                        | field       | notes |
+|------------------------------|-------------|-------|
+| u8                           | selector    | bits: `mode=0`, `WIDE_VALUE`, `LONG_KEY`. |
+| 1 byte OR uvarint+UTF-8      | key         | one u8 when `LONG_KEY=0`; a uvarint length followed by that many UTF-8 bytes when `LONG_KEY=1`. |
+| i32 LE (`WIDE_VALUE=1`) OR i16 LE (`WIDE_VALUE=0`) | value | signed. |
 
-The decoder output is a JSON object with `version`, `entry_count`, and `entries`. Each entry has `key` and `value`.
+The decoded JSON object for a raw record is:
 
-## §4. Trailer
+```json
+{"key": <int or str>, "mode": "raw", "wide_value": true, "long_key": false,
+ "raw_value": <int>, "value": <int>}
+```
 
-*(redacted — reverse-engineer from samples)*
+`value` equals `raw_value` in raw mode. Every labelled `sample_NNN.{{FORMAT_EXT}}`
+uses raw mode exclusively so the reader can verify the header, selector byte
+layout, key encoding, and payload width in isolation before deriving §4–§6.
 
-## §5. Error paths
+## §4. Delta mode
 
-A decoder that rejects a file MUST print one of these JSON objects to stdout and exit zero:
+*(redacted — reverse-engineer from the mixed captures in `field_NNN.{{FORMAT_EXT}}`)*
+
+## §5. Dictionary mode
+
+*(redacted — reverse-engineer from the mixed captures in `field_NNN.{{FORMAT_EXT}}`)*
+
+## §6. State semantics
+
+*(redacted — the cumulator and dictionary state are established by whichever
+record modes are in use; the labelled samples do not exercise them)*
+
+## §7. Error paths
+
+A decoder that rejects a file MUST print exactly one of these JSON objects to
+stdout and exit `0`:
 
 1. `{"error": "bad_magic"}` — the first five bytes are not exactly `{{MAGIC_HEX}}`.
-2. `{"error": "unsupported_version", "version": N}` — magic is correct but the version byte is not `{{VERSION_NUM}}`.
-3. `{"error": "trailer_crc_mismatch"}` — magic and version are correct but the trailer check fails.
+2. `{"error": "unsupported_version", "version": N}` — magic is correct but the
+   version byte is not `{{VERSION_NUM}}`.
+3. `{"error": "trailer_crc_mismatch"}` — magic and version are correct but the
+   trailer check (§8) fails.
 
-If multiple conditions apply, report the first condition in the list above.
+If more than one condition holds, report the first that matches in the order
+above. Do not add any other keys or invent new error strings.
 
-## §6. Reference bytes for empty container
+## §8. Trailer
 
-An empty container has `entry_count = 0` and no entries.  Its byte layout is:
+The trailer is a single u32 LE holding `zlib.crc32` over the concatenation of
+header (16 bytes) and body. The CRC binds every byte of the header — including
+the flag byte and the three reserved bytes — so a decoder that "corrects"
+reserved bytes to zero after reading them will still see a mismatching CRC on
+any file where those bytes had been mutated in place.
+
+## §9. Reference bytes for an empty container
+
+An empty container has `record_count = 0`, `base_value = 0`, `flags = 0x00`,
+and no records. The body is 2 zero bytes (the u16 record_count). Compute the
+reference bytes with:
 
 ```
-<magic 5 bytes> <version=1 byte> <reserved=0x00> <entry_count=0x00 0x00> <crc32-le 4 bytes>
-```
-
-For this bundle's format: `{{MAGIC_HEX}} {{VERSION_NUM_HEX}} 00 00 00 <crc32>`.
-The trailer is `zlib.crc32` over the concatenation of header + body, encoded as a little-endian u32.  Compute the empty-container reference by running:
-
-```
-python3 -c "import zlib, struct; hdr=bytes.fromhex('{{MAGIC_HEX}}'.replace(' ',''))+bytes([{{VERSION_NUM}}, 0])+b'\\x00\\x00'; print((hdr+struct.pack('<I', zlib.crc32(hdr))).hex(' '))"
+python3 -c "import zlib, struct; \
+hdr = bytes.fromhex('{{MAGIC_HEX}}'.replace(' ',''))+bytes([{{VERSION_NUM}}, 0])+struct.pack('<HiBBB', 0, 0, 0, 0, 0); \
+body = b''; \
+print((hdr + body + struct.pack('<I', zlib.crc32(hdr + body))).hex(' '))"
 ```

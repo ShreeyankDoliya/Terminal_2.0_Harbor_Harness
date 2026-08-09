@@ -414,6 +414,14 @@ def _derive_seed(root: int, tag: str) -> int:
     return int.from_bytes(digest, "big") & ((1 << 63) - 1)
 
 
+def _derive_guid(root: int) -> str:
+    """Derive a stable UUID-shaped harbor-canary GUID from the root seed."""
+    digest = hashlib.blake2b(
+        f"{root}:harbor-canary".encode("utf-8"), digest_size=16
+    ).hexdigest()
+    return f"{digest[:8]}-{digest[8:12]}-{digest[12:16]}-{digest[16:20]}-{digest[20:32]}"
+
+
 # ---------------------------------------------------------------------------
 # Substitution table.  Built once per invocation from the fully-resolved
 # arguments (either user-supplied or auto-generated).
@@ -463,6 +471,7 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{MAGIC_HEX}}": _magic_hex_bytes(args.magic),
         "{{VERSION_NUM}}": str(args.version),
         "{{VERSION_NUM_HEX}}": f"{args.version:02x}",
+        "{{HARBOR_CANARY_GUID}}": _derive_guid(args.seed),
     }
 
 

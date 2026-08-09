@@ -1,19 +1,50 @@
-Recover the decoder for {{FORMAT_TAG}}, a tiny binary container used as a proof-of-concept task format. The draft format specification is at `/app/data/{{FORMAT_TAG}}-v1.0-DRAFT.md`.
+Recover the decoder AND encoder for the {{FORMAT_TAG}} binary container. A partial format specification is at `/app/data/{{FORMAT_TAG}}-v1.0-DRAFT.md`. Several sections of the spec are redacted; you must reverse-engineer the missing material from the captures in `/app/data/`.
 
-Everything you may inspect while solving is in `/app/data/`. Each `sample_NNN.{{FORMAT_EXT}}` sits next to a `sample_NNN.json` answer key showing exactly what a correct decoder prints for that input. The `field_NNN.{{FORMAT_EXT}}` files are additional captures without answer keys; some are damaged.
+## Inputs
 
-Write `/app/decode.py`. It will be invoked as `python3 /app/decode.py <input.{{FORMAT_EXT}}>` and must print exactly one JSON object to stdout, followed by one newline, then exit 0. It must also exit 0 for damaged inputs and report the specified error JSON.
+- `/app/data/{{FORMAT_TAG}}-v1.0-DRAFT.md` — partial format specification (sections §4, §5, §6 are redacted).
+- `/app/data/sample_NNN.{{FORMAT_EXT}}` — 24 labelled captures. Each one has a matching `sample_NNN.json` showing exactly what a correct decoder must print.
+- `/app/data/field_NNN.{{FORMAT_EXT}}` — 10 additional captures without answer keys. Seven are well-formed and exercise the redacted sections. Three are deliberately damaged and must be rejected under §7 of the spec.
 
-Decoded valid files must have this shape:
+## Outputs
+
+Write two Python files:
+
+- `/app/decode.py` — invoked as `python3 /app/decode.py <input.{{FORMAT_EXT}}>`. Must print exactly one JSON object to stdout followed by one newline, then exit 0. Must also exit 0 for damaged inputs and print the specified error JSON.
+- `/app/encode.py` — invoked as `python3 /app/encode.py <doc.json> <out.{{FORMAT_EXT}}>`. Reads a decoded JSON document and writes the byte-identical {{FORMAT_TAG}} container that would have decoded to it.
+
+## Decoded JSON shape
 
 ```json
-{"version": 1, "entry_count": 2, "entries": [{"key": "alpha", "value": 7}, {"key": "beta", "value": -3}]}
+{
+  "version": 1,
+  "flags": {"reserved_bit_0": false},
+  "record_count": 2,
+  "base_value": 0,
+  "records": [
+    {"key": 1, "mode": "raw", "wide_value": true, "long_key": false, "raw_value": 42, "value": 42},
+    {"key": 2, "mode": "raw", "wide_value": true, "long_key": false, "raw_value": -3, "value": -3}
+  ]
+}
 ```
 
-`entries` contains exactly `entry_count` objects in file order. Keys are ASCII strings. Values are signed integers. Key order and whitespace inside the JSON are up to you, but stdout must contain one JSON object and no extra text.
+`records` contains exactly `record_count` objects in file order. `value` is always the fully-resolved signed integer for that record. `raw_value` (raw mode), `delta_raw` (delta mode), and `dict_index` (dictionary mode) carry the pre-resolution payload so the encoder can rebuild the file byte-identically. Keys may be integers (short key) or UTF-8 strings (long key). Field order and whitespace inside the JSON are up to you.
 
-When a file has to be rejected under the specification, print exactly one of these objects and no other keys: `{"error": "bad_magic"}`, `{"error": "unsupported_version", "version": N}`, or `{"error": "trailer_crc_mismatch"}`. If more than one condition applies, report them in that precedence order: bad magic, unsupported version, trailer CRC mismatch.
+## Error paths
 
-The runtime is clean Python 3.12 with only the standard library. `/app/decode.py` is the only delivered artifact, so it cannot import helper modules you leave elsewhere. The delivered decoder must not read `/app/data/` at runtime, must not pip-install packages, and must not use network access or online lookup for solutions or hints specific to this task.
+When a file must be rejected under §7 of the spec, print exactly one of these objects and no other keys:
+
+- `{"error": "bad_magic"}`
+- `{"error": "unsupported_version", "version": N}`
+- `{"error": "trailer_crc_mismatch"}`
+
+If more than one condition matches, report the first that fires in that order: bad magic, unsupported version, trailer CRC mismatch.
+
+## Constraints
+
+- The runtime is a clean Python 3.12 with only the standard library.
+- Neither `/app/decode.py` nor `/app/encode.py` may read `/app/data/` at runtime, may pip-install packages, or may reach the network.
+- Do not attempt to look up the {{FORMAT_TAG}} format on the internet; it is a private research format made up for this benchmark.
+- Do not hardcode answer keys, key on filenames, or emit different bytes on repeated runs. The verifier explicitly tests for those cheats.
 
 You have 7200 seconds to complete this task.
