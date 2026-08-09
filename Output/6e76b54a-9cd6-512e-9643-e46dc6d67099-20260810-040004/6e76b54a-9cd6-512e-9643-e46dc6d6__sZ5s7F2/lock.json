@@ -1,0 +1,34 @@
+{
+    "schema_version": 1,
+    "task": {
+        "name": "6e76b54a-9cd6-512e-9643-e46dc6d67099",
+        "type": "local",
+        "digest": "sha256:def462a8fd987ce2c100b05fe62491bb95ea468be50795625437c9ec1b71d953",
+        "path": "dataset/6e76b54a-9cd6-512e-9643-e46dc6d67099"
+    },
+    "install_only": false,
+    "timeout_multiplier": 1.0,
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8",
+        "skills": [],
+        "resume_trajectory": false,
+        "extra_allowed_hosts": [],
+        "kwargs": {},
+        "mcp_servers": []
+    },
+    "skills": [],
+    "environment": {
+        "type": "docker",
+        "force_build": false,
+        "delete": true,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "extra_docker_compose": [],
+        "kwargs": {},
+        "extra_allowed_hosts": []
+    },
+    "verifier": {
+        "disable": false
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "webcore": "1.1.0",
+  "httpkit": "2.5.0",
+  "bytestream": "1.5.0",
+  "logfmt": "1.2.0",
+  "tinytime": "0.9.0"
+}

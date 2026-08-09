@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "dataset/419acd4c-e551-5d52-8e3f-9864d2881300"
+    },
+    "trial_name": "419acd4c-e551-5d52-8e3f-9864d288__X6nayMg",
+    "trials_dir": "Output/419acd4c-e551-5d52-8e3f-9864d2881300-20260810-044413",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "5b001b49-1803-4623-b67f-12be8a4539d9"
+}

@@ -1,0 +1,17 @@
+{
+    "job_name": "419acd4c-e551-5d52-8e3f-9864d2881300-20260810-044413",
+    "jobs_dir": "Output",
+    "n_attempts": 3,
+    "n_concurrent_trials": 1,
+    "agents": [
+        {
+            "name": "claude-code",
+            "model_name": "claude-opus-4-8"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "dataset/419acd4c-e551-5d52-8e3f-9864d2881300"
+        }
+    ]
+}

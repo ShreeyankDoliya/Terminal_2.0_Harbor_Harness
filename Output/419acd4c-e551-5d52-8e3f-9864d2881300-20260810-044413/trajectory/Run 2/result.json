@@ -1,0 +1,113 @@
+{
+    "id": "3cc4c648-61e2-4140-bb9d-55ab8a2340ea",
+    "task_name": "terminal-tasks/lockfile-regression-resolve",
+    "trial_name": "419acd4c-e551-5d52-8e3f-9864d288__esxPbJm",
+    "trial_uri": "file:///Users/apple/Desktop/Project-anubis/Terminal_2.0_Harbor_Harness/Output/419acd4c-e551-5d52-8e3f-9864d2881300-20260810-044413/419acd4c-e551-5d52-8e3f-9864d288__esxPbJm",
+    "task_id": {
+        "path": "dataset/419acd4c-e551-5d52-8e3f-9864d2881300"
+    },
+    "source": null,
+    "task_checksum": "eab6048c047697b09e44d6e926f33e9df20ba67d76886a95c8f1ca3a4c37d29d",
+    "config": {
+        "task": {
+            "path": "dataset/419acd4c-e551-5d52-8e3f-9864d2881300",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "419acd4c-e551-5d52-8e3f-9864d288__esxPbJm",
+        "trials_dir": "Output/419acd4c-e551-5d52-8e3f-9864d2881300-20260810-044413",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "claude-code",
+            "import_path": null,
+            "model_name": "claude-opus-4-8",
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "job_id": "5b001b49-1803-4623-b67f-12be8a4539d9"
+    },
+    "agent_info": {
+        "name": "claude-code",
+        "version": "2.1.226",
+        "model_info": {
+            "name": "claude-opus-4-8",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 190174,
+        "n_cache_tokens": 155624,
+        "n_output_tokens": 3457,
+        "cost_usd": 0.3800395,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "exception_info": null,
+    "started_at": "2026-08-09T23:14:17.671139Z",
+    "finished_at": "2026-08-09T23:17:34.907771Z",
+    "environment_setup": {
+        "started_at": "2026-08-09T23:14:17.703841Z",
+        "finished_at": "2026-08-09T23:14:21.960034Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-08-09T23:14:21.960202Z",
+        "finished_at": "2026-08-09T23:16:45.127428Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-08-09T23:16:45.128006Z",
+        "finished_at": "2026-08-09T23:17:31.212940Z"
+    },
+    "verifier": {
+        "started_at": "2026-08-09T23:17:32.418293Z",
+        "finished_at": "2026-08-09T23:17:32.779344Z"
+    },
+    "step_results": null
+}

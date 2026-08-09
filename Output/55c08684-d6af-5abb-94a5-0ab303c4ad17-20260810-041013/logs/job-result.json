@@ -1,0 +1,47 @@
+{
+    "id": "fd66d84d-4968-480f-b52a-0b0ed6814c29",
+    "started_at": "2026-08-10T04:10:17.483050",
+    "updated_at": "2026-08-10T04:24:04.168150",
+    "finished_at": "2026-08-10T04:24:04.168150",
+    "n_total_trials": 3,
+    "stats": {
+        "n_completed_trials": 3,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "claude-code__claude-opus-4-8__adhoc": {
+                "n_trials": 3,
+                "n_errors": 1,
+                "metrics": [
+                    {
+                        "mean": 0.4727272727272727
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.8181818181818182": [
+                            "55c08684-d6af-5abb-94a5-0ab303c4__ca8CteK",
+                            "55c08684-d6af-5abb-94a5-0ab303c4__U9Twvvt"
+                        ],
+                        "-0.21818181818181817": [
+                            "55c08684-d6af-5abb-94a5-0ab303c4__mUdn5RZ"
+                        ]
+                    }
+                },
+                "exception_stats": {
+                    "UnknownApiError": [
+                        "55c08684-d6af-5abb-94a5-0ab303c4__mUdn5RZ"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 309800,
+        "n_cache_tokens": 252272,
+        "n_output_tokens": 18747,
+        "cost_usd": 0.9523584999999999
+    }
+}

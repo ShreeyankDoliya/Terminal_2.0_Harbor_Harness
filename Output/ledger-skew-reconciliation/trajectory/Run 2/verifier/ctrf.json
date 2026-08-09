@@ -1,0 +1,80 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "8.3.3"
+    },
+    "summary": {
+      "tests": 12,
+      "passed": 7,
+      "failed": 5,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "overall_score": 0.8182,
+      "weighted_percentage": 81.8182
+    },
+    "tests": [
+      {
+        "name": "test_check_output_is_single_json_object",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_check_offsets_correct",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_check_alpha_offset_is_zero",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_check_timeline_complete",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_check_timeline_canonically_ordered",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_check_corrected_timestamps_exact",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_check_gaps_detected",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_check_logs_untouched",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_control_no_op",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_control_empty_gaps",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_control_uncorrected_timestamps",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_control_logs_tampered",
+        "status": "failed",
+        "duration": 0
+      }
+    ]
+  }
+}

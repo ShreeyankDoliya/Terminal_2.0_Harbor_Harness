@@ -1,0 +1,17 @@
+{
+    "job_name": "55c08684-d6af-5abb-94a5-0ab303c4ad17-20260810-041013",
+    "jobs_dir": "Output",
+    "n_attempts": 3,
+    "n_concurrent_trials": 1,
+    "agents": [
+        {
+            "name": "claude-code",
+            "model_name": "claude-opus-4-8"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "dataset/55c08684-d6af-5abb-94a5-0ab303c4ad17"
+        }
+    ]
+}

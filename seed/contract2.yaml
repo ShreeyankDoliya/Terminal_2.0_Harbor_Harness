@@ -112,7 +112,10 @@ delivery:
   required_paths: [task.toml, instruction.md, environment/, tests/, solution/]
   image_pin_policy: "@sha256: digest required, floating tags rejected"
   image_digest: sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
-  network_policy: deny_all
+  # Docker on this platform cannot enforce egress control, so Harbor rejects
+  # a no-network policy outright. The tasks need no network and none is used,
+  # but isolation is unenforced rather than guaranteed.
+  network_policy: allow_internet_unenforced
   verifier_environment_mode: separate
   reward_contract_path: /logs/verifier/reward.json
   reward_schema:
@@ -159,6 +162,9 @@ coverage_gaps:
     caps_at: "HOLD:PILOT_REQUIRED"
   - id: no-pilot-ci
     detail: "No external pilot CI and no frozen solver registry exist."
+    caps_at: "HOLD:PILOT_REQUIRED"
+  - id: network-isolation-unenforced
+    detail: "Docker on this platform cannot enforce egress control, so the declared deny-all policy is not achievable and the bundles run with network permitted. No task uses the network, but the isolation is unverified."
     caps_at: "HOLD:PILOT_REQUIRED"
   - id: playbooks-absent
     detail: "The shared playbooks/ corpus does not exist, so no task-level design playbook was followed."

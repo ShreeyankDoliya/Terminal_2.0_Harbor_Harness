@@ -1,0 +1,74 @@
+{
+  "schema_version": "ATIF-v1.7",
+  "session_id": "a7fec5a1-f817-4c93-8feb-9980f1edba4a",
+  "agent": {
+    "name": "claude-code",
+    "version": "2.1.226",
+    "model_name": "<synthetic>",
+    "extra": {
+      "cwds": [
+        "/app"
+      ],
+      "git_branches": [
+        "HEAD"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-08-09T22:50:59.067Z",
+      "source": "user",
+      "message": "Three services in `/app/logs` each append to their own event log. Their clocks are not synchronised, and one of the logs stops early without recording any error.\n\nReconstruct the true timeline and write it to `/app/out/timeline.json`.\n\nThe log format, the meaning of each event kind, and the definition of canonical order are documented in `/app/src/FORMAT.md`. Read it before you start.\n\nYour output must be a single JSON object with exactly three keys.\n\n`offsets` maps each service name to its clock offset in whole seconds relative to service `alpha`, so `alpha` is always zero. Derive each offset from the evidence in the logs rather than assuming it.\n\n`timeline` is an array of every event that appears in any log, ordered canonically. Each element is an object with `event_id`, `service`, `corrected_ts`, `kind`, and `payload`, where `corrected_ts` is the RFC 3339 timestamp in `alpha` time.\n\n`gaps` is a sorted array of the `event-id` values that some service proves happened but which appear in no log. An empty array asserts there is no such evidence, so do not emit one unless that is what the logs show.\n\nYou may read anything under `/app`. Do not modify anything in `/app/logs` or `/app/src`.\n",
+      "extra": {
+        "is_sidechain": false
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-08-09T22:53:59.993Z",
+      "source": "agent",
+      "model_name": "<synthetic>",
+      "message": "Failed to authenticate. API Error: 401 all 1 accounts exhausted; soonest reset in 0s",
+      "metrics": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": null,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": null,
+          "iterations": null,
+          "speed": null
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "stop_reason": "stop_sequence",
+        "stop_sequence": "",
+        "cwd": "/app",
+        "is_sidechain": false
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_cached_tokens": 0,
+    "total_cost_usd": 0.0,
+    "total_steps": 2,
+    "extra": {
+      "total_cache_creation_input_tokens": 0,
+      "total_cache_read_input_tokens": 0
+    }
+  }
+}

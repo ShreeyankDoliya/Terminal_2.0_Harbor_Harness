@@ -1,0 +1,343 @@
+{
+  "offsets": {
+    "alpha": 0,
+    "bravo": -137,
+    "charlie": 94
+  },
+  "timeline": [
+    {
+      "event_id": "e001",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:00:13Z",
+      "kind": "write",
+      "payload": "key_e001"
+    },
+    {
+      "event_id": "e002",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:00:27Z",
+      "kind": "write",
+      "payload": "key_e002"
+    },
+    {
+      "event_id": "e003",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:00:45Z",
+      "kind": "write",
+      "payload": "key_e003"
+    },
+    {
+      "event_id": "e004",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:01:06Z",
+      "kind": "sync",
+      "payload": "charlie"
+    },
+    {
+      "event_id": "e004",
+      "service": "charlie",
+      "corrected_ts": "2026-08-01T12:01:06Z",
+      "kind": "sync",
+      "payload": "bravo"
+    },
+    {
+      "event_id": "e005",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:01:12Z",
+      "kind": "write",
+      "payload": "key_e005"
+    },
+    {
+      "event_id": "e006",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:01:28Z",
+      "kind": "write",
+      "payload": "key_e006"
+    },
+    {
+      "event_id": "e007",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:01:43Z",
+      "kind": "write",
+      "payload": "key_e007"
+    },
+    {
+      "event_id": "e008",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:02:11Z",
+      "kind": "write",
+      "payload": "key_e008"
+    },
+    {
+      "event_id": "e009",
+      "service": "charlie",
+      "corrected_ts": "2026-08-01T12:02:23Z",
+      "kind": "write",
+      "payload": "key_e009"
+    },
+    {
+      "event_id": "e010",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:02:42Z",
+      "kind": "sync",
+      "payload": "charlie"
+    },
+    {
+      "event_id": "e010",
+      "service": "charlie",
+      "corrected_ts": "2026-08-01T12:02:42Z",
+      "kind": "sync",
+      "payload": "bravo"
+    },
+    {
+      "event_id": "e011",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:02:51Z",
+      "kind": "write",
+      "payload": "key_e011"
+    },
+    {
+      "event_id": "e012",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:02:54Z",
+      "kind": "write",
+      "payload": "key_e012"
+    },
+    {
+      "event_id": "e013",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:03:04Z",
+      "kind": "write",
+      "payload": "key_e013"
+    },
+    {
+      "event_id": "e014",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:03:16Z",
+      "kind": "write",
+      "payload": "key_e014"
+    },
+    {
+      "event_id": "e015",
+      "service": "charlie",
+      "corrected_ts": "2026-08-01T12:03:36Z",
+      "kind": "write",
+      "payload": "key_e015"
+    },
+    {
+      "event_id": "e016",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:03:39Z",
+      "kind": "sync",
+      "payload": "charlie"
+    },
+    {
+      "event_id": "e016",
+      "service": "charlie",
+      "corrected_ts": "2026-08-01T12:03:39Z",
+      "kind": "sync",
+      "payload": "alpha"
+    },
+    {
+      "event_id": "e017",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:03:53Z",
+      "kind": "write",
+      "payload": "key_e017"
+    },
+    {
+      "event_id": "e018",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:04:20Z",
+      "kind": "write",
+      "payload": "key_e018"
+    },
+    {
+      "event_id": "e019",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:04:46Z",
+      "kind": "write",
+      "payload": "key_e019"
+    },
+    {
+      "event_id": "e020",
+      "service": "charlie",
+      "corrected_ts": "2026-08-01T12:05:02Z",
+      "kind": "write",
+      "payload": "key_e020"
+    },
+    {
+      "event_id": "e021",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:05:23Z",
+      "kind": "write",
+      "payload": "key_e021"
+    },
+    {
+      "event_id": "e022",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:05:27Z",
+      "kind": "sync",
+      "payload": "bravo"
+    },
+    {
+      "event_id": "e022",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:05:27Z",
+      "kind": "sync",
+      "payload": "alpha"
+    },
+    {
+      "event_id": "e023",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:05:48Z",
+      "kind": "write",
+      "payload": "key_e023"
+    },
+    {
+      "event_id": "e024",
+      "service": "charlie",
+      "corrected_ts": "2026-08-01T12:05:54Z",
+      "kind": "write",
+      "payload": "key_e024"
+    },
+    {
+      "event_id": "e028",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:06:49Z",
+      "kind": "ref",
+      "payload": "e025"
+    },
+    {
+      "event_id": "e029",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:06:53Z",
+      "kind": "ref",
+      "payload": "e026"
+    },
+    {
+      "event_id": "e030",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:07:05Z",
+      "kind": "ref",
+      "payload": "e027"
+    },
+    {
+      "event_id": "e031",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:07:26Z",
+      "kind": "write",
+      "payload": "key_e031"
+    },
+    {
+      "event_id": "e032",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:07:51Z",
+      "kind": "write",
+      "payload": "key_e032"
+    },
+    {
+      "event_id": "e033",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:07:56Z",
+      "kind": "sync",
+      "payload": "charlie"
+    },
+    {
+      "event_id": "e034",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:08:14Z",
+      "kind": "write",
+      "payload": "key_e034"
+    },
+    {
+      "event_id": "e035",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:08:37Z",
+      "kind": "write",
+      "payload": "key_e035"
+    },
+    {
+      "event_id": "e036",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:08:48Z",
+      "kind": "write",
+      "payload": "key_e036"
+    },
+    {
+      "event_id": "e037",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:08:56Z",
+      "kind": "write",
+      "payload": "key_e037"
+    },
+    {
+      "event_id": "e038",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:09:10Z",
+      "kind": "write",
+      "payload": "key_e038"
+    },
+    {
+      "event_id": "e039",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:09:25Z",
+      "kind": "write",
+      "payload": "key_e039"
+    },
+    {
+      "event_id": "e040",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:09:35Z",
+      "kind": "write",
+      "payload": "key_e040"
+    },
+    {
+      "event_id": "e041",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:09:51Z",
+      "kind": "write",
+      "payload": "key_e041"
+    },
+    {
+      "event_id": "e042",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:09:57Z",
+      "kind": "write",
+      "payload": "key_e042"
+    },
+    {
+      "event_id": "e043",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:10:21Z",
+      "kind": "write",
+      "payload": "key_e043"
+    },
+    {
+      "event_id": "e044",
+      "service": "alpha",
+      "corrected_ts": "2026-08-01T12:10:44Z",
+      "kind": "write",
+      "payload": "key_e044"
+    },
+    {
+      "event_id": "e045",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:10:56Z",
+      "kind": "write",
+      "payload": "key_e045"
+    },
+    {
+      "event_id": "e046",
+      "service": "bravo",
+      "corrected_ts": "2026-08-01T12:11:17Z",
+      "kind": "write",
+      "payload": "key_e046"
+    }
+  ],
+  "gaps": [
+    "e025",
+    "e026",
+    "e027"
+  ]
+}

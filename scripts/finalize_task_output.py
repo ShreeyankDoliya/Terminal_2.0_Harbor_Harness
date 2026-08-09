@@ -112,6 +112,20 @@ def mean_or_none(vals):
     return round(statistics.fmean(vals), 2) if vals else None
 
 
+def _existing_batch_date(task_dir: Path) -> str:
+    """Date-stamp for an archived batch, taken from its own recorded run time."""
+    runs = task_dir / "runs.json"
+    if runs.is_file():
+        try:
+            idx = json.loads(runs.read_text())
+            started = (idx.get("runs") or [{}])[0].get("started_at") or ""
+            if len(started) >= 10:
+                return started[:10].replace("-", "")
+        except (json.JSONDecodeError, IndexError, AttributeError):
+            pass
+    return "undated"
+
+
 def main(argv):
     args = [a for a in argv[1:] if not a.startswith("--")]
     if not args:
@@ -167,8 +181,22 @@ def main(argv):
         per_run.append({"run": f"run{i}", "run_index": i, "origin_job": job.name, **scores})
 
     if task_dir.exists():
-        print("\nerror: target task dir already exists; pass --name to keep them separate")
-        return 1
+        if "--archive-existing" not in argv:
+            print("\nerror: target task dir already exists; pass --name or --archive-existing")
+            return 1
+        # Batches are never merged. The existing batch moves aside so the new
+        # one can take the plain task-id name.
+        import datetime
+        stamp = _existing_batch_date(task_dir)
+        archive = task_dir.parent / "_archive" / f"{task_dir.name}-{stamp}"
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        n = 1
+        target = archive
+        while target.exists():
+            n += 1
+            target = archive.parent / f"{archive.name}-{n}"
+        shutil.move(str(task_dir), str(target))
+        print(f"  archived existing batch to {target.relative_to(task_dir.parent.parent)}")
     if not apply:
         print("\nDRY RUN. Re-run with --apply.")
         return 0

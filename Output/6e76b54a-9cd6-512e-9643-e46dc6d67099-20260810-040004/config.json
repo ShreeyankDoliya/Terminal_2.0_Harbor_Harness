@@ -1,0 +1,17 @@
+{
+    "job_name": "6e76b54a-9cd6-512e-9643-e46dc6d67099-20260810-040004",
+    "jobs_dir": "Output",
+    "n_attempts": 3,
+    "n_concurrent_trials": 1,
+    "agents": [
+        {
+            "name": "claude-code",
+            "model_name": "claude-opus-4-8"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "dataset/6e76b54a-9cd6-512e-9643-e46dc6d67099"
+        }
+    ]
+}

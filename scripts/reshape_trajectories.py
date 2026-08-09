@@ -99,7 +99,7 @@ def _write_run_index(report_path: Path, index: int) -> None:
     report_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
-def _reshape_job(job_dir: Path, force: bool) -> tuple[int, int]:
+def _reshape_job(job_dir: Path, force: bool, keep_log_mirror: bool = False) -> tuple[int, int]:
     trials = sorted((p for p in job_dir.iterdir() if _is_trial_dir(p)), key=lambda p: p.name)
     if not trials:
         return 0, 0
@@ -135,14 +135,24 @@ def _reshape_job(job_dir: Path, force: bool) -> tuple[int, int]:
         logger.info("%s -> %s", trial.name, target.relative_to(job_dir))
         moved += 1
 
+        # Harbor writes a per-trial mirror under logs/<trial>/ whose every file
+        # is a byte-identical copy of one already inside the trial dir, just
+        # with the path flattened into the filename. Keeping it doubles the
+        # per-run footprint and gives two places to read the same bytes from,
+        # so it is dropped once the trial itself has been relocated. Pass
+        # --keep-log-mirror to preserve the old relocate behaviour.
         logs_src = job_dir / "logs" / trial.name
         if logs_src.is_dir():
-            logs_dst = job_dir / "logs" / "trajectory" / f"Run {assigned_index}"
-            if logs_dst.exists() and force:
-                shutil.rmtree(logs_dst)
-            if not logs_dst.exists():
-                _move_dir(logs_src, logs_dst)
-                logger.info("logs/%s -> %s", trial.name, logs_dst.relative_to(job_dir))
+            if keep_log_mirror:
+                logs_dst = job_dir / "logs" / "trajectory" / f"Run {assigned_index}"
+                if logs_dst.exists() and force:
+                    shutil.rmtree(logs_dst)
+                if not logs_dst.exists():
+                    _move_dir(logs_src, logs_dst)
+                    logger.info("logs/%s -> %s", trial.name, logs_dst.relative_to(job_dir))
+            else:
+                shutil.rmtree(logs_src)
+                logger.info("logs/%s: removed duplicate mirror", trial.name)
 
     return moved, len(trials)
 
@@ -152,6 +162,12 @@ def main() -> int:
     parser.add_argument("jobs_dir", type=Path, help="Directory containing job bundles")
     parser.add_argument("--force", action="store_true", help="Overwrite existing trajectory/Run <N>/")
     parser.add_argument("-q", "--quiet", action="store_true", help="Suppress per-trial log lines")
+    parser.add_argument(
+        "--keep-log-mirror",
+        action="store_true",
+        help="Relocate logs/<trial>/ instead of deleting it. Its files are byte-identical "
+             "copies of the trial dir, so it is dropped by default.",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -167,7 +183,7 @@ def main() -> int:
     total_moved = 0
     total_trials = 0
     for job in jobs:
-        moved, trials = _reshape_job(job, force=args.force)
+        moved, trials = _reshape_job(job, force=args.force, keep_log_mirror=args.keep_log_mirror)
         if trials == 0:
             continue
         total_moved += moved

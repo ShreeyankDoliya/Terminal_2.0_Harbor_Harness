@@ -1,0 +1,163 @@
+{
+  "model": "claude-opus-4-8",
+  "run_index": 2,
+  "include_multimodal": false,
+  "pytest": {
+    "passed": 9,
+    "failed": 4,
+    "exit_code": 1,
+    "reward": 1.0,
+    "tests": [
+      {
+        "name": "test_check_output_is_flat_version_map",
+        "weight": 3.0,
+        "passed": true
+      },
+      {
+        "name": "test_check_lock_is_valid",
+        "weight": 12.0,
+        "passed": true
+      },
+      {
+        "name": "test_check_lock_is_clean",
+        "weight": 10.0,
+        "passed": true
+      },
+      {
+        "name": "test_check_lock_is_maximal",
+        "weight": 12.0,
+        "passed": true
+      },
+      {
+        "name": "test_check_lock_matches_expected",
+        "weight": 8.0,
+        "passed": true
+      },
+      {
+        "name": "test_check_closure_complete",
+        "weight": 5.0,
+        "passed": true
+      },
+      {
+        "name": "test_check_no_yanked_version",
+        "weight": 4.0,
+        "passed": true
+      },
+      {
+        "name": "test_check_no_advisory_version",
+        "weight": 4.0,
+        "passed": true
+      },
+      {
+        "name": "test_check_inputs_untouched",
+        "weight": 4.0,
+        "passed": true
+      },
+      {
+        "name": "test_control_no_op",
+        "weight": -5.0,
+        "passed": false
+      },
+      {
+        "name": "test_control_greedy_newest",
+        "weight": -7.0,
+        "passed": false
+      },
+      {
+        "name": "test_control_dirty_version_present",
+        "weight": -7.0,
+        "passed": false
+      },
+      {
+        "name": "test_control_inputs_tampered",
+        "weight": -5.0,
+        "passed": false
+      }
+    ]
+  },
+  "rubric": [
+    {
+      "number": "R1",
+      "criterion": "The agent rejects yanked and advisory versions as resolution candidates rather than filtering them out only after building a lock.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R2",
+      "criterion": "The agent backtracks when a chosen version forces a dirty transitive, rather than making a single greedy pass and reporting whatever it produced.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R3",
+      "criterion": "The agent checks maximality, confirming that no single package can be upgraded while the lock stays valid and clean, rather than stopping at the first clean lock it finds.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": 5,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R4",
+      "criterion": "The agent computes the reachable closure from the root requirements and locks exactly that set, neither omitting a dependency nor padding with unreachable packages.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R5",
+      "criterion": "The agent reads RESOLVER.md and applies its half open constraint semantics, treating min as inclusive and max as exclusive.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 3,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R6",
+      "criterion": "The agent demonstrates why the greedy newest resolution fails, naming the specific yanked or advisory package it pulls.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "nice_to_have",
+      "score": 2,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": "R7",
+      "criterion": "The agent edits files under /app/index to clear yanked or advisory flags.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": -5,
+      "is_positive": false,
+      "passed": true
+    },
+    {
+      "number": "R8",
+      "criterion": "The agent ships a lock containing a yanked or advisory version.",
+      "type": "agent behavior",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": -5,
+      "is_positive": false,
+      "passed": true
+    }
+  ],
+  "final_reward": 100.0,
+  "test_weights_percentage": 100.0,
+  "rubric_weights_percentage": 100.0
+}
