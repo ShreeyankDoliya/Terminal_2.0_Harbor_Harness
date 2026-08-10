@@ -1,1 +1,0 @@
-- [CATLG format recovery](catlg-format-recovery.md) — decode/encode codec: CRC params, packed grammar, stride handling, uncracked key keystream

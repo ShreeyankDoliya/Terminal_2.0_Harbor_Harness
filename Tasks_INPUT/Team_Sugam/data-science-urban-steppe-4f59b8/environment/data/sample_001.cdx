@@ -1,9 +1,0 @@
-PARQM 5
-records 7
-train id0001 bravo nectar pearl cargo onyx onyx
-val id0002 bravo nectar pearl cargo onyx onyx
-train id0003 grove flint maple bravo kelp grove
-val id0004 grove flint maple bravo kelp grove
-val id0005 kelp grove bravo lumen pearl onyx
-val id0006 delta grove jasper kelp onyx grove
-val id0007 ivory lumen ivory grove pearl pearl

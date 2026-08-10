@@ -1,8 +1,0 @@
-{
-  "id": "2",
-  "subject": "Reverse-engineer PACKED §4 layout",
-  "description": "Determine opcode-elision control byte (§4.2), signed varint encoding (§4.3), and label/boundary interactions (§4.4) from packed field files using CRC as oracle.",
-  "status": "completed",
-  "blocks": [],
-  "blockedBy": []
-}

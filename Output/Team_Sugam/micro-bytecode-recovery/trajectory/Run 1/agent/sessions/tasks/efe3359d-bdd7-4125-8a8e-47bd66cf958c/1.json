@@ -1,8 +1,0 @@
-{
-  "id": "1",
-  "subject": "Implement & verify UNPACKED decode/encode",
-  "description": "Implement §3 unpacked layout decoder and encoder, verify byte-exact round-trip and JSON match against all 24 samples.",
-  "status": "completed",
-  "blocks": [],
-  "blockedBy": []
-}
