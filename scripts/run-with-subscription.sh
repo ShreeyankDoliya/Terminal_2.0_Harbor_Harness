@@ -496,6 +496,16 @@ if [ -d "$_jobs_root" ] && [ -x "$_script_dir/finalize_pending.sh" ]; then
     bash "$_script_dir/finalize_pending.sh" "$_jobs_root" --quiet || _warn "finalize_pending post-sweep exited non-zero"
 fi
 
+# Last step, deliberately after grading and after the pending sweep: give the
+# job directory the task's name instead of its uuid. Everything upstream takes
+# the job dir as an argument path, and finalize_pending decides by the presence
+# of pass_summary.json, so renaming here is inert. The trial layout inside,
+# including trajectory/Run <N>/, belongs to reshape_trajectories.py.
+if [ -n "$_this_job_dir" ] && [ -x "$_script_dir/name_job_by_task.py" ]; then
+    "$PYTHON" "$_script_dir/name_job_by_task.py" "$_this_job_dir" --apply \
+        || _warn "name_job_by_task.py exited non-zero (job left under its original name)"
+fi
+
 exit "$_run_status"
 }
 
