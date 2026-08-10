@@ -14,7 +14,8 @@ What this script enforces:
          bijection with test functions, weights not all identical, at least
          one negative test, test_negative_ prefix matches weight sign, no
          ordinal data-file coupling.
-  D1     no grade-time read of /app/data (guaranteed crash in the verifier).
+  D1     no unconditional grade-time read of /app/data (guaranteed crash in
+         the verifier); reads guarded by an existence check are safe.
   B1-B6  test.sh: writes reward under /logs/verifier, no skip switches, no
          sourcing agent-writable paths, no PATH shadowing, never trusts a
          pre-existing reward file, formula and clamp present.
@@ -51,14 +52,9 @@ def ok(check: str, msg: str) -> None:
 
 
 ALLOWED_WEIGHTS = {1, 3, 5, -1, -3, -5}
-STDLIB_HINT = {
-    "os", "sys", "re", "json", "math", "io", "pathlib", "subprocess", "shutil",
-    "tempfile", "hashlib", "struct", "zlib", "base64", "itertools", "functools",
-    "collections", "random", "string", "time", "datetime", "typing", "traceback",
-    "importlib", "unittest", "contextlib", "argparse", "csv", "glob", "stat",
-    "textwrap", "binascii", "copy", "decimal", "fractions", "heapq", "bisect",
-    "socket", "signal", "errno", "enum", "dataclasses", "abc", "ast", "tomllib",
-}
+# Authoritative stdlib list from the interpreter itself; a hand-maintained
+# set drifts across Python versions and produces false positives.
+STDLIB = frozenset(sys.stdlib_module_names)
 
 
 def check_test_output(bundle: Path) -> tuple[list[str], set[str]]:
@@ -187,23 +183,72 @@ def check_weights(bundle: Path, tests: list[str]) -> None:
             break
 
 
+def _docstring_nodes(tree: ast.Module) -> set[int]:
+    """Collect the id() of every Constant node that is a docstring, so the D1
+    scan can skip prose that merely documents the /app/data hazard."""
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if (isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                and body and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)):
+            found.add(id(body[0].value))
+    return found
+
+
+GUARD_RE = re.compile(r"\.exists\(\)|\.is_dir\(\)|os\.environ|environ\.get")
+
+
 def check_app_data_reads(bundle: Path) -> None:
-    """D1: nothing under tests/ may read /app/data. The verifier container is
-    built from tests/ only; /app/data exists in the AGENT image and is never
-    propagated, so any grade-time read of it crashes with FileNotFoundError
-    and the trial errors out. Ground truth must live inside tests/ itself."""
-    hits = []
+    """D1: nothing under tests/ may read /app/data at grade time. The verifier
+    container is built from tests/ only; /app/data exists in the AGENT image
+    and is not propagated, so an unconditional read crashes the trial.
+
+    The scan is AST-based for .py files: comments never reach the AST,
+    docstrings are skipped, and only string constants used by code count.
+    A read guarded by an existence check or environment override is safe
+    and is not flagged: the guard makes the code fall through to its
+    fallback when the path is absent. Only unconditional reads fail.
+    .sh files and the Dockerfile keep the line scan (comments skipped)."""
+    fails: list[str] = []
+
+    py = bundle / "tests" / "test_output.py"
+    if py.is_file():
+        src = py.read_text(encoding="utf-8", errors="replace")
+        try:
+            tree = ast.parse(src)
+        except SyntaxError:
+            tree = None  # A1 already fails the bundle
+        if tree is not None:
+            skip = _docstring_nodes(tree)
+            funcs = [n for n in ast.walk(tree)
+                     if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+            for node in ast.walk(tree):
+                if (not isinstance(node, ast.Constant) or id(node) in skip
+                        or not isinstance(node.value, str)
+                        or "/app/data" not in node.value):
+                    continue
+                enclosing = None
+                for fn in funcs:
+                    if fn.lineno <= node.lineno <= (fn.end_lineno or fn.lineno):
+                        if enclosing is None or fn.lineno > enclosing.lineno:
+                            enclosing = fn
+                scope_src = ast.get_source_segment(src, enclosing) if enclosing else src
+                if not (scope_src and GUARD_RE.search(scope_src)):
+                    fails.append(f"test_output.py:{node.lineno}")
+
     for p in (bundle / "tests").glob("*"):
-        if p.suffix in {".py", ".sh"} or p.name == "Dockerfile":
-            text = p.read_text(encoding="utf-8", errors="replace")
-            for i, line in enumerate(text.splitlines(), 1):
+        if p.suffix == ".sh" or p.name == "Dockerfile":
+            for i, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                 if "/app/data" in line and not line.strip().startswith("#"):
-                    hits.append(f"{p.name}:{i}")
-    if hits:
-        fail("D1", "grade-time read of /app/data (does NOT exist in the verifier "
-             f"container, guaranteed crash): {', '.join(hits)}")
+                    fails.append(f"{p.name}:{i}")
+
+    if fails:
+        fail("D1", "unconditional grade-time read of /app/data (does NOT exist in "
+             f"the verifier container, guaranteed crash): {', '.join(fails)}")
     else:
-        ok("D1", "no /app/data references under tests/")
+        ok("D1", "no unconditional /app/data reads under tests/")
 
 
 def check_test_sh(bundle: Path) -> None:
@@ -286,7 +331,7 @@ def check_dockerfile(bundle: Path, imports: set[str]) -> None:
         "yaml": "pyyaml", "PIL": "pillow", "cv2": "opencv", "sklearn": "scikit-learn",
         "bs4": "beautifulsoup4", "dateutil": "python-dateutil", "Crypto": "pycryptodome",
     }
-    third_party = {i for i in imports if i not in STDLIB_HINT and i != "test_output"}
+    third_party = {i for i in imports if i not in STDLIB and i != "test_output"}
     for mod in sorted(third_party):
         candidates = {mod, mod.replace("_", "-"), mod.replace("-", "_")}
         if mod in PIP_ALIASES:

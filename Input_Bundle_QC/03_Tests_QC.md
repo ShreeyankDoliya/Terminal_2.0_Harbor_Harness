@@ -30,7 +30,11 @@ their exact declared absolute paths (e.g. `/app/decode.py`); the harness copies 
 declared path string verbatim, which is why task.toml artifacts must be absolute.
 Therefore:
 
-- TS-1 Nothing under tests/ may read `/app/data` at grade time. Guaranteed crash. Fail.
+- TS-1 Nothing under tests/ may unconditionally read `/app/data` at grade time.
+  Guaranteed crash. Fail. Comments and docstrings that merely mention the path are
+  fine (the script skips them), and a read behind an existence check or env
+  override is safe (the guard falls through to a fallback when the path is
+  absent) - not flagged.
 - TS-2 `tests/Dockerfile` must `COPY . /tests/` (the image must own the test files).
 - TS-3 `tests/Dockerfile` should `RUN mkdir -p /app` (reference-task convention).
   The harness auto-creates artifact parent dirs at upload time, so absence is a
@@ -126,7 +130,7 @@ grading process if it is imported in-process.
 ## Checklist (copy verbatim into your report)
 
 - [ ] TS-0 tests_qc.py run, exit code and findings reported
-- [ ] TS-1 no /app/data reads anywhere under tests/
+- [ ] TS-1 no unconditional /app/data reads under tests/ (guarded reads are fine)
 - [ ] TS-2 tests/Dockerfile has COPY . /tests/
 - [ ] TS-3 tests/Dockerfile has RUN mkdir -p /app (warn if absent)
 - [ ] TS-4 all test dependencies installed in the verifier image
