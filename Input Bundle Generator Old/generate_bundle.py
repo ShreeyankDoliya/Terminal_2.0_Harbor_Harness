@@ -70,6 +70,8 @@ _TEXT_SUFFIXES = {
 #   ext_pool     -- lowercase file extensions (WITHOUT the leading dot)
 #   noun_pool    -- narrative nouns used in the auto-description
 #   verb_pool    -- narrative verbs used in the auto-description
+#   producer_pool -- fictional systems that emit the format, used to open
+#                    instruction.md with a concrete in-world backstory
 #   keyword_pool -- keyword candidates for the [task].keywords array
 # ---------------------------------------------------------------------------
 _CATEGORIES: dict[str, dict] = {
@@ -83,6 +85,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["mbin", "hbin", "rbin", "bcod"],
         "noun_pool": ["container", "envelope", "packet", "blob", "record"],
         "verb_pool": ["decoded", "parsed", "reversed", "recovered"],
+        "producer_pool": ["Halyard release bus", "BUILD-7 artifact pipeline", "Meridian packaging service", "Coreline build farm"],
         "keyword_pool": [
             "binary", "reverse-engineering", "python", "container",
             "format-recovery", "stdlib", "bytes", "protocol",
@@ -98,6 +101,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["lrec", "psnp", "nstat", "mtab"],
         "noun_pool": ["log dump", "process snapshot", "mount table", "cron manifest"],
         "verb_pool": ["parsed", "diffed", "audited", "reconstructed"],
+        "producer_pool": ["Nodewatch fleet agent", "OPS-3 host collector", "Sentinel inventory daemon", "Rampart config sweeper"],
         "keyword_pool": [
             "sysadmin", "ops", "log-parsing", "snapshot", "monitoring",
             "stdlib", "python", "binary",
@@ -113,6 +117,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["cdx", "pqm", "arw", "cpk"],
         "noun_pool": ["dataframe shard", "column-packed page", "tabular capture", "sample archive"],
         "verb_pool": ["loaded", "reconstructed", "sliced", "materialised"],
+        "producer_pool": ["Quarry feature store", "PANEL-2 extract service", "Lattice sampling grid", "Ferrite dataset packer"],
         "keyword_pool": [
             "data-science", "tabular", "columnar", "packed",
             "evaluation", "python", "stdlib", "binary",
@@ -128,6 +133,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["nnc", "vlt", "slb", "cphr"],
         "noun_pool": ["sealed blob", "vault entry", "ciphered record", "opaque token"],
         "verb_pool": ["unsealed", "recovered", "decoded", "verified"],
+        "producer_pool": ["Ironvault sealing service", "KMS-9 envelope daemon", "Bastion transit proxy", "Nightlock key courier"],
         "keyword_pool": [
             "security", "reverse-engineering", "binary", "vault",
             "container", "stdlib", "python", "auth",
@@ -143,6 +149,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["wvf", "smpf", "tsr", "fld"],
         "noun_pool": ["wave packet", "sample stream", "field snapshot", "grid dump"],
         "verb_pool": ["reconstructed", "sampled", "integrated", "recovered"],
+        "producer_pool": ["Helios telemetry array", "RIG-5 acquisition frontend", "Kelvin instrument bus", "Solstice detector farm"],
         "keyword_pool": [
             "science", "numerical", "physics", "sampling",
             "binary", "stdlib", "python", "format-recovery",
@@ -158,6 +165,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["fidx", "arv", "mft", "ctl"],
         "noun_pool": ["file index", "archive manifest", "catalog page", "directory snapshot"],
         "verb_pool": ["indexed", "cataloged", "manifested", "reconstructed"],
+        "producer_pool": ["Cartogram archive indexer", "FS-6 catalog builder", "Ledgerbox backup appliance", "Strongroom vault packer"],
         "keyword_pool": [
             "file-operations", "archive", "index", "catalog",
             "manifest", "stdlib", "python", "binary",
@@ -173,6 +181,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["crd", "cor", "mdz", "trc"],
         "noun_pool": ["crash dump", "memory core", "stack trace", "diagnostic capture"],
         "verb_pool": ["parsed", "reconstructed", "diagnosed", "recovered"],
+        "producer_pool": ["Blackbox crash collector", "DBG-4 postmortem daemon", "Coredrop capture agent", "Faultline trace shipper"],
         "keyword_pool": [
             "debugging", "crash-dump", "core", "stack-trace",
             "diagnostics", "binary", "stdlib", "python",
@@ -188,6 +197,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["etl", "bat", "stg", "pip"],
         "noun_pool": ["ETL batch", "staging page", "pipeline shard", "merge record"],
         "verb_pool": ["ingested", "batched", "staged", "recovered"],
+        "producer_pool": ["Millrace ETL runner", "PIPE-8 staging service", "Confluence merge engine", "Sluicegate batch loader"],
         "keyword_pool": [
             "data-engineering", "etl", "pipeline", "batch",
             "staging", "python", "stdlib", "binary",
@@ -203,6 +213,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["ckpt", "wgh", "opt", "shd"],
         "noun_pool": ["checkpoint shard", "weight page", "optimiser state", "training snapshot"],
         "verb_pool": ["loaded", "resumed", "reconstructed", "recovered"],
+        "producer_pool": ["Anvil checkpoint writer", "TRN-2 trainer harness", "Foundry weight shipper", "Kilnworks state saver"],
         "keyword_pool": [
             "ml", "training", "checkpoint", "weights",
             "optimiser", "python", "stdlib", "binary",
@@ -218,6 +229,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["pol", "mtx", "vcm", "flm"],
         "noun_pool": ["polynomial vector", "matrix page", "field element", "coefficient set"],
         "verb_pool": ["evaluated", "reconstructed", "solved", "recovered"],
+        "producer_pool": ["Abacus solver farm", "SYM-3 algebra service", "Quadrature evaluation grid", "Numerary coefficient store"],
         "keyword_pool": [
             "math", "polynomial", "matrix", "field",
             "numerical", "python", "stdlib", "binary",
@@ -233,6 +245,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["tsf", "vcf", "inf", "prd"],
         "noun_pool": ["tensor packet", "inference batch", "prediction record", "vector dump"],
         "verb_pool": ["decoded", "batched", "inferred", "recovered"],
+        "producer_pool": ["Relay inference gateway", "INF-6 batch server", "Tensorport serving mesh", "Predictbox scoring node"],
         "keyword_pool": [
             "ml", "inference", "tensor", "prediction",
             "batch", "python", "stdlib", "binary",
@@ -248,6 +261,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["svg", "rpl", "mvs", "brd"],
         "noun_pool": ["save state", "replay tape", "move list", "board snapshot"],
         "verb_pool": ["restored", "replayed", "reconstructed", "recovered"],
+        "producer_pool": ["Replayvault match recorder", "SAV-5 state serialiser", "Arcade session store", "Checkpointer save daemon"],
         "keyword_pool": [
             "games", "save-file", "replay", "state",
             "algorithms", "python", "stdlib", "binary",
@@ -263,6 +277,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["fpk", "gop", "mbk", "kfr"],
         "noun_pool": ["frame packet", "GOP chunk", "macroblock page", "keyframe capture"],
         "verb_pool": ["decoded", "reassembled", "reconstructed", "recovered"],
+        "producer_pool": ["Reelworks transcode farm", "VID-9 packetiser", "Framebus capture card", "Cineport mux service"],
         "keyword_pool": [
             "media", "video", "frame", "codec",
             "keyframe", "python", "stdlib", "binary",
@@ -278,6 +293,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["idx", "bt1", "pg1", "hp1"],
         "noun_pool": ["index page", "btree node", "heap page", "catalog snapshot"],
         "verb_pool": ["indexed", "queried", "walked", "recovered"],
+        "producer_pool": ["Indexwright storage engine", "QRY-4 page manager", "Catalogue btree writer", "Heapline table store"],
         "keyword_pool": [
             "databases", "index", "btree", "heap",
             "catalog", "python", "stdlib", "binary",
@@ -293,6 +309,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["sch", "pln", "alc", "tsk"],
         "noun_pool": ["schedule blob", "plan capture", "allocation record", "task page"],
         "verb_pool": ["scheduled", "planned", "allocated", "recovered"],
+        "producer_pool": ["Dispatcher planning service", "OPT-7 allocator", "Schedulehouse solver", "Routemark planner daemon"],
         "keyword_pool": [
             "optimization", "scheduling", "planning", "allocation",
             "algorithms", "python", "stdlib", "binary",
@@ -308,6 +325,7 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["rmd", "ntx", "tdo", "cdx"],
         "noun_pool": ["reminder blob", "note capture", "todo list", "calendar page"],
         "verb_pool": ["decoded", "restored", "reconstructed", "recovered"],
+        "producer_pool": ["Daybook reminder store", "PA-3 sync service", "Notekeeper journal daemon", "Agenda calendar packer"],
         "keyword_pool": [
             "ops", "reminder", "todo", "calendar",
             "assistant", "python", "stdlib", "binary",
@@ -428,6 +446,14 @@ def _auto_magic(rng: random.Random, category: str) -> bytes:
     return rng.choice(_CATEGORIES[category]["magic_pool"])
 
 
+def _auto_container_noun(rng: random.Random, category: str) -> str:
+    return rng.choice(_CATEGORIES[category]["noun_pool"])
+
+
+def _auto_producer(rng: random.Random, category: str) -> str:
+    return rng.choice(_CATEGORIES[category]["producer_pool"])
+
+
 def _auto_version(rng: random.Random) -> int:
     """VERSION 1..5 chosen from seed.  Kept small so u8 slot is always fine."""
     return rng.randint(1, 5)
@@ -518,6 +544,8 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{VERSION_NUM}}": str(args.version),
         "{{VERSION_NUM_HEX}}": f"{args.version:02x}",
         "{{HARBOR_CANARY_GUID}}": _derive_guid(args.seed),
+        "{{CONTAINER_NOUN}}": args.container_noun,
+        "{{PRODUCER_SYSTEM}}": args.producer_system,
         "{{ARTIFACTS}}": args.artifacts_toml,
         "{{DIFFICULTY}}": args.difficulty,
         "{{CATEGORY}}": args.category,
@@ -634,6 +662,8 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     # 4. Derived format parameters (never CLI-visible).
     args.magic = _auto_magic(rng, args.category)
     args.version = _auto_version(rng)
+    args.container_noun = _auto_container_noun(rng, args.category)
+    args.producer_system = _auto_producer(rng, args.category)
 
     # 5. Slim task.toml defaults.  These match the format-recovery bundles
     #    the generator ships; per-task overrides come in through CLI flags.
