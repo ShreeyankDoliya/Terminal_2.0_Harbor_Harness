@@ -2,15 +2,14 @@
 
 ## Task Metadata
 
-- **Difficulty:** `hard`
-- **Category:** `{{CATEGORY_CANONICAL}}` (user-facing: `{{CATEGORY_HUMAN}}`)
-- **Subcategory:** `{{SUBCATEGORY}}`
-- **Tags:** {{TASK_KEYWORDS}}
-- **Expert time:** 8 hours
-- **Junior time:** 24 hours
-- **Agent timeout:** 2 hours (7200s)
-- **CPUs:** 2
-- **Memory:** 2 GB
+- **Difficulty:** `{{DIFFICULTY}}`
+- **Category:** `{{CATEGORY}}` (internal taxonomy: `{{CATEGORY_CANONICAL}}` / `{{SUBCATEGORY}}`)
+- **Tags:** {{TASK_TAGS}}
+- **Expert time:** {{EXPERT_TIME_HR}} hours ({{EXPERT_TIME_MIN}} min)
+- **Junior time:** {{JUNIOR_TIME_HR}} hours ({{JUNIOR_TIME_MIN}} min)
+- **Agent timeout:** {{AGENT_TIMEOUT_HR}} hours ({{AGENT_TIMEOUT_SEC_INT}}s)
+- **CPUs:** {{CPUS}}
+- **Memory:** {{MEMORY_MB}} MB
 - **Generator seed:** `{{SEED_HEX}}`
 - **Format tag:** `{{FORMAT_TAG}}` (magic `{{MAGIC_HEX}}`, version `{{VERSION_NUM}}`)
 

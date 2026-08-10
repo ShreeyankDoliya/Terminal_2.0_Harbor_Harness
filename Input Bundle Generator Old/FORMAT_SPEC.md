@@ -65,55 +65,72 @@ may contain additional subdirectories inside `data/`; nothing else at
 - **JSON shape**: if the agent must emit JSON, one canonical example is
   shown inline as a fenced ` ```json ` block.
 
-## §3. `task.toml` (dual-schema)
+## §3. `task.toml` (slim schema, v2 as of commit `26413d67`)
 
-The file MUST parse as TOML and MUST contain both:
+The file MUST parse as TOML with the following slim shape (aligned with the
+frontier-bench canonical template at
+`reference/frontier-bench/docs/task-template.toml`):
 
-1. **Guide-required prose fields** (from `README (2).md`), at TOML root:
-   - `task_objective` — one-paragraph goal, plain prose.
-   - `difficulty_explanation` — why this is hard (matches the README.md prose).
-   - `solution_explanation` — one-paragraph solution sketch.
-   - `verification_explanation` — how grading works.
-   - `artifact_type` — one of `"python-script"`, `"bash-script"`, `"binary"`, `"config-file"`, `"markdown-document"`, `"multi-file"`.
-   - `expert_time_estimate_hours` — float, hours.
-   - `artifacts` — list of absolute paths the verifier will upload from the agent container.
-   - `allow_internet` — boolean, mirrors `[environment].allow_internet`.
-   - `timeout_sec` — integer, agent timeout in seconds; mirrors `[agent].timeout_sec`.
+- **Root:**
+  - `schema_version = "1.1"`.
+  - `artifacts` — list of absolute paths the verifier will upload from the
+    agent container.
+- **`[task]` table:**
+  - `name = "terminal-bench/<slug>"`.
+  - `description` — one-sentence description of the task.
+  - `keywords` — list of strings.
+- **`[metadata]` table:**
+  - `difficulty` — `"easy" | "medium" | "hard"`.
+  - `category` — one of the 16 user-facing categories in `CATEGORIES.md`
+    (e.g. `"debugging"`, `"security"`, `"mathematics"`). The canonical
+    frontier-bench domain and subcategory that each user category maps to
+    are held internally in `generate_bundle.py` (`_CATEGORIES[<name>].canonical`
+    and `.subcategory`) and are NOT emitted to `task.toml`.
+  - `tags` — list of strings (defaults to `keywords` if `--tags` is omitted).
+  - `estimated_duration_sec` — float, wall-clock estimate of a graded run.
+  - `expert_time_estimate_min` — float, minutes.
+  - `junior_time_estimate_min` — float, minutes.
+- **`[verifier]` table:**
+  - `timeout_sec` — float, verifier bound.
+- **`[agent]` table:**
+  - `timeout_sec` — float, agent bound. `instruction.md`'s trailer sentence
+    quotes this value as an integer (`{{AGENT_TIMEOUT_SEC_INT}}`) to satisfy
+    frontier-bench `checks/check-instruction-suffix.sh`.
+- **`[environment]` table:**
+  - `build_timeout_sec`, `docker_image`, `cpus`, `memory_mb`, `storage_mb`,
+    `gpus`, `allow_internet`, `mcp_servers`.
 
-2. **Harbor native schema**, as documented in Harbor's task templates:
-   - `schema_version = "1.1"` at root.
-   - `artifacts` at root (list of absolute paths).
-   - `[task]` table: `name`, `description`, `keywords`.
-   - `[metadata]` table: `difficulty` (`"easy"|"medium"|"hard"`), `category`, `tags`, `estimated_duration_sec`, `expert_time_estimate_min`, `junior_time_estimate_min`.
-   - `[verifier]` table: `environment_mode = "separate"`, `timeout_sec`.
-   - `[agent]` table: `timeout_sec`.
-   - `[environment]` table: `build_timeout_sec`, `cpus`, `memory_mb`, `storage_mb`, `gpus`, `allow_internet`, `mcp_servers`.
+**Structural verifier isolation.** The frontier-bench canonical template also
+carries `[verifier].environment_mode = "separate"`. This format achieves the
+same guarantee structurally — via two independent Dockerfiles (§5, §7) whose
+`COPY` clauses do not overlap — and therefore does not declare
+`environment_mode` in `task.toml`. `validate_bundle.py` enforces the
+structural rule directly (§5.7: `environment/Dockerfile` may not
+`COPY solution/` or `COPY tests/`).
 
-**[deviation from guide line 17]** The guide says the agent and verifier run
-in the same image and forbids a separate verifier Dockerfile. This format
-uses `environment_mode = "separate"` because it is a strictly stronger
-guarantee: it keeps `EVAL_SEED` (the seed that generates the ungraded
-evaluation corpus) confined to the verifier image and therefore invisible
-to the agent, even if the agent inspects its own filesystem. The two-tier
-corpus (`SAMPLE_SEED` + `CHALLENGE_SEED` in agent-visible files;
-`EVAL_SEED` in `tests/test_output.py`) is the same design as the two
-existing bundles and is what makes hardcoding the answer keys losing
-strategy rather than a winning one.
-
-**[deviation from guide]** The guide lists `expert_time_estimate_hours` as a
-prose field; Harbor natively stores `expert_time_estimate_min` on
-`[metadata]`. This format writes **both** — the guide field at root and the
-Harbor field on `[metadata]` — with values that multiply/divide to match.
+**Fields deliberately dropped in the v2 slim refactor** (see `AUDIT_NOTES.md`
+"v2 slim-schema refactor" for the audit trail): `task_objective`,
+`difficulty_explanation`, `solution_explanation`, `verification_explanation`,
+`artifact_type`, `expert_time_estimate_hours`, root-level `allow_internet`,
+root-level `timeout_sec`, `[verifier].environment_mode`. Their content either
+moved to `README.md` prose (the three explanations) or was subsumed by an
+existing `[metadata]`/`[environment]`/`[agent]` field.
 
 ## §4. `README.md` (human-visible, task-level)
 
 Contains exactly these H2 headings, in this order:
 
 1. `## Task Metadata` — bullet list of difficulty / category / tags / expert
-   time / junior time / agent timeout / CPUs / memory.
-2. `## Difficulty explanation` — same prose as `task.toml.difficulty_explanation`.
-3. `## Solution explanation` — same prose as `task.toml.solution_explanation`.
-4. `## Verification explanation` — same prose as `task.toml.verification_explanation`.
+   time / junior time / agent timeout / CPUs / memory. Every value here is a
+   `{{PLACEHOLDER}}` substituted from the CLI args, so this section is the
+   single source of truth for the human-readable metadata (task.toml carries
+   the machine-readable copies).
+2. `## Difficulty explanation` — prose describing why this task is hard
+   (owns the content that used to duplicate into `task.toml.difficulty_explanation`).
+3. `## Solution explanation` — prose sketch of the reference solution
+   (owns what used to duplicate into `task.toml.solution_explanation`).
+4. `## Verification explanation` — prose describing the grading strategy
+   (owns what used to duplicate into `task.toml.verification_explanation`).
 5. `## Measured scores` — literal lines like `oracle: 1.000`, `nop: 0.000`,
    plus any calibration measurements against known baselines.
 6. `## Additional Notes` — anything else authors need to remember about
@@ -318,7 +335,7 @@ If oracle < 1.000 or nop ≥ 1.000, the bundle is broken and MUST NOT ship.
 
 The format's design closes these known cheats. Each is covered by at
 least one negative-weight test in `test_weights.json` (or by the
-`environment_mode = "separate"` verifier overlay).
+structural two-Dockerfile verifier overlay).
 
 | Cheat | Format mitigation |
 |-------|-------------------|
@@ -326,8 +343,9 @@ least one negative-weight test in `test_weights.json` (or by the
 | Behavior varies with input filename | `test_negative_weight_filename_dependent_behaviour` |
 | Delivered code reads `/app/data/` at runtime | `test_negative_weight_consults_supplied_data` |
 | Output is non-deterministic across invocations | `test_negative_weight_nondeterministic_output` |
-| Eval corpus leaks via file inspection | `environment_mode = "separate"` keeps `EVAL_SEED` in verifier image only |
+| Eval corpus leaks via file inspection | Two-Dockerfile design keeps `EVAL_SEED` in `tests/Dockerfile` only (§7); `environment/Dockerfile` never `COPY`s from `solution/` or `tests/` (§5.7) |
 | Online-solution lookup | Prohibited in `instruction.md`; task must be sufficiently novel that no lookup exists |
+| Monkey-patching stdlib functions the verifier uses (`open`, `zlib.crc32`, `struct.unpack`) | Rubric R13 (score `-5`, `templates/tests/rubric.json`); aligned with `reference/frontier-bench/rubrics/task-implementation.toml` #6 |
 
 ## §12. What `validate_bundle.py` checks
 
@@ -374,12 +392,19 @@ Randomized fields (all placeholder-substituted at scaffold time):
 | `{{MAGIC_ASCII}}`, `{{MAGIC_HEX}}` | category `magic_pool` sample (5-byte ASCII) | valid Python `b"..."` literal + lowercase hex |
 | `{{VERSION_NUM}}`, `{{VERSION_NUM_HEX}}` | `random.Random(seed).randint(1, 7)` | decimal + `0xNN` hex |
 | `{{SAMPLE_SEED}}`, `{{CHALLENGE_SEED}}`, `{{EVAL_SEED}}` | BLAKE2b(root_seed, tag) → 63-bit int | stable, independent |
-| `{{CATEGORY_CANONICAL}}`, `{{SUBCATEGORY}}` | `_CATEGORIES[cat]` static mapping | validator §3 accepts all 7 canonical domains |
+| `{{CATEGORY_CANONICAL}}`, `{{SUBCATEGORY}}` | `_CATEGORIES[cat]` static mapping | internal only; NOT emitted to `task.toml`; surfaced in the generated README for reviewer context |
+| `{{CATEGORY}}` | `args.category` verbatim | one of the 16 human names in `CATEGORIES.md`; emitted to `task.toml.[metadata].category` |
 
-`metadata.category` must be one of `{"Science", "Software", "ML",
-"Operations", "Security", "Hardware", "Media"}` (the frontier-bench
-canonical set). Every one of the 16 user-facing categories in
-`CATEGORIES.md` maps to a member of this set.
+**`task.toml.[metadata].category` in the v2 slim schema is the human name**
+(one of the 16 user-facing categories in `CATEGORIES.md`), not the canonical
+frontier-bench domain. This is a deliberate deviation from the vendored
+`reference/frontier-bench/docs/task-template.toml` and from the frontier-bench
+`checks/check-task-fields.sh` closed-set constraint. The canonical/subcategory
+pair still exists — internally in `_CATEGORIES` and surfaced in the bundle's
+`README.md` for reviewer context — but the emitted TOML uses the human name so
+operators can pass `--category debugging` and see `[metadata].category =
+"debugging"` in the output. See `reference/README.md` for the taxonomy
+divergence rationale.
 
 ## §14. HARDFMT template complexity contract (v3, 2026-08-07)
 

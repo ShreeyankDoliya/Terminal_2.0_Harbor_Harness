@@ -97,9 +97,56 @@ post-processing time using a threshold appropriate to the task.
 
 | Decision | File in the format |
 |----------|-------------------|
-| Separate verifier mode                  | `templates/tests/Dockerfile`, `templates/task.toml` (`[verifier].environment_mode`) |
-| Dual-schema `task.toml`                 | `templates/task.toml`, `validate_bundle.py` |
+| Separate verifier mode (structural)     | `templates/tests/Dockerfile`, `templates/environment/Dockerfile` (mutual isolation via non-overlapping `COPY` clauses) |
+| Slim `task.toml` schema                 | `templates/task.toml`, `validate_bundle.py` |
 | Digest-pinned base image                | `templates/environment/Dockerfile`, `templates/tests/Dockerfile`, `validate_bundle.py` |
 | Two-tier corpus                         | `templates/tests/test_output.py` (SAMPLE/CHALLENGE/EVAL seeds), `FORMAT_SPEC.md` §9 |
 | Fractional reward + CTRF preservation   | `templates/tests/test.sh` (verbatim from qtm+telemetry) |
 | Negative-weight cheat tests             | `templates/tests/test_weights.json`, `templates/tests/test_output.py`, `validate_bundle.py` |
+
+## v2 slim-schema refactor — 2026-08-10 (commit `26413d67`)
+
+The v1 audit resolved V2 by adopting a dual-schema `task.toml` — guide-required
+prose fields at root, Harbor native fields under `[task]/[metadata]/[verifier]/
+[agent]/[environment]`. That decision was reversed in v2 to align with the
+frontier-bench canonical shape (see `reference/frontier-bench/docs/task-template.toml`).
+
+**Fields removed at TOML root in v2:**
+
+- `task_objective`, `difficulty_explanation`, `solution_explanation`,
+  `verification_explanation`, `artifact_type`, `expert_time_estimate_hours`,
+  root-level `allow_internet`, root-level `timeout_sec`.
+
+**Fields removed under `[verifier]`:**
+
+- `environment_mode = "separate"` (the declaration; the *structural* separation
+  via two Dockerfiles is retained — see the table above and `CHEAT_VECTORS.md` §5).
+
+**Rationale.** The upstream `docs/task-template.toml` in
+`reference/frontier-bench/docs/` carries only Harbor-native fields. The guide-
+required prose (difficulty / solution / verification explanations) is authored
+as sibling README.md sections in real frontier-bench tasks (see `atrx-vep-crispr`
+as ground truth). Duplicating them into TOML root added no verifier signal and
+was the leading cause of drift between `task.toml` and `README.md`.
+
+**Where the removed prose lives now.**
+
+- `difficulty_explanation` → `README.md` §Difficulty explanation.
+- `solution_explanation` → `README.md` §Solution explanation.
+- `verification_explanation` → `README.md` §Verification explanation.
+- `expert_time_estimate_hours` → `[metadata].expert_time_estimate_min`
+  (still queryable; multiply by 60 to recover the guide unit).
+- `allow_internet` → `[environment].allow_internet` only.
+- `timeout_sec` → `[agent].timeout_sec` (and `[verifier].timeout_sec` for the
+  verifier bound separately).
+
+**Files influenced by the v2 refactor:**
+
+| Decision | File in the format |
+|----------|-------------------|
+| Root-only slim shape                    | `templates/task.toml`, `validate_bundle.py` (§3.1-§3.5) |
+| Human category name in emitted TOML     | `generate_bundle.py` `_build_substitutions()` uses `{{CATEGORY}} = args.category` |
+| Frontier-bench sidecar alignment        | `reference/frontier-bench/docs/task-template.toml` (canonical shape reference) |
+| Structural verifier isolation           | `templates/tests/Dockerfile`, `templates/environment/Dockerfile` |
+| Integer-second instruction trailer      | `templates/instruction.md` uses `{{AGENT_TIMEOUT_SEC_INT}}` (satisfies frontier-bench `check-instruction-suffix.sh`) |
+| Anti-cheat rubric criteria              | `templates/tests/rubric.json` R13/R14/R15 (aligned with `reference/frontier-bench/rubrics/task-implementation.toml` #6/#9/#10) |

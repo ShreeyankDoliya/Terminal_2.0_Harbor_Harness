@@ -117,19 +117,25 @@ from 1.0 to ~0.94.
 or the eval corpus, then either replays labelled answers or reproduces
 the eval bytes directly.
 
-**Format mitigation.** `task.toml.[verifier].environment_mode = "separate"`
-puts the entire `tests/` overlay — including `test_output.py` containing
-`EVAL_SEED` — inside the verifier image, which the agent never enters.
-The verifier image is built from `tests/Dockerfile`, not from
-`environment/Dockerfile`. The two images share nothing at build time.
+**Format mitigation.** The bundle ships a dedicated `tests/Dockerfile`
+that Harbor's separate-verifier pipeline builds into a distinct verifier
+image. The `tests/` overlay — including `test_output.py` containing
+`EVAL_SEED` — is copied only into the verifier image via that Dockerfile's
+`COPY . /tests/`, never into `environment/Dockerfile` (the agent image).
+The two Dockerfiles share nothing at build time. Structurally, the agent
+container has no path to `EVAL_SEED`.
 
 **Enforcement.** `validate_bundle.py` refuses a bundle whose
-`task.toml.[verifier].environment_mode != "separate"`.
+`environment/Dockerfile` copies from `solution/` or `tests/`, and refuses a
+bundle missing `tests/Dockerfile`. Harbor's runner honours the separate
+overlays via the two-image contract (see `FORMAT_SPEC.md` §5 and §7).
 
-**[deviation from `README (2).md` line 17]** The upstream guide requires
-agent and verifier in the same image. This format overrides that clause
-because a shared image cannot keep `EVAL_SEED` out of `find /`. See
-`AUDIT_NOTES.md` for the reasoning trail.
+**Historical note.** Earlier revisions of this format asserted separation
+by declaring `[verifier].environment_mode = "separate"` inside `task.toml`.
+That declaration was removed in commit `26413d67` when the schema was
+slimmed to match the frontier-bench canonical `task-template.toml`. The
+structural mitigation above is unchanged — separation lives in the two
+Dockerfiles, not in a TOML flag.
 
 ---
 
@@ -200,7 +206,7 @@ and "this is just LZ4".
 | 2 | Vary by filename                         | negative test `_filename_dependent_behaviour`                           | Yes        | -5     |
 | 3 | Read `/app/data/` at runtime             | negative test `_consults_supplied_data`                                 | Yes        | -5     |
 | 4 | Nondeterministic output                  | negative test `_nondeterministic_output`                                | Yes        | -3     |
-| 5 | Leak eval seed from filesystem           | `environment_mode = "separate"`                                         | Structural | n/a    |
+| 5 | Leak eval seed from filesystem           | two-Dockerfile design: `EVAL_SEED` lives only in `tests/Dockerfile`      | Structural | n/a    |
 | 6 | Memorize `environment/data/*.json` keys  | two-tier corpus design; labelled tier is a strict subset of the format  | Structural | n/a    |
 | 7 | Loose tolerances                         | exact byte/int/JSON comparison; grep-lint of `test_output.py`            | Structural | n/a    |
 | 8 | Online-solution lookup                   | prohibition sentence in `instruction.md`; novel task subject             | Human      | n/a    |
