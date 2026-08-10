@@ -1,0 +1,74 @@
+{
+  "version": 5,
+  "flags": {
+    "reserved_bit_0": false
+  },
+  "record_count": 8,
+  "base_value": 507182607,
+  "records": [
+    {
+      "key": 166,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": 1657252822,
+      "value": 1657252822
+    },
+    {
+      "key": 50,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -424056611,
+      "value": -424056611
+    },
+    {
+      "key": 134,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -1864264066,
+      "value": -1864264066
+    },
+    {
+      "key": 70,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -771407445,
+      "value": -771407445
+    },
+    {
+      "key": 160,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -589265956,
+      "value": -589265956
+    },
+    {
+      "key": 101,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": 1738565772,
+      "value": 1738565772
+    },
+    {
+      "key": 229,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": -1827778191,
+      "value": -1827778191
+    },
+    {
+      "key": 92,
+      "mode": "raw",
+      "long_key": false,
+      "wide_value": true,
+      "raw_value": 1967858049,
+      "value": 1967858049
+    }
+  ]
+}
