@@ -99,9 +99,30 @@ def _write_run_index(report_path: Path, index: int) -> None:
     report_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
+def _job_is_live(trials: list[Path]) -> bool:
+    """True when any trial has not finished yet.
+
+    Harbor writes config.json and agent/ the moment a trial starts and only
+    writes result.json when it ends, so a trial without result.json is still
+    running. Relocating it would rename a directory Harbor still holds: Harbor
+    recreates the old path and keeps writing, the run splits across two
+    directories, and grading then fails to find config.json.
+
+    This guard is deliberately independent of which directory the caller passed,
+    so pointing the script at a parent directory can never relocate a live run.
+    A skipped job is picked up by the next sweep once it has finished.
+    """
+    return any(not (t / "result.json").is_file() for t in trials)
+
+
 def _reshape_job(job_dir: Path, force: bool, keep_log_mirror: bool = False) -> tuple[int, int]:
     trials = sorted((p for p in job_dir.iterdir() if _is_trial_dir(p)), key=lambda p: p.name)
     if not trials:
+        return 0, 0
+
+    if _job_is_live(trials):
+        pending = [t.name for t in trials if not (t / "result.json").is_file()]
+        logger.info("%s: skip, still running (%s)", job_dir.name, ", ".join(pending))
         return 0, 0
 
     # Append mode: continue numbering from the highest existing "Run <N>".
