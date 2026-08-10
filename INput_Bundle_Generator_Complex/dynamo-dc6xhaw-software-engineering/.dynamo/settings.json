@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(.dynamo/dynamo-rubric.toml)",
+      "Read(submission/task/**)",
+      "Glob(submission/task/**)",
+      "Grep(submission/task/**)"
+    ]
+  }
+}

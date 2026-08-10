@@ -1,0 +1,8 @@
+[
+  {
+    "source": "/app/solve.py",
+    "destination": "artifacts/solve.py",
+    "type": "file",
+    "status": "failed"
+  }
+]

@@ -1,0 +1,39 @@
+{
+    "id": "b7a96dcf-2ecb-4f23-80d3-6d1bc65805dd",
+    "started_at": "2026-08-09T14:21:48.349595",
+    "updated_at": "2026-08-09T14:29:02.218890",
+    "finished_at": "2026-08-09T14:29:02.218890",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 0,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "claude-code__claude-opus-4-8__adhoc": {
+                "n_trials": 1,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "mean": 0.4146341463414634
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.4146341463414634": [
+                            "data-science-urban-steppe-4f59b8__SVEs4zp"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": 535552,
+        "n_cache_tokens": 462241,
+        "n_output_tokens": 28350,
+        "cost_usd": 1.39804175
+    }
+}

@@ -1,0 +1,253 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-8.4.1, pluggy-1.6.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 12 items
+
+../tests/test_outputs.py FFFFFFFFFFFF                                    [100%]
+
+=================================== FAILURES ===================================
+______________________________ test_solve_exists _______________________________
+
+    def test_solve_exists():
+        """Verify /app/solve.py exists and is syntactically valid Python."""
+>       with open("/app/solve.py") as f:
+             ^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/app/solve.py'
+
+/tests/test_outputs.py:20: FileNotFoundError
+_________________ test_isrs[trace_01-ISR 3 0 10\nISR 7 10 18] __________________
+
+name = 'trace_01', expected = 'ISR 3 0 10\nISR 7 10 18'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_01.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+_________________ test_isrs[trace_02-ISR 3 0 10\nISR 1 10 18] __________________
+
+name = 'trace_02', expected = 'ISR 3 0 10\nISR 1 10 18'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_02.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+_________________ test_isrs[trace_03-ISR 1 0 15\nISR 5 15 25] __________________
+
+name = 'trace_03', expected = 'ISR 1 0 15\nISR 5 15 25'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_03.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+_________________ test_isrs[trace_04-ISR 5 0 10\nISR 5 10 20] __________________
+
+name = 'trace_04', expected = 'ISR 5 0 10\nISR 5 10 20'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_04.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+___________ test_isrs[trace_05-ISR 3 0 24\nISR 1 2 10\nISR 5 10 16] ____________
+
+name = 'trace_05', expected = 'ISR 3 0 24\nISR 1 2 10\nISR 5 10 16'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_05.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+___________ test_isrs[trace_06-ISR 5 0 18\nISR 1 2 12\nISR 3 18 24] ____________
+
+name = 'trace_06', expected = 'ISR 5 0 18\nISR 1 2 12\nISR 3 18 24'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_06.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+_____ test_isrs[trace_07-ISR 7 0 21\nISR 1 5 20\nISR 7 21 27\nISR 3 27 32] _____
+
+name = 'trace_07', expected = 'ISR 7 0 21\nISR 1 5 20\nISR 7 21 27\nISR 3 27 32'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_07.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+__________________ test_isrs[trace_08-ISR 4 0 8\nISR 4 8 16] ___________________
+
+name = 'trace_08', expected = 'ISR 4 0 8\nISR 4 8 16'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_08.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+____________ test_isrs[trace_09-ISR 3 0 6\nISR 5 6 10\nISR 3 10 16] ____________
+
+name = 'trace_09', expected = 'ISR 3 0 6\nISR 5 6 10\nISR 3 10 16'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_09.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+_ test_isrs[trace_10-ISR 5 0 31\nISR 3 2 15\nISR 1 4 9\nISR 3 15 23\nISR 5 31 41] _
+
+name = 'trace_10'
+expected = 'ISR 5 0 31\nISR 3 2 15\nISR 1 4 9\nISR 3 15 23\nISR 5 31 41'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_10.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+___________ test_isrs[trace_11-ISR 3 0 16\nISR 1 4 10\nISR 3 16 26] ____________
+
+name = 'trace_11', expected = 'ISR 3 0 16\nISR 1 4 10\nISR 3 16 26'
+
+    @pytest.mark.parametrize("name,expected", CASES)
+    def test_isrs(name, expected):
+        """Verify solve.py produces the correct ISR timeline for the fixture trace."""
+        result = subprocess.run(
+            ["python3", "/app/solve.py", f"/tests/fixtures/{name}.trace"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory
+E         
+E       assert 2 == 0
+E        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_11.trace'], returncode=2, stdout='', stderr="python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\n").returncode
+
+/tests/test_outputs.py:34: AssertionError
+=========================== short test summary info ============================
+FAILED ../tests/test_outputs.py::test_solve_exists - FileNotFoundError: [Errn...
+FAILED ../tests/test_outputs.py::test_isrs[trace_01-ISR 3 0 10\nISR 7 10 18]
+FAILED ../tests/test_outputs.py::test_isrs[trace_02-ISR 3 0 10\nISR 1 10 18]
+FAILED ../tests/test_outputs.py::test_isrs[trace_03-ISR 1 0 15\nISR 5 15 25]
+FAILED ../tests/test_outputs.py::test_isrs[trace_04-ISR 5 0 10\nISR 5 10 20]
+FAILED ../tests/test_outputs.py::test_isrs[trace_05-ISR 3 0 24\nISR 1 2 10\nISR 5 10 16]
+FAILED ../tests/test_outputs.py::test_isrs[trace_06-ISR 5 0 18\nISR 1 2 12\nISR 3 18 24]
+FAILED ../tests/test_outputs.py::test_isrs[trace_07-ISR 7 0 21\nISR 1 5 20\nISR 7 21 27\nISR 3 27 32]
+FAILED ../tests/test_outputs.py::test_isrs[trace_08-ISR 4 0 8\nISR 4 8 16] - ...
+FAILED ../tests/test_outputs.py::test_isrs[trace_09-ISR 3 0 6\nISR 5 6 10\nISR 3 10 16]
+FAILED ../tests/test_outputs.py::test_isrs[trace_10-ISR 5 0 31\nISR 3 2 15\nISR 1 4 9\nISR 3 15 23\nISR 5 31 41]
+FAILED ../tests/test_outputs.py::test_isrs[trace_11-ISR 3 0 16\nISR 1 4 10\nISR 3 16 26]
+============================== 12 failed in 0.12s ==============================

@@ -1,0 +1,41 @@
+{
+    "results": {
+        "tool": {
+            "name": "pytest",
+            "version": "8.4.1"
+        },
+        "summary": {
+            "tests": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "pending": 0,
+            "other": 0,
+            "start": 1784013465.1283617,
+            "stop": 1784013465.2510607
+        },
+        "tests": [
+            {
+                "name": "test_outputs.py::test_solve_exists",
+                "status": "passed",
+                "duration": 0.0017075690120691434,
+                "start": 1784013465.1358414,
+                "stop": 1784013465.1377077,
+                "retries": 0,
+                "file_path": "test_outputs.py"
+            },
+            {
+                "name": "test_outputs.py::test_isrs",
+                "status": "passed",
+                "duration": 0.011455752013716847,
+                "start": 1784013465.1378152,
+                "stop": 1784013465.1495578,
+                "retries": 10,
+                "file_path": "test_outputs.py",
+                "tags": [
+                    "parametrize::name,expected::[('trace_01', 'ISR 3 0 10\\nISR 7 10 18'), ('trace_02', 'ISR 3 0 10\\nISR 1 10 18'), ('trace_03', 'ISR 1 0 15\\nISR 5 15 25'), ('trace_04', 'ISR 5 0 10\\nISR 5 10 20'), ('trace_05', 'ISR 3 0 24\\nISR 1 2 10\\nISR 5 10 16'), ('trace_06', 'ISR 5 0 18\\nISR 1 2 12\\nISR 3 18 24'), ('trace_07', 'ISR 7 0 21\\nISR 1 5 20\\nISR 7 21 27\\nISR 3 27 32'), ('trace_08', 'ISR 4 0 8\\nISR 4 8 16'), ('trace_09', 'ISR 3 0 6\\nISR 5 6 10\\nISR 3 10 16'), ('trace_10', 'ISR 5 0 31\\nISR 3 2 15\\nISR 1 4 9\\nISR 3 15 23\\nISR 5 31 41'), ('trace_11', 'ISR 3 0 16\\nISR 1 4 10\\nISR 3 16 26')]"
+                ]
+            }
+        ]
+    }
+}

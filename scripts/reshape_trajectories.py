@@ -180,7 +180,7 @@ def _reshape_job(job_dir: Path, force: bool, keep_log_mirror: bool = False) -> t
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("jobs_dir", type=Path, help="Directory containing job bundles")
+    parser.add_argument("job_dir", type=Path, help="Single job bundle to reshape")
     parser.add_argument("--force", action="store_true", help="Overwrite existing trajectory/Run <N>/")
     parser.add_argument("-q", "--quiet", action="store_true", help="Suppress per-trial log lines")
     parser.add_argument(
@@ -196,24 +196,13 @@ def main() -> int:
         format="[reshape_trajectories] %(message)s",
     )
 
-    if not args.jobs_dir.is_dir():
-        print(f"[reshape_trajectories] {args.jobs_dir} is not a directory", file=sys.stderr)
+    if not args.job_dir.is_dir():
+        print(f"[reshape_trajectories] {args.job_dir} is not a directory", file=sys.stderr)
         return 2
 
-    jobs = sorted(p for p in args.jobs_dir.iterdir() if p.is_dir())
-    total_moved = 0
-    total_trials = 0
-    for job in jobs:
-        moved, trials = _reshape_job(job, force=args.force, keep_log_mirror=args.keep_log_mirror)
-        if trials == 0:
-            continue
-        total_moved += moved
-        total_trials += trials
-        if not args.quiet:
-            print(f"[reshape_trajectories] {job.name}: {moved}/{trials} trials moved")
-
-    if not args.quiet:
-        print(f"[reshape_trajectories] done: {total_moved} moved across {total_trials} trials")
+    moved, trials = _reshape_job(args.job_dir, force=args.force, keep_log_mirror=args.keep_log_mirror)
+    if not args.quiet and trials:
+        print(f"[reshape_trajectories] {args.job_dir.name}: {moved}/{trials} trials moved")
 
     return 0
 

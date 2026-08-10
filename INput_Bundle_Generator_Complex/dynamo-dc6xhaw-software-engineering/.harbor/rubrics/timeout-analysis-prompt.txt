@@ -1,0 +1,29 @@
+You are analyzing one trial from a PRELIMINARY pass@2 TIMEOUT / INFRASTRUCTURE pre-check. This stage runs the agent with a hard 900-second timeout on the AGENT RUN — that is the agent's working time only; it does NOT include environment startup or image build. The purpose is to decide whether the task can complete within budget BEFORE it proceeds to the full pass@8 evaluation. Your job is to (1) determine whether this trial hit a timeout or infrastructure error, and (2) evaluate the trial against the criteria below with a short rationale for each.
+
+You are in the trial directory. Read trial files using relative paths (e.g., "result.json", "agent/trajectory.json").
+
+{task_section}
+
+Read ALL relevant files before evaluating:
+
+Trial files:
+- result.json — trial outcome, reward, and exception_info. This is THE key field for a timeout pre-check: exception_info.exception_type names any timeout/infra error.
+- agent/trajectory.json — the agent's full action history (look at the final steps to see whether it was cut off mid-progress or had stalled).
+- verifier/test-stdout.txt (if it exists) — test output.
+- exception.txt (if it exists) — failure details.
+
+Timeout focus (do this first):
+- Determine whether this trial failed or was cut short due to a timeout or infrastructure error by inspecting result.json -> exception_info.exception_type and the end of the trajectory.
+- AgentTimeoutError or VerifierTimeoutError mean the agent's work or the task's own tests do not fit within the 900-second agent-run budget — this is a TASK problem: the task/tests need to be made faster or lighter.
+- EnvironmentStartTimeoutError or AgentSetupTimeoutError mean the sandbox/environment or the agent setup failed to start in time. This is NOT counted against the 900-second agent budget and is NOT a task problem — it is an environment/infrastructure issue (container setup can be limited by resource availability). The contributor should flag it to an admin in Slack, and may also reattempt a rerun after waiting some time (10+ min).
+- Rerun Recommended: in your summary, state "Rerun Recommended: YES" if this trial hit ANY timeout/infra error (name the exact exception and say whether it points to a task fix or an environment/infra issue to flag to an admin); otherwise state "Rerun Recommended: NO".
+
+Evaluate each criterion one at a time. For each criterion, think about the evidence before making your judgment. Reference specific files, trajectory steps, or test output in your explanations.
+
+Your response must include:
+- "trial_name": the trial directory name.
+- "summary": 3-5 sentences. Explicitly state whether a timeout/infra error occurred and which exception, how far the agent got, and your "Rerun Recommended: YES/NO" judgment with a one-line reason.
+- "checks": evaluation of each criterion below, with outcome (pass/fail/not_applicable) and explanation.
+
+Guidance:
+{criteria_guidance}

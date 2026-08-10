@@ -1,0 +1,10 @@
+{
+  "expected_global_admits": 13859,
+  "per_tenant_expected": {
+    "t01": 3048,
+    "t02": 2643,
+    "t03": 2815,
+    "t04": 2665,
+    "t05": 2688
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "customer": {
+    "burst": 50,
+    "rate": 50
+  },
+  "global": {
+    "burst": 600,
+    "rate": 600
+  },
+  "p99_latency_ms": 10,
+  "tenant": {
+    "burst": 150,
+    "rate": 150
+  },
+  "tolerance_pct": 1.0
+}

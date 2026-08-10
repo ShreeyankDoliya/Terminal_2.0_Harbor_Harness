@@ -1,0 +1,32 @@
+{
+  "field_001.log": {
+    "top_path": "/health",
+    "total_requests": 4,
+    "unique_ips": 2
+  },
+  "field_002.log": {
+    "top_path": "/api/config",
+    "total_requests": 3,
+    "unique_ips": 2
+  },
+  "field_003.log": {
+    "top_path": "/docs",
+    "total_requests": 7,
+    "unique_ips": 5
+  },
+  "sample_001.log": {
+    "top_path": "/index.html",
+    "total_requests": 6,
+    "unique_ips": 3
+  },
+  "sample_002.log": {
+    "top_path": "/home",
+    "total_requests": 8,
+    "unique_ips": 5
+  },
+  "sample_003.log": {
+    "top_path": "/a",
+    "total_requests": 4,
+    "unique_ips": 2
+  }
+}

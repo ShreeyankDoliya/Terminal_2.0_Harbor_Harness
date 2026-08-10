@@ -1,0 +1,3 @@
+# Build-time tooling for fixture generation; not needed inside the agent image.
+# Only data/ is COPYed by the Dockerfile.
+build/

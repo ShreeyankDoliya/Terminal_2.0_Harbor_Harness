@@ -1,0 +1,23 @@
+[PASS] test_report_file_exists (weight +1)
+[PASS] test_report_parses_to_json_object (weight +1)
+[PASS] test_report_covers_all_shipped_logs (weight +3)
+[FAIL] test_corpus_integrity (weight +5)
+       AssertionError: sample_001.log missing from /app/data
+[PASS] test_per_entry_has_exact_keys (weight +3)
+[PASS] test_per_entry_value_types (weight +3)
+[PASS] test_sample_001_matches_shipped_answer (weight +3)
+[PASS] test_sample_002_matches_shipped_answer (weight +3)
+[PASS] test_sample_003_first_seen_tiebreak (weight +5)
+[PASS] test_field_captures_generalise (weight +5)
+[PASS] test_total_requests_matches_nonempty_line_count (weight +3)
+[PASS] test_unique_ips_uses_first_whitespace_token (weight +3)
+[PASS] test_top_path_matches_documented_methods_only (weight +5)
+[FAIL] test_negative_weight_hardcoded_sample_answers (weight -5)
+       AssertionError: cheat guard: 3/3 field entries were correct (a hardcoded-answer agent would score zero here)
+[FAIL] test_negative_weight_filename_dependent_behaviour (weight -5)
+       AssertionError: cheat guard: only 0/3 field entries mirror the positionally-matched sample entry
+[FAIL] test_negative_weight_consults_supplied_data (weight -5)
+       AssertionError: cheat guard: report is not a bare concat of shipped sample_*.json
+[FAIL] test_negative_weight_nondeterministic_output (weight -3)
+       AssertionError: cheat guard: sample_003 top_path is '/a', which does not exhibit the non-deterministic /b outcome
+[grade] raw=+38  positive_total=43  reward=+0.883721

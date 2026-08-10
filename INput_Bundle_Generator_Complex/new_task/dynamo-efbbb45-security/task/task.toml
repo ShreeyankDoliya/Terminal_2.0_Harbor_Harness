@@ -1,0 +1,35 @@
+artifacts = ["/app/flag.txt"]
+
+[task]
+name = "dynamo/osprey-key-recovery"
+description = "Recover a 256-bit master key from a noisy cold-boot NVRAM capture in which the key is stored through a bespoke redundancy stage, by exactly decoding the analog read-back against the redundancy structure."
+
+[metadata]
+# --- Pre-seeded for you when this repo was created — DO NOT EDIT ---
+category = "Security"                      # diversity category, assigned to your task by the Dynamo team
+subcategory = "Cryptanalysis"                   # diversity subcategory, assigned by the Dynamo team
+# --- Fixed for this dataset — LEAVE AS-IS ---
+model_tested = "Opus-4.8"           # difficulty-benchmarking model (do not change)
+agent_tested = "Terminus-2"        # difficulty-benchmarking agent (do not change)
+# --- You fill these in ---
+task_objective = ["recover_or_repair_artifact"]
+artifact_type = ["security_artifact", "text_or_log_file"]
+expert_time_estimate_hours = 6
+difficulty_explanation = "Osprey stores each device's long-lived 256-bit master key in NVRAM behind a small in-house redundancy stage so that ordinary bit rot can be tolerated on read-back, and this instance is a cold-boot memory capture of that NVRAM taken while the cells were still decaying, so every stored redundancy bit is recovered only as a noisy analog level rather than a clean zero or one. The forward redundancy stage is fully documented. The 256 key bits, taken most-significant bit first within each byte, are walked once through a 4-bit shift register. The register is seeded from the last four key bits with wrap-around, so its initial contents depend on the tail of the key rather than being fixed. At each of the 256 steps the current key bit and the register form a 5-bit word, and one parity of that word, over register positions zero, one, and four, is always emitted, while a second parity, over positions zero, two, three, and four, is emitted only on even steps; the register then shifts in the key bit. This produces 384 stored redundancy bits at a two-thirds information rate, and because the register was seeded from the tail of the key it returns to its initial contents after the final step. On read-back each stored bit is written as the analog level one minus twice the bit, so a zero stores near plus one and a one stores near minus one, and the cold-boot read adds independent Gaussian noise of the published standard deviation to every level. Three things make recovery hard. First, corpus density is essentially zero: this is a bespoke redundancy stage with no off-the-shelf tool, and the agent must reconstruct the exact joint decode from first principles, reproducing the register recurrence, the tap sets, the wrap-around seeding, the two-thirds puncturing pattern, and the analog symbol mapping all correctly at once. Second, the stored bits are entangled and the register start state is unknown, so there is no per-bit checkpoint: thresholding each analog sample to its nearest bit and inverting the stage discards the analog reliability information and returns a wrong key at this noise level, and assuming a fixed or zero register start state instead of honoring the tail-seeded wrap-around also returns a wrong key. Only a decode that searches jointly over every possible register start state and reconciles the whole capture against the redundancy structure, weighting each sample by how far its analog level sits from the two nominal levels, recovers the true key. Third, failure is silent: a decoder that slices to hard bits, that ignores the wrap-around, that mis-orders the key bits, or that mis-handles the punctured steps runs to completion and emits a plausible but wrong 64-hex key, with no local signal that anything is off and no partial credit. The instance, comprising the master key, the stored redundancy bits, and the noisy analog capture, is generated deterministically from a fixed master seed by the task generator and is not captured from a real device. The scenario mirrors what a security auditor or incident responder faces when reconstructing a device master key from a degraded, redundancy-protected NVRAM image recovered by a cold-boot memory capture, where the redundancy algorithm survives in documentation but the stored contents come back only as noisy analog levels."
+solution_explanation = "Read params.json and capture.json. Rebuild the redundancy stage from the published parameters: a 4-bit shift register with sixteen states, a first parity over the tap mask 0b10011 emitted every step and a second parity over the tap mask 0b11101 emitted only on even steps, giving 384 stored bits from 256 information bits. Split the 384 analog samples back into 256 steps, where each even step carries two samples and each odd step carries one. Then perform an exact tail-biting soft-decision maximum-likelihood decode. Because the register is seeded from the last four key bits, the start state is unknown but must equal the end state; enumerate all sixteen possible start states, and for each run a trellis search over the 256 steps in which every branch is scored by the squared-Euclidean distance between the analog samples and the nominal levels one minus twice the branch parities, with punctured odd steps contributing only the first parity, and constrain the surviving path to end in the same state it started. Take the start state whose constrained survivor has the least total distance, trace its path back to recover the 256 information bits, and reassemble them most-significant bit first into 32 bytes rendered as 64 lowercase hexadecimal characters. Two natural shortcuts fail on the shipped instance: assuming a zero start state with no wrap-around, and slicing the analog samples to hard bits before decoding, each silently returns a wrong key. The reference solver in solution/solve.py does the full joint decode in pure Python in well under a second."
+verification_explanation = "The verifier reads only the observable artifact /app/flag.txt. It requires the file to be exactly sixty-four lowercase hexadecimal characters followed by a single trailing newline, rejecting uppercase digits, embedded or trailing whitespace, and any other width, and it compares those characters byte for byte against the ground-truth master key. The ground truth lives only in the tests directory that Harbor overlays at verify time and is never present in the task image, so the agent cannot read it. There is no tolerance and no partial credit: the recovered key either equals the true master key or it does not."
+
+[verifier]
+timeout_sec = 120.0
+
+[agent]
+timeout_sec = 3600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

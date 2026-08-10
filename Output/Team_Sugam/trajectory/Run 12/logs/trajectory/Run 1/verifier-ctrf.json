@@ -1,0 +1,135 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "9.1.1"
+    },
+    "summary": {
+      "tests": 23,
+      "passed": 9,
+      "failed": 14,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "overall_score": 0.2333,
+      "weighted_percentage": 23.3333
+    },
+    "tests": [
+      {
+        "name": "test_decoder_exists",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_encoder_exists",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_output_is_a_single_json_object",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_reproduces_the_supplied_answer_keys",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_unpacked_no_options",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_packed_paths",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_varint_size_and_inode",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_signed_mtime_delta",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_options_and_fsck_flags",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_edge_entry_counts",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_rot_inode_layout",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_mtime_chain_layout",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_mp_table_layout",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_wrong_magic",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_unsupported_version",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_corrupt_trailer",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_magic_check_precedes_crc_check",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_encoder_reproduces_labelled_samples",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_encoder_reproduces_eval_corpus",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_filename_dependent_behaviour",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_consults_supplied_data",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_nondeterministic_output",
+        "status": "failed",
+        "duration": 0
+      }
+    ]
+  }
+}

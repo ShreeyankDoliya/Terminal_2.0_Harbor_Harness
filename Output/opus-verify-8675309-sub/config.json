@@ -1,0 +1,16 @@
+{
+    "job_name": "opus-verify-8675309-sub",
+    "jobs_dir": "Output",
+    "n_concurrent_trials": 1,
+    "agents": [
+        {
+            "name": "claude-code",
+            "model_name": "claude-opus-4-8"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "Tasks_INPUT/opus-hard-8675309"
+        }
+    ]
+}

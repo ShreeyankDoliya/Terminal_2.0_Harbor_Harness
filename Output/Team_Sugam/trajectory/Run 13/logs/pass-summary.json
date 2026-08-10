@@ -1,0 +1,16 @@
+{
+  "model": "claude-opus-4-8",
+  "runs": 1,
+  "average_combined_score": 54.72,
+  "average_test_weights_percentage": 51.55,
+  "average_rubric_weights_percentage": 57.89,
+  "per_run": [
+    {
+      "run_index": 1,
+      "include_multimodal": false,
+      "test_weights_percentage": 51.55,
+      "rubric_weights_percentage": 57.89,
+      "combined_score": 54.72
+    }
+  ]
+}

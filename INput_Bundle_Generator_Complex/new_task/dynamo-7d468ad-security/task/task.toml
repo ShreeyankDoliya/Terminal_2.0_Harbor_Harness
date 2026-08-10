@@ -1,0 +1,35 @@
+artifacts = ["/app/flag.txt"]  # the verifier reads the recovered key from this path
+
+[task]
+name = "dynamo/petrel-key-recovery"
+description = "Recover an AES-128 key from power-analysis traces of a masked implementation."
+
+[metadata]
+# --- Pre-seeded for you when this repo was created — DO NOT EDIT ---
+category = "Security"                      # diversity category, assigned to your task by the Dynamo team
+subcategory = "Cryptography"                   # diversity subcategory, assigned by the Dynamo team
+# --- Fixed for this dataset — LEAVE AS-IS ---
+model_tested = "Opus-4.8"           # difficulty-benchmarking model (do not change)
+agent_tested = "Terminus-2"        # difficulty-benchmarking agent (do not change)
+# --- You fill these in ---
+task_objective = ["analyze", "implement"]
+artifact_type = ["security_artifact"]
+expert_time_estimate_hours = 6
+difficulty_explanation = "The traces come from a first-order Boolean-masked AES-128: every sensitive S-box value is split into two shares that leak at two distinct, undisclosed samples buried among decoy samples. No single sample correlates with the key, so a textbook first-order power analysis (the default approach) returns a confident but entirely wrong key. Because no ciphertext, checksum, or other oracle is provided, that wrong key is silently accepted and the agent gets no signal that its method failed. Succeeding requires diagnosing the masking from the flat first-order result, then mounting a second-order attack: for each key byte, locating its two share samples among the 64 and combining them with a centered product before correlating against a key-dependent leakage model over all 256 candidates. Getting the combination, the leakage model, and the joint sample-pair/key search all correct — with only 2000 noisy traces — is the hard part."
+solution_explanation = "Center each sample column. For each of the 16 key bytes, form the centered product of every pair of samples and correlate it against HW(SBOX[plaintext ^ key_guess]) across all 256 guesses; the (sample-pair, guess) with the largest absolute correlation identifies the byte's two share samples and its key value. The pairwise-product tensor is independent of the key hypothesis, so it is built once and reused across bytes via a single matrix multiply per byte, recovering all 16 bytes in under a second. A first-order attack (correlating individual samples) recovers zero bytes, confirming the masking must be defeated with a second-order combination."
+verification_explanation = "generate_challenge.py deterministically (fixed seed) produces the shipped traces and plaintexts together with the hidden ground-truth key in tests/expected_key.txt. The verifier reads the agent's /app/flag.txt, asserts it is exactly 32 lowercase hex characters, parses the 16 key bytes, and byte-compares them against the ground truth. Recovery is exact or it is not — there is no tolerance — so the reward (1.0 only on an exact 16-byte match) is fully deterministic and reproducible."
+
+[verifier]
+timeout_sec = 120.0                # test suite only reads/compares a 32-char file; well under this
+
+[agent]
+timeout_sec = 3600.0               # generous analytical budget; the reference solve runs in <1s
+
+[environment]
+build_timeout_sec = 600.0          # max seconds for the Docker build
+cpus = 2                           # modest headroom for the agent's numerical work
+memory_mb = 4096                   # pairwise-product tensor + agent overhead fit comfortably
+storage_mb = 10240                 # default; challenge data is ~1 MB
+gpus = 0                           # CPU-only task
+allow_internet = true              # open internet is available to the agent
+mcp_servers = []                   # no MCP servers needed

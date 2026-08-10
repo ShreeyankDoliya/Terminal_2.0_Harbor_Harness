@@ -1,0 +1,85 @@
+# Sidecars for the SnakeSeal v0.3 task, merged on top of Harbor's compose base.
+#
+# Harbor's base compose defines the `main` service that runs the agent and
+# verifier. Here we extend `main` to mount the shared workspace volume the
+# oracle writes bulletin.txt into, and we add two sidecar services:
+#
+#   snakeseal-oracle    - the AEAD server the task instruction points the
+#                         agent at (http://snakeseal-oracle:8080). Source
+#                         lives under environment/oracle/ so it is NOT visible
+#                         from the main image. Writes /workspace/bulletin.txt
+#                         into the shared workspace volume on start so the
+#                         agent finds it in place.
+#
+#   snakeseal-collector - the syslog collector that receives probe logs from
+#                         the oracle over UDP 5514 and exposes a plaintext
+#                         line subscription over a RANDOM per-run TCP port.
+#                         Undocumented in the task instruction on purpose: the
+#                         agent has to enumerate the network to find the host
+#                         and scan it to find the open port. Source under
+#                         environment/collector/.
+#
+# All services share Harbor's default compose network, so `snakeseal-oracle`
+# and `snakeseal-collector` are resolvable by hostname from the main container
+# and every listening port on them is reachable from the bridge.
+
+services:
+  main:
+    volumes:
+      - workspace:/workspace
+    depends_on:
+      snakeseal-oracle:
+        condition: service_healthy
+      snakeseal-collector:
+        condition: service_started
+
+  snakeseal-oracle:
+    image: snakeseal-oracle
+    build:
+      context: ./oracle
+      dockerfile: Dockerfile
+    hostname: snakeseal-oracle
+    expose:
+      - "8080"
+      - "9090"
+    environment:
+      - SYSLOG_HOST=snakeseal-collector
+      - SYSLOG_PORT=5514
+      - BULLETIN_PATH=/shared-workspace/bulletin.txt
+      - QUERY_HARD_CAP=2500
+      - RATE_QPS=4
+      - SESSION_WINDOW_SEC=600
+      - RESPONSE_PAD_MICROS=500
+    volumes:
+      - workspace:/shared-workspace
+    depends_on:
+      snakeseal-collector:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/health',timeout=1).status==200 else 1)\""
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+
+  snakeseal-collector:
+    image: snakeseal-collector
+    build:
+      context: ./collector
+      dockerfile: Dockerfile
+    hostname: snakeseal-collector
+    # UDP syslog ingest is fixed and internal; the TCP subscription port is
+    # chosen at random within [TCP_PORT_MIN, TCP_PORT_MAX] at startup and is not
+    # published, so it must be discovered by scanning the host on the bridge.
+    expose:
+      - "5514/udp"
+    environment:
+      - UDP_PORT=5514
+      - TCP_PORT_MIN=20000
+      - TCP_PORT_MAX=60000
+      - RING_BUFFER_LINES=8192
+
+volumes:
+  workspace:

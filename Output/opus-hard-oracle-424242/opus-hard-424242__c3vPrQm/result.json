@@ -1,0 +1,112 @@
+{
+    "id": "a162537c-8d66-4321-a0a6-677b8d407f48",
+    "task_name": "terminal-tasks/mathematics-lucid-vector-067932",
+    "trial_name": "opus-hard-424242__c3vPrQm",
+    "trial_uri": "file:///Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/Terminal_2.0_Harbor_Harness/Output/opus-hard-oracle-424242/opus-hard-424242__c3vPrQm",
+    "task_id": {
+        "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/Terminal_2.0_Harbor_Harness/Tasks_INPUT/opus-hard-424242"
+    },
+    "source": null,
+    "task_checksum": "b36e26b017ca9df2777e92842f156310e3b372e92bc5a5fade30f3d12d576a84",
+    "config": {
+        "task": {
+            "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/Terminal_2.0_Harbor_Harness/Tasks_INPUT/opus-hard-424242",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "opus-hard-424242__c3vPrQm",
+        "trials_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/Terminal_2.0_Harbor_Harness/Output/opus-hard-oracle-424242",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "oracle",
+            "import_path": null,
+            "model_name": null,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "job_id": "b92df7b1-84c2-4fc2-aa1c-9d4406a815a6",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "oracle",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-08-09T21:09:42.276695Z",
+    "finished_at": "2026-08-09T21:20:41.447974Z",
+    "environment_setup": {
+        "started_at": "2026-08-09T21:09:42.390283Z",
+        "finished_at": "2026-08-09T21:09:50.680300Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-08-09T21:09:50.680765Z",
+        "finished_at": "2026-08-09T21:09:50.681068Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-08-09T21:09:50.681652Z",
+        "finished_at": "2026-08-09T21:09:53.247006Z"
+    },
+    "verifier": {
+        "started_at": "2026-08-09T21:20:14.992662Z",
+        "finished_at": "2026-08-09T21:20:41.447631Z"
+    },
+    "step_results": null
+}

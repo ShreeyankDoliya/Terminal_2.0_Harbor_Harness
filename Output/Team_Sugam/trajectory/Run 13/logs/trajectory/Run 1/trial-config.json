@@ -1,0 +1,13 @@
+{
+    "task": {
+        "path": "/Users/apple/Desktop/Terminal Tasks/Terminal_2.0_Harbor_Harness/Tasks_INPUT/7 Aug/Harshank/system-admin-logrec-vault-01"
+    },
+    "trial_name": "system-admin-logrec-vault-01__FYd6vVG",
+    "trials_dir": "Output/system-admin-logrec-vault-01-191100",
+    "agent_setup_timeout_multiplier": 6.0,
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "2d29ab17-26f4-4970-826a-131a1b5d4195"
+}

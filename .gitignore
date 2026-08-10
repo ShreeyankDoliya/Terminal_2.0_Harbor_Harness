@@ -239,3 +239,10 @@ apps/*
 .agents/
 .tensorlake/
 /configs/
+
+# OhMyOpenCode agent tool state (session-local, not project data)
+.sisyphus/
+.omo/
+
+# Generated Python virtualenvs inside bundle-generator outputs
+_gen_venv/

@@ -1,0 +1,39 @@
+{
+    "id": "55ca7132-8020-41e7-9077-b8310cd28874",
+    "started_at": "2026-08-07T18:21:36.408998",
+    "updated_at": "2026-08-07T18:33:19.665345",
+    "finished_at": "2026-08-07T18:33:19.665345",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 0,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "claude-code__claude-opus-4-8__adhoc": {
+                "n_trials": 1,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "mean": 0.5306122448979592
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.5306122448979592": [
+                            "data-science-hidden-island-4f595__BhoU4cL"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": 1336493,
+        "n_cache_tokens": 1239738,
+        "n_output_tokens": 45388,
+        "cost_usd": 2.3592415000000004
+    }
+}

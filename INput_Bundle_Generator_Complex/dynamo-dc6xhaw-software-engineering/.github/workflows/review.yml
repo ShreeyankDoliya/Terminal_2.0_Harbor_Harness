@@ -1,0 +1,867 @@
+name: Dynamo PR Checks
+
+# Sequential, GATED PR pipeline (stricter than terminal-bench-3, which runs its
+# checks in parallel and only gates agent trials):
+#
+#   Stage 1: static  ─▶ Stage 2: rubric ─▶ Stage 2b: dup check ─▶ Stage 3: validation
+#            (static)      (read-only LLM)    (read-only LLM)        (Docker/Oracle/Nop)
+#     ─▶ Stage 3b: timeout pre-check (pass@2, 1500s agent-run) ─▶ Stage 4: agent trials (pass@8)
+#        (gate: need ≥1 trial finished, no exception)             (difficulty gate)
+#
+# Each stage gates the next. Stages 1, 2, and 2b are READ-ONLY (never run the
+# submission). Stage 2b compares the submitted instruction.md against the existing
+# Terminal-Bench 2 & 3 task sets and blocks reworded/duplicate tasks. Stage 3 is the
+# first that EXECUTES the contributor's task code, so it only runs after every
+# read-only gate (static + rubric + duplicate) passes. Stage 3b runs the agent twice
+# with a hard 1500s timeout on the AGENT RUN (excludes environment startup) and proceeds
+# to pass@8 only if at least one trial finishes cleanly (blocks only if all error),
+# before spending the full pass@8 (env/infra timeouts → flag an admin). We never run untrusted code
+# that hasn't cleared prior checks. This both saves compute and ensures execution only
+# happens on quality-vetted, novel submissions.
+#
+# Agent trials (which use the model key) are separate: run-trials.yml, manual /run.
+#
+# Runs via pull_request_target (base-branch execution; no "fork pull request
+# workflows" org setting required). Re-run on a new push or the Actions re-run button.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: dynamo-pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Stage 1 (static checks) + Stage 2 (read-only rubric review) ──
+  # Static checks run first and short-circuit the paid review on failure (set -e on
+  # the step). The review then gates on its PASS/FAIL verdict. Read-only: never runs
+  # the submission.
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark PR in-progress (reset status until every check finishes)
+        # The status label defaults to "in-progress" the moment the pipeline starts
+        # and stays that way until the final gate sets "accepted"/"needs-revision".
+        # An external listener never sees "accepted" before the whole pipeline is green.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh label create "in-progress" --repo "$REPO" --color fbca04 --description "Dynamo checks running" 2>/dev/null || true
+          gh pr edit "$PR_NUMBER" --repo "$REPO" --add-label "in-progress" 2>/dev/null || true
+          gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "accepted" --remove-label "needs-revision" 2>/dev/null || true
+
+      - name: Checkout base (rubric/prompt/scripts — trusted)
+        uses: actions/checkout@v4
+
+      - name: Checkout PR head (untrusted) read-only into submission/
+        # Pin to the IMMUTABLE commit SHA from the triggering event, not the live
+        # refs/pull/<N>/head. Every stage (review/validation/trials) checks out this
+        # exact SHA, so what's reviewed is what's executed — a later push to the PR
+        # can't swap in different code mid-pipeline (TOCTOU). A new push is its own
+        # event/run on its own SHA. (The base token can fetch a fork's PR commit by SHA.)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: submission
+          persist-credentials: false
+
+      - name: "Stage 1 — static checks (deterministic; gate before the paid review)"
+        # The self-contained task lives in submission/task/ — point the checks there.
+        # CI infra (.dynamo/.github/.harbor) always comes from base; the fork's copy of
+        # those (outside submission/task/) is never read or run.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash .dynamo/static-report.sh submission/task
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Claude CLI
+        run: npm install -g @anthropic-ai/claude-code >/dev/null 2>&1
+
+      - name: "Stage 2 — read-only rubric review (project key)"
+        id: review
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "::error::Set the ANTHROPIC_API_KEY repo/org secret (project-pays key)."
+            exit 1
+          fi
+          # Deny-by-default: settings.json confines the model to reading ONLY the
+          # rubric and submission/ (no Bash/Write; Read can't reach /proc, env, etc.).
+          claude -p \
+            --model claude-opus-4-8 \
+            --settings .dynamo/settings.json \
+            --permission-mode dontAsk \
+            < .dynamo/dynamo-eval-prompt.md \
+            | tee "$RUNNER_TEMP/verdict.md"
+
+      - name: Report + gate (FAIL verdict → red check)
+        if: always() && steps.review.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash .dynamo/report.sh "$RUNNER_TEMP/verdict.md"
+
+  # ── Stage 2b — duplicate check (read-only, after the rubric) ──
+  # `needs: review` → only runs if static checks AND the rubric review passed. Compares
+  # the submitted instruction.md against the baked TB2/TB3 corpus: a stdlib TF-IDF
+  # retrieval narrows 137 existing tasks to the top-K most similar, then a read-only
+  # LLM judge decides DUPLICATE vs UNIQUE. Read-only — never runs the submission; the
+  # only file it reads from the PR is instruction.md.
+  similarity:
+    needs: review
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout base (corpus + scripts — trusted)
+        uses: actions/checkout@v4
+
+      - name: Checkout PR head (untrusted) read-only into submission/
+        # Same immutable-SHA pin as every other stage — what's reviewed is what runs.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: submission
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Claude CLI
+        run: npm install -g @anthropic-ai/claude-code >/dev/null 2>&1
+
+      - name: "Stage 2b — duplicate check vs TB2/TB3"
+        id: similarity
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "::error::Set the ANTHROPIC_API_KEY repo/org secret (project-pays key)."
+            exit 1
+          fi
+          if [ ! -s submission/task/instruction.md ]; then
+            echo "::error::submission/task/instruction.md is missing or empty."
+            exit 1
+          fi
+          # Lexical retrieval → top-K candidates → assembled judge prompt.
+          python3 .dynamo/similarity/retrieve.py \
+            --corpus .dynamo/similarity/tb_corpus.jsonl \
+            --submission submission/task/instruction.md \
+            --header .dynamo/similarity/judge-prompt.md \
+            --top-k 6 \
+            --matches-out "$RUNNER_TEMP/matches.md" \
+            > "$RUNNER_TEMP/similarity-prompt.md"
+          # Read-only LLM judge (everything is inlined; deny-by-default settings.json
+          # confines tool use even though the judge needs none).
+          claude -p \
+            --model claude-opus-4-8 \
+            --settings .dynamo/settings.json \
+            --permission-mode dontAsk \
+            < "$RUNNER_TEMP/similarity-prompt.md" \
+            | tee "$RUNNER_TEMP/similarity-verdict.md"
+
+      - name: Report + gate (DUPLICATE verdict → red check)
+        if: always() && steps.similarity.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash .dynamo/similarity/report.sh "$RUNNER_TEMP/similarity-verdict.md" "$RUNNER_TEMP/matches.md"
+
+  # ── Stage 3 — validation (Docker Build / Oracle / Nop) ──
+  # `needs: similarity` → only runs if static checks, the rubric review, AND the
+  # duplicate check passed. This is the first stage that EXECUTES the task code. No
+  # model key here (key-free); the GITHUB_TOKEN is capped by the workflow permissions
+  # to contents:read + PR:write.
+  validation:
+    needs: similarity
+    runs-on: ubuntu-latest
+    # No job-level permissions block → inherits workflow-level contents:read +
+    # pull-requests:write. (A job-level block REPLACES the workflow-level one, which
+    # is how a missing contents:read previously 404'd actions/checkout — keep it inherited.)
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Checkout base (CI infra — trusted)
+        uses: actions/checkout@v4
+
+      - name: Overlay PR task files (untrusted) onto base
+        id: overlay
+        run: |
+          # CI infra (.github/, .dynamo/, .harbor/) stays on base; only the self-contained
+          # task/ directory comes from the PR — pinned to the IMMUTABLE event SHA (not a live
+          # re-resolve), so validation runs exactly what review/static graded.
+          PR_SHA="${{ github.event.pull_request.head.sha }}"
+          echo "pr_sha=$PR_SHA" >> $GITHUB_OUTPUT
+          git fetch origin "$PR_SHA"
+          rm -rf task
+          git checkout "$PR_SHA" -- task
+
+      - name: Post placeholder sticky comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: task-validation
+          number: ${{ env.PR_NUMBER }}
+          message: |
+            ### Task Validation ⏳
+            Static checks + rubric review passed — running Docker build, oracle, and nop...
+
+      - name: Parse env backend
+        id: cfg
+        run: |
+          ENV_BACKEND="docker"
+          if [ -f .harbor/harbor-run-defaults.yml ]; then
+            sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+            sudo chmod +x /usr/local/bin/yq
+            ENV_BACKEND=$(yq '.validate_env // "docker"' .harbor/harbor-run-defaults.yml)
+          fi
+          echo "env_backend=$ENV_BACKEND" >> $GITHUB_OUTPUT
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install Harbor
+        env:
+          ENV_BACKEND: ${{ steps.cfg.outputs.env_backend }}
+        run: |
+          if [ "$ENV_BACKEND" = "docker" ]; then
+            uv tool install harbor==0.13.1
+          else
+            uv tool install --python 3.12 "harbor[$ENV_BACKEND]==0.13.1"
+          fi
+
+      - name: Docker Build
+        id: docker
+        if: steps.cfg.outputs.env_backend == 'docker'
+        run: |
+          echo "## Docker Build" >> $GITHUB_STEP_SUMMARY
+          if docker build -t task-env-poc task/environment; then
+            echo "✅ Docker build successful" >> $GITHUB_STEP_SUMMARY
+            echo "success=true" >> $GITHUB_OUTPUT
+          else
+            echo "❌ Docker build failed" >> $GITHUB_STEP_SUMMARY
+            echo "success=false" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+
+      - name: Oracle Validation
+        id: oracle
+        if: steps.docker.outcome == 'success' || steps.docker.outcome == 'skipped'
+        env:
+          ENV_BACKEND: ${{ steps.cfg.outputs.env_backend }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+          DAYTONA_TARGET: ${{ secrets.DAYTONA_TARGET }}
+        run: |
+          echo "## Oracle Validation (env=$ENV_BACKEND)" >> $GITHUB_STEP_SUMMARY
+          OK=false
+          if OUTPUT=$(harbor run -p task --agent oracle --env "$ENV_BACKEND" -o harbor-output --job-name "${{ github.run_id }}-oracle" 2>&1); then
+            REWARD=$(echo "$OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1 || echo "0")
+            if (( $(echo "${REWARD:-0} >= 1.0" | bc -l) )); then
+              echo "✅ Oracle (solution) passes all tests (reward: $REWARD)" >> $GITHUB_STEP_SUMMARY
+              OK=true
+            else
+              echo "❌ Oracle failed — reward: $REWARD" >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            echo "❌ Oracle failed to run" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "success=$OK" >> $GITHUB_OUTPUT
+          {
+            echo "<details><summary>Output</summary>"; echo ""; echo '```'
+            echo "$OUTPUT"; echo '```'; echo "</details>"
+          } >> $GITHUB_STEP_SUMMARY
+          [ "$OK" = true ] || exit 1   # gate: a broken solution turns the validation check red
+
+      - name: Nop Validation
+        id: nop
+        if: steps.docker.outcome == 'success' || steps.docker.outcome == 'skipped'
+        env:
+          ENV_BACKEND: ${{ steps.cfg.outputs.env_backend }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+          DAYTONA_TARGET: ${{ secrets.DAYTONA_TARGET }}
+        run: |
+          echo "## Nop Validation (env=$ENV_BACKEND)" >> $GITHUB_STEP_SUMMARY
+          OK=false
+          if OUTPUT=$(harbor run -p task --agent nop --env "$ENV_BACKEND" -o harbor-output --job-name "${{ github.run_id }}-nop" 2>&1); then
+            REWARD=$(echo "$OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1 || echo "")
+            if [ -z "$REWARD" ]; then
+              echo "❌ Nop: could not parse reward" >> $GITHUB_STEP_SUMMARY
+            elif (( $(echo "$REWARD < 1.0" | bc -l) )); then
+              echo "✅ Nop (no action) correctly fails tests (reward: $REWARD)" >> $GITHUB_STEP_SUMMARY
+              OK=true
+            else
+              echo "❌ Nop passes tests — task is trivial or tests are broken (reward: $REWARD)" >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            echo "❌ Nop: harbor crashed" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "success=$OK" >> $GITHUB_OUTPUT
+          {
+            echo "<details><summary>Output</summary>"; echo ""; echo '```'
+            echo "$OUTPUT"; echo '```'; echo "</details>"
+          } >> $GITHUB_STEP_SUMMARY
+          [ "$OK" = true ] || exit 1   # gate: a trivial/broken task turns the validation check red
+
+      - name: Upload harbor output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-output-validate
+          path: harbor-output/
+          if-no-files-found: ignore
+
+      - name: Results comment
+        if: always()
+        run: |
+          DOCKER="${{ steps.docker.outcome == 'skipped' && 'skipped' || steps.docker.outputs.success }}"
+          ORACLE="${{ steps.oracle.outputs.success }}"
+          NOP="${{ steps.nop.outputs.success }}"
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          SHORT="${{ steps.overlay.outputs.pr_sha }}"; SHORT="${SHORT:0:7}"
+
+          if   [ "$DOCKER" = "true" ];    then DI="✅"
+          elif [ "$DOCKER" = "skipped" ]; then DI="➖"
+          else DI="❌"; fi
+          DOCKER_OK=$( ( [ "$DOCKER" = "true" ] || [ "$DOCKER" = "skipped" ] ) && echo true || echo false )
+          OI=$( [ "$ORACLE" = "true" ] && echo "✅" || ( [ "$DOCKER_OK" != "true" ] && echo "⏭️" || echo "❌" ) )
+          NI=$( [ "$NOP" = "true" ] && echo "✅" || ( ( [ "$DOCKER_OK" != "true" ] || [ "$ORACLE" != "true" ] ) && echo "⏭️" || echo "❌" ) )
+
+          {
+            echo "## 🔍 Task Validation Results"
+            echo ""
+            echo "| Docker | Oracle | Nop |"
+            echo "|--------|--------|-----|"
+            echo "| $DI | $OI | $NI |"
+            echo ""
+            echo "<details><summary>Legend</summary>"
+            echo ""
+            echo "- **Docker**: \`environment/\` image builds on the runner"
+            echo "- **Oracle**: \`solution/solve.sh\` makes the verifier pass (reward 1.0)"
+            echo "- **Nop**: doing nothing fails the verifier (reward < 1.0) — proves the task is non-trivial"
+            echo "- ⏭️ = skipped (prerequisite failed) · ➖ = not run (remote backend builds the image)"
+            echo "</details>"
+            echo ""
+            echo "<sub><a href=\"$RUN_URL\">Ran</a> on <code>$SHORT</code> after static checks + rubric review passed.</sub>"
+          } > comment.md
+
+      - name: Post or update comment
+        if: always()
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: task-validation
+          number: ${{ env.PR_NUMBER }}
+          path: comment.md
+
+  # ── Stage 3b — pass@2 pre-check ──
+  # needs: validation. Runs the agent TWICE (Terminus-2 + GPT-5.4 via OpenRouter on Daytona)
+  # with a HARD 1500s timeout on the AGENT RUN only (override_timeout_sec — the agent's
+  # working time; excludes environment startup / image build). harbor analyze (opus, the
+  # pass@8 valid-fail rubric) classifies each trial. GATE: proceed to pass@8 iff at least ONE
+  # VALID fail — a genuine agent failure (reward 0, no exception, approach_validity != FAIL).
+  # Block (red-X, skip pass@8) if the agent solved everything (too easy), the only non-passes
+  # were errors (timeout/infra), or a fail looks like a task/verifier problem.
+  pass2:
+    needs: validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Checkout base (CI infra — trusted)
+        uses: actions/checkout@v4
+
+      - name: Overlay PR task files (untrusted) onto base
+        run: |
+          # Immutable event SHA — pass@2 runs (and analyze reads) exactly the reviewed task.
+          PR_SHA="${{ github.event.pull_request.head.sha }}"
+          git fetch origin "$PR_SHA"
+          rm -rf task
+          git checkout "$PR_SHA" -- task
+
+      - name: Post placeholder sticky comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: pass2-timeout-check
+          number: ${{ env.PR_NUMBER }}
+          message: |
+            ## ⏱️ Timeout Pre-check (pass@2) ⏳
+            Running 2 agent trials with a hard 1500s timeout on the **agent run** (excludes environment startup) to catch timeout / infra errors before the full pass@8...
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Read config + install Harbor
+        id: cfg
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+          F=.harbor/harbor-run-defaults.yml
+          # Reuse the same agent(s)/model/env as pass@8 so the pre-check is representative.
+          echo "agents=$(yq -o=json -I=0 '.agents' "$F" | jq -c 'map({agent:.agent, model:.model, kwargs:(.kwargs//{}), env:(.env//{})})')" >> $GITHUB_OUTPUT
+          ENVB=$(yq '.env // "daytona"' "$F"); echo "envb=$ENVB" >> $GITHUB_OUTPUT
+          if [ "$ENVB" = "docker" ]; then uv tool install harbor==0.13.1; else uv tool install --python 3.12 "harbor[$ENVB]==0.13.1"; fi
+
+      - name: Run pass@2 (harbor, hard 1500s timeout)
+        env:
+          # Terminus-2 runs the agent loop on the runner via LiteLLM, driving GPT-5.4
+          # through OpenRouter. LiteLLM reads OPENROUTER_API_KEY for `openrouter/*` models.
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+          DAYTONA_TARGET: ${{ secrets.DAYTONA_TARGET }}
+          AGENTS_JSON: ${{ steps.cfg.outputs.agents }}
+          ENVB: ${{ steps.cfg.outputs.envb }}
+          JOB_ID: ${{ github.run_id }}-pass2
+        run: |
+          # 2 attempts; HARD 1500s timeout on the AGENT RUN via agent.override_timeout_sec
+          # (absolute; the agent's working time only — excludes environment startup/build.
+          # Overrides task.toml [agent].timeout_sec for this preliminary only).
+          N_AGENTS=$(echo "$AGENTS_JSON" | jq 'length')
+          N_CONC=$((2 * N_AGENTS))
+          jq -n --arg job "$JOB_ID" --arg env "$ENVB" --argjson nc "$N_CONC" --argjson agents "$AGENTS_JSON" \
+            '{job_name:$job, jobs_dir:"pass2-output", n_attempts:2, n_concurrent_trials:$nc, environment:{type:$env, kwargs:{auto_stop_interval_mins:30}}, agents:($agents|map({name:.agent, model_name:.model, kwargs:.kwargs, env:.env, override_timeout_sec:1500})), tasks:[{path:"task"}]}' \
+            > /tmp/pass2-job.json
+          echo "JobConfig:"; jq . /tmp/pass2-job.json
+          set +e   # never fail the step here; the gate is decided deterministically below
+          harbor run -c /tmp/pass2-job.json 2>&1 | tee /tmp/pass2.log
+          {
+            echo "## pass@2 timeout pre-check (env=$ENVB, hard 1500s agent-run timeout, excludes env startup)"
+            echo '<details><summary>Output</summary>'; echo ""; echo '```'
+            tail -c 60000 /tmp/pass2.log; echo '```'; echo '</details>'
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: Analyze pass@2 (harbor analyze — ALL trials, opus, valid-fail rubric)
+        # Uses the SAME rubric/prompt/model as pass@8 so a pass@2 fail is classified the
+        # same way (approach_validity). The gate below REQUIRES this (it reads each trial's
+        # analysis.json); if it doesn't complete, the gate blocks and asks for a re-run.
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # analyze uses real Anthropic (opus)
+        run: |
+          mkdir -p pass2-analyze
+          for d in pass2-output/*/; do
+            if find "$d" -name result.json -print -quit 2>/dev/null | grep -q .; then
+              harbor analyze -m claude-opus-4-8 --n-concurrent 5 \
+                -r .harbor/rubrics/trial-analysis.toml \
+                -p .harbor/rubrics/trial-analysis-prompt.txt \
+                --job-prompt .harbor/rubrics/trial-analysis-job.txt \
+                -o "pass2-analyze/$(basename "$d").json" "$d" || true
+            fi
+          done
+
+      - name: Upload pass@2 output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pass2-output
+          path: pass2-output/
+          if-no-files-found: ignore
+
+      - name: Build pass@2 comment + deterministic timeout gate
+        id: result
+        if: always()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY' > comment.md
+          import json, glob, os
+          TIMEOUTS = {"AgentTimeoutError","VerifierTimeoutError"}
+          INFRA    = {"EnvironmentStartTimeoutError","AgentSetupTimeoutError"}
+          trials=[]
+          for rj in sorted(glob.glob("pass2-output/*/*/result.json")):
+              tdir=os.path.dirname(rj); name=os.path.basename(tdir)
+              if "__" not in name:
+                  continue
+              try: d=json.load(open(rj))
+              except Exception: continue
+              vr=d.get("verifier_result") or {}; rws=vr.get("rewards") or {}
+              try: r=float(next(iter(rws.values()),0) if rws else 0)
+              except Exception: r=0.0
+              exc=(d.get("exception_info") or {}).get("exception_type")
+              av=None; analyzed=False
+              try:
+                  a=json.load(open(os.path.join(tdir,"analysis.json")))
+                  o=((a.get("checks") or {}).get("approach_validity") or {}).get("outcome")
+                  av=(o.get("value") if isinstance(o,dict) else o)
+                  if isinstance(av,str): av=av.lower()
+                  analyzed=av in ("pass","fail","not_applicable")
+              except Exception:
+                  analyzed=False
+              trials.append(dict(name=name,reward=r,exc=exc,av=av,analyzed=analyzed))
+          n=len(trials)
+          solved=[t for t in trials if t["reward"]>=1.0 and not t["exc"]]
+          timeout=[t for t in trials if t["exc"] in TIMEOUTS]
+          infra=[t for t in trials if t["exc"] and t["exc"] not in TIMEOUTS]
+          task_bug=[t for t in trials if t["reward"]<1.0 and not t["exc"] and t["av"]=="fail"]
+          # VALID fail = genuine agent failure: reward 0, no exception, approach_validity != FAIL.
+          valid=[t for t in trials if t["reward"]<1.0 and not t["exc"] and t["analyzed"] and t["av"]!="fail"]
+          # A failing trial we couldn't classify (no analysis.json) makes the valid count untrustworthy.
+          analyze_incomplete = any(t["reward"]<1.0 and not t["exc"] and not t["analyzed"] for t in trials)
+          # GATE (pass@2 pre-check): proceed to pass@8 iff at least ONE VALID fail — i.e. the
+          # task makes the agent genuinely fail at least once (per the pass@8 valid-fail rubric).
+          proceed = len(valid) >= 1
+          model="(config)"
+          try: model=json.load(open("/tmp/pass2-job.json"))["agents"][0]["model_name"]
+          except Exception: pass
+          def icon(t):
+              if t["reward"]>=1.0 and not t["exc"]: return "✅"
+              if t["exc"]: return "⚠️"          # timeout / infra / any exception -> not a valid fail
+              if t["av"]=="fail": return "⚠️"   # approach_validity=FAIL -> task/verifier issue, not a valid fail
+              return "❌"                        # valid agent fail
+          print("## ⏱️ Pre-check (pass@2)\n")
+          if n: print(f"**pass@{n}: {len(solved)}/{n} passed** — `{model}` on Daytona (hard 1500s agent-run budget — agent working time only, excludes environment startup)\n")
+          else: print("No pass@2 results were produced — see the run logs.\n")
+          if n: print("Trials: " + " ".join(icon(t) for t in trials) + "\n")
+          if n and proceed:
+              print(f"✅ **At least one valid agent failure** ({len(valid)}/{n}) — the task is plausibly hard. Proceeding to pass@8.\n")
+              print("**Rerun Recommended: NO**\n")
+          elif n:
+              if analyze_incomplete:
+                  print("❌ **Blocked — analysis incomplete.** A failing trial could not be classified, so a valid fail can't be confirmed. Re-run.\n")
+              elif len(solved)==n:
+                  print(f"❌ **Blocked — no valid fail.** The agent solved all {n}/{n} runs; the task looks too easy for pass@8 (which requires genuine agent failures). Make it harder.\n")
+              elif task_bug:
+                  print(f"❌ **Blocked — the failure looks like a task/verifier problem** (a sound, permitted approach was defeated), not a genuine agent failure. Fix the task or verifier (see the analysis below), then push again.\n")
+              else:
+                  errs=sorted({t['exc'] for t in (timeout+infra) if t['exc']})
+                  ej=", ".join(f"`{e}`" for e in errs) if errs else "errors"
+                  print(f"❌ **Blocked — no valid fail.** The only non-passing runs errored ({ej}) rather than failing genuinely. Env/infra timeouts → flag an admin in Slack (rerun OK after 10+ min); agent/verifier timeouts → make the task/tests lighter.\n")
+              print("**Rerun Recommended: YES**\n")
+          if n: print(f"<sub>Breakdown: {len(solved)} solved · {len(valid)} valid-fail · {len(task_bug)} task/verifier-issue · {len(timeout)} timeout · {len(infra)} infra</sub>\n")
+          for af in sorted(glob.glob("pass2-analyze/*.json")):
+              try: a=json.load(open(af))
+              except Exception: continue
+              js=a.get("job_summary")
+              if js:
+                  print(f"<details><summary>Pass@ Analysis — {model}</summary>\n")
+                  print(js.replace("<","&lt;").replace(">","&gt;"))
+                  print("\n</details>\n")
+          print(f"📋 [View logs & artifacts]({os.environ.get('RUN_URL','')})")
+          with open(os.environ["GITHUB_OUTPUT"],"a") as o:
+              o.write(f"proceed={'true' if proceed else 'false'}\n")
+              o.write(f"valid={len(valid)}\n")
+              o.write(f"n={n}\n")
+          PY
+
+      - name: Post pass@2 comment
+        if: always()
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: pass2-timeout-check
+          number: ${{ env.PR_NUMBER }}
+          path: comment.md
+
+      - name: Completion gate (red-X + skip pass@8 unless >=1 valid fail)
+        if: always()
+        run: |
+          if [ "${{ steps.result.outputs.proceed }}" != "true" ]; then
+            echo "::error::pass@2: no valid agent failure (0 of ${{ steps.result.outputs.n }} runs failed genuinely). pass@8 is skipped until the task produces >=1 valid fail. See the PR comment for the cause (too easy / task-verifier issue / env-infra error)."
+            exit 1
+          fi
+          echo "pass@2 OK — ${{ steps.result.outputs.valid }} valid fail(s); proceeding to pass@8."
+
+  # ── Stage 4 — agent trials (pass@8) ──
+  # needs: pass2 → only runs after the pass@2 pre-check finds >=1 valid fail, which itself
+  # runs only after static + rubric + similarity + validation pass.
+  # Runs the agent (Terminus-2 + GPT-5.4 ×N from .harbor/harbor-run-defaults.yml) in remote
+  # DAYTONA sandboxes via a single harbor JobConfig (one runner, N trials fanned out).
+  trials:
+    needs: pass2
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Checkout base (CI infra — trusted)
+        uses: actions/checkout@v4
+
+      - name: Overlay PR task files (untrusted) onto base
+        run: |
+          # Pin to the IMMUTABLE event SHA — the agent trials execute exactly the
+          # commit that cleared static + rubric + validation, not a later push.
+          PR_SHA="${{ github.event.pull_request.head.sha }}"
+          git fetch origin "$PR_SHA"
+          rm -rf task
+          git checkout "$PR_SHA" -- task
+
+      - name: Post placeholder sticky comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: agent-trial-results
+          number: ${{ env.PR_NUMBER }}
+          message: |
+            ## 🧪 Agent Trial Results ⏳
+            Static checks, rubric review, validation, and the timeout pre-check all passed — running agent trials (pass@k) in Daytona...
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Read trials config + install Harbor
+        id: cfg
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+          F=.harbor/harbor-run-defaults.yml
+          echo "trials=$(yq '.trials // 8' "$F")" >> $GITHUB_OUTPUT
+          echo "agents=$(yq -o=json -I=0 '.agents' "$F" | jq -c 'map({agent:.agent, model:.model, kwargs:(.kwargs//{}), env:(.env//{})})')" >> $GITHUB_OUTPUT
+          ENVB=$(yq '.env // "docker"' "$F"); echo "envb=$ENVB" >> $GITHUB_OUTPUT
+          echo "analyze=$(yq '.analyze // true' "$F")" >> $GITHUB_OUTPUT
+          echo "analyze_model=$(yq '.analyze_model // "claude-opus-4-8"' "$F")" >> $GITHUB_OUTPUT
+          if [ "$ENVB" = "docker" ]; then uv tool install harbor==0.13.1; else uv tool install --python 3.12 "harbor[$ENVB]==0.13.1"; fi
+
+      - name: Run agent trials (harbor, pass@k)
+        env:
+          # Terminus-2 runs the agent loop on the runner via LiteLLM, driving GPT-5.4 through
+          # OpenRouter. LiteLLM reads OPENROUTER_API_KEY for `openrouter/*` models.
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+          DAYTONA_TARGET: ${{ secrets.DAYTONA_TARGET }}
+          AGENTS_JSON: ${{ steps.cfg.outputs.agents }}
+          TRIALS: ${{ steps.cfg.outputs.trials }}
+          ENVB: ${{ steps.cfg.outputs.envb }}
+          JOB_ID: ${{ github.run_id }}
+        run: |
+          N_AGENTS=$(echo "$AGENTS_JSON" | jq 'length')
+          N_CONC=$((TRIALS * N_AGENTS))
+          jq -n --arg job "$JOB_ID" --arg env "$ENVB" --argjson na "$TRIALS" --argjson nc "$N_CONC" --argjson agents "$AGENTS_JSON" \
+            '{job_name:$job, jobs_dir:"harbor-output", n_attempts:$na, n_concurrent_trials:$nc, environment:{type:$env, kwargs:{auto_stop_interval_mins:150}}, agents:($agents|map({name:.agent, model_name:.model, kwargs:.kwargs, env:.env})), tasks:[{path:"task"}]}' \
+            > /tmp/job.json
+          echo "JobConfig:"; jq . /tmp/job.json
+          set +e
+          harbor run -c /tmp/job.json 2>&1 | tee /tmp/run.log
+          {
+            echo "## Harbor agent trials (pass@$TRIALS, env=$ENVB)"
+            echo '<details><summary>Output</summary>'; echo ""; echo '```'
+            tail -c 60000 /tmp/run.log; echo '```'; echo '</details>'
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: Analyze trials (harbor analyze)
+        if: steps.cfg.outputs.analyze == 'true'
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANALYZE_MODEL: ${{ steps.cfg.outputs.analyze_model }}
+        run: |
+          mkdir -p analyze-results
+          for d in harbor-output/*/; do
+            if find "$d" -name result.json -print -quit 2>/dev/null | grep -q .; then
+              harbor analyze -m "$ANALYZE_MODEL" --n-concurrent 5 \
+                -r .harbor/rubrics/trial-analysis.toml \
+                -p .harbor/rubrics/trial-analysis-prompt.txt \
+                --job-prompt .harbor/rubrics/trial-analysis-job.txt \
+                -o "analyze-results/$(basename "$d").json" "$d" || true
+            fi
+          done
+
+      - name: Upload harbor output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-trials-output
+          path: harbor-output/
+          if-no-files-found: ignore
+
+      - name: Build results comment
+        id: results
+        if: always()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY' > comment.md
+          import json, glob, os
+          # Task-too-slow timeouts vs infra/setup errors (harbor/trial/errors.py).
+          TIMEOUTS = {"AgentTimeoutError","VerifierTimeoutError"}
+          INFRA    = {"EnvironmentStartTimeoutError","AgentSetupTimeoutError"}
+          trials=[]
+          for rj in sorted(glob.glob("harbor-output/*/*/result.json")):
+              tdir=os.path.dirname(rj); name=os.path.basename(tdir)
+              if "__" not in name:
+                  continue
+              try: d=json.load(open(rj))
+              except Exception: continue
+              vr=d.get("verifier_result") or {}; rws=vr.get("rewards") or {}
+              try: r=float(next(iter(rws.values()),0) if rws else 0)
+              except Exception: r=0.0
+              exc=(d.get("exception_info") or {}).get("exception_type")
+              # approach_validity comes from the per-trial analysis.json harbor analyze writes.
+              av=None; analyzed=False
+              try:
+                  a=json.load(open(os.path.join(tdir,"analysis.json")))
+                  o=((a.get("checks") or {}).get("approach_validity") or {}).get("outcome")
+                  av=(o.get("value") if isinstance(o,dict) else o)
+                  if isinstance(av,str): av=av.lower()
+                  analyzed=av in ("pass","fail","not_applicable")
+              except Exception:
+                  analyzed=False
+              trials.append(dict(name=name,reward=r,exc=exc,av=av,analyzed=analyzed))
+          n=len(trials)
+          solved=[t for t in trials if t["reward"]>=1.0 and not t["exc"]]
+          passed_verifier=sum(1 for t in trials if t["reward"]>=1.0)
+          fails_verifier=n-passed_verifier
+          timeout=[t for t in trials if t["exc"] in TIMEOUTS]
+          infra=[t for t in trials if t["exc"] and t["exc"] not in TIMEOUTS]
+          task_bug=[t for t in trials if t["reward"]<1.0 and not t["exc"] and t["av"]=="fail"]
+          # GENUINE_FAIL: real agent failure — reward 0, no exception, approach_validity != FAIL.
+          genuine=[t for t in trials if t["reward"]<1.0 and not t["exc"] and t["analyzed"] and t["av"]!="fail"]
+          # Analyze is load-bearing: approach_validity must exist for EVERY trial, else
+          # we can't classify valid vs invalid fails -> block (re-run until analysis completes).
+          analyze_ok = n>0 and all(t["analyzed"] for t in trials)
+          invalid_count = len(timeout) + len(infra) + len(task_bug)   # non-passes that are NOT valid fails
+          avg8 = (len(solved)/n) if n else 0.0
+          # TB2 gate: GREEN iff EVERY non-pass is a VALID agent failure AND there are >=4 of
+          # them (avg@8 <= 0.5). Any invalid fail (timeout/infra/task-verifier) blocks.
+          if not n:
+              blocked=True; reason="No trial results were produced — see the run logs."
+          elif not analyze_ok:
+              blocked=True; reason="pass@8 analysis did not complete for every trial — cannot classify valid fails. Re-run."
+          elif invalid_count > 0:
+              kinds=[]
+              if timeout: kinds.append(f"{len(timeout)} timeout")
+              if infra: kinds.append(f"{len(infra)} infra")
+              if task_bug: kinds.append(f"{len(task_bug)} task/verifier-issue")
+              blocked=True; reason=f"Every failure must be a VALID agent failure — found {invalid_count} invalid ({', '.join(kinds)}). Env/infra → flag an admin and re-run; task/verifier issues → fix the task; then re-run."
+          elif len(genuine) < 4:
+              blocked=True; reason=f"Not hard enough — only {len(genuine)} valid agent failure(s) of {n}; need >=4 (agent solved {len(solved)}/{n}, avg@8={avg8:.3f})."
+          else:
+              blocked=False; reason=""
+          model="(config)"
+          try: model=json.load(open("/tmp/job.json"))["agents"][0]["model_name"]
+          except Exception: pass
+          def icon(t):
+              if t["reward"]>=1.0 and not t["exc"]: return "✅"
+              if t["exc"]: return "⚠️"          # timeout / infra / any exception -> not a valid fail
+              if t["av"]=="fail": return "⚠️"   # approach_validity=FAIL -> task/verifier issue, not a valid fail
+              return "❌"                        # valid agent fail
+          print("## 🧪 Agent Trial Results\n")
+          if n: print(f"**pass@{n}: {len(solved)}/{n} passed** — `{model}` on Daytona\n")
+          else: print("No trial results were produced — see the run logs.\n")
+          if n: print("Trials: " + " ".join(icon(t) for t in trials) + "\n")
+          if n and blocked: print(f"❌ **Blocked.** {reason}\n")
+          elif n: print(f"✅ **Difficulty OK** — {len(genuine)} valid agent failures of {n}; avg@8 = {avg8:.3f} (need ≥4 valid fails and every failure valid).\n")
+          if n: print(f"<sub>Breakdown: {len(solved)} solved · {len(genuine)} valid-fail · {len(task_bug)} task/verifier-issue · {len(timeout)} timeout · {len(infra)} infra · avg@8={avg8:.3f}</sub>\n")
+          for af in glob.glob("analyze-results/*.json"):
+              try: a=json.load(open(af))
+              except Exception: continue
+              js=a.get("job_summary")
+              if js:
+                  print(f"<details><summary>Pass@ Analysis — {model}</summary>\n")
+                  print(js.replace("<","&lt;").replace(">","&gt;"))
+                  print("\n</details>\n")
+          print(f"📋 [View logs & artifacts]({os.environ.get('RUN_URL','')})")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as o:
+              o.write(f"n={n}\n"); o.write(f"solved={len(solved)}\n")
+              o.write(f"valid={len(genuine)}\n"); o.write(f"invalid={invalid_count}\n")
+              o.write(f"avg8={avg8:.3f}\n")
+              o.write(f"analyze_ok={'true' if analyze_ok else 'false'}\n")
+              o.write(f"blocked={'true' if blocked else 'false'}\n")
+              o.write(f"block_reason={reason}\n")
+          PY
+
+      - name: Post results comment
+        if: always()
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: agent-trial-results
+          number: ${{ env.PR_NUMBER }}
+          path: comment.md
+
+      - name: Difficulty gate (>=4 valid fails AND every failure valid; analysis required)
+        if: always()
+        run: |
+          if [ "${{ steps.results.outputs.blocked }}" = "true" ]; then
+            echo "::error::pass@8 gate failed — ${{ steps.results.outputs.block_reason }}"
+            exit 1
+          fi
+          echo "pass@8 gate OK: ${{ steps.results.outputs.valid }} valid fails of ${{ steps.results.outputs.n }} (avg@8=${{ steps.results.outputs.avg8 }}, analysis complete)."
+
+  # ── Final gate — one required status check for branch protection ──
+  # Green only if every stage succeeded. If any stage failed OR was skipped (because
+  # an earlier gate stopped the chain), this fails — so requiring just this one check
+  # blocks the PR whenever static/rubric/validation fail or the task is too easy.
+  gate:
+    needs: [review, similarity, validation, pass2, trials]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set final PR status label (accepted / needs-revision)
+        # Only place "accepted" is ever set — after every stage has finished. Until
+        # this runs, the PR stays "in-progress" (set at pipeline start).
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          R='${{ needs.review.result }}'; S='${{ needs.similarity.result }}'
+          V='${{ needs.validation.result }}'; P='${{ needs.pass2.result }}'; T='${{ needs.trials.result }}'
+          if [ "$R" = success ] && [ "$S" = success ] && [ "$V" = success ] && [ "$P" = success ] && [ "$T" = success ]; then
+            ADD=accepted; RM=needs-revision; COLOR=0e8a16; DESC="Dynamo: all checks passed"
+          else
+            ADD=needs-revision; RM=accepted; COLOR=d93f0b; DESC="Dynamo: one or more checks failed"
+          fi
+          gh label create "$ADD" --repo "$REPO" --color "$COLOR" --description "$DESC" 2>/dev/null || true
+          gh pr edit "$PR_NUMBER" --repo "$REPO" --add-label "$ADD" 2>/dev/null || true
+          gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "$RM" --remove-label "in-progress" 2>/dev/null || true
+
+      - name: Require all stages to pass
+        run: |
+          R='${{ needs.review.result }}'; S='${{ needs.similarity.result }}'
+          V='${{ needs.validation.result }}'; P='${{ needs.pass2.result }}'; T='${{ needs.trials.result }}'
+          echo "review=$R  similarity=$S  validation=$V  pass2=$P  trials=$T"
+          if [ "$R" != "success" ] || [ "$S" != "success" ] || [ "$V" != "success" ] || [ "$P" != "success" ] || [ "$T" != "success" ]; then
+            echo "::error::Pipeline not green — review=$R similarity=$S validation=$V pass2=$P trials=$T. PR is blocked."
+            exit 1
+          fi
+          echo "All stages passed — PR may merge."

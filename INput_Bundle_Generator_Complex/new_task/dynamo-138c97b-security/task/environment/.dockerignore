@@ -1,0 +1,6 @@
+oracle/
+collector/
+docker-compose.yaml
+__pycache__/
+*.pyc
+*.pyo

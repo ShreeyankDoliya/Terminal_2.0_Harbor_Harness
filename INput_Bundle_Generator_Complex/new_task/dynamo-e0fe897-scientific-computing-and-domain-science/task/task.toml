@@ -1,0 +1,38 @@
+artifacts = ["/app/output.json"]
+
+[task]
+name = "dynamo/rate-recovery"
+description = "Recover two first-order rate constants of an A->B->C reaction from noisy time-series measurements."
+
+[metadata]
+category = "Scientific Computing and Domain Science"
+subcategory = "Differential equations and simulation"
+model_tested = "Opus-4.8"
+agent_tested = "Terminus-2"
+task_objective = ["analyze"]
+artifact_type = ["generated_output_artifact"]
+expert_time_estimate_hours = 4
+difficulty_explanation = """
+The task is a parameter-estimation inverse problem for a linear A->B->C kinetic system, and its difficulty is practical non-identifiability. The dense measurements are of species B over only the early rise of its concentration, a regime in which B is highly informative about the production rate k1 but almost flat with respect to the removal rate k2 (the sloppy direction of the model). A reflexive least-squares fit to that rich B time-series therefore recovers k1 accurately but returns a confident, well-fitting, badly wrong k2 - the residuals sit at the noise floor and nothing in the B data signals that k2 is unconstrained. The slow rate k2 is pinned only by the sparse late-time C measurements, which a reflexive fitter that latches onto the obvious B series tends to overlook. Solving it correctly requires recognizing the identifiability limitation of the early-B data and jointly fitting all of the provided observations, weighting by their noise. This mirrors a real and well-documented trap in systems-biology and chemical-kinetics parameter estimation (sloppy models, Transtrum/Sethna). The data are synthetic and generated deterministically.
+"""
+solution_explanation = """
+Model the linear A->B->C system (closed-form: B(t)=A0*k1/(k2-k1)*(exp(-k1 t)-exp(-k2 t)), C(t)=A0*(1+(k1 exp(-k2 t)-k2 exp(-k1 t))/(k2-k1)); or integrate the ODEs). Read every file in /app/measurements/. The key insight is that fitting the early B series alone leaves k2 practically unidentifiable, so the recovered k2 will be confidently wrong even though the B residuals are at the noise floor. Recover both constants by JOINTLY fitting the early-B measurements and the late-C measurements with a single least-squares objective (each term scaled by its noise level); the late-C data constrains the otherwise-sloppy k2. Write the recovered (k1, k2) to /app/output.json.
+"""
+verification_explanation = """
+generate_challenge.py deterministically (fixed seed) produces the noisy measurements from hidden true rate constants and writes those true values to tests/expected_k.txt (overlaid at verify time, unreadable by the agent). The verifier reads /app/output.json and checks that the recovered k1 and k2 are each within 5% relative error of the true values. The 5% band is justified: a correct joint fit recovers both constants to ~1-2% (the joint-likelihood noise floor for this instance), comfortably inside 5%, while the reflexive B-only fit lands >60% away in k2, comfortably outside - so the band admits any correct method while excluding the identifiability-trap answer. There are no live services; numpy and scipy are pinned and execution is CPU-only, so results are reproducible.
+"""
+
+[verifier]
+timeout_sec = 120.0
+
+[agent]
+timeout_sec = 1800.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

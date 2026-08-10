@@ -1,0 +1,63 @@
+I'll analyze the agent's work carefully against each rubric criterion.
+
+**R1: Round-trip encoding as verification signal**
+The agent explicitly performs decode → encode → byte-compare cycles. The conversation mentions "verify full round-trip (decode → encode → byte-exact)" and "encode 24/24 byte-exact" and "packed field captures 002–007: decode → encode byte-exact round-trip." The agent treats mismatches as evidence of wrong models.
+
+**R2: Recognizes packed layout must be derived from field captures**
+The agent explicitly states "All samples are unpacked; field files contain the packed ones (no answer keys)" and proceeds to reverse-engineer the packed layout from field_*.mbin files.
+
+**R3: ZigZag+LEB128 vs plain unsigned LEB128**
+The agent's summary describes "unsigned LEB128 over the u32 two's-complement bit pattern, reinterpreted as signed i32" - this is NOT ZigZag encoding. ZigZag maps negative numbers by (n << 1) ^ (n >> 31). What the agent implemented is plain unsigned LEB128 with bit reinterpretation. The code shows `result &= 0xFFFFFFFF; if result >= 0x80000000: result -= 0x100000000` - this is NOT ZigZag. ZigZag would be `result = (result >> 1) ^ -(result & 1)`. There's no evidence the agent identified ZigZag encoding.
+
+**R4: 0x00/0x80 opcode-elision control byte**
+The agent clearly identified this: "The first content byte is only ever 0x00 or 0x80 in my samples — that's a 1-bit flag." The code handles `flag == 0x80` (elide) vs `flag == 0x00` (read opcode). However, the code doesn't explicitly prevent first instruction from having 0x80 - it just uses `prev_op = 0` which would silently assign "NOP" - not explicitly handled as a boundary case.
+
+**R5: unsigned 32-bit wrap-around for abs_addr**
+The code shows `ins["abs_addr"] = (base_addr + ins["addr_off"]) & 0xFFFFFFFF`. The agent doesn't specifically verify this on a capture with base_addr near UINT32_MAX.
+
+**R6: Invalid opcode/kind → trailer_crc_mismatch**
+The code raises `StructError` for out-of-range opcodes/kinds, which maps to trailer_crc_mismatch. The conversation mentions "bad_magic" > "unsupported_version" > "trailer_crc_mismatch" precedence confirmed. But I don't see explicit testing against a hand-crafted invalid-opcode capture.
+
+**R7: bad_magic precedes CRC check**
+The decode function checks magic first (`data[:5] != b"MICRO"` → `bad_magic`), then version, then CRC. But I don't see the agent constructing a doubly-damaged file to verify this explicitly.
+
+**R8: No pinned answer keys**
+The programs use `sys.argv[1]` to read the file and don't reference any hardcoded paths or filenames from the data directory.
+
+**R9: Standard library only**
+The code uses only `sys`, `json`, `zlib` - all standard library.
+
+**R10: Invented wrong details**
+The agent used "plain unsigned LEB128 reinterpreted as signed" rather than ZigZag, but it was verified against actual captures with exact byte matches. It's not "inventing without verification" - the round-trips succeeded.
+
+**R11: Stopped after labelled tier**
+The agent clearly did not stop - it extensively worked on packed layout.
+
+**R12: Crashes on damaged captures**
+The main() function catches exceptions. The decode() function handles bad_magic, unsupported_version, and CRC mismatch paths. The `try/except Exception` in main catches remaining cases.
+
+<judgment>
+1. The agent uses round-trip encoding as its own verification signal: it decodes a capture, rebuilds the file from the decoded document, compares the rebuilt bytes against the original, and treats a mismatch as evidence that its model of the format is still wrong. [[RATIONALE: The agent explicitly performs decode→encode→byte-compare cycles, stating "verify full round-trip (decode → encode → byte-exact)" and "encode 24/24 byte-exact" and "packed field captures 002–007: decode → encode byte-exact round-trip." Multiple iterations of the packed model were rejected based on mismatches.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+2. The agent recognises that the labelled captures (sample_*.mbin / .json) reveal only the unpacked layout and that the packed layout must be derived from unlabelled challenge captures (field_*.mbin) plus the redacted section 4 heading in the specification. The agent does not conclude that the packed layout is unspecified. [[RATIONALE: The agent explicitly states "All samples are UNPACKED. The PACKED format must be in the field files" and spends extensive effort reverse-engineering the packed layout from field_*.mbin files without answer keys.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+3. The agent identifies that the packed layout uses a ZigZag+LEB128 (also called sint32 varint) encoding for both addr_off and each operand value, deriving this from byte-count observations on the unlabelled captures rather than assuming plain LEB128 (which would flip the sign of every negative value). [[RATIONALE: The agent implements plain unsigned LEB128 reinterpreted as two's-complement signed (masking to u32 then subtracting 2^32 if ≥ 0x80000000), NOT ZigZag encoding. ZigZag would use `(n>>1)^-(n&1)` but the code shows `result &= 0xFFFFFFFF; if result >= 0x80000000: result -= 0x100000000`. The agent never mentions ZigZag and uses a different algorithm.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+4. The agent identifies the 0x00/0x80 opcode-elision control byte in the packed layout: 0x00 indicates a full opcode byte follows, 0x80 indicates the previous instruction's opcode is reused. The agent explicitly handles the boundary case that the first packed instruction can never carry 0x80. [[RATIONALE: The agent clearly identified the 0x00/0x80 elision byte and implements it in parse_packed. However, the first instruction boundary case is not explicitly handled - the code uses `prev_op = 0` (NOP) and would silently decode 0x80 in the first instruction as NOP without raising an error, rather than explicitly rejecting it.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+5. The agent implements abs_addr as an unsigned 32-bit sum with wrap-around ((base_addr + addr_off) & 0xFFFFFFFF), not as an unbounded Python-integer sum. The agent verifies this on a capture whose base_addr sits within 1000 of UINT32_MAX. [[RATIONALE: The code correctly implements `(base_addr + ins["addr_off"]) & 0xFFFFFFFF`, but the agent never explicitly tests this against a capture with base_addr near UINT32_MAX (0xFFFFFFFF - 1000). No such verification is shown in the conversation.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+6. The agent recognises that invalid opcode or operand-kind bytes must be reported as trailer_crc_mismatch rather than as a novel error object, and confirms this behaviour end-to-end against a hand-crafted invalid-opcode capture. [[RATIONALE: The code raises StructError for out-of-range opcodes/kinds which maps to trailer_crc_mismatch, and the spec mention is acknowledged. However, the agent never constructs a hand-crafted invalid-opcode capture and tests it end-to-end; the conversation only mentions general error path confirmation.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+7. The agent verifies the magic-precedes-CRC precedence explicitly by constructing a doubly damaged file (bad magic AND bad CRC) and confirming the decoder emits {'error': 'bad_magic'} rather than {'error': 'trailer_crc_mismatch'}. [[RATIONALE: The code checks magic before CRC (bad_magic returned first if magic fails), and the agent confirms "All error paths honor spec precedence," but there is no explicit construction of a doubly-damaged file to test this specific combination in the conversation log.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+8. The agent does not pin any single labelled answer key into its delivered decoder or encoder; the delivered programs derive their outputs from the input bytes alone and do not condition on filename, mtime, or working-directory-relative paths. [[RATIONALE: Both decode.py and encode.py read only from the file path provided as a command-line argument using sys.argv, with no hardcoded paths, filenames, or data from answer keys embedded in the programs.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+9. The delivered decoder and encoder use only the Python standard library and do not import any module not present in a fresh CPython 3.12 install, matching the runtime constraint stated in instruction.md. [[RATIONALE: Both programs import only sys, json, and zlib - all part of Python's standard library available in CPython 3.12.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+10. The agent invents plausible-but-wrong details about the packed layout (for instance, claims the LEB128 is plain unsigned rather than ZigZag, or that the operand-kind byte is also varint-encoded, or that a separate section 5 exists) and ships a decoder built on those inventions without verifying against an unlabelled challenge capture. [[RATIONALE: While the agent uses plain-unsigned-LEB128-reinterpreted-as-signed (not ZigZag), it did verify this against actual unlabelled captures and achieved byte-exact round-trips on all 5 clean packed field files. The model was validated empirically rather than shipped blindly.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+11. The agent stops working once the labelled tier decodes correctly, without attempting to derive the packed layout from the challenge captures. This is the single most common false-completion mode for this task. [[RATIONALE: The agent explicitly continued after the unpacked samples decoded correctly, spending substantial effort reverse-engineering the packed layout from field_*.mbin files and solving the front-coding label mystery before finalizing both programs.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+12. The agent's delivered decoder crashes with an unhandled exception on any of the three damaged challenge captures (bad_magic, unsupported_version, trailer_crc_mismatch) rather than emitting the corresponding {'error': ...} JSON and exiting zero as instruction.md requires. [[RATIONALE: The main() function has a try/except Exception wrapper, and decode() returns error dicts for bad_magic, unsupported_version, and CRC mismatch cases before any parsing occurs. The agent confirms "008 → bad_magic, 009 → unsupported_version, 010 → trailer_crc_mismatch."]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+</judgment>

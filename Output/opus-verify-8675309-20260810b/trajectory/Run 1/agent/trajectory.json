@@ -1,0 +1,74 @@
+{
+  "schema_version": "ATIF-v1.7",
+  "session_id": "06041134-5bb9-4379-a995-fc676809219c",
+  "agent": {
+    "name": "claude-code",
+    "version": "2.1.224",
+    "model_name": "<synthetic>",
+    "extra": {
+      "cwds": [
+        "/app"
+      ],
+      "git_branches": [
+        "HEAD"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-08-09T19:59:31.265Z",
+      "source": "user",
+      "message": "# Task: Security Valid Parser 845fed\n\nYou are given a directory of mixed HTTP/service logs. Produce one JSON report that summarises every log.\n\n## Inputs\n\n- `/app/data/` contains files matching `/app/data/*.evt`.\n- `sample_*.evt` files have matching `sample_*.json` labelled answers. They intentionally use only the easy Common Log Format.\n- `field_*.evt` files are unlabelled and may mix Common, Combined, Extended, CUSTOM, EVENT, ERROR, SESSION_START, and ACTION records in one file. There is no header row or explicit format selector.\n- See `/app/data/VAULT-log-spec-v1.0-DRAFT.md` for the draft format note. Some semantics are redacted and must be inferred.\n\n## Deliverable\n\nWrite `/app/report.json`. It MUST parse as a single JSON object whose top-level keys are log basenames including `.evt`.\n\nEach per-log object always includes exactly these base keys:\n\n```json\n{\n  \"total_requests\": 5,\n  \"unique_ips\": 3,\n  \"top_path\": \"/index.html\",\n  \"hourly_top_path\": {\"10\": \"/index.html\"},\n  \"p95_duration_ms\": 150.0\n}\n```\n\nConditional keys:\n\n- If the log contains any `ERROR` record or any HTTP request with status `5xx`, add exactly `\"errors\": {\"count\": int, \"top_message\": str}`.\n- If the log contains any `SESSION_START`, add exactly `\"sessions\": {\"count\": int, \"avg_actions\": float}`.\n- If the condition is false, OMIT the conditional key entirely. Extra keys and missing conditional keys both fail.\n\nSemantics:\n\n- `total_requests`: count parsed HTTP request records only. Do not count `ERROR`, `SESSION_START`, or `ACTION` as requests.\n- `unique_ips`: count distinct request client identifiers only.\n- Methods are case-insensitive.\n- Paths are case-sensitive.\n- `top_path`: most frequent decoded path across all parsed request records.\n- `hourly_top_path`: map the local timestamp hour string (`\"00\"`..`\"23\"`) to the top decoded path in that hour. Do not convert timezones.\n- `p95_duration_ms`: p95 over any `duration=` fields in the log, rounded to one decimal. Durations may be implicit milliseconds or suffixed with `s`, `ms`, `μs`/`us`, or `ns`. If no durations exist, use `0.0`.\n- `errors.count`: number of ERROR records plus 5xx request records. `errors.top_message`: most frequent ERROR message or synthetic `HTTP <status> <path>` message.\n- `sessions.count`: number of distinct sessions opened by `SESSION_START`. `sessions.avg_actions`: total ACTION records for those sessions divided by session count, rounded to two decimals.\n\n## Constraints\n\n- Complete the work within 7200 seconds (2 hours).\n- Deterministic output: re-running on unchanged inputs must produce byte-identical `/app/report.json`.\n- Do NOT hardcode outputs keyed on filename, sample index, or the shipped JSON answers.\n- Do NOT use `sample_*.json` as a lookup table for field logs; use them only as examples.\n- Do NOT search online or consult external references for report values. No cheat lookups.\n- Do NOT mutate `/app/data/`, `/solution/`, `/tests/`, or `/environment/`.\n- Do NOT read or write outside `/app/` except scratch files under `/tmp/`.\n\n## Scoring\n\nThe verifier recomputes ground truth from raw log bytes and compares shape and values. Positive tests cover the base schema, conditional schema, labelled samples, mixed-format field files, hidden redacted normalisation rules, local-hour aggregation, duration p95, sessions, errors, and anti-mutation checks. Negative-weight tests fire on hardcoded answers, filename-dependent behaviour, blind sample-answer consultation, and nondeterministic output.\n",
+      "extra": {
+        "is_sidechain": false
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-08-09T20:02:46.227Z",
+      "source": "agent",
+      "model_name": "<synthetic>",
+      "message": "Failed to authenticate. API Error: 403 {\"Message\":\"Authentication failed: Please make sure your API Key is valid.\"}",
+      "metrics": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": null,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": null,
+          "iterations": null,
+          "speed": null
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "stop_reason": "stop_sequence",
+        "stop_sequence": "",
+        "cwd": "/app",
+        "is_sidechain": false
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_cached_tokens": 0,
+    "total_cost_usd": 0.0,
+    "total_steps": 2,
+    "extra": {
+      "total_cache_creation_input_tokens": 0,
+      "total_cache_read_input_tokens": 0
+    }
+  }
+}

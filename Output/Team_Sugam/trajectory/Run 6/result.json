@@ -1,0 +1,39 @@
+{
+    "id": "3a197edf-5451-4c26-b27c-be8be3a0e327",
+    "started_at": "2026-08-07T19:28:10.047076",
+    "updated_at": "2026-08-07T19:43:41.540325",
+    "finished_at": "2026-08-07T19:43:41.540325",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 0,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "claude-code__claude-opus-4-8__adhoc": {
+                "n_trials": 1,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "mean": 0.5434782608695652
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.5434782608695652": [
+                            "machine-learning-sunny-loft-4f59__KabYH5i"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": 720423,
+        "n_cache_tokens": 580998,
+        "n_output_tokens": 30556,
+        "cost_usd": 1.92577275
+    }
+}

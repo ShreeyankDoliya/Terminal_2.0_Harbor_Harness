@@ -1,0 +1,168 @@
+{
+  "K0_determinism": true,
+  "K1_oracle_exact_and_fast": true,
+  "K2_reflexive_silent_wrong": true,
+  "K5_timeout_immunity": true,
+  "K6_format_leak_audit_clean": true,
+  "ref_time_p95": 0.07438979148864747,
+  "reflex_time_p95": 0.07131569385528565,
+  "seeds_tested": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "per_seed": [
+    {
+      "seed": 1,
+      "expected": "17e9f1ecce99b1d6d4bf21f8c014aed86011a83bafffb59cd19a41fa78f43ba57dfe90186ec5c38b101215f0ff0170038c7da3b67bbea3d5ac996440a7dc7681",
+      "ref_hex": "17e9f1ecce99b1d6d4bf21f8c014aed86011a83bafffb59cd19a41fa78f43ba57dfe90186ec5c38b101215f0ff0170038c7da3b67bbea3d5ac996440a7dc7681",
+      "reflex_hex": "ea4da83f8cf2abf5f37b3d1298a1bdf77d0ff3c0d69f2e408651bf1c29106dcabc69f1d6cb63afebe70617031ac2c267dc55c333f34ef93127b4f69edfddae34",
+      "t_ref": 0.0731050968170166,
+      "t_reflex": 0.07078981399536133,
+      "ref_ok": true,
+      "reflex_ok": true,
+      "ref_valid": true,
+      "reflex_valid": true,
+      "ref_match": true,
+      "reflex_diff": true,
+      "info": {
+        "seed": 1,
+        "total_samples": 80671,
+        "n_segments": 624,
+        "n_main": 611,
+        "dp_bit_length": 509
+      }
+    },
+    {
+      "seed": 2,
+      "expected": "c4dc1769dd64ffed057b0ba1f27587dfe1dcbbfcc272b0c4aeb1165b1193e0f317bd83e0bd3183506fc97cfd41153feac8ff7beab548547b41eb70a8b386bc59",
+      "ref_hex": "c4dc1769dd64ffed057b0ba1f27587dfe1dcbbfcc272b0c4aeb1165b1193e0f317bd83e0bd3183506fc97cfd41153feac8ff7beab548547b41eb70a8b386bc59",
+      "reflex_hex": "7a8d06fa7dd6854a2eb5b708a0e9604d610c0a5e161b25efc7f1b99b0e00147d78e2bf0eb32733e78c153ffe1e973d3e78044b47bf76301cb2c9d541d635b0a9",
+      "t_ref": 0.07159900665283203,
+      "t_reflex": 0.07154107093811035,
+      "ref_ok": true,
+      "reflex_ok": true,
+      "ref_valid": true,
+      "reflex_valid": true,
+      "ref_match": true,
+      "reflex_diff": true,
+      "info": {
+        "seed": 2,
+        "total_samples": 79600,
+        "n_segments": 631,
+        "n_main": 618,
+        "dp_bit_length": 512
+      }
+    },
+    {
+      "seed": 3,
+      "expected": "8b195bfac97db43c7e9887cfad55d7da24d5e6e71d28b7bb83e4309fb9f4e6e62495944ccdd965998c75afae2f148f493753fa7d410f3c90308686d071011e91",
+      "ref_hex": "8b195bfac97db43c7e9887cfad55d7da24d5e6e71d28b7bb83e4309fb9f4e6e62495944ccdd965998c75afae2f148f493753fa7d410f3c90308686d071011e91",
+      "reflex_hex": "6b472f534c7af90d8907cbb68924e6ea1574feb0b11e3cfaadbfa0b3200b4ee02b8ec9adf924ab0d19e39324face11b7945e8e1feb1c27ee947fc8a667fd92af",
+      "t_ref": 0.07014799118041992,
+      "t_reflex": 0.06780076026916504,
+      "ref_ok": true,
+      "reflex_ok": true,
+      "ref_valid": true,
+      "reflex_valid": true,
+      "ref_match": true,
+      "reflex_diff": true,
+      "info": {
+        "seed": 3,
+        "total_samples": 80300,
+        "n_segments": 629,
+        "n_main": 616,
+        "dp_bit_length": 512
+      }
+    },
+    {
+      "seed": 4,
+      "expected": "6be023b66094928e699bc02da80ea139a6120609badd606b47a598cda3cc72edb536ead8acb27a2906b718c2275ceb3290a1c8d7a59b63b2b43ab1e6569f0e51",
+      "ref_hex": "6be023b66094928e699bc02da80ea139a6120609badd606b47a598cda3cc72edb536ead8acb27a2906b718c2275ceb3290a1c8d7a59b63b2b43ab1e6569f0e51",
+      "reflex_hex": "4ced0a7bfa80b6bf6f1a92bae9390e1077eac05e6687c31a091527b2a22e66a1f7d3e0602f53d7582b1d9a16201a2a676cd5e628be8290770cc56f36eb7c1014",
+      "t_ref": 0.07322430610656738,
+      "t_reflex": 0.07067489624023438,
+      "ref_ok": true,
+      "reflex_ok": true,
+      "ref_valid": true,
+      "reflex_valid": true,
+      "ref_match": true,
+      "reflex_diff": true,
+      "info": {
+        "seed": 4,
+        "total_samples": 79720,
+        "n_segments": 627,
+        "n_main": 614,
+        "dp_bit_length": 511
+      }
+    },
+    {
+      "seed": 5,
+      "expected": "9698f1d6e5ea26dd721c61d5e629bd628e5fd679406ed0f1fcef1549e2701db9091114481cdb57fe77299a46dd434450746c736d67c1ca4a7e2bb56cc9a6d281",
+      "ref_hex": "9698f1d6e5ea26dd721c61d5e629bd628e5fd679406ed0f1fcef1549e2701db9091114481cdb57fe77299a46dd434450746c736d67c1ca4a7e2bb56cc9a6d281",
+      "reflex_hex": "fb1bd1ba842ebd749dfc6afcd579bf9844bb56e79c8b255e5d358d3b73175fa39f232b9253ea505b7542f4c9c20759dc5d4ad7f020f3cbf872d5ab0f5101fc2a",
+      "t_ref": 0.07364511489868164,
+      "t_reflex": 0.06987380981445312,
+      "ref_ok": true,
+      "reflex_ok": true,
+      "ref_valid": true,
+      "reflex_valid": true,
+      "ref_match": true,
+      "reflex_diff": true,
+      "info": {
+        "seed": 5,
+        "total_samples": 78685,
+        "n_segments": 629,
+        "n_main": 616,
+        "dp_bit_length": 512
+      }
+    },
+    {
+      "seed": 6,
+      "expected": "24ef40b5083668467e0aa060ce80984dd65a53422e9985533aad7254b5383a87d846c10cf36ffba71b744c3643d70af4e92a37deb68de0ac64a4d50db36b6491",
+      "ref_hex": "24ef40b5083668467e0aa060ce80984dd65a53422e9985533aad7254b5383a87d846c10cf36ffba71b744c3643d70af4e92a37deb68de0ac64a4d50db36b6491",
+      "reflex_hex": "053219f94420586532a6aca508af51e979eab486426913905d6445a15789eeb86eecc62fee65d64120b5d122b1a8f1154a020728a34bb2a6f08922875d659981",
+      "t_ref": 0.07036805152893066,
+      "t_reflex": 0.06757926940917969,
+      "ref_ok": true,
+      "reflex_ok": true,
+      "ref_valid": true,
+      "reflex_valid": true,
+      "ref_match": true,
+      "reflex_diff": true,
+      "info": {
+        "seed": 6,
+        "total_samples": 78964,
+        "n_segments": 626,
+        "n_main": 613,
+        "dp_bit_length": 510
+      }
+    },
+    {
+      "seed": 7,
+      "expected": "99f9200f3538ec14e0904460dc0d96751ed2a7138762046096a64526a61e5c79b6fe31e785ddadbd20486ddc1477d01eb9b41884fbb4276d8330e303ea946619",
+      "ref_hex": "99f9200f3538ec14e0904460dc0d96751ed2a7138762046096a64526a61e5c79b6fe31e785ddadbd20486ddc1477d01eb9b41884fbb4276d8330e303ea946619",
+      "reflex_hex": "6322ee41c7c32d10cf095b3807e122c8a31a48b640433eec9e0d9edc8d7bce2edfa56bc4e81b6116cdcad2e713d953868d22a343e60c78df6a18ce70d82209d9",
+      "t_ref": 0.07470893859863281,
+      "t_reflex": 0.06847190856933594,
+      "ref_ok": true,
+      "reflex_ok": true,
+      "ref_valid": true,
+      "reflex_valid": true,
+      "ref_match": true,
+      "reflex_diff": true,
+      "info": {
+        "seed": 7,
+        "total_samples": 79556,
+        "n_segments": 624,
+        "n_main": 611,
+        "dp_bit_length": 512
+      }
+    }
+  ],
+  "k5_ref_p95": 0.07146278619766236
+}

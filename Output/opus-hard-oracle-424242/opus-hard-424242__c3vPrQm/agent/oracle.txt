@@ -1,0 +1,2 @@
+[oracle] wrote /app/report.json with 8 log entries
+[oracle] /app/report.json produced OK

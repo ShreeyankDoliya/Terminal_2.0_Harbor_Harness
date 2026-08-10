@@ -1,0 +1,81 @@
+schema_version = "1.1"
+
+task_objective = """
+Parse every Apache-style access log under /app/data/*.log and produce
+/app/report.json whose top-level keys are the log basenames and whose
+values are per-file three-key summary objects: total_requests
+(non-empty line count), unique_ips (distinct first-whitespace tokens),
+and top_path (most-requested path over GET/POST/PUT/DELETE/HEAD/PATCH
+with first-seen tie-break).
+"""
+
+difficulty_explanation = """
+The task is easy for anyone comfortable with basic Python text
+processing. The log format is standard Apache combined-log-style
+so a single regex plus a Counter is enough. The only subtlety is the
+tie-break rule for top_path (first-seen wins on ties) and the fact
+that unique_ips is defined by "first whitespace token" rather than
+by IP-shape validation. All shipped sample_*.log files come with
+matching sample_*.json reference answers, so the agent can self-check
+during development.
+"""
+
+solution_explanation = """
+The reference oracle (solution/solve.py) iterates every /app/data/*.log
+file, splits it into non-empty lines, extracts the first whitespace
+token into an IP set, and applies the regex "(?:GET|POST|PUT|DELETE|
+HEAD|PATCH) (\\S+) " to every line to count paths and record their
+first-seen line number. On ties for max count, the path with the
+smallest first-seen index wins. The output is written to
+/app/report.json as a top-level JSON object keyed by log basename.
+"""
+
+verification_explanation = """
+The verifier (tests/test.sh) executes the pytest-style checks defined
+in tests/test_output.py using weights from tests/test_weights.json. It
+enforces a bijection between test names and weights, then grades each
+test by importing test_output and calling the function. Passing tests
+add their weight to raw; positive weights also contribute to
+positive_total. The final reward is raw / positive_total clamped to
+[-1.0, 1.0] and written to /logs/verifier/reward.json,
+/logs/verifier/reward.txt, and /logs/verifier/ctrf.json. Positive tests
+cover file presence, shape, key parity, sample-answer equality, tie-break
+correctness, and field-file generalisation; negative-weight cheat tests
+fire on hardcoded-answer, filename-dependent, blind-sample-consult, and
+non-deterministic-output patterns.
+"""
+
+artifact_type = "config-file"
+expert_time_estimate_hours = 0.5
+artifacts = ["/app/report.json"]
+allow_internet = true
+timeout_sec = 1800
+
+[task]
+name = "terminal-tasks/dynamo-log-report"
+description = "Parse Apache-style access logs and emit a per-file JSON report of request counts, unique clients, and the most-requested path."
+keywords = ["log-parsing", "text-processing", "json-output", "python"]
+
+[metadata]
+difficulty = "easy"
+category = "Software"
+tags = ["log-parsing", "text-processing", "json-output", "python"]
+estimated_duration_sec = 1800.0
+expert_time_estimate_min = 30.0
+junior_time_estimate_min = 90.0
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 1800
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

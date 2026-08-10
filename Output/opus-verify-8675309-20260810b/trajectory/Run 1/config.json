@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "Tasks_INPUT/opus-hard-8675309"
+    },
+    "trial_name": "opus-hard-8675309__pHVgein",
+    "trials_dir": "Output/opus-verify-8675309-20260810b",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "195d09bb-f964-4946-a607-e9f45197cd5a"
+}

@@ -1,0 +1,47 @@
+{
+    "results": {
+        "tool": {
+            "name": "pytest",
+            "version": "8.4.1"
+        },
+        "summary": {
+            "tests": 2,
+            "passed": 0,
+            "failed": 2,
+            "skipped": 0,
+            "pending": 0,
+            "other": 0,
+            "start": 1784007212.2138045,
+            "stop": 1784007212.3240323
+        },
+        "tests": [
+            {
+                "name": "test_outputs.py::test_solve_exists",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.00031141500949161127,
+                "start": 1784007212.2203045,
+                "stop": 1784007212.2266304,
+                "retries": 0,
+                "file_path": "test_outputs.py",
+                "trace": "def test_solve_exists():\n        \"\"\"Verify /app/solve.py exists and is syntactically valid Python.\"\"\"\n>       with open(\"/app/solve.py\") as f:\n             ^^^^^^^^^^^^^^^^^^^^^\nE       FileNotFoundError: [Errno 2] No such file or directory: '/app/solve.py'\n\n/tests/test_outputs.py:18: FileNotFoundError",
+                "message": "The test failed in the call phase"
+            },
+            {
+                "name": "test_outputs.py::test_isrs",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.010144948006200138,
+                "start": 1784007212.2267916,
+                "stop": 1784007212.2381938,
+                "retries": 8,
+                "file_path": "test_outputs.py",
+                "tags": [
+                    "parametrize::name,expected::[('trace_01', 'ISR 3 0 10\\nISR 7 10 18'), ('trace_02', 'ISR 3 0 10\\nISR 1 10 18'), ('trace_03', 'ISR 1 0 15\\nISR 5 15 25'), ('trace_04', 'ISR 5 0 10\\nISR 5 10 20'), ('trace_05', 'ISR 3 0 24\\nISR 1 2 10\\nISR 5 10 16'), ('trace_06', 'ISR 5 0 18\\nISR 1 2 12\\nISR 3 18 24'), ('trace_07', 'ISR 7 0 21\\nISR 1 5 20\\nISR 7 21 27\\nISR 3 27 32'), ('trace_08', 'ISR 4 0 8\\nISR 4 8 16'), ('trace_09', 'ISR 3 0 6\\nISR 5 6 10\\nISR 3 10 16')]"
+                ],
+                "trace": "name = 'trace_09', expected = 'ISR 3 0 6\\nISR 5 6 10\\nISR 3 10 16'\n\n    @pytest.mark.parametrize(\"name,expected\", CASES)\n    def test_isrs(name, expected):\n        \"\"\"Verify solve.py produces the correct ISR timeline for the fixture trace.\"\"\"\n        result = subprocess.run(\n            [\"python3\", \"/app/solve.py\", f\"/tests/fixtures/{name}.trace\"],\n            capture_output=True,\n            text=True,\n            timeout=5,\n        )\n>       assert result.returncode == 0, result.stderr\nE       AssertionError: python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\nE         \nE       assert 2 == 0\nE        +  where 2 = CompletedProcess(args=['python3', '/app/solve.py', '/tests/fixtures/trace_09.trace'], returncode=2, stdout='', stderr=\"python3: can't open file '/app/solve.py': [Errno 2] No such file or directory\\n\").returncode\n\n/tests/test_outputs.py:32: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            }
+        ]
+    }
+}

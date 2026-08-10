@@ -1,0 +1,13 @@
+{
+    "task": {
+        "path": "/Users/apple/Desktop/Terminal Tasks/Terminal_2.0_Harbor_Harness/Tasks_INPUT/7 Aug/Harshank/process-table-recovery"
+    },
+    "trial_name": "process-table-recovery__8mcq6s8",
+    "trials_dir": "Output/process-table-recovery-191927",
+    "agent_setup_timeout_multiplier": 6.0,
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "a2c3927a-3c66-4a55-b286-981a9de21353"
+}

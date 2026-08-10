@@ -1,0 +1,120 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "9.1.1"
+    },
+    "summary": {
+      "tests": 20,
+      "passed": 11,
+      "failed": 9,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "overall_score": 0.5435,
+      "weighted_percentage": 54.3478
+    },
+    "tests": [
+      {
+        "name": "test_decoder_exists",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_output_is_a_single_json_object",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_reproduces_the_supplied_answer_keys",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_reconstructs_single_dimension_books",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_reconstructs_multi_dimension_books",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_applies_residual_corrections",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_residuals_saturate_at_the_int16_boundary",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_handles_non_power_of_two_centroid_counts",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_handles_wide_and_narrow_layouts",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_wrong_magic",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_unsupported_version",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_reserved_flag_bits",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_corrupt_trailer",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_code_out_of_range",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_residual_out_of_range",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_error_precedence_is_respected",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_filename_dependent_behaviour",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_consults_supplied_data",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_nondeterministic_output",
+        "status": "failed",
+        "duration": 0
+      }
+    ]
+  }
+}

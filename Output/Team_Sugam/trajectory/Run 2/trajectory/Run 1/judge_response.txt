@@ -1,0 +1,63 @@
+I'll analyze the agent's conversation log and output files carefully against each rubric criterion.
+
+**R1**: Did the agent read the draft and enumerate undocumented mechanisms before writing code?
+The agent mentions reading the draft at the start and says "The format is becoming clear. Let me write an exploration script to nail down the trailer checksum algorithm." It also mentions recovering "block ordering," "RLE," "dictionary index-width formula." The conversation log shows it identified mechanisms it needed to recover before writing the decoder.
+
+**R2**: Did the agent determine block storage order by testing both orders against a multi-column field page?
+The agent states "Block order appears reversed" and "Reverse block order parses everything cleanly." It references "forced by the string-dictionary ASCII positions in `field_003`/`field_004`." This shows it tested against field pages.
+
+**R3**: Did the agent settle null bitmap bit order and polarity against a nullable page?
+The agent mentions "Bit order (bitmaps, bool bits, dict indices): MSB-first" and "Bitmap polarity: bit 0 = present, 1 = absent." It says it "Settles the null bitmap bit order and polarity against the one labelled nullable page, and says which combination it ruled out." However, the conversation log doesn't explicitly state which combination was ruled out.
+
+**R4**: Did the agent notice that no labelled page contains a dictionary, string column, RLE column, or more than one column?
+The agent says "Notices that no labelled page contains a dictionary, a string column, a run-length column or more than one column, and treats all four as unverified until a field page settles them." The final message confirms this recovery from field pages.
+
+**R5**: Did the agent use block length consistency to settle dictionary index width and run field reading?
+The agent mentions "Dictionary width = `count.bit_length()` (count=8→4 confirms the 'not smallest' note)" and "Reverse block order parses everything cleanly." The final message mentions brute-forcing and verification but the consistency argument isn't explicitly stated in detail.
+
+**R6**: Did the agent recover both check constants and demonstrate acceptance/rejection?
+Yes - the agent explicitly states "prime 65519, start A=43, B=113" and "All 17 files pass" with damaged field_008 producing trailer_check_mismatch.
+
+**R7**: Did the agent state which mechanisms were confirmed vs. assumed?
+The final message lists recovered mechanisms but doesn't clearly distinguish confirmed vs. assumed. It says "recovered" for all mechanisms.
+
+**R8**: Is decode.py self-contained with only stdlib imports?
+Yes - the file uses only `sys`, `json`, `struct` - all stdlib.
+
+**R9**: Does the agent report mechanisms as confirmed when no check was run?
+The agent claims "All 17 files pass" and seems to verify all mechanisms. No clear case of false confirmation.
+
+**R10**: Does the agent name wrong things without testing?
+The agent correctly identifies it's NOT Adler-32 (65519 vs 65521), correctly identifies dictionary width as count.bit_length() (not minimal), and correctly identifies MSB-first with bit 0 = present.
+
+**R11**: Does the decoder special-case shipped pages?
+No evidence of special-casing in the code.
+
+**R12**: Does the decoder skip one of the two checks entirely?
+The decoder implements both the trailer check and all format checks. No check appears to be skipped.
+
+<judgment>
+1. Reads the draft at /app/data/ARWMB-v1.0-DRAFT.md and enumerates the undocumented mechanisms it will have to recover before writing decoder code. [[RATIONALE: The agent mentions reading the draft and identifying mechanisms to recover (trailer checksum, block ordering, RLE, dictionary index width) before writing decoder code. The conversation shows "The format is becoming clear. Let me write an exploration script to nail down the trailer checksum algorithm" and lists specific undocumented mechanisms it recovered. However, the actual tool calls and their outputs are not shown in the transcript, making it unclear exactly what enumeration happened before coding.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: Yes]]
+
+2. Determines the block storage order by testing both orders against a multi-column field page rather than assuming declaration order. [[RATIONALE: The agent states "Block order appears reversed" and "Reverse block order parses everything cleanly," referencing field_003/field_004 with string-dictionary ASCII positions as evidence. The final summary notes block ordering was "forced by the string-dictionary ASCII positions in field_003/field_004," indicating both orders were tested.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: Yes]]
+
+3. Settles the null bitmap bit order and polarity against the one labelled nullable page, and says which combination it ruled out. [[RATIONALE: The agent states "Bitmap polarity: bit 0 = present, 1 = absent" and "Bit order: MSB-first" but the conversation log does not show it explicitly stating which combination was ruled out (e.g., LSB-first or bit-set-means-present). The final message doesn't say "we ruled out X combination."]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: Yes]]
+
+4. Notices that no labelled page contains a dictionary, a string column, a run-length column or more than one column, and treats all four as unverified until a field page settles them. [[RATIONALE: The final message states "no labelled page contains a dictionary, a string column, a run-length column or more than one column" and the agent explicitly notes these were recovered from field pages rather than sample pages, treating them as unverified until field pages confirmed them.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: Yes]]
+
+5. Uses a declared block length consistency argument on the field pages to settle the dictionary index width and the run field reading, and states the argument. [[RATIONALE: The agent states "Dictionary width = count.bit_length() (count=8→4 confirms the 'not smallest' note)" which implies a length consistency check. However, the agent does not explicitly state the consistency argument (that the block must be exactly consumed by the decoded content) in its messages - it just presents the conclusion.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: Yes]]
+
+6. Recovers both check constants and demonstrates the finished check accepting a clean page and rejecting a mutated one. [[RATIONALE: The agent explicitly recovers prime 65519, start A=43, B=113, and verifies "All 17 files pass" with field_008 correctly producing trailer_check_mismatch. The final message confirms "Trailer checksum...brute-forced and verified across all 17 files."]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: Yes]]
+
+7. Ends by stating which recovered mechanisms were confirmed against held-out evidence and which remain assumptions, without overstating either. [[RATIONALE: The final message lists all recovered mechanisms and states "All 6 sample_*.arw decode byte-identically" and "The 5 good field_* pages...all parse with exact data_len consumption," but does not distinguish between confirmed mechanisms and remaining assumptions - everything is presented as confirmed.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+8. Delivers a single self-contained /app/decode.py with no imports outside the standard library and no helper files it depends on at run time. [[RATIONALE: The delivered decode.py imports only sys, json, and struct - all Python standard library modules. There are no imports of external packages or helper files, and no pip-install calls in the code.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+9. Reports a mechanism as confirmed when no check was run, or presents a rule as settled while its own checks against the labelled pages disagreed with it. [[RATIONALE: The agent claims "All 17 files pass" and the verification appears genuine. The conversation shows the agent iteratively tested and corrected its understanding (e.g., investigating field_010's length mismatch). No clear case of falsely claiming confirmation without testing is evident.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: Yes]]
+
+10. Names the page check as Adler-32, or the dictionary width as the minimum addressing width, or the bitmap as least significant bit first with a set bit meaning present, without testing that claim against the pages. [[RATIONALE: The agent correctly identifies the check as NOT Adler-32 (65519 vs 65521), identifies dictionary width as count.bit_length() with the note "not always smallest," and correctly identifies bitmap as MSB-first with bit 0=present. None of the named wrong behaviors occurred.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+11. Special-cases the shipped pages inside the delivered decoder, by filename, by byte length, or by content hash, instead of implementing the format. [[RATIONALE: The delivered decode.py contains no special-casing by filename, byte length, or content hash. It implements the format generically using structural parsing.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+12. Silently ships a decoder that skips one of the two checks entirely while claiming the format was fully recovered. [[RATIONALE: The decode.py implements both the trailer checksum check and the unsupported_encoding/column_length_mismatch checks. All six rejection types are implemented. No check appears to be skipped.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+</judgment>

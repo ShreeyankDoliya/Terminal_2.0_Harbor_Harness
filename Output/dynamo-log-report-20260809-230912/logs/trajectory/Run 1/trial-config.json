@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/Terminal_2.0_Harbor_Harness/Tasks_INPUT/dynamo-log-report"
+    },
+    "trial_name": "dynamo-log-report__6e2HwV2",
+    "trials_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/Terminal_2.0_Harbor_Harness/Output/dynamo-log-report-20260809-230912",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-4-8"
+    },
+    "job_id": "44ebd472-5fc7-4ff6-80f8-71daa82f09f7"
+}

@@ -1,0 +1,10 @@
+# Local harbor outputs.
+jobs/
+
+# Python.
+__pycache__/
+*.pyc
+*.pyo
+
+# macOS.
+.DS_Store

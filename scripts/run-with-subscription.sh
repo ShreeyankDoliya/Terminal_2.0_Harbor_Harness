@@ -486,7 +486,7 @@ if [ -n "$_this_job_dir" ]; then
 fi
 
 if [ -n "$_this_job_dir" ] && [ -x "$_script_dir/reshape_trajectories.py" ]; then
-    "$PYTHON" "$_script_dir/reshape_trajectories.py" "$_this_job_dir/.." --quiet 2>/dev/null || _warn "reshape_trajectories.py exited non-zero"
+    "$PYTHON" "$_script_dir/reshape_trajectories.py" "$_this_job_dir" --quiet 2>/dev/null || _warn "reshape_trajectories.py exited non-zero"
 fi
 
 # Belt-and-suspenders: sweep the whole jobs-dir for any other bundle that

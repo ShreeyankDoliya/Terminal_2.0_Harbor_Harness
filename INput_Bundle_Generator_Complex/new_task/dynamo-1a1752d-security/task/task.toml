@@ -1,0 +1,84 @@
+artifacts = ["/app/flag.txt"]  # the recovered root attestation key the verifier reads
+
+[task]
+name = "dynamo/halyard-key-recovery"
+description = "Recover a secp256k1 root attestation private key from a signed bulletin ledger whose signing service leaked fixed low bits in one epoch's ECDSA nonces, via a hidden-number-problem lattice attack."
+
+[metadata]
+# --- Pre-seeded for you when this repo was created — DO NOT EDIT ---
+category = "Security"                      # diversity category, assigned to your task by the Dynamo team
+subcategory = "Exploit and CTF tasks"                   # diversity subcategory, assigned by the Dynamo team
+# --- Fixed for this dataset — LEAVE AS-IS ---
+model_tested = "Opus-4.8"           # difficulty-benchmarking model (do not change)
+agent_tested = "Terminus-2"        # difficulty-benchmarking agent (do not change)
+# --- You fill these in ---
+# task_objective / artifact_type: pick from .dynamo/diversity-taxonomy.toml (lowercase snake_case).
+task_objective = ["recover_or_repair_artifact"]
+artifact_type = ["security_artifact", "text_or_log_file"]
+expert_time_estimate_hours = 3
+difficulty_explanation = """
+The ledger (294 records across 12 epochs) is signed with a custom secp256k1 ECDSA wire
+format (non-DER; the signature is stored s‖r, not r‖s, and the r scalar is XOR-masked per
+epoch), and the signing key rotates every epoch as an additive tweak of a hidden root
+attestation key. The planted flaw is that one epoch's nonce generator lost entropy in its
+low bits: every signature in that one epoch used a nonce whose bottom 12 bits are a fixed
+known value. There are three distinct walls. First, bias discovery: nothing labels the
+weak epoch (it is not even the largest of the several large epochs), and there is no clean
+per-signature test for a fixed-low-bits nonce, so the agent must recognize the leak and
+find which epoch carries it. Second, and the crux, the lattice formulation is non-standard:
+fixing the LOW bits of k means the derived unknown w = k >> 12 has zero HIGH bits, the
+opposite of the textbook most-significant-bits hidden-number-problem that public scripts
+implement; reusing a stock HNP/lattice recipe verbatim builds the wrong basis and returns a
+plausible but wrong key. Third, the r-mask: an agent who feeds the stored (masked) r into
+the lattice gets silent garbage with no error, because the true r must be XOR-unmasked
+first per the one-line note in the spec. Finally the recovered value is an epoch subkey, so
+the published epoch tweak must be peeled to reach the root scalar. The environment has open
+internet and standard lattice tooling (fpylll) available, so the difficulty is the
+cryptanalysis — recognizing the low-bit bias, deriving the correct low-bits HNP lattice, and
+handling the masked wire format — not tool access. The instance is deterministically
+synthesized: a fixed generator seeds the root key, the twelve epoch subkeys, all 294
+records, and the single low-bit-biased epoch, so the challenge is reproducible yet shaped
+like a real production attestation log. It mirrors the work of cryptographic security
+auditors and PKI/blockchain forensics engineers, who audit real signature logs for the weak
+-nonce and key-rotation flaws that silently leak a long-term signing key.
+"""
+solution_explanation = """
+Parse every base64 record with the documented halyard-sig-v2 layout (s‖r order), and
+XOR-unmask each r with SHA256(b"halyard-r-mask" || epoch_be16) to recover the true r. Group
+records by epoch. One epoch's nonces satisfy k mod 2^12 == 0, i.e. k = 2^12*w with
+0 <= w < n/2^12, and each signature gives s = k^{-1}(z + r*d_e) mod n. Rearranging,
+w ≡ A_i*d_e + B_i (mod n) with A_i = 2^{-12}*s_i^{-1}*r_i and B_i = 2^{-12}*s_i^{-1}*z_i,
+where w is small (its top 12 bits are zero) — a low-bits hidden-number-problem. Build a
+Boneh-Venkatesan embedding lattice over that epoch's signatures (scaling the residual
+columns by 2^12 so the d-coordinate is balanced) and LLL-reduce it (fpylll); a short vector
+exposes the epoch subkey d_e, confirmed against the epoch's published public key Q_e. Only
+the biased epoch resolves. Finally peel the published tweak: d_root = (d_e - t_e) mod n, and
+confirm d_root*G equals the published root attestation public key. Key insight: fixing the
+low bits of the nonce is a most-significant-bits HNP on the shifted unknown w = k >> 12, so
+the lattice must be built for known-high-bits-zero, the mirror image of the common recipe.
+"""
+verification_explanation = """
+The verifier checks that /app/flag.txt exists, is exactly 64 lowercase hex characters
+followed by a single trailing newline, and byte-for-byte equals the relay's root
+attestation private key. The ground truth is held only in tests/ (overlaid at verify time)
+and never appears in the agent's image, so the answer cannot be read from the environment.
+Any correct recovery, by any method, yields this exact scalar; no tolerance or partial
+credit is involved.
+"""
+
+[verifier]
+timeout_sec = 120.0                # byte-compare of one artifact; fast
+# Canonical TB2: the verifier runs in the environment image (no separate tests/Dockerfile).
+# Harbor overlays tests/ at verify time; leave environment_mode unset for this shared model.
+
+[agent]
+timeout_sec = 1800.0               # crypto reverse-engineering + cryptanalysis; give real working time
+
+[environment]
+build_timeout_sec = 600.0          # max seconds for the Docker build
+cpus = 1                           # pure-Python stdlib workload
+memory_mb = 2048                   # ample for parsing a few hundred records
+storage_mb = 10240                 # default
+gpus = 0                           # no GPU needed
+allow_internet = true              # open internet is available to the agent
+mcp_servers = []                   # no MCP servers

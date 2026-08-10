@@ -1,0 +1,35 @@
+artifacts = ["/app/flag.txt"]
+
+[task]
+name = "dynamo/kestrel-key-recovery"
+description = "Recover the session key of a nonlinear-combiner LFSR stream cipher from a known-plaintext transmission using a fast-correlation attack."
+
+[metadata]
+# --- Pre-seeded for you when this repo was created — DO NOT EDIT ---
+category = "Security"                      # diversity category, assigned to your task by the Dynamo team
+subcategory = "Cryptanalysis"                   # diversity subcategory, assigned by the Dynamo team
+# --- Fixed for this dataset — LEAVE AS-IS ---
+model_tested = "Opus-4.8"           # difficulty-benchmarking model (do not change)
+agent_tested = "Terminus-2"        # difficulty-benchmarking agent (do not change)
+# --- You fill these in ---
+task_objective = ["recover_or_repair_artifact"]
+artifact_type = ["security_artifact", "text_or_log_file"]
+expert_time_estimate_hours = 4
+difficulty_explanation = "The cipher is a nonlinear-combiner stream generator built from four short LFSRs whose feedback polynomials and combining function are public, so the only secret is the 192-bit concatenation of the four initial states. Brute force is out: the smallest register alone has a 2^41 state space and the full key space is 2^192, so the agent has to recognize that the combining function leaks a per-register correlation and mount a fast-correlation attack. Three things trip agents up. First, the combiner here is balanced so every input register has the same modest correlation of one quarter, which means the observed keystream is a very noisy version of each register output (about 37 percent bit errors) and a decoder that is not set up carefully will not converge. Second, the usable parity checks are not handed over; they must be derived from the feedback trinomial by the squaring construction and fed to an iterative bit-flipping decoder at that noise level. Third, denoising is not enough on its own: the exact initial state has to be pinned down with a linear solve over GF(2) using the most reliable recovered positions, and then the bit ordering and key packing have to be exactly right. The instance is deterministically synthesized by a fixed generator that draws the four initial states and produces the keystream, so it is fully reproducible while looking like a real captured transmission. It mirrors the classic weakness of combiner-generator stream ciphers that cryptanalysts exploit with correlation attacks. The agent has open internet access and standard numerical tooling, so background material on correlation attacks is available; the difficulty is in building a decoder and endgame that actually recover the exact key."
+solution_explanation = "Recover the keystream bits as plaintext XOR ciphertext. Treat each LFSR independently. From the public combiner truth table compute the Walsh coefficient for each single input to get the sign and size of that register's correlation, and invert the keystream when the correlation is negative. Build weight-three parity checks from the feedback trinomial using the squaring construction, where raising one plus x to the k plus x to the L to the power two to the j gives checks on positions i, i plus k times two to the j, and i plus L times two to the j. Run an iterative bit-flipping decoder that flips the keystream positions failing the most checks, which drives the sequence toward the true register output. Then take the most reliable positions, express each as a linear function of the 192-bit-per-register initial state, and solve the resulting GF(2) system for the exact initial state, verifying by regenerating the register and checking agreement. Concatenate the four recovered states and encode them with the documented LFSR order and least-significant-bit-first packing to produce the 48 hex character session key. The reference implementation lets a candidate be confirmed by re-encryption before writing it out."
+verification_explanation = "The verifier reads only the observable artifact /app/flag.txt. It requires the file to be exactly 48 lowercase hexadecimal characters followed by a single trailing newline, and it compares those characters byte for byte against the ground-truth session key. The ground truth lives only in the tests directory that Harbor overlays at verify time and is never present in the task image, so it cannot be read by the agent. There is no tolerance and no partial credit: the recovered key either equals the true key or it does not."
+
+[verifier]
+timeout_sec = 120.0
+
+[agent]
+timeout_sec = 1800.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

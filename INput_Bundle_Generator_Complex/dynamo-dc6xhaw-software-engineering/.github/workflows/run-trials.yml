@@ -1,0 +1,490 @@
+name: Run Agent Trials
+
+# Agent trials for the single Harbor task at the repo ROOT.
+# Manually triggered by a maintainer commenting /run on a PR (or via the Actions
+# tab → Run workflow). Runs the configured agent (Terminus-2 + GPT-5.4 via OpenRouter)
+# against the task, then `harbor analyze`.
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "PR number to run trials against"
+        required: true
+        type: string
+      overrides:
+        description: "Same syntax as the /run comment (e.g. 'trials=3 agents=terminus-2:openai/gpt-5.4')"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check-trigger:
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+      pr_number: ${{ steps.check.outputs.pr_number }}
+      overrides: ${{ steps.check.outputs.overrides }}
+      head_sha: ${{ steps.check.outputs.head_sha }}
+    steps:
+      - name: Check trigger conditions
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          ISSUE_PR_URL: ${{ github.event.issue.pull_request.html_url }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_USER: ${{ github.event.comment.user.login }}
+          REPO: ${{ github.repository }}
+          INPUT_PR_NUMBER: ${{ inputs.pr_number }}
+          INPUT_OVERRIDES: ${{ inputs.overrides }}
+        run: |
+          SHOULD=false; PRN=""
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            SHOULD=true; PRN="$INPUT_PR_NUMBER"
+            { echo "overrides<<EOF"; echo "$INPUT_OVERRIDES"; echo "EOF"; } >> $GITHUB_OUTPUT
+          elif [ -n "$ISSUE_PR_URL" ] && [[ "$COMMENT_BODY" =~ (^|[[:space:]])/run([[:space:]]|$) ]]; then
+            # /run requires write access (it spends the API key).
+            PERMISSION=$(gh api "repos/${REPO}/collaborators/${COMMENT_USER}/permission" --jq '.permission' 2>/dev/null || echo "none")
+            if [[ "$PERMISSION" == "admin" || "$PERMISSION" == "write" ]]; then
+              SHOULD=true; PRN="$ISSUE_NUMBER"
+              { echo "overrides<<EOF"; echo "$COMMENT_BODY"; echo "EOF"; } >> $GITHUB_OUTPUT
+            else
+              echo "User ${COMMENT_USER} lacks write access"
+            fi
+          fi
+          echo "should_run=$SHOULD" >> $GITHUB_OUTPUT
+          echo "pr_number=$PRN" >> $GITHUB_OUTPUT
+          if [ "$SHOULD" = "true" ]; then
+            # Resolve the PR head ONCE and pin it (immutable) for all downstream jobs,
+            # so the agent runs exactly this commit even if the PR is pushed to later.
+            HEAD_SHA=$(gh pr view "$PRN" --repo "$REPO" --json headRefOid -q '.headRefOid')
+            echo "head_sha=$HEAD_SHA" >> $GITHUB_OUTPUT
+            echo "Pinned head SHA: $HEAD_SHA"
+          fi
+
+  parse-config:
+    needs: check-trigger
+    if: needs.check-trigger.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      trials: ${{ steps.parse.outputs.trials }}
+      agents: ${{ steps.parse.outputs.agents }}
+      analyze: ${{ steps.parse.outputs.analyze }}
+      analyze_model: ${{ steps.parse.outputs.analyze_model }}
+      env: ${{ steps.parse.outputs.env }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .harbor/harbor-run-defaults.yml
+          sparse-checkout-cone-mode: false
+      - name: Install yq
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+      - name: Parse config and command options
+        id: parse
+        env:
+          COMMENT_BODY: ${{ needs.check-trigger.outputs.overrides }}
+        run: |
+          CONFIG_FILE=".harbor/harbor-run-defaults.yml"
+          DEFAULT_AGENTS='[{"agent":"terminus-2","model":"openai/gpt-5.4"}]'
+          if [ -f "$CONFIG_FILE" ]; then
+            TRIALS=$(yq '.trials // 1' "$CONFIG_FILE")
+            AGENTS=$(yq -o=json -I=0 '.agents // []' "$CONFIG_FILE")
+            ANALYZE=$(yq '.analyze // true' "$CONFIG_FILE")
+            ANALYZE_MODEL=$(yq '.analyze_model // "claude-opus-4-8"' "$CONFIG_FILE")
+            ENV=$(yq '.env // "docker"' "$CONFIG_FILE")
+            [ "$(echo "$AGENTS" | jq 'length')" -eq 0 ] && AGENTS="$DEFAULT_AGENTS"
+          else
+            TRIALS=1; AGENTS="$DEFAULT_AGENTS"; ANALYZE=true; ANALYZE_MODEL="claude-opus-4-8"; ENV="docker"
+          fi
+
+          if [[ "$COMMENT_BODY" =~ trials=([0-9]+) ]]; then
+            TRIALS="${BASH_REMATCH[1]}"; [ "$TRIALS" -gt 10 ] && TRIALS=10
+          fi
+          # agents=agent1:model1,agent2:model2 — inherit kwargs/env from config by agent name
+          if [[ "$COMMENT_BODY" =~ agents=([^[:space:]]+) ]]; then
+            AGENT_LIST="${BASH_REMATCH[1]}"; ORIG_AGENTS="$AGENTS"
+            AGENTS=$(echo "$AGENT_LIST" | tr ',' '\n' | while IFS=: read -r agent model; do
+              CFG=$(echo "$ORIG_AGENTS" | jq -c --arg a "$agent" '[.[] | select(.agent == $a)][0] // {}')
+              jq -n --arg a "$agent" --arg m "$model" --argjson cfg "$CFG" \
+                '{agent: $a, model: $m, kwargs: ($cfg.kwargs // {}), env: ($cfg.env // {})}'
+            done | jq -s -c '.')
+          fi
+          AGENTS=$(echo "$AGENTS" | jq -c 'map(. + {kwargs: (.kwargs // {}), env: (.env // {})})')
+          [[ "$COMMENT_BODY" =~ analyze=(true|false) ]] && ANALYZE="${BASH_REMATCH[1]}"
+          [[ "$COMMENT_BODY" =~ analyze_model=([^[:space:]]+) ]] && ANALYZE_MODEL="${BASH_REMATCH[1]}"
+          [[ "$COMMENT_BODY" =~ env=([^[:space:]]+) ]] && ENV="${BASH_REMATCH[1]}"
+
+          TRIALS_ARRAY=$(seq 1 $TRIALS | jq -s -c '.')
+          echo "trials=$TRIALS_ARRAY" >> $GITHUB_OUTPUT
+          echo "agents=$AGENTS" >> $GITHUB_OUTPUT
+          echo "analyze=$ANALYZE" >> $GITHUB_OUTPUT
+          echo "analyze_model=$ANALYZE_MODEL" >> $GITHUB_OUTPUT
+          echo "env=$ENV" >> $GITHUB_OUTPUT
+          echo "Config — trials:$TRIALS_ARRAY agents:$AGENTS analyze:$ANALYZE model:$ANALYZE_MODEL env:$ENV"
+
+  acknowledge:
+    needs: [check-trigger]
+    if: needs.check-trigger.outputs.should_run == 'true' && github.event.comment.id != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add reaction
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: |
+          gh api "repos/${REPO}/issues/comments/${COMMENT_ID}/reactions" -f content='rocket' || true
+
+  post-placeholder:
+    needs: [check-trigger, parse-config]
+    if: needs.check-trigger.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate in-progress comment
+        env:
+          AGENTS_JSON: ${{ needs.parse-config.outputs.agents }}
+          TRIALS_JSON: ${{ needs.parse-config.outputs.trials }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          NUM_TRIALS=$(echo "$TRIALS_JSON" | jq 'length')
+          NUM_AGENTS=$(echo "$AGENTS_JSON" | jq 'length')
+          cat > comment.md << EOF
+          ## 🧪 Agent Trial Results ⏳
+
+          Agent trials are **running** — **${NUM_TRIALS}** trial(s) × **${NUM_AGENTS}** agent(s) on the task at the repo root. This comment updates with results when they finish.
+
+          📋 [View GitHub Actions logs]($RUN_URL)
+          EOF
+      - name: Post in-progress sticky comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: agent-trial-results-${{ github.run_id }}
+          number: ${{ needs.check-trigger.outputs.pr_number }}
+          path: comment.md
+
+  run-trials:
+    needs: [check-trigger, parse-config]
+    if: needs.check-trigger.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        agent_config: ${{ fromJson(needs.parse-config.outputs.agents) }}
+        trial: ${{ fromJson(needs.parse-config.outputs.trials) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Overlay PR task files onto base
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          # CI infra (.github/, .harbor/) stays on base; only the task/ directory comes from the PR.
+          # Immutable: use the SHA pinned once by check-trigger, not a live re-resolve.
+          PR_SHA="${{ needs.check-trigger.outputs.head_sha }}"
+          git fetch origin "$PR_SHA"
+          rm -rf task
+          git checkout "$PR_SHA" -- task
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v4
+      - name: Install Harbor
+        env:
+          ENV_BACKEND: ${{ needs.parse-config.outputs.env }}
+        run: |
+          if [ "$ENV_BACKEND" = "docker" ]; then
+            uv tool install harbor==0.13.1
+          else
+            uv tool install --python 3.12 "harbor[$ENV_BACKEND]==0.13.1"
+          fi
+
+      - name: Build Docker environment
+        if: needs.parse-config.outputs.env == 'docker'
+        run: docker build -t task-env-poc task/environment
+
+      - name: Run agent trial
+        id: trial
+        timeout-minutes: 360
+        env:
+          # Terminus-2 runs the agent loop via LiteLLM, driving GPT-5.4 through OpenRouter.
+          # LiteLLM reads OPENROUTER_API_KEY for `openrouter/*` models (matches review.yml).
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+          DAYTONA_TARGET: ${{ secrets.DAYTONA_TARGET }}
+          AGENT: ${{ matrix.agent_config.agent }}
+          MODEL: ${{ matrix.agent_config.model }}
+          AGENT_KWARGS_JSON: ${{ toJson(matrix.agent_config.kwargs) }}
+          AGENT_ENV_JSON: ${{ toJson(matrix.agent_config.env) }}
+          TRIAL_NUM: ${{ matrix.trial }}
+          ENV_BACKEND: ${{ needs.parse-config.outputs.env }}
+        run: |
+          # Per-agent env vars (e.g. CLAUDE_CODE_MAX_OUTPUT_TOKENS)
+          if [ -n "$AGENT_ENV_JSON" ] && [ "$AGENT_ENV_JSON" != "null" ] && [ "$AGENT_ENV_JSON" != "{}" ]; then
+            while IFS='=' read -r k v; do [ -n "$k" ] && export "$k=$v"; done \
+              < <(echo "$AGENT_ENV_JSON" | jq -r 'to_entries[] | "\(.key)=\(.value)"')
+          fi
+          # Per-agent kwargs become repeated --ak flags
+          KWARG_FLAGS=""
+          if [ -n "$AGENT_KWARGS_JSON" ] && [ "$AGENT_KWARGS_JSON" != "null" ] && [ "$AGENT_KWARGS_JSON" != "{}" ]; then
+            KWARG_FLAGS=$(echo "$AGENT_KWARGS_JSON" | jq -r 'to_entries | map("--ak \(.key)=\(.value|tostring)") | join(" ")')
+          fi
+
+          if OUTPUT=$(harbor run -p task --agent "$AGENT" -m "$MODEL" --env "$ENV_BACKEND" -o harbor-output --job-name "${{ github.run_id }}" $KWARG_FLAGS 2>&1); then
+            REWARD=$(echo "$OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1)
+            REWARD="${REWARD:-0}"
+          else
+            REWARD="0"
+          fi
+          echo "reward=$REWARD" >> $GITHUB_OUTPUT
+
+          echo "## Trial: $AGENT ($MODEL) / #$TRIAL_NUM" >> $GITHUB_STEP_SUMMARY
+          if (( $(echo "$REWARD >= 1.0" | bc -l 2>/dev/null || echo 0) )); then
+            echo "✅ **Passed** (reward: $REWARD)" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "❌ **Failed** (reward: $REWARD)" >> $GITHUB_STEP_SUMMARY
+          fi
+          { echo "<details><summary>Output</summary>"; echo ""; echo '```'; echo "$OUTPUT"; echo '```'; echo "</details>"; } >> $GITHUB_STEP_SUMMARY
+
+      - name: Save trial result
+        if: always()
+        env:
+          AGENT: ${{ matrix.agent_config.agent }}
+          MODEL: ${{ matrix.agent_config.model }}
+          TRIAL_NUM: ${{ matrix.trial }}
+          REWARD: ${{ steps.trial.outputs.reward }}
+        run: |
+          mkdir -p trial-results
+          SAFE_AGENT=$(echo "$AGENT" | tr '/' '-')
+          SAFE_MODEL=$(echo "$MODEL" | tr '/' '-')
+          COST_USD="null"; DURATION_SECS="null"; ERROR="null"; TRIAL_DIR="null"
+          HARBOR_RESULT=$(find harbor-output -name 'result.json' -path '*__*' 2>/dev/null | head -1)
+          if [ -n "$HARBOR_RESULT" ] && [ -f "$HARBOR_RESULT" ]; then
+            # The harbor trial-dir basename is the join key for the approach_validity map
+            # (analyze-trials writes analysis.json into this same dir; see post-results).
+            TRIAL_DIR=$(basename "$(dirname "$HARBOR_RESULT")")
+            COST_USD=$(jq -r '.agent_result.cost_usd // "null"' "$HARBOR_RESULT")
+            ERROR=$(jq -r '.exception_info.exception_type // "null"' "$HARBOR_RESULT")
+            START=$(jq -r '.agent_execution.started_at // empty' "$HARBOR_RESULT")
+            END=$(jq -r '.agent_execution.finished_at // empty' "$HARBOR_RESULT")
+            if [ -n "$START" ] && [ -n "$END" ]; then
+              SE=$(date -d "$START" +%s 2>/dev/null || echo ""); EE=$(date -d "$END" +%s 2>/dev/null || echo "")
+              [ -n "$SE" ] && [ -n "$EE" ] && DURATION_SECS=$((EE - SE))
+            fi
+          fi
+          jq -n --arg agent "$AGENT" --arg model "$MODEL" --argjson trial "$TRIAL_NUM" \
+            --arg reward "${REWARD:-0}" --arg cost_usd "$COST_USD" --arg duration_secs "$DURATION_SECS" --arg error "$ERROR" --arg trial_dir "$TRIAL_DIR" \
+            '{agent:$agent, model:$model, trial:$trial, reward:$reward, cost_usd:$cost_usd, duration_secs:$duration_secs, error:$error, trial_dir:$trial_dir}' \
+            > "trial-results/${SAFE_AGENT}-${SAFE_MODEL}-${TRIAL_NUM}.json"
+
+      - name: Upload trial result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trial-${{ strategy.job-index }}
+          path: trial-results/
+      - name: Upload harbor output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-output-${{ strategy.job-index }}
+          path: harbor-output/
+
+  analyze-trials:
+    needs: [check-trigger, parse-config, run-trials]
+    if: always() && needs.check-trigger.outputs.should_run == 'true' && needs.parse-config.outputs.analyze == 'true' && needs.run-trials.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Overlay PR task files (so analyze reads the real task, not the base scaffold)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # harbor analyze resolves each trial's task dir from result.json (path "task")
+          # and reads instruction.md / task.toml / solution/ from it. Without this overlay
+          # it would read the BASE scaffold (empty solution/, placeholder difficulty_explanation),
+          # which is why difficulty_crux came back N/A. Pin the immutable head SHA.
+          PR_SHA="${{ needs.check-trigger.outputs.head_sha }}"
+          git fetch origin "$PR_SHA"
+          rm -rf task
+          git checkout "$PR_SHA" -- task
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v4
+      - name: Install Harbor
+        run: uv tool install harbor==0.13.1
+      - name: Download harbor output artifacts
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: harbor-output-*
+          merge-multiple: true
+          path: harbor-output/
+      - name: Run harbor analyze
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANALYZE_MODEL: ${{ needs.parse-config.outputs.analyze_model }}
+        run: |
+          mkdir -p analyze-results
+          for job_dir in harbor-output/*/; do
+            if find "$job_dir" -name 'result.json' -print -quit 2>/dev/null | grep -q .; then
+              JOB_NAME=$(basename "$job_dir")
+              harbor analyze -m "$ANALYZE_MODEL" --n-concurrent 5 \
+                -r .harbor/rubrics/trial-analysis.toml \
+                -p .harbor/rubrics/trial-analysis-prompt.txt \
+                --job-prompt .harbor/rubrics/trial-analysis-job.txt \
+                -o "analyze-results/${JOB_NAME}.json" \
+                "$job_dir" || echo "Analysis failed for $JOB_NAME"
+            fi
+          done
+      - name: Build approach_validity map (per trial dir)
+        if: always()
+        run: |
+          # harbor analyze writes analysis.json into each trial dir; map the trial-dir
+          # basename -> approach_validity outcome so post-results can color the trial table
+          # (valid fail vs task/verifier-invalid fail). Keyed by the same basename
+          # save-trial-result recorded as trial_dir.
+          mkdir -p av-map
+          python3 - <<'PY' > av-map/map.json
+          import json, glob, os
+          m = {}
+          for aj in glob.glob("harbor-output/*/*/analysis.json"):
+              tdir = os.path.basename(os.path.dirname(aj))
+              try:
+                  a = json.load(open(aj))
+                  o = ((a.get("checks") or {}).get("approach_validity") or {}).get("outcome")
+                  av = o.get("value") if isinstance(o, dict) else o
+                  m[tdir] = av.lower() if isinstance(av, str) else None
+              except Exception:
+                  pass
+          print(json.dumps(m))
+          PY
+          echo "approach_validity map:"; cat av-map/map.json
+      - name: Upload analyze results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analyze-results
+          path: analyze-results/
+      - name: Upload approach_validity map
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: approach-validity-map
+          path: av-map/
+
+  post-results:
+    needs: [check-trigger, parse-config, run-trials, analyze-trials]
+    if: always() && needs.check-trigger.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all trial results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: trial-*
+          merge-multiple: true
+          path: trial-results/
+      - name: Download analyze results
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: analyze-results
+          path: analyze-results/
+      - name: Download approach_validity map
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: approach-validity-map
+          path: av-map/
+      - name: Generate results comment
+        env:
+          AGENTS_JSON: ${{ needs.parse-config.outputs.agents }}
+          TRIALS_JSON: ${{ needs.parse-config.outputs.trials }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          AGENTS="$AGENTS_JSON"; NUM_TRIALS=$(echo "$TRIALS_JSON" | jq 'length')
+
+          check_icon() {
+            local file="$1" check="$2" total fail
+            total=$(jq "[.trials[]?.checks.${check}.outcome // empty] | length" "$file" 2>/dev/null || echo 0)
+            [ "$total" -eq 0 ] 2>/dev/null && { echo "⚪"; return; }
+            fail=$(jq "[.trials[]?.checks.${check}.outcome // empty | select(.==\"fail\")] | length" "$file" 2>/dev/null || echo 0)
+            if [ "$fail" -eq 0 ] 2>/dev/null; then echo "🟢"; elif [ "$fail" -eq "$total" ] 2>/dev/null; then echo "🔴"; else echo "🟡"; fi
+          }
+
+          {
+            echo "## 🧪 Agent Trial Results"
+            echo ""
+            HEADER="| Model (Agent) |"; SEP="|---|"
+            for i in $(seq 1 $NUM_TRIALS); do HEADER="$HEADER Trial $i |"; SEP="$SEP---|"; done
+            echo "$HEADER"; echo "$SEP"
+          } > comment.md
+
+          for idx in $(echo "$AGENTS" | jq -r 'to_entries[] | .key'); do
+            AGENT=$(echo "$AGENTS" | jq -r ".[$idx].agent")
+            MODEL=$(echo "$AGENTS" | jq -r ".[$idx].model")
+            SAFE_AGENT=$(echo "$AGENT" | tr '/' '-'); SAFE_MODEL=$(echo "$MODEL" | tr '/' '-')
+            ROW="| \`$MODEL\` (\`$AGENT\`) |"
+            for trial in $(seq 1 $NUM_TRIALS); do
+              F="trial-results/${SAFE_AGENT}-${SAFE_MODEL}-${trial}.json"
+              if [ -f "$F" ]; then
+                REWARD=$(jq -r '.reward' "$F"); ERROR=$(jq -r '.error // "null"' "$F"); TDIR=$(jq -r '.trial_dir // "null"' "$F")
+                AV="null"
+                if [ "$TDIR" != "null" ] && [ -f av-map/map.json ]; then
+                  AV=$(jq -r --arg d "$TDIR" '.[$d] // "null"' av-map/map.json 2>/dev/null || echo "null")
+                fi
+                # ✅ pass · ⚠️ NOT a valid fail (timeout / infra / any exception, or approach_validity=FAIL
+                #  i.e. a sound approach defeated → task/verifier issue) · ❌ valid agent fail.
+                if (( $(echo "$REWARD >= 1.0" | bc -l 2>/dev/null || echo 0) )); then ROW="$ROW ✅ |"
+                elif [ "$ERROR" != "null" ] && [ -n "$ERROR" ]; then ROW="$ROW ⚠️ |"
+                elif [ "$AV" = "fail" ]; then ROW="$ROW ⚠️ |"
+                else ROW="$ROW ❌ |"; fi
+              else ROW="$ROW ❓ |"; fi
+            done
+            echo "$ROW" >> comment.md
+          done
+          echo "" >> comment.md
+
+          for analysis_file in analyze-results/*.json; do
+            [ -f "$analysis_file" ] || continue
+            SPEC=$(check_icon "$analysis_file" task_specification)
+            HACK=$(check_icon "$analysis_file" reward_hacking)
+            CRUX=$(check_icon "$analysis_file" difficulty_crux)
+            NEAR=$(check_icon "$analysis_file" near_miss)
+            REF=$(check_icon "$analysis_file" refusals)
+            TMO=$(check_icon "$analysis_file" low_timeout)
+            AV=$(check_icon "$analysis_file" approach_validity)
+            {
+              echo "<details>"
+              echo "<summary>Job Analysis — ${SPEC} Task Spec · ${HACK} Reward Hacking · ${CRUX} Difficulty Crux · ${NEAR} Near Miss · ${REF} Refusals · ${TMO} Low Timeout · ${AV} Approach Validity</summary>"
+              echo ""
+              jq -r '.job_summary // empty' "$analysis_file" 2>/dev/null | sed 's/</\&lt;/g; s/>/\&gt;/g'
+              echo ""
+              echo "</details>"
+              echo ""
+            } >> comment.md
+          done
+
+          echo "📋 [View GitHub Actions logs and artifacts]($RUN_URL)" >> comment.md
+      - name: Post results comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: agent-trial-results-${{ github.run_id }}
+          number: ${{ needs.check-trigger.outputs.pr_number }}
+          path: comment.md

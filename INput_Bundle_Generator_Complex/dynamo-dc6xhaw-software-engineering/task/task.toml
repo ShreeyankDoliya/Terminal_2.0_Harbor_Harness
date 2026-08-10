@@ -1,0 +1,37 @@
+artifacts = ["/app/limiter.py"]  # paths the verifier reads from the agent (must be above the first [section])
+
+[task]
+name = "dynamo/hierarchical-rate-limiter"
+description = "Implement a hierarchical token-bucket rate limiter that enforces global, tenant, and customer ceilings under concurrent load."
+
+[metadata]
+# --- Pre-seeded for you when this repo was created. DO NOT EDIT. ---
+category = "software_engineering"
+subcategory = "web_api_and_networking_software"
+# --- Fixed for this dataset. LEAVE AS-IS. ---
+model_tested = "GPT-5.4"
+agent_tested = "Terminus-2"
+# --- You fill these in ---
+task_objective = ["implement"]
+artifact_type = ["single_script_or_program"]
+expert_time_estimate_hours = 3
+difficulty_explanation = "Textbook token buckets are first-week material; the hierarchical, contention-correct version with provable SLA guarantees is not. It is consistently the source of CVE-class incidents at multi-tenant API platforms: silent ceiling overage during incidents, unfair burst behavior across tenants, and p99 admit-latency blowups that show up only under contention. The day-job of platform engineers at Stripe, Twilio, OpenAI's API, GitHub, AWS service teams. The methodological trap is AND-ing three independent bucket decisions, which creates a race where a request is admitted at customer and tenant level but consumes a global token the ceiling has already exhausted, silently violating the global bound under contention. Wrapping a single coarse mutex around the global counter passes correctness but blows p99 latency. Using wall-clock time for refill instead of a monotonic clock breaks reproducibility. The correct approach is parent-pre-reservation, and the ordering is the load-bearing insight. The 60 second burst trace fed to the verifier is synthetic and deterministically seed-generated to layer a steady-state baseline with a rogue-tenant 10x burst, an intra-tenant fair-share burst, and a synchronized all-tenant burst, realistic in shape for a multi-tenant API admission path without being a textbook fixture. The SLA capacities are intentionally non-nested (4 x customer > tenant, 5 x tenant > global), so per-customer or per-tenant locks alone cannot satisfy the higher ceilings under the rogue-tenant and global-burst windows; the agent must wire up all three buckets with parent-pre-reservation to land inside the 1 percent accept-count bands."
+solution_explanation = "Implement /app/limiter.py exposing admit(request_id, tenant_id, customer_id, arrival_ns) -> bool. Reserve tokens from the global bucket first, then the tenant bucket, then the customer bucket, releasing downstream reservations if any later level rejects. Use a monotonic clock for continuous-rate refill (tokens += elapsed_ns * rate / 1e9, capped at burst capacity) and per-bucket locks so contention stays local to each bucket rather than serializing every admit on a coarse mutex under the dense burst windows. A senior platform engineer who holds this design needs about three focused hours."
+verification_explanation = "The verifier imports the agent's /app/limiter.py and replays the held-out 60-second burst trace (25000 requests, including dense sub-second rogue-tenant and global-burst windows) through it with a ThreadPoolExecutor of sixteen workers, scheduling each request at its arrival_ns timestamp and measuring admit() duration with perf_counter_ns. Three numeric gates decide pass/fail. The 1 percent per-tenant and global accept-count bands are sized to bracket the lock-acquisition ordering jitter a correct concurrent limiter shows against the closed-form serial oracle under the rogue and intra-tenant bursts (observed drift is well under 1 percent in repeated runs of the reference), while still rejecting any solution that invents an unspecified static fair-share cap on the global pool (which under-admits the rogue tenant by several percent), the naive AND-of-three race that produces global accept counts several percent above the ceiling under contention, and any limiter using wall-clock or non-monotonic refill. The 10 millisecond p99 admit-latency gate is roughly an order of magnitude above the happy-path contention path through per-bucket locks (sub-millisecond per admit at sixteen workers under the burst peaks), but tight enough that a single coarse mutex around the global counter under the same replay drives p99 well above the threshold because every admit serializes through one lock during the dense sub-second windows. Results are pure-numeric with no LLM-as-judge and stable across hundreds of consecutive oracle runs."
+
+[verifier]
+timeout_sec = 180.0
+# Canonical TB2: the verifier runs in the environment image (no separate tests/Dockerfile).
+# Harbor overlays tests/ at verify time.
+
+[agent]
+timeout_sec = 3000.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []

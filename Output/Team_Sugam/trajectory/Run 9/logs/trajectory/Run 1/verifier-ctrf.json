@@ -1,0 +1,130 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "9.1.1"
+    },
+    "summary": {
+      "tests": 22,
+      "passed": 16,
+      "failed": 6,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "overall_score": 0.8846,
+      "weighted_percentage": 88.4615
+    },
+    "tests": [
+      {
+        "name": "test_decoder_exists",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_output_is_a_single_json_object",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_reproduces_the_supplied_answer_keys",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_dense_records",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_single_block_sparse_records",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_multi_block_sparse_records",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_run_length_records",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_delta_coded_index_tables",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_negative_and_wide_magnitudes",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_edge_record_shapes",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_wrong_magic",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_unsupported_version",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_reserved_flag_bits",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_corrupt_trailer",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_index_check_mismatch",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_unknown_record_kind",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_index_offset_mismatch",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_error_precedence_is_respected",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_filename_dependent_behaviour",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_consults_supplied_data",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_nondeterministic_output",
+        "status": "failed",
+        "duration": 0
+      }
+    ]
+  }
+}

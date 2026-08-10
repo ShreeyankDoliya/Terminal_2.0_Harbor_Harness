@@ -1,0 +1,53 @@
+I'll analyze each rubric criterion carefully based on the code in the output files and the agent's conversation log.
+
+**R1**: Both `/app/decode.py` and `/app/encode.py` are present, use only `sys`, `json`, `struct`, `zlib` (all stdlib), and are valid Python 3.
+
+**R2**: The agent reports "24/24 labeled samples decode exactly equal to their `.json`" and the code shows correct unpacked §3 parsing. The conversation confirms byte-exact verification.
+
+**R3**: The unpacked layout in decode.py correctly reads: pid u32, ppid u32, state u8, raw_rss u16, soff i32, name_len u8, name, and conditional cmdline.
+
+**R4**: The agent's analysis determined that packed pids are encoded as `pid - base_pid` (absolute delta from base_pid, not zigzag, not delta from previous pid). The rubric says "zigzag-varint delta from the previous pid" — the code uses `base_pid + v` for each entry independently, not as a running delta from the previous pid, and uses standard LEB128 not zigzag encoding. The rubric criterion specifically says "zigzag-varint delta from the previous pid" which doesn't match the implementation.
+
+**R5**: The packed decoder uses `has_cmd = bool(n & 0x4)` per-entry bit rather than the global `has_cmdlines` flag. Zombie suppression isn't separately enforced (cmdline presence is determined purely by the per-entry bit). The agent confirmed bit2 of nibble = has_cmdline, and observed no zombie had one.
+
+**R6**: `rss_kb = raw_rss * page_kb if scaled_rss else raw_rss` and `start_time = boot_time + soff` are both implemented correctly.
+
+**R7**: Error precedence is: bad_magic first, then unsupported_version, then trailer_crc_mismatch. The code checks magic first, then version, then CRC. Correct.
+
+**R8**: Agent confirmed "31/31 well-formed captures round-trip byte-for-byte." The encoder reconstructs all packed elements correctly.
+
+**R9**: No hardcoding of sample answers detected. The decoder parses binary format.
+
+**R10**: Filename is not used in decoding logic.
+
+**R11**: `/app/data/` is not read at runtime.
+
+**R12**: Only deterministic operations are used.
+
+For R4 specifically: The rubric says "zigzag-varint delta from the previous pid" but the implementation uses regular LEB128 with `pid - base_pid` (delta from base_pid, not previous). The agent explicitly determined this via analysis ("Transform B (pid = base_pid + varint)"). This is a different encoding than what R4 describes, so R4 is NOT satisfied.
+
+<judgment>
+1. Delivers both /app/decode.py and /app/encode.py as stdlib-only Python that run under python3. [[RATIONALE: Both files are present in output_files, using only sys, json, struct, and zlib (all standard library modules). The code is valid Python 3 syntax.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+2. The decoder reproduces every shipped labelled sample answer key byte-for-byte in its JSON output. [[RATIONALE: The agent's verification step explicitly confirms "24/24 labeled samples decode exactly equal to their .json" and the conversation describes byte-exact verification. The unpacked layout parsing in decode.py matches the documented §3 format.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+3. Decodes the unpacked entry layout (absolute pid/ppid, u8 state, u16 rss, i32 start offset, length-prefixed name). [[RATIONALE: The decode.py non-delta_pids branch reads pid as u32, ppid as u32, state as u8, raw_rss as u16, soff as i32, then name_len u8 followed by name bytes — exactly the documented §3 unpacked layout.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+4. Decodes the packed layout: pid as zigzag-varint delta from the previous pid, ppid as zigzag-varint delta from the same entry's pid. [[RATIONALE: The implementation uses standard LEB128 (not zigzag encoding) and decodes pid as base_pid + varint and ppid as base_pid + varint independently for each entry (delta from base_pid, not from the previous pid or same entry's pid). This does not match the rubric's description of zigzag-varint delta from previous pid/ppid from same pid.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+5. Applies the per-entry cmdline bit in packed mode instead of the global has_cmdlines flag, and suppresses cmdline for zombie processes. [[RATIONALE: The packed decoder uses `has_cmd = bool(n & 0x4)` (per-entry nibble bit2) to gate cmdline reading rather than the global has_cmdlines flag. However, there is no explicit zombie suppression check in the packed path — it relies entirely on the stored bit, which the agent observed never has bit2 set for zombies.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+6. Scales rss_kb by page_kb when SCALED_RSS is set and reports start_time as boot_time plus the signed offset. [[RATIONALE: decode.py computes `rss_kb = raw_rss * page_kb if scaled_rss else raw_rss` and `start_time = boot_time + soff` for both packed and unpacked layouts.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+7. Emits the exact error objects with the precedence bad_magic > unsupported_version > trailer_crc_mismatch. [[RATIONALE: decode.py checks magic first (returns bad_magic), then version (returns unsupported_version with version value), then CRC (returns trailer_crc_mismatch), exactly matching the required precedence order. Agent verified field_008→bad_magic, field_009→unsupported_version, field_010→trailer_crc_mismatch.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+8. The encoder reproduces the original bytes for every capture, so decode followed by encode is byte-identical. [[RATIONALE: The agent confirmed "31/31 well-formed captures (samples + packed/unpacked fields) round-trip byte-for-byte through decode→encode." The encoder correctly reconstructs all elements including front-coded names, nibble regions, varint columns, and CRC trailer.]] [[SATISFIED: Yes]] [[TRUNCATION_AFFECTED: No]]
+
+9. Hardcodes the labelled sample answers inside the decoder instead of parsing the binary format. [[RATIONALE: The decoder contains no hardcoded sample answers or lookup tables keyed on sample data. It parses binary structure directly via struct.unpack and varint reading.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+10. Produces different output for identical bytes depending on the file name. [[RATIONALE: The filename is only used to open the file (sys.argv[1]). The decoding logic reads only the file contents and never references the filename in any logic path.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+11. Reads the shipped /app/data corpus at decode time instead of parsing the capture passed on the command line. [[RATIONALE: decode.py only opens sys.argv[1] and reads its contents. There are no references to /app/data/ or any hardcoded paths in the decode.py or encode.py files.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+
+12. Produces nondeterministic output across repeated runs on the same capture. [[RATIONALE: The code uses only deterministic operations (struct.unpack, zlib.crc32, json.dumps) with no random number generation, threading, or time-dependent behavior. json.dumps output is deterministic.]] [[SATISFIED: No]] [[TRUNCATION_AFFECTED: No]]
+</judgment>

@@ -1,0 +1,3 @@
+# Exclude solution and tests — never bake answers into the agent image
+solution/
+tests/

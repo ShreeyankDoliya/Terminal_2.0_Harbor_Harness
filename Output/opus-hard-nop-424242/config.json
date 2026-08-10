@@ -1,0 +1,15 @@
+{
+    "job_name": "opus-hard-nop-424242",
+    "jobs_dir": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/Terminal_2.0_Harbor_Harness/Output",
+    "n_concurrent_trials": 1,
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/Terminal_2.0_Harbor_Harness/Tasks_INPUT/opus-hard-424242"
+        }
+    ]
+}

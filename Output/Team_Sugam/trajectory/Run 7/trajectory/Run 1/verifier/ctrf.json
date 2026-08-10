@@ -1,0 +1,120 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "9.1.1"
+    },
+    "summary": {
+      "tests": 20,
+      "passed": 15,
+      "failed": 5,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "overall_score": 0.9286,
+      "weighted_percentage": 92.8571
+    },
+    "tests": [
+      {
+        "name": "test_decoder_exists",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_output_is_a_single_json_object",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_reproduces_the_supplied_answer_keys",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_tokenises_short_words",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_selects_merges_by_rank_not_position",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_orders_merges_by_the_rank_column",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_handles_repeated_runs",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_handles_unknown_characters",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_handles_long_words_and_large_tables",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_reports_pieces_and_identifiers_consistently",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_bad_header",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_unsupported_version",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_duplicate_rank",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_unknown_piece",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_empty_query",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_error_precedence_is_respected",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_filename_dependent_behaviour",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_consults_supplied_data",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_nondeterministic_output",
+        "status": "failed",
+        "duration": 0
+      }
+    ]
+  }
+}

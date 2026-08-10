@@ -96,7 +96,7 @@ for _job in "${_pending[@]}"; do
             "$PYTHON" "${SCRIPT_DIR}/aggregate_logs.py" "$_job" ${QUIET:+-q} 2>/dev/null || true
         fi
         if [ -x "${SCRIPT_DIR}/reshape_trajectories.py" ]; then
-            "$PYTHON" "${SCRIPT_DIR}/reshape_trajectories.py" "$(dirname "$_job")" ${QUIET:+-q} 2>/dev/null || true
+            "$PYTHON" "${SCRIPT_DIR}/reshape_trajectories.py" "$_job" ${QUIET:+-q} 2>/dev/null || true
         fi
     else
         _fail=$((_fail + 1))
