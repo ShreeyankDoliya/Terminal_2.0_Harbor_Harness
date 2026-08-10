@@ -87,9 +87,10 @@ For each chosen trap the generator emits the SAME change in all three files
 - `solution/solve.py` — add the flag bit, the forward transform in `encode`, the
   inverse in `decode`.
 - `tests/test_output.py` — mirror the identical transform in its independent
-  encode/`_reference_decode`; add **one dedicated high-weight positive test** per
+  encode/`_reference_decode`; add **one dedicated HARD positive test** (weight `5`) per
   trap (`_specs_with(lambda s: s.get("flagname"))`).
-- `tests/test_weights.json` — add the new test key with a **HARD weight (7–16)**.
+- `tests/test_weights.json` — add the new test key at the **top weight, `5`**. The
+  permitted scale is `{1, 3, 5, -1, -3, -5}` and nothing outside it may ship.
 
 Repurpose the flag bit from the reserved mask and **narrow the reserved constant in
 both files** (e.g. `0xF8 → 0xF0`). Add the flag key to **both** duplicate flags-dict
@@ -100,13 +101,14 @@ return) — this is the #1 self-break.
 
 ## 5. Step 5 — Place traps in the tiers correctly (the two-tier rule, enforced)
 
-- `SAMPLE_SPECS` (seed `SAMPLE_SEED`): **all trap flags OFF**, answer keys shipped.
-  Simplest layout, forever. This is the only thing the solver gets labelled.
+- `SAMPLE_SPECS` (seed `SAMPLE_SEED`): **all trap flags OFF**, with worked
+  examples documented in the format draft rather than answer files. Simplest
+  layout, forever.
 - `CHALLENGE_SPECS`/`FIELD_SPECS` + `EVAL_SPECS` (own seeds): **trap flags ON for
-  ≥ ~85% of specs** (we used ~14/16). No answer keys. All complexity lives here.
+  ≥ ~85% of specs** (we used ~14/16). All complexity lives here.
 
 The generator must assert `SAMPLE_SPECS` has zero trapped flags before emitting — a
-trap that leaks into the labelled tier is discoverable and the difficulty collapses.
+trap that leaks into the sample tier is discoverable and the difficulty collapses.
 
 ---
 
@@ -116,20 +118,26 @@ The generator classifies each positive test EASY vs HARD (`HARDENING_STRATEGY.md
 §10) and solves the inequality up front:
 
 ```
-ceiling = easy_weight / (easy_weight + hard_weight) < 0.35
-⇒ hard_weight > 1.857 × easy_weight
+ceiling = easy_total / (easy_total + hard_total) < 0.35
+⇒ hard_total > 1.857 × easy_total
 ```
 
-So after summing EASY weights (1–3 each), the generator assigns HARD weights (7–16)
-until `hard_weight ≥ 2 × easy_weight`, guaranteeing the ceiling before any test is
-run. Keep the `test_weights.json` ↔ `test_*` **bijection** exact.
+**The lever is test COUNT, not weight magnitude.** Weights are drawn from the fixed
+scale `{1, 3, 5}` (negatives `{-1, -3, -5}`); an oversized weight is a QC failure,
+not a difficulty knob. Score EASY tests at `1` and HARD tests at `5`, then add HARD
+tests until the inequality holds — five EASY at `1` (total 5) needs three HARD at
+`5` (total 15) to reach a ceiling of `5/20 = 0.25`. Building the gap out of coverage
+rather than magnitude means a shortcut solver is denied points because it genuinely
+cannot satisfy more checks, not because one check was inflated.
+
+Keep the `test_weights.json` ↔ `test_*` **bijection** exact.
 
 ---
 
 ## 7. Step 7 — Ship the four negative cheat-detectors + redacted DRAFT
 
 Emit the standard four negatives unchanged (`hardcoded_sample_answers −5`,
-`filename_dependent_behaviour −5`, `consults_supplied_data −5`,
+`filename_dependent_behaviour -5`, `reads_training_corpus_at_runtime -5`,
 `nondeterministic_output −3`). Write `<FORMAT>-DRAFT.md` that **admits each flag bit
 and JSON field exists but hides every derivation** (no HMAC labels, window sizes,
 bias constants, rotation formulas, endianness). Mirror the redaction into
@@ -147,7 +155,7 @@ bias constants, rotation formulas, endianness). Mirror the redaction into
   solver must score `< 35`.
 
 **Only emit the task when both sims pass.** If the ceiling sim comes out ≥ 35, the
-generator loops back to §6 (raise HARD weights) or §2 (add the third trap) — never
+generator loops back to §6 (add another HARD test) or §2 (add the third trap) — never
 by breaking the reference.
 
 ---
@@ -159,7 +167,7 @@ by breaking the reference.
 - [ ] Every trap = `(flag bit, forward transform, one-sentence exact inverse)`; all HMAC/seed-derived (§0, §3).
 - [ ] Same change landed in `solve.py`, `test_output.py`, `test_weights.json`; reserved mask narrowed in both files; **both** flags-dict returns updated (§4).
 - [ ] `SAMPLE_SPECS` flags all OFF; traps ON in ≥85% of challenge+eval specs (§5).
-- [ ] Weights solved so `hard_weight ≥ 2 × easy_weight` ⇒ ceiling < 0.35; bijection intact (§6).
+- [ ] Weights on the `{1,3,5}` scale only; enough HARD tests that `hard_total ≥ 2 × easy_total` ⇒ ceiling < 0.35; bijection intact (§6).
 - [ ] Four negatives shipped; DRAFT + instruction + task.toml redacted (§7).
 - [ ] `environment/data/` regenerated; both sims pass (reference +1.0, trap-blind < 35) (§8).
 
@@ -197,8 +205,8 @@ both flags-dict returns carry the new keys.
 
 **Weights (§6):** two dedicated HARD tests added —
 `test_decodes_chained_mask_from_eval` and `test_decodes_permuted_blocks_from_eval`
-(weight 12 each) — plus the eval round-trip weights raised so
-`hard_weight ≥ 2 × easy_weight` and the trap-blind ceiling lands **< 35%**.
+(weight `5` each, the scale maximum) — plus two further HARD eval round-trip tests
+so `hard_total ≥ 2 × easy_total` and the trap-blind ceiling lands **< 35%**.
 
 **Sims (§8):** reference decoder+encoder round-trips byte-exact ⇒ `reward=+1.000000`
 with only the 4 negatives un-fired; a trap-blind solver (misses chain+perm) fails the
