@@ -832,6 +832,98 @@ def test_encoder_round_trips_eval_corpus():
     assert n_checked >= 8, "did not round-trip enough eval captures"
 
 
+def test_record_count_matches_and_file_order():
+    """POSITIVE: len(records) equals record_count and records appear in file order.
+
+    Ground-truth `expected` docs are emitted in file order by _generate_doc, so
+    the KEY sequence must match position-by-position for any correct decoder.
+    Values may still differ if other decode logic is wrong; those cases are
+    caught by the mode-specific tests above.
+    """
+    n_checked = 0
+    for cap, expected in eval_corpus()[:6]:
+        got = run_decoder(cap)
+        assert got is not None, f"decoder crashed on {cap.name}"
+        assert got["record_count"] == len(got["records"]), (
+            f"record_count {got['record_count']} != len(records) {len(got['records'])} on {cap.name}"
+        )
+        for i, (g, e) in enumerate(zip(got["records"], expected["records"])):
+            assert g.get("key") == e.get("key"), (
+                f"file-order mismatch at record {i} on {cap.name}: got {g.get('key')!r}, expected {e.get('key')!r}"
+            )
+        n_checked += 1
+    assert n_checked >= 6, "did not check enough eval captures"
+
+
+def test_pre_resolution_payload_fields_present():
+    """POSITIVE: every record carries its pre-resolution payload field.
+
+    Raw records must expose raw_value, delta records must expose delta_raw,
+    dict records must expose dict_index. Without these the encoder cannot
+    rebuild the file byte-identically (that outcome is covered by round-trip
+    tests; this test grades the JSON SHAPE directly so a partial-cheater
+    who omits these fields is caught even if their encoder never runs).
+    """
+    n_checked = 0
+    for cap, _ in eval_corpus()[:8]:
+        got = run_decoder(cap)
+        assert got is not None, f"decoder crashed on {cap.name}"
+        for i, rec in enumerate(got["records"]):
+            mode = rec.get("mode")
+            if mode == "raw":
+                assert "raw_value" in rec, f"raw record {i} on {cap.name} missing raw_value"
+            elif mode == "delta":
+                assert "delta_raw" in rec, f"delta record {i} on {cap.name} missing delta_raw"
+            elif mode == "dict":
+                assert "dict_index" in rec, f"dict record {i} on {cap.name} missing dict_index"
+        n_checked += 1
+    assert n_checked >= 8, "did not check enough eval captures"
+
+
+def test_decodes_short_keys_from_eval():
+    """POSITIVE: records with long_key=False (single u8 key) decode correctly on eval corpus.
+
+    Complements test_decodes_long_keys: labelled tier already exercises short
+    keys, but only via T4 (whole-doc equality). This test isolates the short-key
+    path on the hidden eval corpus so a decoder that only implements long-keys
+    (or only short-keys) is detected here rather than silently sinking T9.
+    """
+    seen = 0
+    for cap, expected in eval_corpus():
+        if not any(not r.get("long_key", False) for r in expected["records"]):
+            continue
+        got = run_decoder(cap)
+        assert got is not None, f"decoder crashed on {cap.name}"
+        assert _docs_equal(got, expected), f"short-key decode mismatch on {cap.name}"
+        seen += 1
+        if seen >= 4:
+            return
+    assert seen >= 4, f"eval corpus lacks short-key captures; only saw {seen}"
+
+
+def test_decoder_and_encoder_do_not_import_network_modules():
+    """POSITIVE: static source scan for network-capable imports in decode.py + encode.py.
+
+    Enforces the instruction constraint "no network" via source inspection.
+    Catches obvious violations (import socket / from urllib import ...) but
+    not dynamic imports via __import__; that residual is covered by R4 in
+    the rubric (monkey-patching / importlib hooks).
+    """
+    banned = {"socket", "http", "urllib", "requests", "httpx", "aiohttp", "ftplib", "telnetlib", "smtplib"}
+    for path_str in (DECODER_PATH, ENCODER_PATH):
+        src = Path(path_str).read_text()
+        for lineno, raw in enumerate(src.splitlines(), start=1):
+            code = raw.split("#", 1)[0].strip()
+            if not code:
+                continue
+            tokens = code.replace(",", " ").replace(".", " ").split()
+            if len(tokens) >= 2 and tokens[0] in ("import", "from"):
+                mod_head = tokens[1]
+                assert mod_head not in banned, (
+                    f"{path_str}:{lineno} imports network-capable module {mod_head!r}: {raw!r}"
+                )
+
+
 # --------------------------------------------------------------------------- #
 # NEGATIVE-WEIGHT TESTS (4 tests, weight sum = -18)                           #
 #                                                                             #

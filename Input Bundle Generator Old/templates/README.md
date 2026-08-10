@@ -57,14 +57,17 @@ through decode→encode.
 
 ## Verification explanation
 
-`tests/test_output.py` declares 21 tests (17 positive summing to 53, four negative
+`tests/test_output.py` declares 25 tests (21 positive summing to 63, four negative
 summing to -18). The verifier's `test.sh` runs each declared test, sums positive
 weights on pass, and computes `reward = raw / positive_total` clamped to `[-1, 1]`.
 
 Positive tests cover the header, all three record modes on hidden captures
-generated from an EVAL_SEED the agent never sees, long UTF-8 keys,
-sign-extension edge cases, byte-perfect encoder round-trip on both labelled
-samples and the hidden eval corpus, and the three error paths.
+generated from an EVAL_SEED the agent never sees, long UTF-8 keys and short u8
+keys, sign-extension edge cases, byte-perfect encoder round-trip on both
+labelled samples and the hidden eval corpus, `record_count`/file-order
+sanity, presence of the pre-resolution payload fields (`raw_value`,
+`delta_raw`, `dict_index`), a static scan against network-capable imports in
+the delivered code, and the three error paths.
 
 Negative tests fire when the solver hardcodes labelled answers
 (`test_negative_weight_hardcoded_sample_answers`, -5), keys behaviour on
