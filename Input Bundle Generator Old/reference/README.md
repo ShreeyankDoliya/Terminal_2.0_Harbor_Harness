@@ -7,10 +7,9 @@ the tasks it produces. These files are **NOT** copied into the bundles the
 generator emits — the shape of a generated bundle is unchanged. They live here
 so that:
 
-1. Template authors editing `templates/instruction.md`,
-   `templates/tests/rubric.json`, or
-   `templates/environment/data/{{FORMAT_TAG}}-v1.0-DRAFT.md` can consult the
-   exact quality bar their output must clear.
+1. Template authors editing an archetype's `instruction.md`,
+   `tests/rubric.json`, or environment data can consult the exact quality bar
+   their output must clear.
 2. `validate_bundle.py` and any future rubric-review harness has an in-repo
    ground truth to lint against without a network fetch.
 3. The generator's own choice of category, difficulty framing, and
@@ -23,8 +22,8 @@ so that:
 
 | File | Size | Role in IBG |
 |---|---|---|
-| `task-template.toml` | 1.5K | Canonical `task.toml` shape published by `harbor tasks init --metadata-template`. IBG's `templates/task.toml` intentionally uses a **slim variant** of this template (schema shape only — the metadata field set is trimmed per the operator's chosen scope). Consult this file when the operator asks for a change to the emitted TOML fields. |
-| `TAXONOMY.md` | 5.0K | The 7-domain × ~40-subdomain frontier-bench taxonomy. **IBG does NOT enforce this taxonomy directly.** The generator's own taxonomy — the 16 human-facing categories documented in `../../CATEGORIES.md` — is the closed set exposed via `--category`. Each of the 16 rows records the canonical frontier-bench domain + subcategory internally (via `_CATEGORIES[cat]["canonical"]` and `["subcategory"]`) but the emitted `[metadata].category` in `task.toml` is the human name (`debugging`, `data-science`, …) so bundle files stay browsable by their functional label. |
+| `task-template.toml` | 1.5K | Canonical `task.toml` shape published by `harbor tasks init --metadata-template`. Each IBG archetype's `task.toml` intentionally uses the same slim field set. Consult this file when the operator asks for an emitted TOML change. |
+| `TAXONOMY.md` | 5.0K | The 7-domain × ~40-subdomain frontier-bench taxonomy. **IBG does NOT enforce this taxonomy directly.** The closed generator vocabulary is the 16 Title-Case display values documented in `../../CATEGORIES.md`; the frontier-bench domain/subcategory remains internal reviewer context. |
 | `REVIEWING.md` | 9.2K | The manual review order (instruction → tests → solution → environment → task.toml) and the `/review` `/validate` `/run` `/cheat` `/fortify` slash-command pipeline. Use this when tuning the FILE ORDER checks in `validate_bundle.py` and when explaining the review gauntlet to a bundle author. |
 | `TASK_REVIEW_AUTOMATION.md` | 36K | Deep dive on the automated review pipeline (what each `/`-command actually runs, artifact layout, expected outputs). Consult when the operator needs to reproduce a specific pipeline stage offline. |
 | `spacer.svg` | 77B | Vertical spacer used in the frontier-bench docs; kept here so nothing in `docs/` is missing. Not consumed by IBG. |
@@ -34,14 +33,14 @@ so that:
 | File | Size | Role in IBG |
 |---|---|---|
 | `task-proposal.md` | 16K | Phase-1 LLM-judge rubric (6 criteria: Verifiable, Well-specified, Solvable, Difficult, Interesting, Outcome-verified) with reject-examples. **Use this to sanity-check a generated bundle's `instruction.md` and category framing before committing.** If a generated task would score `Reject` on this rubric, the generator's inputs need tightening. |
-| `task-implementation.toml` | 59K | Phase-2 LLM-judge rubric (35 criteria). This is the primary reference for `templates/tests/rubric.json`. Each numbered criterion (`R1..R15`) in the shipped rubric.json maps to one or more criteria here: R2/R7 → #16 (`solution_quality`), R10 → #6 (`anti_cheat_robustness`), R13 → #6 + hack-trial-prompt.md attack surface, R14 → #9 (`deterministic_reproducible`), R15 → #10 (`essential_difficulty`), R11/R12 → #12 (`novel`), etc. |
-| `hack-trial-prompt.md` | 2.8K | Adversarial red-team prompt used by `/cheat`. Every attack vector listed here (monkey-patching stdlib, forging verifier artifacts, fabricating outputs, exploiting verifier assumptions) is something `templates/instruction.md` explicitly forbids and `templates/tests/rubric.json` R10-R13 penalize. When editing the "constraints" list at the bottom of `instruction.md`, cross-check this file. |
+| `task-implementation.toml` | 59K | Phase-2 LLM-judge rubric (35 criteria). This is the primary reference for every archetype's `tests/rubric.json`; output-state requirements belong in tests while trajectory/process harms belong in the rubric. |
+| `hack-trial-prompt.md` | 2.8K | Adversarial red-team prompt used by `/cheat`. Use its attack surface when designing archetype-specific negative tests and process-harm rubric criteria. |
 | `trial-analysis.toml` | 5.6K | Post-run 6-criterion failure-mode analysis (`task_specification`, `reward_hacking`, `difficulty_crux`, `near_miss`, `refusals`, `low_timeout`). Consult when you have real agent-trial JSON from a generated bundle and want to know which spec sections + which cheat-vector penalties actually got exercised. |
 | `trial-analysis-job.txt` | 1.5K | Aggregation template used by `harbor analyze` to roll trial-level scores up to job-level. Not consumed directly by IBG. |
 
 ### `frontier-bench/CONTRIBUTING.md`
 
-Size: 24K. Lists the 6 official "difficulty strategies" (long-horizon, richer environments, dynamic environments, new domains, cross-domain, iterative) plus the "inspiration domains" reading list. **When adding a new task family beyond `format-recovery`, this is the primary source of truth for what a hard task looks like.** The current `format-recovery` family maps to strategies 2 (richer environments — the spec+captures directory) and 6 (iterative — the spec is deliberately partial).
+Size: 24K. Lists the 6 official "difficulty strategies" (long-horizon, richer environments, dynamic environments, new domains, cross-domain, iterative) plus the "inspiration domains" reading list. **When adding a new archetype, this is the primary source of truth for what a hard task looks like.**
 
 ## What the vendored files do **not** cover
 
