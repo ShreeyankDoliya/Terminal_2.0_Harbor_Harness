@@ -1,6 +1,20 @@
 #!/usr/bin/env python3
-"""Structure QC: tree, task.toml, README format, forbidden files, dash sweep,
-canary rejection (bundle-wide), 100 MB file ceiling.
+"""Structure QC: the deterministic shape checks for one input bundle.
+
+What this script enforces (each check ID maps to a rule in the MD gates):
+
+  S1-S7  bundle tree: naming, required files, no extras, flat non-empty data/,
+         forbidden files, exec bits, CRLF line endings.
+  T1-T15 task.toml: parses, exact key ORDER per the authoritative template,
+         schema_version "1.1", absolute artifact paths, name matches directory,
+         description/keywords/tags limits, difficulty and category enums,
+         positive timings, junior > expert, environment_mode = "separate",
+         allow_internet = false, mcp_servers = [].
+  R1-R5  README.md: H1 title, the four exact H2 sections in order, only
+         "Additional Notes"/"Measured scores" extras, six metadata bullets,
+         metadata agrees with task.toml (task.toml always wins).
+  X1-X4  bundle-wide text sweeps: em/en dash ban, unresolved placeholders,
+         canary rejection, 100 MB per-file ceiling.
 
 Usage: python3 structure_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -55,6 +69,9 @@ TABLE_KEYS = {
 
 
 def is_text(p: Path) -> bool:
+    """A file is treated as text when its first 8 KB contain no null byte and
+    decode as UTF-8. Binary files (corpus blobs, images) are skipped by every
+    text sweep in this script."""
     try:
         chunk = p.read_bytes()[:8192]
     except OSError:
@@ -69,6 +86,26 @@ def is_text(p: Path) -> bool:
 
 
 def check_tree(bundle: Path) -> None:
+    """S1-S7: the bundle tree contract.
+
+    S1  directory name matches ^[a-z0-9][a-z0-9-]{2,63}$ (lowercase kebab).
+    S2  every required file exists: instruction.md, README.md, task.toml,
+        environment/Dockerfile, environment/data/, solution/solve.sh,
+        tests/{Dockerfile, test.sh, test_output.py, test_weights.json,
+        rubric.json}. solution/solve.py is the only optional file.
+    S3  nothing else exists: exact allowed sets at bundle root, environment/,
+        solution/ and tests/. Anything extra (notes, cheat/, scratch files)
+        is a fail because the whole tree ships to the harness.
+    S4  environment/data/ is non-empty and FLAT (no subfolders); this is the
+        corpus the agent works on, baked into the agent image at /app/data.
+    S5  forbidden anywhere: reward.txt / reward.json / ctrf.json (these are
+        runtime OUTPUTS of test.sh, never inputs), .DS_Store, __pycache__/,
+        cheat/, .git/, .pytest_cache/.
+    S6  solution/solve.sh and tests/test.sh carry the executable bit; the
+        harness runs them directly.
+    S7  CRLF line endings: fail in .sh files (the shebang becomes "bash\\r"
+        and the script never runs, so no reward is written), warn elsewhere.
+    """
     if not NAME_RE.match(bundle.name):
         fail("S1", f"bundle dir name '{bundle.name}' violates ^[a-z0-9][a-z0-9-]{{2,63}}$")
     else:
@@ -146,6 +183,37 @@ def check_tree(bundle: Path) -> None:
 
 
 def check_toml(bundle: Path) -> dict | None:
+    """T1-T15: task.toml must match the authoritative template exactly.
+
+    T1  parses as TOML.
+    T2  exact KEY ORDER: root keys [schema_version, artifacts], tables
+        [task, metadata, verifier, agent, environment] in order, and each
+        table's keys in template order. [verifier] is timeout_sec then
+        environment_mode, and environment_mode MUST be "separate" - anything
+        else (including absent) means the harness falls back to shared mode:
+        tests/Dockerfile is never built, the verifier runs inside the agent
+        container, and agent-visible files can grade the agent.
+    T3  schema_version is exactly "1.1".
+    T4  artifacts: non-empty list of ABSOLUTE container paths (the agent's
+        deliverables the harness ferries into the verifier). Relative/bare
+        names fail: docker compose cp resolves them against the image
+        WORKDIR, which differs across images and providers. No "..", no
+        backslashes.
+    T5  [task] name is "terminal-bench/<dir-name>", tail equal to the
+        bundle directory name.
+    T6  description: non-empty, one paragraph, at most 100 words.
+    T7  keywords: at least one.
+    T8  difficulty: lowercase, one of trivial/easy/medium/hard/expert.
+    T9  category: exactly one of the 16 canonical Title Case strings.
+    T10 tags: at least one.
+    T11 estimated_duration_sec, expert/junior_time_estimate_min: positive.
+    T12 junior_time_estimate_min strictly greater than expert's.
+    T13 verifier/agent timeout_sec and build_timeout_sec: positive numbers.
+    T14 allow_internet is false - tasks are offline by design.
+    T15 mcp_servers is the empty array.
+
+    Returns the parsed config so the README cross-check can use it.
+    """
     p = bundle / "task.toml"
     if not p.is_file():
         return None
@@ -257,6 +325,21 @@ FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.S | re.M)
 
 
 def check_readme(bundle: Path, cfg: dict | None) -> None:
+    """R1-R5: README.md follows README-FORMAT and agrees with task.toml.
+
+    R1  starts with an H1 title.
+    R2  exactly these H2 sections, in order: Task Metadata, Difficulty
+        explanation, Solution explanation, Verification explanation.
+    R3  the only extra sections allowed after them: "Additional Notes" and
+        "Measured scores" (the latter only with real Step 10 run numbers).
+    R4  Task Metadata carries exactly these bullets: Difficulty, Category,
+        Tags, Expert time, Junior time, Agent timeout. CPUs/Memory are
+        forbidden (those fields no longer exist in task.toml).
+    R5  every bullet value must agree with task.toml; on any disagreement
+        task.toml wins and the README is wrong (fail). Time bullets are
+        parsed unit-aware ("8 hours" == 480 min); unparseable values warn
+        for manual verification.
+    """
     p = bundle / "README.md"
     if not p.is_file():
         return
@@ -349,6 +432,17 @@ MAX_FILE_BYTES = 100 * 1024 * 1024  # Harbor build-context ceiling per file
 
 
 def check_bundle_text(bundle: Path) -> None:
+    """X1-X4: sweeps over every file in the bundle.
+
+    X1  em dash (U+2014) and en dash (U+2013) are banned in every text file,
+        including environment/data/ - plain hyphen-minus is always fine.
+    X2  unresolved generator placeholders ({{NAME}}, __NAME__, <TAG>) and
+        author markers (TODO/FIXME/XXX/PLACEHOLDER) mean the bundle is
+        unfinished - fail.
+    X3  canary lines are not used in this project and are rejected ANYWHERE
+        in the bundle (tasker decision), including task.toml comments.
+    X4  no file may exceed 100 MB (Harbor build-context ceiling).
+    """
     for p in sorted(bundle.rglob("*")):
         if not p.is_file():
             continue

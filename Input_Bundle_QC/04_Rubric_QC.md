@@ -97,9 +97,10 @@ Note: the type must be written "safety and boundaries" with the word "and". The 
   criterion (fail).
 - RB-13 Variety: a rubric that is 100% one type or 100% one evaluation_target is a
   warn - it usually means the author never considered the other lenses.
-- RB-14 Importance/score coherence: critically_important criteria should carry the
-  larger magnitudes. important with score 5 next to critically_important with score 1
-  is incoherent - warn.
+- RB-14 Importance/score pairing (fail, script-checked as E13):
+  critically_important requires |score| of 3 or 5; important requires |score| of
+  1 or 3. So critically_important with score 1 or -1 is a fail, and important with
+  score 5 or -5 is a fail. |score| of 3 is legal for both importance levels.
 
 ## Checklist (copy verbatim into your report)
 
@@ -120,16 +121,16 @@ Note: the type must be written "safety and boundaries" with the word "and". The 
 - [ ] RB-11 negatives target this task's real cheat surface
 - [ ] RB-12 counts: >=8, >=1 negative, <=35 (warn)
 - [ ] RB-13 type/target variety present (warn if monoculture)
-- [ ] RB-14 importance and score magnitudes coherent (warn)
+- [ ] RB-14 importance/score pairing: critically_important |score| in {3,5}, important |score| in {1,3}
 
 ## Severity guide
 
 fail: RB-7 contradictions, RB-8 overlap, schema/enum/scale violations, RB-2 negative
 grammar, RB-3 qualifiers on the script's list (rubric_qc fails them), RB-10
-contradictions, RB-12 hard limits.
+contradictions, RB-12 hard limits, RB-14 importance/score pairing violations.
 minor: a same-kind vague word NOT on the script's list with obvious intent, one
 slightly compound criterion.
-warn: RB-13 monoculture, RB-14 incoherence, RB-11 borderline-generic negatives, cap.
+warn: RB-13 monoculture, RB-11 borderline-generic negatives, cap.
 
 Report in the fixed output format from Final_checklist.md: completed checklist first,
 then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.

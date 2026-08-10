@@ -1,5 +1,25 @@
 #!/usr/bin/env python3
-"""Tests QC: test_output.py AST, test_weights.json, test.sh, tests/Dockerfile.
+"""Tests QC: the deterministic checks on the reward function of one bundle.
+
+Background every reader needs: grading runs in a SEPARATE verifier container
+built from tests/Dockerfile with tests/ as the build context. That container
+does NOT contain /app/data (the agent's corpus) - only the declared artifacts
+are copied in at their exact absolute paths. test.sh computes the reward as
+raw / positive_total clamped to [-1, 1] and writes it under /logs/verifier/.
+
+What this script enforces:
+
+  A1-A3  test_output.py parses, no duplicate test names, 10-35 tests.
+  W1-W7  test_weights.json: parses, every weight in {1,3,5,-1,-3,-5}, exact
+         bijection with test functions, weights not all identical, at least
+         one negative test, test_negative_ prefix matches weight sign, no
+         ordinal data-file coupling.
+  D1     no grade-time read of /app/data (guaranteed crash in the verifier).
+  B1-B6  test.sh: writes reward under /logs/verifier, no skip switches, no
+         sourcing agent-writable paths, no PATH shadowing, never trusts a
+         pre-existing reward file, formula and clamp present.
+  K1-K4  tests/Dockerfile: FROM present, COPY . /tests/, mkdir -p /app
+         convention, every third-party import installed in THIS image.
 
 Usage: python3 tests_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -42,6 +62,12 @@ STDLIB_HINT = {
 
 
 def check_test_output(bundle: Path) -> tuple[list[str], set[str]]:
+    """A1-A3: test_output.py must parse (A1), every top-level test_* function
+    name must be unique since names join to test_weights.json (A2), and the
+    count must be 10..35 - fewer than 10 cannot differentiate partial work
+    (fail), more than 35 is usually redundancy (warn) (A3).
+
+    Returns the test names and every imported module for the K4 check."""
     p = bundle / "tests" / "test_output.py"
     tests: list[str] = []
     imports: set[str] = set()
@@ -86,6 +112,25 @@ def check_test_output(bundle: Path) -> tuple[list[str], set[str]]:
 
 
 def check_weights(bundle: Path, tests: list[str]) -> None:
+    """W1-W7: the weight contract.
+
+    W1  test_weights.json parses to a non-empty object.
+    W2  every weight is an integer from {1, 3, 5, -1, -3, -5}; no other value
+        is legal (locked project scale; 0 and oversized weights forbidden).
+    W3  exact bijection: every test function has a weight entry and every
+        weight entry has a test function - an orphan either way means some
+        test silently never grades.
+    W4  weights must not all be identical; they exist to differentiate
+        important properties from minor ones.
+    W5  at least one negative-weight test is mandatory: it fires when a
+        known cheat pattern is present and subtracts reward.
+    W6  naming convention carries the sign: test_negative_* must have
+        negative weight, everything else positive - a mismatch means the
+        author confused the inverted polarity of negative tests.
+    W7  warn when test code references corpus files by ordinal name
+        (sample_007.xyz): position-coupled tests break when the corpus is
+        regenerated; identify inputs by role or content instead.
+    """
     p = bundle / "tests" / "test_weights.json"
     if not p.is_file():
         fail("W1", "tests/test_weights.json missing")
@@ -143,6 +188,10 @@ def check_weights(bundle: Path, tests: list[str]) -> None:
 
 
 def check_app_data_reads(bundle: Path) -> None:
+    """D1: nothing under tests/ may read /app/data. The verifier container is
+    built from tests/ only; /app/data exists in the AGENT image and is never
+    propagated, so any grade-time read of it crashes with FileNotFoundError
+    and the trial errors out. Ground truth must live inside tests/ itself."""
     hits = []
     for p in (bundle / "tests").glob("*"):
         if p.suffix in {".py", ".sh"} or p.name == "Dockerfile":
@@ -158,6 +207,21 @@ def check_app_data_reads(bundle: Path) -> None:
 
 
 def check_test_sh(bundle: Path) -> None:
+    """B1-B6: test.sh integrity - the reward must be recomputed from scratch
+    on every run and be impossible for the agent to influence.
+
+    B1  writes the reward under /logs/verifier (reward.txt at minimum);
+        that path is where the harness reads the score from.
+    B2  no SKIP-style environment switches that bypass grading.
+    B3  never source/exec files from agent-writable paths (/app) and never
+        prepend agent-writable dirs to PATH - either would let the agent's
+        files run inside the grading shell.
+    B4  never trust a pre-existing reward file; the agent could have planted
+        one. Recompute on every code path.
+    B5  the weighted formula raw / positive_total should be present (warn
+        if not found - verify manually, wording may differ).
+    B6  the [-1, 1] clamp should be present (warn if not found).
+    """
     p = bundle / "tests" / "test.sh"
     if not p.is_file():
         fail("B1", "tests/test.sh missing")
@@ -187,6 +251,18 @@ def check_test_sh(bundle: Path) -> None:
 
 
 def check_dockerfile(bundle: Path, imports: set[str]) -> None:
+    """K1-K4: the verifier image must be self-sufficient.
+
+    K1  a FROM line exists.
+    K2  'COPY . /tests/' is mandatory: separate-mode verifiers skip the
+        runtime tests/ upload, so the image itself must own every test file.
+    K3  'RUN mkdir -p /app' is the reference convention (warn only - the
+        harness auto-creates artifact parent dirs).
+    K4  every third-party import in test_output.py must be installed by
+        THIS Dockerfile; packages in the agent image do not exist here.
+        Known import-name/pip-name mismatches (yaml->pyyaml, PIL->pillow...)
+        are mapped before flagging.
+    """
     p = bundle / "tests" / "Dockerfile"
     if not p.is_file():
         fail("K1", "tests/Dockerfile missing")

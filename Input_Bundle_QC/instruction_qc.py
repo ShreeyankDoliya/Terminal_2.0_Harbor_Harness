@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """Instruction QC: prose mechanics of instruction.md (two-pass code-aware scan).
 
-Pass 1 strips fenced code blocks and inline backtick spans, then checks the prose
-residue for banned formatting. Pass 2 checks the full text for content rules.
+Project rule: the prompt must read like natural human paragraphs. No headings,
+bullets, tables, em/en dashes or HTML comments; no high-register vocabulary an
+Indian speaker would not use day to day; no AI-tell phrases. Code blocks ARE
+allowed and are exempt from all formatting rules, so the scan runs in two passes:
+
+Pass 1 (P1-P8) strips fenced code blocks and inline backtick spans, then checks
+the prose residue for the banned formatting above.
+Pass 2 (C1-C6) checks the FULL text (code included) for content rules: the
+mandatory timeout sentence, no mention of the grading surface, no canary, every
+mentioned data path exists, every declared artifact is requested.
 
 Usage: python3 instruction_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -56,6 +64,9 @@ INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 
 
 def strip_code(text: str) -> str:
+    """Remove fenced code blocks (``` or ~~~) and inline backtick spans, leaving
+    only the prose the formatting rules apply to. Code blocks are allowed in
+    instruction.md and must never trigger prose violations."""
     return INLINE_CODE_RE.sub("", FENCE_RE.sub("", text))
 
 
@@ -64,6 +75,20 @@ def line_no(text: str, pos: int) -> int:
 
 
 def check_prose(prose: str) -> None:
+    """P1-P8: formatting and register rules on the code-stripped prose.
+
+    P1  no markdown headings - the prompt is plain paragraphs.
+    P2  no bullet or numbered lists.
+    P3  no table rows.
+    P4  no em/en dashes (U+2013/U+2014); plain hyphen-minus is fine.
+    P5  no HTML comments.
+    P6  no high-register vocabulary (leverage, delve, comprehensive...). The
+        list is deliberately not exhaustive; the model gate judges same-kind
+        words in context. "crucial"/"robust" are excluded here (false-hit risk).
+    P7  no AI-tell phrases ("it's important to note", "let's dive"...).
+    P8  warn: code-looking lines sitting in prose without a fence - authors
+        should wrap them in backticks so Pass 1 can exempt them.
+    """
     for m in re.finditer(r"^\s*#{1,6}\s", prose, re.M):
         fail("P1", f"heading in prose (line ~{line_no(prose, m.start())})")
     for m in re.finditer(r"^\s*([-*+]\s|\d+[.)]\s)", prose, re.M):
@@ -92,6 +117,24 @@ def check_prose(prose: str) -> None:
 
 
 def check_content(text: str, bundle: Path) -> None:
+    """C1-C6: content rules on the full instruction text, code included.
+
+    C1  the sentence "You have N seconds to complete this task." is mandatory
+        and N must equal [agent] timeout_sec in task.toml.
+    C2  the instruction must never name the grading/solution surface: no
+        test.sh, test_output.py, test_weights.json, rubric.json, solve.sh,
+        solve.py, tests/, solution/, /logs/verifier, reward files. Stating
+        WHAT the work is judged on (the acceptance surface) is fine and
+        expected; describing the machinery that checks it is the fail.
+    C3  the word "reward" is banned - the agent must not be told a reward
+        mechanism exists.
+    C4  no canary-like strings.
+    C5  every /app/data/<file> path the instruction mentions must exist in
+        environment/data/ - a path that exists nowhere breaks solvability.
+    C6  every artifact declared in task.toml must be explicitly requested by
+        the instruction; the agent cannot deliver a file it was never asked
+        to create, and the verifier would find nothing to grade.
+    """
     m = re.search(r"[Yy]ou have (\d+) seconds", text)
     if not m:
         fail("C1", 'mandatory sentence missing: "You have N seconds to complete this task."')

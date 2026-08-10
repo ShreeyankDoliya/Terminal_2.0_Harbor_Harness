@@ -1,6 +1,38 @@
 #!/usr/bin/env python3
 """Rubric QC: schema, enums, numbering, weights, phrasing of tests/rubric.json.
 
+The rubric is the LLM-judged half of grading (the deterministic half lives in
+test_output.py). It is consumed at runtime and is as important as the tests.
+Each criterion is one JSON object with exactly 7 fields.
+
+What this script enforces:
+
+  E0      rubric.json parses to a non-empty array of objects.
+  E1      exactly the 7 fields: number, criterion, is_positive, type,
+          evaluation_target, importance, score.
+  E2      numbers are R1, R2, R3... sequential, no gaps, no R1a variants.
+  E3      type is one of the 6 allowed values, with "safety and boundaries"
+          spelled with the word "and", never "&".
+  E4      evaluation_target: final_answer, user_facing_message, trajectory,
+          or state_change.
+  E5      importance: critically_important or important.
+  E6      score is an integer from {1, 3, 5, -1, -3, -5} (locked scale).
+  E7      is_positive is a boolean and matches the score's sign.
+  E9      phrasing prefix follows the target: "The response ..." for
+          final_answer/user_facing_message, "The agent ..." for
+          trajectory/state_change.
+  E10     no negative grammar anywhere (not, without, fails to, cannot,
+          instead of) - even negative criteria describe the bad behaviour
+          as HAPPENING; the negative score does the punishing.
+  E11     no vague qualifiers (approximately, properly, correctly...) -
+          a judge cannot decide them consistently.
+  E12     no brackets, placeholders, em/en dashes, or tag prefixes inside
+          criterion text.
+  E13     importance pairs with magnitude: critically_important needs
+          |score| 3 or 5; important needs |score| 1 or 3.
+  N1-N3   counts: 8..35 criteria, at least one negative, type/target
+          variety preferred (monoculture warns).
+
 Usage: python3 rubric_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
 """
@@ -55,6 +87,8 @@ PLACEHOLDER_RE = re.compile(r"\{\{.*?\}\}|<[A-Z_]+>|\bTODO\b|\bFIXME\b")
 
 
 def check_entry(i: int, c: dict) -> None:
+    """Run E1-E13 (see module docstring) on one rubric criterion; i is the
+    zero-based position used to enforce sequential numbering."""
     ident = c.get("number", f"index {i}")
 
     got = list(c.keys())
@@ -92,6 +126,15 @@ def check_entry(i: int, c: dict) -> None:
     score = c.get("score")
     if not isinstance(score, int) or isinstance(score, bool) or score not in SCORES:
         fail("E6", f"{ident}: score must be one of {sorted(SCORES)}, got {score!r}")
+
+    # E13: importance <-> score magnitude pairing (tasker decision, fail):
+    # critically_important -> |score| in {3, 5}; important -> |score| in {1, 3}.
+    if imp in IMPORTANCE and isinstance(score, int) and not isinstance(score, bool) and score in SCORES:
+        mag = abs(score)
+        if imp == "critically_important" and mag not in (3, 5):
+            fail("E13", f"{ident}: critically_important requires |score| of 3 or 5, got {score}")
+        if imp == "important" and mag not in (1, 3):
+            fail("E13", f"{ident}: important requires |score| of 1 or 3, got {score}")
 
     pos = c.get("is_positive")
     if not isinstance(pos, bool):

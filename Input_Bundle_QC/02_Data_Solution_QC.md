@@ -23,7 +23,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   complete the task without ever opening the data, the data is residue - fail.
 - DS-3 Sufficient: every data file the instruction references exists here with the
   exact name; every claim the instruction makes about the data (counts, formats,
-  fields, examples) is true of the actual bytes. Open the files and verify.
+  fields, examples) is true of the actual bytes. Open the files and verify, never infer from file name only.
 - DS-4 NO ANSWERS IN DATA - strict, no exceptions. Nothing under data/ may contain,
   encode, or make trivially derivable the expected final output of the task. A
   `*.solution.*` file, an answer key, a "labelled" file whose labels are the graded

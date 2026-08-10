@@ -55,7 +55,12 @@ The prompt must read like a natural human wrote it in plain paragraphs.
 - IN-2 The instruction must never name anything under `tests/` or `solution/`:
   no test.sh, test_output.py, test_weights.json, rubric.json, solve.sh, solve.py,
   no "the grader", no `/logs/verifier`, no reward file. The agent must not learn how
-  it is scored from the prompt.
+  it is scored from the prompt. The instruction MAY (and per IN-8 should) state WHAT
+  the work will be judged on: the properties the deliverable must satisfy, expected
+  output shape, edge cases it must handle, behaviour that must hold. That is the
+  acceptance surface, not the grading machinery. The line: describing requirements
+  of the deliverable is fine; describing the mechanism that checks them (test names,
+  weights, negative checks, judge prompts, reward files) is a fail.
 - IN-3 The instruction must never tell the agent to write a reward file or touch
   `/logs/`.
 - IN-4 No canary strings, no "benchmark" self-references, no GUIDs.
@@ -71,7 +76,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
 - IN-8 The instruction must fully specify the acceptance surface: output format,
   exact filenames, exact error behaviour if any, edge cases the tests will grade.
   Vague wording that a reasonable agent could satisfy while still failing the tests
-  is a fail (name the ambiguity).
+  is a fail.
 - IN-9 The instruction must not leak the answer or reference implementation: no
   worked example that IS the solution, no constants that the agent is supposed to
   discover, no spelled-out algorithm when discovering the algorithm is the task.
@@ -91,7 +96,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
 - [ ] IN-L2 grammar and spelling clean
 - [ ] IN-L3 no AI-tell phrases; reads like a human colleague wrote it
 - [ ] IN-1 timeout sentence present and N == agent timeout_sec
-- [ ] IN-2 no mention of tests/, solution/, grader, logs, reward
+- [ ] IN-2 no mention of tests/, solution/, grader, logs, reward (stating WHAT is judged is fine)
 - [ ] IN-3 no instruction to write reward/log files
 - [ ] IN-4 no canary strings or GUIDs
 - [ ] IN-5 all mentioned paths exist in the agent container or are deliverables

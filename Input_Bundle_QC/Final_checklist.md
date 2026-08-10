@@ -114,9 +114,10 @@ Rules the template encodes:
 
 ## How to run the QC
 
-Run the four scripts first, then the five model gates, in this order. Use a fresh
-session (no carried context) for each numbered gate. Scripts take the bundle path as
-their only argument and exit 0 = pass, 1 = fail, 2 = usage error.
+Run the four scripts first, then the five model gates, then the oracle/nop execution
+gate, then the final fresh-eyes re-check, in this order. Use a fresh session (no
+carried context) for each numbered gate. Scripts take the bundle path as their only
+argument and exit 0 = pass, 1 = fail, 2 = usage error.
 
 | Step | What | How |
 |------|------|-----|
@@ -130,6 +131,7 @@ their only argument and exit 0 = pass, 1 = fail, 2 = usage error.
 | 8 | `04_Rubric_QC.md` | same |
 | 9 | `05_Alignment_Integrity_QC.md` | same (this one reads the whole bundle) |
 | 10 | Oracle/nop execution gate | run the two harbor commands below, verbatim |
+| 11 | Final fresh-eyes coverage and overlap re-check | Part A: model redoes it in-session; Part B: paste-ready prompt for a new chat |
 
 ## Step 10: the oracle/nop execution gate (mandatory before ship)
 
@@ -162,6 +164,88 @@ Rules:
 - oracle < 1.000 means the reference solution cannot earn full reward. nop >=
   1.000 means reward is obtainable with zero work. Either way: fix, re-run, and
   only ship when the real numbers are correct.
+
+## Step 11: final fresh-eyes coverage and overlap re-check (mandatory, after everything else)
+
+These two properties are important enough to check twice. After every other step is
+done, this step has two parts. Both are mandatory.
+
+Part A - the model running the QC does the check itself, once more, from scratch.
+Re-read `instruction.md`, `tests/test_output.py` + `tests/test_weights.json`, and
+`tests/rubric.json` directly from disk, ignoring every earlier gate report and every
+conclusion already reached in this session, and redo:
+
+1. Coverage, both directions. Every explicit requirement in the instruction must be
+   checked by at least one test or rubric criterion (list each requirement, name its
+   checker). And no test or criterion may verify anything the instruction never asked
+   for (list each test and criterion, name the instruction sentence it enforces).
+   Any requirement with no checker, or any checker with no requirement, is a fail.
+2. No overlap. The tests and the rubric must stay distinct. Name the observable each
+   test and each criterion reads; if a test and a criterion read the same observable,
+   that is overlap and a fail, regardless of wording (same rule as RB-8/F0d).
+
+Report Part A in the fixed format with two sections, "Coverage" and "Overlap", each
+listing the full mapping. If Part A finds something the earlier gates missed, the
+earlier gate report is also wrong; both get fixed before sign-off.
+
+Part B - hand the user a paste-ready prompt for a truly fresh session. An agent
+cannot open a new chat itself, and a re-check inside this session still carries
+bias from everything already read. So after Part A, output the FIXED prompt below,
+verbatim, in a code block. Do not rephrase it, do not shorten it, do not add to it.
+The only edit allowed is replacing `<BUNDLE_PATH>` with the real absolute path of
+the bundle being reviewed. The user pastes it into a brand-new chat and brings the
+result back.
+
+~~~
+You are doing an independent coverage and overlap audit of one task bundle.
+Read ONLY these four files, in full, from disk:
+
+  <BUNDLE_PATH>/instruction.md
+  <BUNDLE_PATH>/tests/test_output.py
+  <BUNDLE_PATH>/tests/test_weights.json
+  <BUNDLE_PATH>/tests/rubric.json
+
+Do not read any other file in the bundle, any QC document, or any prior report.
+Do not assume anything about this bundle from memory of similar bundles.
+
+Do these two checks from scratch:
+
+CHECK 1 - COVERAGE, BOTH DIRECTIONS.
+List every explicit requirement the instruction places on the agent (deliverables,
+formats, filenames, behaviours, edge cases, error handling, constraints). For each
+requirement, name the test function or rubric criterion (by exact name / R-number)
+that checks it. A requirement with no checker is a FAIL.
+Then go the other way: for every test function and every rubric criterion, name the
+instruction sentence that asks for the behaviour it checks. Quote the sentence. A
+test or criterion that verifies something the instruction never asked for is a FAIL.
+
+CHECK 2 - NO OVERLAP BETWEEN TESTS AND RUBRIC.
+For every test function, state the observable it reads (the concrete fact about the
+final state or output it asserts). For every rubric criterion, state the observable
+it reads. If any test and any criterion read the same observable, that is overlap
+and a FAIL, no matter how differently they are worded. Outcome checked by a test vs
+the process that produced it judged by the rubric is NOT overlap; the same fact
+restated from a different angle IS overlap.
+
+Ground rules:
+- Ground every claim in a line you actually read; quote it.
+- Re-verify every FAIL a second time before reporting it.
+- If you cannot verify something, report "could not verify", never guess.
+
+Output format, nothing else:
+
+## Coverage
+[requirement -> checker mapping, then checker -> requirement mapping, complete]
+
+## Overlap
+[test -> observable list, criterion -> observable list, collisions]
+
+## Findings
+[each finding: severity fail/minor/warn, what, where, quoted evidence]
+~~~
+
+Sign-off requires BOTH the Part A report and the fresh-session Part B report to be
+clean.
 
 Rules for the agent running any gate:
 
@@ -224,6 +308,10 @@ follow-up actions.
 - [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0d all clean
 - [ ] Step 10 oracle run executed for real: reward exactly 1.000 (evidence pasted)
 - [ ] Step 10 nop run executed for real: reward < 1.000 (evidence pasted)
+- [ ] Step 11 Part A: in-session re-check done from disk, coverage mapping complete
+      both directions, zero test/rubric overlap
+- [ ] Step 11 Part B: paste-ready prompt given to the user, fresh-chat report came
+      back clean
 - [ ] All warn findings shown to the tasker and approved
 - [ ] Sign-off recorded: reviewer name, date, bundle name, verdict
 

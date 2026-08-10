@@ -33,7 +33,8 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   sentence.
 - AL-2 Everything promised is graded. For each instruction requirement: point to the
   test (or criterion) that checks it. An ungraded promise invites solutions that
-  skip it; usually a fail, at minimum a warn with justification.
+  skip it. Strict fail; name the requirement and state that no test or criterion
+  covers it.
 - AL-3 Exact-shape agreement: output formats, error-object shapes, key names, exit
   codes, file paths, precedence orders. The classic bug: instruction demands
   {"error": "x", "version": N} while the test asserts the object equals
@@ -148,7 +149,7 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-F0c work dependency holds, no shortcut found
 - [ ] AL-F0d no double scoring across tests and rubric
 - [ ] AL-1 every graded observable promised in the instruction
-- [ ] AL-2 every instruction promise graded (or justified warn)
+- [ ] AL-2 every instruction promise graded
 - [ ] AL-3 exact shapes agree across instruction, tests, solution
 - [ ] AL-4 no hidden graded behaviours beyond the instruction
 - [ ] AL-5 oracle would pass every test
@@ -177,11 +178,11 @@ their own machines, so all bundle files are trust surface.
 
 ## Severity guide
 
-fail: any foundational check, AL-1/3/4/5 contradictions, open cheat vector, AL-8
-disagreement, AL-9 unearned claims, AL-17 network assumptions, any task-security
-finding (AL-21..AL-25).
+fail: any foundational check, AL-1/2/3/4/5 contradictions and gaps, open cheat
+vector, AL-8 disagreement, AL-9 unearned claims, AL-17 network assumptions, any
+task-security finding (AL-21..AL-25).
 minor: single stale number with no grading impact, prose inconsistencies.
-warn: AL-2 justified gaps, AL-10 borderline difficulty judgment.
+warn: AL-10 borderline difficulty judgment.
 
 Report in the fixed output format from Final_checklist.md: completed checklist first,
 then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.
