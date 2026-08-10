@@ -332,11 +332,11 @@ def c_3_tables(ctx: Context) -> tuple[bool, str]:
     if not isinstance(env, dict):
         problems.append("[environment] missing")
     else:
-        for key in ("build_timeout_sec", "docker_image", "cpus", "memory_mb", "storage_mb", "gpus", "allow_internet", "mcp_servers"):
+        for key in ("build_timeout_sec", "allow_internet", "mcp_servers"):
             if key not in env:
                 problems.append(f"environment.{key} missing")
-        if "docker_image" in env and (not isinstance(env.get("docker_image"), str) or not env.get("docker_image")):
-            problems.append("environment.docker_image must be non-empty str")
+        if "build_timeout_sec" in env and not isinstance(env.get("build_timeout_sec"), (int, float)):
+            problems.append("environment.build_timeout_sec must be number")
         if "allow_internet" in env and not isinstance(env.get("allow_internet"), bool):
             problems.append("environment.allow_internet must be bool")
         if "mcp_servers" in env and not isinstance(env.get("mcp_servers"), list):

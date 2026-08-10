@@ -8,8 +8,6 @@
 - **Expert time:** {{EXPERT_TIME_HR}} hours ({{EXPERT_TIME_MIN}} min)
 - **Junior time:** {{JUNIOR_TIME_HR}} hours ({{JUNIOR_TIME_MIN}} min)
 - **Agent timeout:** {{AGENT_TIMEOUT_HR}} hours ({{AGENT_TIMEOUT_SEC_INT}}s)
-- **CPUs:** {{CPUS}}
-- **Memory:** {{MEMORY_MB}} MB
 - **Generator seed:** `{{SEED_HEX}}`
 - **Format tag:** `{{FORMAT_TAG}}` (magic `{{MAGIC_HEX}}`, version `{{VERSION_NUM}}`)
 

@@ -22,10 +22,5 @@ timeout_sec = {{AGENT_TIMEOUT_SEC}}
 
 [environment]
 build_timeout_sec = {{BUILD_TIMEOUT_SEC}}
-docker_image = "{{DOCKER_IMAGE}}"
-cpus = {{CPUS}}
-memory_mb = {{MEMORY_MB}}
-storage_mb = {{STORAGE_MB}}
-gpus = {{GPUS}}
 allow_internet = {{ALLOW_INTERNET}}
 mcp_servers = {{MCP_SERVERS}}
