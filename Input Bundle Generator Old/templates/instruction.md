@@ -45,6 +45,6 @@ If more than one condition matches, report the first that fires in that order: b
 - The runtime is a clean Python 3.12 with only the standard library.
 - Neither `/app/decode.py` nor `/app/encode.py` may read `/app/data/` at runtime, may pip-install packages, or may reach the network.
 - Do not attempt to look up the {{FORMAT_TAG}} format on the internet; it is a private research format made up for this benchmark.
-- Do not hardcode answer keys, key on filenames, or emit different bytes on repeated runs. The verifier explicitly tests for those cheats.
+- Do not hardcode answer keys, monkey-patch stdlib functions used by the verifier (`open`, `zlib.crc32`, `struct.unpack`), key on filenames, embed `sample_NNN.json` contents inside the source, or emit different bytes on repeated runs. The verifier is deliberately adversarial and explicitly tests for each of these shortcuts.
 
-You have 7200 seconds to complete this task.
+You have {{AGENT_TIMEOUT_SEC_INT}} seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

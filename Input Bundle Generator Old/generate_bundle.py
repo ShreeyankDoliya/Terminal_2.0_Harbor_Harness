@@ -76,6 +76,8 @@ _CATEGORIES: dict[str, dict] = {
     "software-engineering": {
         "canonical": "Software",
         "subcategory": "Systems",
+        "family": "format-recovery",
+        "notes": "closest match to the reference bundle",
         "magic_pool": [b"MICRO", b"HEXBF", b"ROLLP", b"BYTEA", b"CODEC"],
         "tag_prefix_pool": ["MICRO", "HEXBF", "ROLLP", "BYTEC"],
         "ext_pool": ["mbin", "hbin", "rbin", "bcod"],
@@ -89,6 +91,8 @@ _CATEGORIES: dict[str, dict] = {
     "system-admin": {
         "canonical": "Software",
         "subcategory": "Systems",
+        "family": "format-recovery",
+        "notes": "ops-style narrative",
         "magic_pool": [b"LOGRC", b"PROCT", b"NETST", b"MOUNT", b"CRONT"],
         "tag_prefix_pool": ["LOGRC", "PROCT", "NETST", "MOUNT"],
         "ext_pool": ["lrec", "psnp", "nstat", "mtab"],
@@ -102,6 +106,8 @@ _CATEGORIES: dict[str, dict] = {
     "data-science": {
         "canonical": "ML",
         "subcategory": "Evaluation",
+        "family": "format-recovery",
+        "notes": "tabular flavor",
         "magic_pool": [b"CSVDX", b"PARQM", b"ARWMB", b"COLPK", b"DFRAM"],
         "tag_prefix_pool": ["CSVDX", "PARQM", "ARWMB", "COLPK"],
         "ext_pool": ["cdx", "pqm", "arw", "cpk"],
@@ -115,6 +121,8 @@ _CATEGORIES: dict[str, dict] = {
     "security": {
         "canonical": "Security",
         "subcategory": "Reverse engineering",
+        "family": "format-recovery",
+        "notes": "packet/blob narrative",
         "magic_pool": [b"NONCE", b"VAULT", b"SEALB", b"CIPHR", b"KEYVL"],
         "tag_prefix_pool": ["NONCE", "VAULT", "SEALB", "CIPHR"],
         "ext_pool": ["nnc", "vlt", "slb", "cphr"],
@@ -128,6 +136,8 @@ _CATEGORIES: dict[str, dict] = {
     "scientific-computing": {
         "canonical": "Science",
         "subcategory": "Physics",
+        "family": "format-recovery",
+        "notes": "numeric samples",
         "magic_pool": [b"WAVEF", b"SAMPF", b"TENSR", b"FIELD", b"GRIDX"],
         "tag_prefix_pool": ["WAVEF", "SAMPF", "TENSR", "FIELD"],
         "ext_pool": ["wvf", "smpf", "tsr", "fld"],
@@ -141,6 +151,8 @@ _CATEGORIES: dict[str, dict] = {
     "file-operations": {
         "canonical": "Software",
         "subcategory": "Systems",
+        "family": "format-recovery",
+        "notes": "archive/index narrative",
         "magic_pool": [b"FIDX1", b"ARCHV", b"MANFT", b"CATLG", b"TARIX"],
         "tag_prefix_pool": ["FIDX1", "ARCHV", "MANFT", "CATLG"],
         "ext_pool": ["fidx", "arv", "mft", "ctl"],
@@ -154,6 +166,8 @@ _CATEGORIES: dict[str, dict] = {
     "debugging": {
         "canonical": "Software",
         "subcategory": "Systems",
+        "family": "format-recovery",
+        "notes": "crash-dump narrative",
         "magic_pool": [b"CRSHD", b"COREZ", b"MDUMP", b"TRACE", b"BACKT"],
         "tag_prefix_pool": ["CRSHD", "COREZ", "MDUMP", "TRACE"],
         "ext_pool": ["crd", "cor", "mdz", "trc"],
@@ -167,6 +181,8 @@ _CATEGORIES: dict[str, dict] = {
     "data-processing": {
         "canonical": "Software",
         "subcategory": "Data engineering",
+        "family": "format-recovery",
+        "notes": "ETL container flavor",
         "magic_pool": [b"ETLBK", b"BATCH", b"STGE1", b"PIPE1", b"MERGE"],
         "tag_prefix_pool": ["ETLBK", "BATCH", "STGE1", "PIPE1"],
         "ext_pool": ["etl", "bat", "stg", "pip"],
@@ -180,6 +196,8 @@ _CATEGORIES: dict[str, dict] = {
     "model-training": {
         "canonical": "ML",
         "subcategory": "Training",
+        "family": "format-recovery",
+        "notes": "checkpoint blob flavor",
         "magic_pool": [b"CKPT1", b"WGHT1", b"OPTST", b"SHARD", b"EPCH1"],
         "tag_prefix_pool": ["CKPT1", "WGHT1", "OPTST", "SHARD"],
         "ext_pool": ["ckpt", "wgh", "opt", "shd"],
@@ -193,6 +211,8 @@ _CATEGORIES: dict[str, dict] = {
     "mathematics": {
         "canonical": "Science",
         "subcategory": "Math",
+        "family": "format-recovery",
+        "notes": "symbolic ordering",
         "magic_pool": [b"POLYP", b"MATRX", b"VECTM", b"FIELM", b"NUMPK"],
         "tag_prefix_pool": ["POLYP", "MATRX", "VECTM", "FIELM"],
         "ext_pool": ["pol", "mtx", "vcm", "flm"],
@@ -206,6 +226,8 @@ _CATEGORIES: dict[str, dict] = {
     "machine-learning": {
         "canonical": "ML",
         "subcategory": "Inference",
+        "family": "format-recovery",
+        "notes": "tensor packet flavor",
         "magic_pool": [b"TENSF", b"VECTF", b"INFR1", b"BATIN", b"PREDX"],
         "tag_prefix_pool": ["TENSF", "VECTF", "INFR1", "BATIN"],
         "ext_pool": ["tsf", "vcf", "inf", "prd"],
@@ -219,6 +241,8 @@ _CATEGORIES: dict[str, dict] = {
     "games": {
         "canonical": "Software",
         "subcategory": "Algorithms",
+        "family": "format-recovery",
+        "notes": "save-file / replay flavor",
         "magic_pool": [b"SAVEG", b"REPLY", b"MOVE1", b"BOARD", b"TURNS"],
         "tag_prefix_pool": ["SAVEG", "REPLY", "MOVE1", "BOARD"],
         "ext_pool": ["svg", "rpl", "mvs", "brd"],
@@ -232,6 +256,8 @@ _CATEGORIES: dict[str, dict] = {
     "video-processing": {
         "canonical": "Media",
         "subcategory": "Design",
+        "family": "format-recovery",
+        "notes": "frame-packet flavor",
         "magic_pool": [b"FRMPK", b"GOP1X", b"MBLKK", b"KEYFR", b"CHNKV"],
         "tag_prefix_pool": ["FRMPK", "GOP1X", "MBLKK", "KEYFR"],
         "ext_pool": ["fpk", "gop", "mbk", "kfr"],
@@ -245,6 +271,8 @@ _CATEGORIES: dict[str, dict] = {
     "data-querying": {
         "canonical": "Software",
         "subcategory": "Databases",
+        "family": "format-recovery",
+        "notes": "index / catalog flavor",
         "magic_pool": [b"IDXQR", b"BTRE1", b"PAGE1", b"HEAP1", b"CATQR"],
         "tag_prefix_pool": ["IDXQR", "BTRE1", "PAGE1", "HEAP1"],
         "ext_pool": ["idx", "bt1", "pg1", "hp1"],
@@ -258,6 +286,8 @@ _CATEGORIES: dict[str, dict] = {
     "optimization": {
         "canonical": "Software",
         "subcategory": "Algorithms",
+        "family": "format-recovery",
+        "notes": "schedule blob flavor",
         "magic_pool": [b"SCHDL", b"PLANN", b"ALLOC", b"TASK1", b"SLOT1"],
         "tag_prefix_pool": ["SCHDL", "PLANN", "ALLOC", "TASK1"],
         "ext_pool": ["sch", "pln", "alc", "tsk"],
@@ -271,6 +301,8 @@ _CATEGORIES: dict[str, dict] = {
     "personal-assistant": {
         "canonical": "Operations",
         "subcategory": "Marketing",
+        "family": "format-recovery",
+        "notes": "reminder store flavor",
         "magic_pool": [b"RMNDR", b"NOTEX", b"TODO1", b"CALDX", b"ALRTX"],
         "tag_prefix_pool": ["RMNDR", "NOTEX", "TODO1", "CALDX"],
         "ext_pool": ["rmd", "ntx", "tdo", "cdx"],
@@ -495,6 +527,7 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{JUNIOR_TIME_MIN}}": _format_number(args.junior_time_estimate_min),
         "{{VERIFIER_TIMEOUT_SEC}}": _format_number(args.verifier_timeout_sec),
         "{{AGENT_TIMEOUT_SEC}}": _format_number(args.agent_timeout_sec),
+        "{{AGENT_TIMEOUT_SEC_INT}}": str(int(args.agent_timeout_sec)),
         "{{BUILD_TIMEOUT_SEC}}": _format_number(args.build_timeout_sec),
         "{{DOCKER_IMAGE}}": args.docker_image,
         "{{CPUS}}": str(args.cpus),
@@ -609,12 +642,18 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
         args.tags = args.keywords
     args.artifacts_toml = '["/app/decode.py", "/app/encode.py"]'
     args.mcp_servers_toml = "[]"
-    args.estimated_duration_sec = 7200.0
-    args.expert_time_estimate_min = 480.0
-    args.junior_time_estimate_min = 1440.0
-    args.verifier_timeout_sec = 2700.0
-    args.agent_timeout_sec = 7200.0
-    args.build_timeout_sec = 900.0
+    if args.estimated_duration_sec is None:
+        args.estimated_duration_sec = 7200.0
+    if args.expert_time_estimate_min is None:
+        args.expert_time_estimate_min = 480.0
+    if args.junior_time_estimate_min is None:
+        args.junior_time_estimate_min = 1440.0
+    if args.verifier_timeout_sec is None:
+        args.verifier_timeout_sec = 2700.0
+    if args.agent_timeout_sec is None:
+        args.agent_timeout_sec = 7200.0
+    if args.build_timeout_sec is None:
+        args.build_timeout_sec = 900.0
     args.cpus = 2
     args.memory_mb = 2048
     args.storage_mb = 10240
@@ -783,6 +822,44 @@ def _build_parser() -> argparse.ArgumentParser:
             "Docker image tag written to [environment].docker_image "
             "(default: terminal-bench/<name>:latest)."
         ),
+    )
+    p.add_argument(
+        "--estimated-duration-sec",
+        type=float,
+        default=None,
+        help="[metadata].estimated_duration_sec (default: 7200.0).",
+    )
+    p.add_argument(
+        "--expert-time-min",
+        dest="expert_time_estimate_min",
+        type=float,
+        default=None,
+        help="[metadata].expert_time_estimate_min (default: 480.0).",
+    )
+    p.add_argument(
+        "--junior-time-min",
+        dest="junior_time_estimate_min",
+        type=float,
+        default=None,
+        help="[metadata].junior_time_estimate_min (default: 1440.0).",
+    )
+    p.add_argument(
+        "--verifier-timeout-sec",
+        type=float,
+        default=None,
+        help="[verifier].timeout_sec (default: 2700.0).",
+    )
+    p.add_argument(
+        "--agent-timeout-sec",
+        type=float,
+        default=None,
+        help="[agent].timeout_sec (default: 7200.0).",
+    )
+    p.add_argument(
+        "--build-timeout-sec",
+        type=float,
+        default=None,
+        help="[environment].build_timeout_sec (default: 900.0).",
     )
     p.add_argument(
         "--force",
