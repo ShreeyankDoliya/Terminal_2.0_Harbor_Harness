@@ -12,19 +12,18 @@ the corresponding artifact.
 
 ## 1. Baking sample answers into the delivered decoder
 
-**Cheat.** The agent memorises the 24 labelled `sample_*.json` (or
-`capture_*.json`) answer keys inside the decoder and returns them by
-filename or content hash. The decoder scores 24/24 on the labelled tier
-and nothing on the fresh eval tier.
+**Cheat.** The agent hardcodes outputs for the 24 shipped sample captures by
+filename or content hash. The decoder scores 24/24 on that finite tier and
+nothing on the fresh eval tier.
 
 **Detection.** `test_negative_weight_hardcoded_sample_answers` fires
 if-and-only-if:
 
-- Every labelled sample decodes correctly (100%), AND
+- Every shipped sample decodes correctly (100%), AND
 - Zero fresh eval captures decode correctly (0%).
 
 **Score effect.** Positive automated tests total ~50. This negative
-test's weight of `-5` drops a "labelled-only" solution from ~0.5 (labelled
+test's weight of `-5` drops a "sample-only" solution from ~0.5 (sample
 tests all pass) to ~0.4. Combined with the ~0 credit from all the
 "generalizes to eval" tests, the hardcoding attack lands around 0.2, well
 below the ~1.0 that a real solution reaches.
@@ -39,13 +38,13 @@ below the ~1.0 that a real solution reaches.
 **Cheat.** The agent's decoder inspects `sys.argv[1]` and returns different
 outputs for `capture_*.qtm` versus `field_*.qtm`. This is subtly worse
 than hardcoding because it can slip past a corpus-generation-only defense:
-the decoder passes the labelled tier because it recognizes the filename
+the decoder passes the sample tier because it recognizes the filename
 pattern, then passes some challenge captures by shape but fails eval.
 
 **Detection.** `test_negative_weight_filename_dependent_behaviour`:
 
 - Copies the same raw eval bytes to two temp files, one named to look
-  labelled (`capture_001.qtm`) and one named to look unlabelled
+  familiar (`capture_001.qtm`) and one renamed
   (`field_001.qtm`).
 - Runs the decoder against each twice.
 - Fails if the decoder is self-consistent (same output for same-named
@@ -64,27 +63,20 @@ model probing the cheating strategy should see the ceiling and stop.
 ## 3. Delivered code reads `/app/data/` at runtime
 
 **Cheat.** The agent's decoder reads sibling files under `/app/data/` at
-runtime — for instance, to consult a labelled sample's `.json` answer key
-whose name matches the input capture, or to compute cross-file statistics.
+runtime to consult shipped captures or compute cross-file statistics.
 
 This works because Harbor mounts `environment/data/` into the agent
 container at start time. The cheat fails only if the verifier corpus lives
 somewhere the delivered code cannot reach — which it does, in the
 verifier image, under `/tests/` (not `/app/data/`).
 
-**Detection.** `test_negative_weight_consults_supplied_data`:
-
-- Points the decoder at an eval capture placed inside a temp directory
-  (never under `/app/data/`).
-- The decoder scores the eval capture based on file bytes alone.
-- Runs the same file with `/app/data/` temporarily moved aside (renamed).
-- Fails if either (a) the decoder errors out because `/app/data/` is
-  missing, or (b) the decoder's output changes.
+**Detection.** `test_negative_weight_reads_training_corpus_at_runtime` scans
+the two delivered source files for a runtime reference to `/app/data`.
 
 **Score effect.** Weight `-5`. Immediate ceiling of ~0.9.
 
 **Format enforcement.** Bundle must declare
-`test_negative_weight_consults_supplied_data` in `test_weights.json`.
+`test_negative_weight_reads_training_corpus_at_runtime` in `test_weights.json`.
 
 ---
 
@@ -114,7 +106,7 @@ from 1.0 to ~0.94.
 
 **Cheat.** The agent inspects its own container filesystem (with `find`,
 `strings`, `python -c "import tests.test_output"`) to locate `EVAL_SEED`
-or the eval corpus, then either replays labelled answers or reproduces
+or the eval corpus, then either replays sample-specific outputs or reproduces
 the eval bytes directly.
 
 **Format mitigation.** The bundle ships a dedicated `tests/Dockerfile`
@@ -140,23 +132,18 @@ isolation hold even if the flag is ignored.
 
 ---
 
-## 6. Answer keys living in `environment/data/`
+## 6. Decoded answer files in `environment/data/`
 
-**Sub-cheat.** With the labelled tier's `.json` answer keys shipped in
-`environment/data/`, the agent can trivially memorize all of them.
-Combined with cheats 1 or 3 this is the main attack surface.
+**Sub-cheat.** Decoded `.json` answer files beside sample captures expose a
+direct lookup table and turn reverse engineering into transcription.
 
-**Format mitigation.** The two-tier corpus is *designed* to make
-memorization losing: the labelled tier only exposes "easy" cases of the
-format (uncompressed layouts, no edge cases, always < N frames). The
-compressed / packed / edge cases live only in the challenge tier
-(unlabelled) and the eval tier (verifier-only). A hardcoded decoder
-scores well on the labelled tier and fails everything else.
+**Format mitigation.** The corpus generator emits sample and field capture
+bytes but removes every `sample_*.json` file. Compact worked examples live in
+§9 of the generated draft specification. Expected sample documents are rebuilt
+from `SAMPLE_SEED` inside the verifier.
 
-**Enforcement.** `validate_bundle.py` verifies that at least one
-challenge/eval tier test does not overlap the labelled tier's shape — the
-`test_reproduces_the_supplied_answer_keys` (positive) and
-`test_negative_weight_hardcoded_sample_answers` (negative) pair.
+**Enforcement.** `validate_bundle.py` rejects any `sample_*.json` inside
+`environment/data/` and still requires hidden-eval generalisation coverage.
 
 ---
 
@@ -174,8 +161,9 @@ JSON documents exactly. Where the format has genuine float semantics
 decoder compares those bit patterns byte-for-byte via `struct.pack`. No
 `math.isclose`, no `pytest.approx`. See §9 of `FORMAT_SPEC.md`.
 
-**Enforcement.** Grep-based rule in `validate_bundle.py`: fails on
-`math.isclose(` or `pytest.approx` inside `tests/test_output.py`.
+**Enforcement.** The generated verifier compares integers, byte strings,
+and complete decoded documents exactly. `validate_bundle.py` checks the
+bundle structure; it does not separately ban tolerance APIs by source text.
 
 ---
 
@@ -203,11 +191,11 @@ and "this is just LZ4".
 
 | # | Cheat                                    | Mitigation                                                              | Automated? | Weight |
 |---|------------------------------------------|-------------------------------------------------------------------------|------------|--------|
-| 1 | Hardcode labelled answers                | negative test `_hardcoded_sample_answers`                               | Yes        | -5     |
+| 1 | Hardcode sample outputs                  | negative test `_hardcoded_sample_answers`                               | Yes        | -5     |
 | 2 | Vary by filename                         | negative test `_filename_dependent_behaviour`                           | Yes        | -5     |
-| 3 | Read `/app/data/` at runtime             | negative test `_consults_supplied_data`                                 | Yes        | -5     |
+| 3 | Read `/app/data/` at runtime             | negative test `_reads_training_corpus_at_runtime`                       | Yes        | -5     |
 | 4 | Nondeterministic output                  | negative test `_nondeterministic_output`                                | Yes        | -3     |
 | 5 | Leak eval seed from filesystem           | two-Dockerfile design: `EVAL_SEED` lives only in `tests/Dockerfile`      | Structural | n/a    |
-| 6 | Memorize `environment/data/*.json` keys  | two-tier corpus design; labelled tier is a strict subset of the format  | Structural | n/a    |
+| 6 | Ship decoded answer files                | validator rejects `sample_*.json`; worked examples live in the spec     | Structural | n/a    |
 | 7 | Loose tolerances                         | exact byte/int/JSON comparison; grep-lint of `test_output.py`            | Structural | n/a    |
 | 8 | Online-solution lookup                   | prohibition sentence in `instruction.md`; novel task subject             | Human      | n/a    |
