@@ -26,11 +26,10 @@ design divergence:
   `README.md` instead.
 - **V3**: `environment/Dockerfile FROM python:3.12-slim` uses Docker Hub
   (not `public.ecr.aws/docker/library/`) and no `@sha256` digest pin.
-- **D1** (deliberate divergence): the 24 labelled answer keys live under
-  `environment/data/`, not under `tests/`. This is a task-design choice —
-  the labelled tier teaches by example. It is mitigated by the
-  weighted-negative `test_negative_weight_hardcoded_sample_answers` and
-  by strictly capping labelled tier difficulty below the eval tier.
+- **D1** (resolved): early bundles placed 24 decoded answer files under
+  `environment/data/`. Current bundles ship capture bytes only; compact worked
+  examples live in §9 of the format draft and verifier ground truth is rebuilt
+  from private seeds.
 
 ## How this format resolves each finding
 
@@ -54,12 +53,10 @@ design divergence:
   public.ecr.aws/docker/library/python:3.12-slim` on 2026-08-06). This
   makes the image reproducible across `docker pull` runs regardless of
   when a new upstream `slim` tag is published. See FORMAT_SPEC.md §5.1.
-- **D1 → format formalizes the two-tier corpus.** Labelled answer keys
-  stay in `environment/data/` because the task pedagogy requires them.
-  The format REQUIRES that at least one automated test (typically
-  `test_negative_weight_hardcoded_sample_answers` at weight `-5`)
-  actively punishes any decoder that scores full credit on the labelled
-  tier and zero on the eval tier. See CHEAT_VECTORS.md §1.
+- **D1 → worked examples moved into the specification.** Agent-visible data
+  contains sample and field captures but zero decoded answer files. Section §9
+  teaches the generated delta and dictionary rules, while the verifier derives
+  expected documents independently. See CHEAT_VECTORS.md §1.
 
 ## `harbor-binary-reward.md` alignment
 
@@ -154,9 +151,9 @@ was the leading cause of drift between `task.toml` and `README.md`.
 
 | Decision | File in the format |
 |----------|-------------------|
-| Root-only slim shape                    | `templates/task.toml`, `validate_bundle.py` (§3.1-§3.5) |
-| Human category name in emitted TOML     | `generate_bundle.py` `_build_substitutions()` uses `{{CATEGORY}} = args.category` |
+| Root-only slim shape                    | `templates/<archetype>/task.toml`, `validate_bundle.py` (§3.1-§3.5) |
+| Title-Case category in emitted TOML     | `generate_bundle.py` `_build_substitutions()` uses `{{CATEGORY}} = cat["display"]` |
 | Frontier-bench sidecar alignment        | `reference/frontier-bench/docs/task-template.toml` (canonical shape reference) |
-| Structural verifier isolation           | `templates/tests/Dockerfile`, `templates/environment/Dockerfile` |
-| Integer-second instruction trailer      | `templates/instruction.md` uses `{{AGENT_TIMEOUT_SEC_INT}}` (satisfies frontier-bench `check-instruction-suffix.sh`) |
-| Anti-cheat rubric criteria              | `templates/tests/rubric.json` R13/R14/R15 (aligned with `reference/frontier-bench/rubrics/task-implementation.toml` #6/#9/#10) |
+| Structural verifier isolation           | each archetype's `tests/Dockerfile` and `environment/Dockerfile` |
+| Integer-second instruction trailer      | each archetype's `instruction.md` uses `{{AGENT_TIMEOUT_SEC_INT}}` |
+| Anti-cheat criteria                     | archetype-specific negative tests plus process-harm rubric criteria |
