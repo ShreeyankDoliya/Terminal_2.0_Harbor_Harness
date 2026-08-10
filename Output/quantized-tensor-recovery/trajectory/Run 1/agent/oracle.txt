@@ -1,2 +1,0 @@
-[oracle] decoder + encoder installed at /app/{decode,encode}.py
-[oracle] round-trip verified across 24 labelled captures
