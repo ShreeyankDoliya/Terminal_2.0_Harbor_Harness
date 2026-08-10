@@ -17,18 +17,16 @@ This folder ships:
 | `FORMAT_SPEC.md` | The authoritative format spec. Every bundle must match it. |
 | `CHEAT_VECTORS.md` | Matrix of known agent cheats and the concrete mitigation the format requires. |
 | `AUDIT_NOTES.md` | Where this format sits relative to the upstream `README (2).md` guide and Harbor's binary-reward memo. |
-| `generate_bundle.py` | Scaffolds an empty compliant bundle at a target path. Every generated file has clearly marked `TODO:` sections. |
+| `generate_bundle.py` | Scaffolds a seeded bundle from a selected archetype and its manifest. |
 | `validate_bundle.py` | Lints an existing bundle against `FORMAT_SPEC.md`. Zero-warning pass is required before a bundle ships. |
-| `templates/` | The literal template files copied by `generate_bundle.py`. Editing a template edits the shape of every future bundle. |
+| `templates/` | Per-archetype template trees. Each contains `archetype.toml`, instructions, environment data, oracle, tests, and rubric. |
 
-There is exactly one authoritative bundle already checked in against this format:
+The generator currently provides two independent archetypes:
 
-```
-../harness/Tasks_INPUT/snapshot-index-recovery/
-```
-
-It is treated as the canonical worked example. Every line of `FORMAT_SPEC.md` is
-either satisfied by it or explicitly annotated as an optional field.
+- `format-recovery`: infer a seed-generated binary grammar and implement a
+  decoder plus byte-exact encoder.
+- `build-repair`: repair a broken Python source project and deliver a verified
+  source archive plus self-test report.
 
 ---
 
@@ -58,33 +56,27 @@ tooling to keep new bundles in line.
 ### Author a new bundle
 
 ```bash
-cd "/Users/macbookpro/Desktop/Input_Bundle_Generator_Anubis/Input Bundle Generator"
+cd "/path/to/Terminal_2.0_Harbor_Harness/Input Bundle Generator Old"
 
-# Scaffold an empty bundle at the standard location:
+# Scaffold a deterministic format-recovery bundle:
 python3 generate_bundle.py \
-    --name my-new-task \
-    --out ../harness/Tasks_INPUT/
-
-# Edit the TODO markers left in:
-#   ../harness/Tasks_INPUT/my-new-task/instruction.md
-#   ../harness/Tasks_INPUT/my-new-task/task.toml
-#   ../harness/Tasks_INPUT/my-new-task/README.md
-#   ../harness/Tasks_INPUT/my-new-task/environment/Dockerfile
-#   ../harness/Tasks_INPUT/my-new-task/solution/solve.py
-#   ../harness/Tasks_INPUT/my-new-task/tests/test_output.py
-#   ../harness/Tasks_INPUT/my-new-task/tests/rubric.json
-#   ../harness/Tasks_INPUT/my-new-task/tests/test_weights.json
+    --out ../Tasks_INPUT/ \
+    --archetype format-recovery \
+    --category file-operations \
+    --seed 4058222581 \
+    --name my-new-task
 
 # Regenerate the shipped data corpus (labelled + unlabelled tiers)
 # from the seeds you set inside tests/test_output.py:
-python3 ../harness/Tasks_INPUT/my-new-task/tests/test_output.py environment
+python3 ../Tasks_INPUT/my-new-task/tests/test_output.py \
+    ../Tasks_INPUT/my-new-task/environment
 
 # Lint against the format spec:
-python3 validate_bundle.py ../harness/Tasks_INPUT/my-new-task/
+python3 validate_bundle.py ../Tasks_INPUT/my-new-task/
 
 # Dry-run oracle & no-op end-to-end on Docker:
-harbor run --path ../harness/Tasks_INPUT/my-new-task/ --agent oracle --env docker
-harbor run --path ../harness/Tasks_INPUT/my-new-task/ --agent nop    --env docker
+harbor run --path ../Tasks_INPUT/my-new-task/ --agent oracle --env docker
+harbor run --path ../Tasks_INPUT/my-new-task/ --agent nop    --env docker
 ```
 
 The bundle is ready to ship when `validate_bundle.py` prints zero errors AND
@@ -93,7 +85,7 @@ the oracle scores `1.000` AND `nop` scores `0.000`.
 ### Lint an existing bundle
 
 ```bash
-python3 validate_bundle.py ../harness/Tasks_INPUT/snapshot-index-recovery/
+python3 validate_bundle.py ../Tasks_INPUT/archive-index-recovery/
 ```
 
 Exit code `0` means every rule in `FORMAT_SPEC.md` passes. Any non-zero exit
@@ -105,33 +97,27 @@ means at least one rule failed; the failing rule is printed with its
 ## Where things live
 
 ```
-Input_Bundle_Generator_Anubis/
-├── Input Bundle Generator/     ← YOU ARE HERE (this folder)
-│   ├── README.md
-│   ├── FORMAT_SPEC.md
-│   ├── CHEAT_VECTORS.md
-│   ├── AUDIT_NOTES.md
-│   ├── generate_bundle.py
-│   ├── validate_bundle.py
-│   └── templates/
-│       ├── instruction.md
-│       ├── task.toml
-│       ├── README.md
-│       ├── environment/Dockerfile
-│       ├── solution/solve.sh
-│       ├── solution/solve.py
-│       ├── tests/Dockerfile
-│       ├── tests/test.sh
-│       ├── tests/test_output.py
-│       ├── tests/test_weights.json
-│       └── tests/rubric.json
-├── harness/
-│   └── Tasks_INPUT/
-│       ├── qtm-format-recovery/           ← existing
-│       ├── telemetry-codec-recovery/      ← existing
-│       └── snapshot-index-recovery/       ← the canonical bundle authored against this format
-├── README (2).md                            ← upstream authoring guide
-└── harbor-binary-reward.md                  ← Harbor reward-signal memo
+Input Bundle Generator Old/
+├── README.md
+├── FORMAT_SPEC.md
+├── CHEAT_VECTORS.md
+├── AUDIT_NOTES.md
+├── CATEGORIES.md
+├── generate_bundle.py
+├── validate_bundle.py
+└── templates/
+    ├── format-recovery/
+    │   ├── archetype.toml
+    │   ├── instruction.md
+    │   ├── environment/
+    │   ├── solution/
+    │   └── tests/
+    └── build-repair/
+        ├── archetype.toml
+        ├── instruction.md
+        ├── environment/
+        ├── solution/
+        └── tests/
 ```
 
 ---
@@ -147,14 +133,14 @@ Full directory shape (every entry is mandatory unless noted `optional`):
 ├── README.md                   human-visible prose (difficulty / solution / verification explanations)
 ├── environment/
 │   ├── Dockerfile              agent image (digest-pinned public.ecr.aws base)
-│   └── data/                   agent-visible files (spec doc, labelled samples, unlabelled challenges)
+│   └── data/                   archetype input data; no hidden answers
 └── solution/
     ├── solve.sh                oracle dispatcher (chmod +x)
     └── solve.py                oracle reference implementation
 └── tests/
     ├── Dockerfile              verifier image (pytest deps pinned)
     ├── test.sh                 verifier entrypoint; writes reward.json + reward.txt + ctrf.json (chmod +x)
-    ├── test_output.py          self-contained encoder + tests + eval corpus regenerator
+    ├── test_output.py          archetype-specific checker and hidden-ground-truth logic
     ├── test_weights.json       per-test signed weights (positive total drives reward denominator)
     └── rubric.json             LLM-judged behavior criteria (grades process, not outputs)
 ```
