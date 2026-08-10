@@ -691,7 +691,7 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     args.memory_mb = 2048
     args.storage_mb = 10240
     args.gpus = 0
-    args.allow_internet = True
+    args.allow_internet = False
 
     return args
 

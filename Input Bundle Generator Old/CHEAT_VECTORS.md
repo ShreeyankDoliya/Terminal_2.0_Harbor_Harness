@@ -130,12 +130,13 @@ container has no path to `EVAL_SEED`.
 bundle missing `tests/Dockerfile`. Harbor's runner honours the separate
 overlays via the two-image contract (see `FORMAT_SPEC.md` §5 and §7).
 
-**Historical note.** Earlier revisions of this format asserted separation
-by declaring `[verifier].environment_mode = "separate"` inside `task.toml`.
-That declaration was removed in commit `26413d67` when the schema was
-slimmed to match the frontier-bench canonical `task-template.toml`. The
-structural mitigation above is unchanged — separation lives in the two
-Dockerfiles, not in a TOML flag.
+**Belt and braces.** `task.toml` also declares
+`[verifier].environment_mode = "separate"`, and `validate_bundle.py` §3.4
+rejects any other value. That declaration was briefly dropped in commit
+`26413d67` during the slim-schema refactor and has since been restored, so
+the format now asserts separation twice over: the flag tells a conforming
+runner which mode to use, and the two-Dockerfile split above makes the
+isolation hold even if the flag is ignored.
 
 ---
 

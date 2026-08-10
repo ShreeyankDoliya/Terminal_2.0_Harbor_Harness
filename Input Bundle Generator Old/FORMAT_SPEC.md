@@ -97,24 +97,32 @@ frontier-bench canonical template at
     quotes this value as an integer (`{{AGENT_TIMEOUT_SEC_INT}}`) to satisfy
     frontier-bench `checks/check-instruction-suffix.sh`.
 - **`[environment]` table:**
-  - `build_timeout_sec`, `docker_image`, `cpus`, `memory_mb`, `storage_mb`,
-    `gpus`, `allow_internet`, `mcp_servers`.
+  - `build_timeout_sec` — float, image build bound.
+  - `allow_internet` — bool, hardcoded `false`. Every generated
+    `instruction.md` forbids network access, so the environment declaration
+    matches the task text.
+  - `mcp_servers` — list, empty.
 
-**Structural verifier isolation.** The frontier-bench canonical template also
-carries `[verifier].environment_mode = "separate"`. This format achieves the
-same guarantee structurally — via two independent Dockerfiles (§5, §7) whose
-`COPY` clauses do not overlap — and therefore does not declare
-`environment_mode` in `task.toml`. `validate_bundle.py` enforces the
-structural rule directly (§5.7: `environment/Dockerfile` may not
-`COPY solution/` or `COPY tests/`).
+**Verifier isolation, declared *and* structural.** `[verifier]` carries
+`environment_mode = "separate"`, matching the frontier-bench canonical
+`task-template.toml`; `validate_bundle.py` §3.4 rejects any bundle whose value
+is not exactly `"separate"`. The same guarantee is *independently* enforced
+structurally — via two Dockerfiles (§5, §7) whose `COPY` clauses do not
+overlap, checked by §5.7 (`environment/Dockerfile` may not `COPY solution/`
+or `COPY tests/`). The declaration tells the runner which mode to use; the
+Dockerfile split makes the isolation true even if a runner ignores the flag.
 
 **Fields deliberately dropped in the v2 slim refactor** (see `AUDIT_NOTES.md`
 "v2 slim-schema refactor" for the audit trail): `task_objective`,
 `difficulty_explanation`, `solution_explanation`, `verification_explanation`,
 `artifact_type`, `expert_time_estimate_hours`, root-level `allow_internet`,
-root-level `timeout_sec`, `[verifier].environment_mode`. Their content either
-moved to `README.md` prose (the three explanations) or was subsumed by an
-existing `[metadata]`/`[environment]`/`[agent]` field.
+root-level `timeout_sec`, and the `[environment]` sizing fields
+(`docker_image`, `cpus`, `memory_mb`, `storage_mb`, `gpus`). Their content
+either moved to `README.md` prose (the three explanations) or was subsumed by
+an existing `[metadata]`/`[environment]`/`[agent]` field.
+
+`[verifier].environment_mode` was also dropped in that refactor but has since
+been **restored** — it is required again and must equal `"separate"`.
 
 ## §4. `README.md` (human-visible, task-level)
 

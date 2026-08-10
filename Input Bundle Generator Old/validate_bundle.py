@@ -323,8 +323,11 @@ def c_3_tables(ctx: Context) -> tuple[bool, str]:
     verifier = data.get("verifier")
     if not isinstance(verifier, dict):
         problems.append("[verifier] missing")
-    elif not isinstance(verifier.get("timeout_sec"), (int, float)):
-        problems.append("verifier.timeout_sec must be number")
+    else:
+        if not isinstance(verifier.get("timeout_sec"), (int, float)):
+            problems.append("verifier.timeout_sec must be number")
+        if verifier.get("environment_mode") != "separate":
+            problems.append('verifier.environment_mode must be "separate"')
     agent = data.get("agent")
     if not isinstance(agent, dict) or not isinstance(agent.get("timeout_sec") if isinstance(agent, dict) else None, (int, float)):
         problems.append("[agent].timeout_sec must be number")

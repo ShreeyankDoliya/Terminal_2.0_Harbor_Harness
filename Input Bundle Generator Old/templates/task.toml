@@ -16,11 +16,12 @@ junior_time_estimate_min = {{JUNIOR_TIME_MIN}}
 
 [verifier]
 timeout_sec = {{VERIFIER_TIMEOUT_SEC}}
+environment_mode = "separate"
 
 [agent]
 timeout_sec = {{AGENT_TIMEOUT_SEC}}
 
 [environment]
 build_timeout_sec = {{BUILD_TIMEOUT_SEC}}
-allow_internet = {{ALLOW_INTERNET}}
+allow_internet = false
 mcp_servers = {{MCP_SERVERS}}

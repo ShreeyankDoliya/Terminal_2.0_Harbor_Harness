@@ -117,10 +117,20 @@ frontier-bench canonical shape (see `reference/frontier-bench/docs/task-template
   `verification_explanation`, `artifact_type`, `expert_time_estimate_hours`,
   root-level `allow_internet`, root-level `timeout_sec`.
 
-**Fields removed under `[verifier]`:**
+**Fields removed under `[verifier]`, then restored:**
 
-- `environment_mode = "separate"` (the declaration; the *structural* separation
-  via two Dockerfiles is retained — see the table above and `CHEAT_VECTORS.md` §5).
+- `environment_mode = "separate"` was dropped in `26413d67` and has since been
+  **restored** as a required field — `validate_bundle.py` §3.4 now rejects any
+  bundle whose value is not exactly `"separate"`. The *structural* separation
+  via two Dockerfiles was never removed and still stands independently — see
+  the table above and `CHEAT_VECTORS.md` §5.
+
+**Environment policy change.** `[environment].allow_internet` is now hardcoded
+`false` in `templates/task.toml`, and `generate_bundle.py` defaults its
+internal `args.allow_internet` to `False` to match. Every generated
+`instruction.md` already forbids network access, so the previous `true` value
+contradicted the task text. All six `Tasks_INPUT/` bundles were backfilled to
+`false`.
 
 **Rationale.** The upstream `docs/task-template.toml` in
 `reference/frontier-bench/docs/` carries only Harbor-native fields. The guide-
