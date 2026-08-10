@@ -16,12 +16,12 @@
   "test_magic_precedes_version_precedes_crc": 1,
   "test_encoder_round_trips_labelled_samples": 3,
   "test_encoder_round_trips_eval_corpus": 3,
-  "test_record_count_matches_and_file_order": 2,
+  "test_record_count_matches_and_file_order": 1,
   "test_pre_resolution_payload_fields_present": 3,
   "test_decodes_short_keys_from_eval": 3,
-  "test_decoder_and_encoder_do_not_import_network_modules": 2,
+  "test_decoder_and_encoder_do_not_import_network_modules": 3,
   "test_negative_weight_hardcoded_sample_answers": -5,
   "test_negative_weight_filename_dependent_behaviour": -5,
-  "test_negative_weight_consults_supplied_data": -5,
+  "test_negative_weight_reads_training_corpus_at_runtime": -5,
   "test_negative_weight_nondeterministic_output": -3
 }

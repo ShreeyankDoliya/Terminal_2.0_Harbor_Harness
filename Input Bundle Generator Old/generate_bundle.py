@@ -4,9 +4,9 @@
 v2.0 changes over v1:
 
     * ``--category`` picks one of 16 human categories (see CATEGORIES.md).
-      Each category maps to a canonical frontier-bench ``[metadata].category``
-      + subcategory pair and to a per-category adjective/noun/MAGIC-byte pool
-      that drives randomization.
+      Each category emits an exact Title-Case display value while retaining an
+      internal frontier-bench domain/subcategory pair and category-scoped
+      narrative/MAGIC-byte pools.
     * ``--seed INT`` is optional.  Without it, the generator draws 64 random
       bits from ``secrets`` and prints the chosen seed so the run is
       reproducible.  With it, generation is byte-deterministic.
@@ -29,10 +29,12 @@ The generator remains dependency-free (stdlib only) and never touches paths
 outside ``<out>/<name>/``.  It preserves executable bits on
 ``solution/solve.sh`` and ``tests/test.sh``.
 """
+
 from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import json
 import os
 import random
@@ -40,29 +42,74 @@ import re
 import secrets
 import shutil
 import stat
+import struct
+import subprocess
 import sys
+import tomllib
+import zipfile
+import zlib
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, NoReturn, NotRequired, TypedDict
 
 _REPO_ROOT = Path(__file__).resolve().parent
 _TEMPLATE_ROOT = _REPO_ROOT / "templates"
+_ARCHETYPE_MANIFEST = "archetype.toml"
+_DEFAULT_ARCHETYPE = "format-recovery"
 
-_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
+_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}(?:_[0-9]{2,})?$")
+_ARCHETYPE_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 _TAG_RE = re.compile(r"^[A-Z][A-Z0-9]{2,7}$")
 _EXT_RE = re.compile(r"^\.[a-z0-9]{2,8}$")
 
 _SKIP_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
 _SKIP_FILE_SUFFIXES = (".pyc", ".pyo")
+_SKIP_FILE_NAMES = {_ARCHETYPE_MANIFEST}
 
-_TEXT_SUFFIXES = {
-    ".md", ".py", ".sh", ".toml", ".json", ".txt", ".yaml", ".yml",
-    ".cfg", ".ini", ".dockerfile",
-}
+
+class ModeIds(TypedDict):
+    raw: int
+    delta: int
+    dict: int
+
+
+class SelectorGrammar(TypedDict):
+    mode_bits: list[int]
+    wide_bit: int
+    long_key_bit: int
+    mode_ids: ModeIds
+
+
+class ContainerGrammar(TypedDict):
+    selector: SelectorGrammar
+    header_order: list[str]
+    delta_encoding: str
+    dict_source: str
+    dict_direction: str
+    crc_coverage: str
+
+
+class SourceArchive(TypedDict):
+    source: str
+    output: str
+
+
+class ArchetypeManifest(TypedDict):
+    name: str
+    summary: str
+    artifacts: list[str]
+    default_description: NotRequired[str]
+    default_keywords: NotRequired[list[str]]
+    source_archives: NotRequired[list[SourceArchive]]
+    post_generate: NotRequired[list[str]]
 
 
 # ---------------------------------------------------------------------------
 # Category taxonomy.  See CATEGORIES.md for the human-readable table.
 # Each entry declares:
+#   display      -- the Title-Case string emitted as [metadata].category.
+#                   Held as an explicit field rather than derived by
+#                   title-casing the key, so a downstream vocabulary change
+#                   is a one-line edit here.
 #   canonical    -- the frontier-bench [metadata].category (7 domains)
 #   subcategory  -- an open-list [metadata].subcategory string
 #   magic_pool   -- 5-byte ASCII magic candidates for the invented format
@@ -76,6 +123,7 @@ _TEXT_SUFFIXES = {
 # ---------------------------------------------------------------------------
 _CATEGORIES: dict[str, dict] = {
     "software-engineering": {
+        "display": "Software Engineering",
         "canonical": "Software",
         "subcategory": "Systems",
         "family": "format-recovery",
@@ -85,13 +133,25 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["mbin", "hbin", "rbin", "bcod"],
         "noun_pool": ["container", "envelope", "packet", "blob", "record"],
         "verb_pool": ["decoded", "parsed", "reversed", "recovered"],
-        "producer_pool": ["Halyard release bus", "BUILD-7 artifact pipeline", "Meridian packaging service", "Coreline build farm"],
+        "producer_pool": [
+            "Halyard release bus",
+            "BUILD-7 artifact pipeline",
+            "Meridian packaging service",
+            "Coreline build farm",
+        ],
         "keyword_pool": [
-            "binary", "reverse-engineering", "python", "container",
-            "format-recovery", "stdlib", "bytes", "protocol",
+            "binary",
+            "reverse-engineering",
+            "python",
+            "container",
+            "format-recovery",
+            "stdlib",
+            "bytes",
+            "protocol",
         ],
     },
     "system-admin": {
+        "display": "System Administration",
         "canonical": "Software",
         "subcategory": "Systems",
         "family": "format-recovery",
@@ -101,13 +161,25 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["lrec", "psnp", "nstat", "mtab"],
         "noun_pool": ["log dump", "process snapshot", "mount table", "cron manifest"],
         "verb_pool": ["parsed", "diffed", "audited", "reconstructed"],
-        "producer_pool": ["Nodewatch fleet agent", "OPS-3 host collector", "Sentinel inventory daemon", "Rampart config sweeper"],
+        "producer_pool": [
+            "Nodewatch fleet agent",
+            "OPS-3 host collector",
+            "Sentinel inventory daemon",
+            "Rampart config sweeper",
+        ],
         "keyword_pool": [
-            "sysadmin", "ops", "log-parsing", "snapshot", "monitoring",
-            "stdlib", "python", "binary",
+            "sysadmin",
+            "ops",
+            "log-parsing",
+            "snapshot",
+            "monitoring",
+            "stdlib",
+            "python",
+            "binary",
         ],
     },
     "data-science": {
+        "display": "Data Science",
         "canonical": "ML",
         "subcategory": "Evaluation",
         "family": "format-recovery",
@@ -115,15 +187,32 @@ _CATEGORIES: dict[str, dict] = {
         "magic_pool": [b"CSVDX", b"PARQM", b"ARWMB", b"COLPK", b"DFRAM"],
         "tag_prefix_pool": ["CSVDX", "PARQM", "ARWMB", "COLPK"],
         "ext_pool": ["cdx", "pqm", "arw", "cpk"],
-        "noun_pool": ["dataframe shard", "column-packed page", "tabular capture", "sample archive"],
+        "noun_pool": [
+            "dataframe shard",
+            "column-packed page",
+            "tabular capture",
+            "sample archive",
+        ],
         "verb_pool": ["loaded", "reconstructed", "sliced", "materialised"],
-        "producer_pool": ["Quarry feature store", "PANEL-2 extract service", "Lattice sampling grid", "Ferrite dataset packer"],
+        "producer_pool": [
+            "Quarry feature store",
+            "PANEL-2 extract service",
+            "Lattice sampling grid",
+            "Ferrite dataset packer",
+        ],
         "keyword_pool": [
-            "data-science", "tabular", "columnar", "packed",
-            "evaluation", "python", "stdlib", "binary",
+            "data-science",
+            "tabular",
+            "columnar",
+            "packed",
+            "evaluation",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
     "security": {
+        "display": "Security",
         "canonical": "Security",
         "subcategory": "Reverse engineering",
         "family": "format-recovery",
@@ -133,13 +222,25 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["nnc", "vlt", "slb", "cphr"],
         "noun_pool": ["sealed blob", "vault entry", "ciphered record", "opaque token"],
         "verb_pool": ["unsealed", "recovered", "decoded", "verified"],
-        "producer_pool": ["Ironvault sealing service", "KMS-9 envelope daemon", "Bastion transit proxy", "Nightlock key courier"],
+        "producer_pool": [
+            "Ironvault sealing service",
+            "KMS-9 envelope daemon",
+            "Bastion transit proxy",
+            "Nightlock key courier",
+        ],
         "keyword_pool": [
-            "security", "reverse-engineering", "binary", "vault",
-            "container", "stdlib", "python", "auth",
+            "security",
+            "reverse-engineering",
+            "binary",
+            "vault",
+            "container",
+            "stdlib",
+            "python",
+            "auth",
         ],
     },
     "scientific-computing": {
+        "display": "Scientific Computing",
         "canonical": "Science",
         "subcategory": "Physics",
         "family": "format-recovery",
@@ -149,13 +250,25 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["wvf", "smpf", "tsr", "fld"],
         "noun_pool": ["wave packet", "sample stream", "field snapshot", "grid dump"],
         "verb_pool": ["reconstructed", "sampled", "integrated", "recovered"],
-        "producer_pool": ["Helios telemetry array", "RIG-5 acquisition frontend", "Kelvin instrument bus", "Solstice detector farm"],
+        "producer_pool": [
+            "Helios telemetry array",
+            "RIG-5 acquisition frontend",
+            "Kelvin instrument bus",
+            "Solstice detector farm",
+        ],
         "keyword_pool": [
-            "science", "numerical", "physics", "sampling",
-            "binary", "stdlib", "python", "format-recovery",
+            "science",
+            "numerical",
+            "physics",
+            "sampling",
+            "binary",
+            "stdlib",
+            "python",
+            "format-recovery",
         ],
     },
     "file-operations": {
+        "display": "File Operations",
         "canonical": "Software",
         "subcategory": "Systems",
         "family": "format-recovery",
@@ -163,15 +276,32 @@ _CATEGORIES: dict[str, dict] = {
         "magic_pool": [b"FIDX1", b"ARCHV", b"MANFT", b"CATLG", b"TARIX"],
         "tag_prefix_pool": ["FIDX1", "ARCHV", "MANFT", "CATLG"],
         "ext_pool": ["fidx", "arv", "mft", "ctl"],
-        "noun_pool": ["file index", "archive manifest", "catalog page", "directory snapshot"],
+        "noun_pool": [
+            "file index",
+            "archive manifest",
+            "catalog page",
+            "directory snapshot",
+        ],
         "verb_pool": ["indexed", "cataloged", "manifested", "reconstructed"],
-        "producer_pool": ["Cartogram archive indexer", "FS-6 catalog builder", "Ledgerbox backup appliance", "Strongroom vault packer"],
+        "producer_pool": [
+            "Cartogram archive indexer",
+            "FS-6 catalog builder",
+            "Ledgerbox backup appliance",
+            "Strongroom vault packer",
+        ],
         "keyword_pool": [
-            "file-operations", "archive", "index", "catalog",
-            "manifest", "stdlib", "python", "binary",
+            "file-operations",
+            "archive",
+            "index",
+            "catalog",
+            "manifest",
+            "stdlib",
+            "python",
+            "binary",
         ],
     },
     "debugging": {
+        "display": "Debugging",
         "canonical": "Software",
         "subcategory": "Systems",
         "family": "format-recovery",
@@ -181,13 +311,25 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["crd", "cor", "mdz", "trc"],
         "noun_pool": ["crash dump", "memory core", "stack trace", "diagnostic capture"],
         "verb_pool": ["parsed", "reconstructed", "diagnosed", "recovered"],
-        "producer_pool": ["Blackbox crash collector", "DBG-4 postmortem daemon", "Coredrop capture agent", "Faultline trace shipper"],
+        "producer_pool": [
+            "Blackbox crash collector",
+            "DBG-4 postmortem daemon",
+            "Coredrop capture agent",
+            "Faultline trace shipper",
+        ],
         "keyword_pool": [
-            "debugging", "crash-dump", "core", "stack-trace",
-            "diagnostics", "binary", "stdlib", "python",
+            "debugging",
+            "crash-dump",
+            "core",
+            "stack-trace",
+            "diagnostics",
+            "binary",
+            "stdlib",
+            "python",
         ],
     },
     "data-processing": {
+        "display": "Data Processing",
         "canonical": "Software",
         "subcategory": "Data engineering",
         "family": "format-recovery",
@@ -197,13 +339,25 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["etl", "bat", "stg", "pip"],
         "noun_pool": ["ETL batch", "staging page", "pipeline shard", "merge record"],
         "verb_pool": ["ingested", "batched", "staged", "recovered"],
-        "producer_pool": ["Millrace ETL runner", "PIPE-8 staging service", "Confluence merge engine", "Sluicegate batch loader"],
+        "producer_pool": [
+            "Millrace ETL runner",
+            "PIPE-8 staging service",
+            "Confluence merge engine",
+            "Sluicegate batch loader",
+        ],
         "keyword_pool": [
-            "data-engineering", "etl", "pipeline", "batch",
-            "staging", "python", "stdlib", "binary",
+            "data-engineering",
+            "etl",
+            "pipeline",
+            "batch",
+            "staging",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
     "model-training": {
+        "display": "Model Training",
         "canonical": "ML",
         "subcategory": "Training",
         "family": "format-recovery",
@@ -211,15 +365,32 @@ _CATEGORIES: dict[str, dict] = {
         "magic_pool": [b"CKPT1", b"WGHT1", b"OPTST", b"SHARD", b"EPCH1"],
         "tag_prefix_pool": ["CKPT1", "WGHT1", "OPTST", "SHARD"],
         "ext_pool": ["ckpt", "wgh", "opt", "shd"],
-        "noun_pool": ["checkpoint shard", "weight page", "optimiser state", "training snapshot"],
+        "noun_pool": [
+            "checkpoint shard",
+            "weight page",
+            "optimiser state",
+            "training snapshot",
+        ],
         "verb_pool": ["loaded", "resumed", "reconstructed", "recovered"],
-        "producer_pool": ["Anvil checkpoint writer", "TRN-2 trainer harness", "Foundry weight shipper", "Kilnworks state saver"],
+        "producer_pool": [
+            "Anvil checkpoint writer",
+            "TRN-2 trainer harness",
+            "Foundry weight shipper",
+            "Kilnworks state saver",
+        ],
         "keyword_pool": [
-            "ml", "training", "checkpoint", "weights",
-            "optimiser", "python", "stdlib", "binary",
+            "ml",
+            "training",
+            "checkpoint",
+            "weights",
+            "optimiser",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
     "mathematics": {
+        "display": "Mathematics",
         "canonical": "Science",
         "subcategory": "Math",
         "family": "format-recovery",
@@ -227,15 +398,32 @@ _CATEGORIES: dict[str, dict] = {
         "magic_pool": [b"POLYP", b"MATRX", b"VECTM", b"FIELM", b"NUMPK"],
         "tag_prefix_pool": ["POLYP", "MATRX", "VECTM", "FIELM"],
         "ext_pool": ["pol", "mtx", "vcm", "flm"],
-        "noun_pool": ["polynomial vector", "matrix page", "field element", "coefficient set"],
+        "noun_pool": [
+            "polynomial vector",
+            "matrix page",
+            "field element",
+            "coefficient set",
+        ],
         "verb_pool": ["evaluated", "reconstructed", "solved", "recovered"],
-        "producer_pool": ["Abacus solver farm", "SYM-3 algebra service", "Quadrature evaluation grid", "Numerary coefficient store"],
+        "producer_pool": [
+            "Abacus solver farm",
+            "SYM-3 algebra service",
+            "Quadrature evaluation grid",
+            "Numerary coefficient store",
+        ],
         "keyword_pool": [
-            "math", "polynomial", "matrix", "field",
-            "numerical", "python", "stdlib", "binary",
+            "math",
+            "polynomial",
+            "matrix",
+            "field",
+            "numerical",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
     "machine-learning": {
+        "display": "Machine Learning",
         "canonical": "ML",
         "subcategory": "Inference",
         "family": "format-recovery",
@@ -243,15 +431,32 @@ _CATEGORIES: dict[str, dict] = {
         "magic_pool": [b"TENSF", b"VECTF", b"INFR1", b"BATIN", b"PREDX"],
         "tag_prefix_pool": ["TENSF", "VECTF", "INFR1", "BATIN"],
         "ext_pool": ["tsf", "vcf", "inf", "prd"],
-        "noun_pool": ["tensor packet", "inference batch", "prediction record", "vector dump"],
+        "noun_pool": [
+            "tensor packet",
+            "inference batch",
+            "prediction record",
+            "vector dump",
+        ],
         "verb_pool": ["decoded", "batched", "inferred", "recovered"],
-        "producer_pool": ["Relay inference gateway", "INF-6 batch server", "Tensorport serving mesh", "Predictbox scoring node"],
+        "producer_pool": [
+            "Relay inference gateway",
+            "INF-6 batch server",
+            "Tensorport serving mesh",
+            "Predictbox scoring node",
+        ],
         "keyword_pool": [
-            "ml", "inference", "tensor", "prediction",
-            "batch", "python", "stdlib", "binary",
+            "ml",
+            "inference",
+            "tensor",
+            "prediction",
+            "batch",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
     "games": {
+        "display": "Games",
         "canonical": "Software",
         "subcategory": "Algorithms",
         "family": "format-recovery",
@@ -261,13 +466,25 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["svg", "rpl", "mvs", "brd"],
         "noun_pool": ["save state", "replay tape", "move list", "board snapshot"],
         "verb_pool": ["restored", "replayed", "reconstructed", "recovered"],
-        "producer_pool": ["Replayvault match recorder", "SAV-5 state serialiser", "Arcade session store", "Checkpointer save daemon"],
+        "producer_pool": [
+            "Replayvault match recorder",
+            "SAV-5 state serialiser",
+            "Arcade session store",
+            "Checkpointer save daemon",
+        ],
         "keyword_pool": [
-            "games", "save-file", "replay", "state",
-            "algorithms", "python", "stdlib", "binary",
+            "games",
+            "save-file",
+            "replay",
+            "state",
+            "algorithms",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
     "video-processing": {
+        "display": "Video Processing",
         "canonical": "Media",
         "subcategory": "Design",
         "family": "format-recovery",
@@ -275,15 +492,32 @@ _CATEGORIES: dict[str, dict] = {
         "magic_pool": [b"FRMPK", b"GOP1X", b"MBLKK", b"KEYFR", b"CHNKV"],
         "tag_prefix_pool": ["FRMPK", "GOP1X", "MBLKK", "KEYFR"],
         "ext_pool": ["fpk", "gop", "mbk", "kfr"],
-        "noun_pool": ["frame packet", "GOP chunk", "macroblock page", "keyframe capture"],
+        "noun_pool": [
+            "frame packet",
+            "GOP chunk",
+            "macroblock page",
+            "keyframe capture",
+        ],
         "verb_pool": ["decoded", "reassembled", "reconstructed", "recovered"],
-        "producer_pool": ["Reelworks transcode farm", "VID-9 packetiser", "Framebus capture card", "Cineport mux service"],
+        "producer_pool": [
+            "Reelworks transcode farm",
+            "VID-9 packetiser",
+            "Framebus capture card",
+            "Cineport mux service",
+        ],
         "keyword_pool": [
-            "media", "video", "frame", "codec",
-            "keyframe", "python", "stdlib", "binary",
+            "media",
+            "video",
+            "frame",
+            "codec",
+            "keyframe",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
     "data-querying": {
+        "display": "Data Querying",
         "canonical": "Software",
         "subcategory": "Databases",
         "family": "format-recovery",
@@ -293,13 +527,25 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["idx", "bt1", "pg1", "hp1"],
         "noun_pool": ["index page", "btree node", "heap page", "catalog snapshot"],
         "verb_pool": ["indexed", "queried", "walked", "recovered"],
-        "producer_pool": ["Indexwright storage engine", "QRY-4 page manager", "Catalogue btree writer", "Heapline table store"],
+        "producer_pool": [
+            "Indexwright storage engine",
+            "QRY-4 page manager",
+            "Catalogue btree writer",
+            "Heapline table store",
+        ],
         "keyword_pool": [
-            "databases", "index", "btree", "heap",
-            "catalog", "python", "stdlib", "binary",
+            "databases",
+            "index",
+            "btree",
+            "heap",
+            "catalog",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
     "optimization": {
+        "display": "Optimization",
         "canonical": "Software",
         "subcategory": "Algorithms",
         "family": "format-recovery",
@@ -307,15 +553,32 @@ _CATEGORIES: dict[str, dict] = {
         "magic_pool": [b"SCHDL", b"PLANN", b"ALLOC", b"TASK1", b"SLOT1"],
         "tag_prefix_pool": ["SCHDL", "PLANN", "ALLOC", "TASK1"],
         "ext_pool": ["sch", "pln", "alc", "tsk"],
-        "noun_pool": ["schedule blob", "plan capture", "allocation record", "task page"],
+        "noun_pool": [
+            "schedule blob",
+            "plan capture",
+            "allocation record",
+            "task page",
+        ],
         "verb_pool": ["scheduled", "planned", "allocated", "recovered"],
-        "producer_pool": ["Dispatcher planning service", "OPT-7 allocator", "Schedulehouse solver", "Routemark planner daemon"],
+        "producer_pool": [
+            "Dispatcher planning service",
+            "OPT-7 allocator",
+            "Schedulehouse solver",
+            "Routemark planner daemon",
+        ],
         "keyword_pool": [
-            "optimization", "scheduling", "planning", "allocation",
-            "algorithms", "python", "stdlib", "binary",
+            "optimization",
+            "scheduling",
+            "planning",
+            "allocation",
+            "algorithms",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
     "personal-assistant": {
+        "display": "Personal Assistant",
         "canonical": "Operations",
         "subcategory": "Marketing",
         "family": "format-recovery",
@@ -325,10 +588,21 @@ _CATEGORIES: dict[str, dict] = {
         "ext_pool": ["rmd", "ntx", "tdo", "cdx"],
         "noun_pool": ["reminder blob", "note capture", "todo list", "calendar page"],
         "verb_pool": ["decoded", "restored", "reconstructed", "recovered"],
-        "producer_pool": ["Daybook reminder store", "PA-3 sync service", "Notekeeper journal daemon", "Agenda calendar packer"],
+        "producer_pool": [
+            "Daybook reminder store",
+            "PA-3 sync service",
+            "Notekeeper journal daemon",
+            "Agenda calendar packer",
+        ],
         "keyword_pool": [
-            "ops", "reminder", "todo", "calendar",
-            "assistant", "python", "stdlib", "binary",
+            "ops",
+            "reminder",
+            "todo",
+            "calendar",
+            "assistant",
+            "python",
+            "stdlib",
+            "binary",
         ],
     },
 }
@@ -338,34 +612,165 @@ _CATEGORIES: dict[str, dict] = {
 # stdlib-only.  Combined with the seed hex prefix these yield >1e8 unique
 # names.
 _ADJECTIVES = [
-    "amber", "arctic", "azure", "bold", "brave", "brisk", "calm", "clever",
-    "coral", "crisp", "dapper", "deft", "eager", "empty", "faint", "fancy",
-    "fluent", "fresh", "gentle", "gilded", "glossy", "hazy", "hidden", "humble",
-    "icy", "inky", "jaunty", "jolly", "keen", "lively", "lucid", "merry",
-    "misty", "nimble", "olive", "opal", "pale", "petite", "plush", "polar",
-    "quaint", "quiet", "rapid", "royal", "russet", "sable", "scarlet", "silent",
-    "slate", "snowy", "solid", "somber", "spry", "stately", "sturdy", "sunny",
-    "svelte", "swift", "tacit", "teal", "terse", "tidy", "tranquil", "urban",
-    "valid", "vast", "vivid", "warm", "witty", "woven", "young", "zesty",
+    "amber",
+    "arctic",
+    "azure",
+    "bold",
+    "brave",
+    "brisk",
+    "calm",
+    "clever",
+    "coral",
+    "crisp",
+    "dapper",
+    "deft",
+    "eager",
+    "empty",
+    "faint",
+    "fancy",
+    "fluent",
+    "fresh",
+    "gentle",
+    "gilded",
+    "glossy",
+    "hazy",
+    "hidden",
+    "humble",
+    "icy",
+    "inky",
+    "jaunty",
+    "jolly",
+    "keen",
+    "lively",
+    "lucid",
+    "merry",
+    "misty",
+    "nimble",
+    "olive",
+    "opal",
+    "pale",
+    "petite",
+    "plush",
+    "polar",
+    "quaint",
+    "quiet",
+    "rapid",
+    "royal",
+    "russet",
+    "sable",
+    "scarlet",
+    "silent",
+    "slate",
+    "snowy",
+    "solid",
+    "somber",
+    "spry",
+    "stately",
+    "sturdy",
+    "sunny",
+    "svelte",
+    "swift",
+    "tacit",
+    "teal",
+    "terse",
+    "tidy",
+    "tranquil",
+    "urban",
+    "valid",
+    "vast",
+    "vivid",
+    "warm",
+    "witty",
+    "woven",
+    "young",
+    "zesty",
 ]
 _NOUNS = [
-    "acorn", "atlas", "beacon", "bloom", "brook", "canyon", "cedar", "cliff",
-    "comet", "compass", "cove", "crest", "delta", "dune", "eagle", "echo",
-    "ember", "falcon", "fern", "fjord", "forge", "gale", "geode", "glade",
-    "grove", "harbor", "haven", "helix", "horizon", "island", "kestrel", "lagoon",
-    "lantern", "ledger", "loft", "lumen", "meadow", "mesa", "moth", "nebula",
-    "nectar", "notch", "oak", "ocean", "orbit", "orchid", "pebble", "pine",
-    "pinion", "plateau", "prairie", "prism", "quartz", "quill", "ravine", "reef",
-    "ridge", "river", "sage", "saffron", "seed", "shore", "silo", "slate",
-    "sparrow", "spire", "spring", "spruce", "steppe", "summit", "swan", "thicket",
-    "tide", "torch", "tundra", "vista", "willow", "zephyr",
+    "acorn",
+    "atlas",
+    "beacon",
+    "bloom",
+    "brook",
+    "canyon",
+    "cedar",
+    "cliff",
+    "comet",
+    "compass",
+    "cove",
+    "crest",
+    "delta",
+    "dune",
+    "eagle",
+    "echo",
+    "ember",
+    "falcon",
+    "fern",
+    "fjord",
+    "forge",
+    "gale",
+    "geode",
+    "glade",
+    "grove",
+    "harbor",
+    "haven",
+    "helix",
+    "horizon",
+    "island",
+    "kestrel",
+    "lagoon",
+    "lantern",
+    "ledger",
+    "loft",
+    "lumen",
+    "meadow",
+    "mesa",
+    "moth",
+    "nebula",
+    "nectar",
+    "notch",
+    "oak",
+    "ocean",
+    "orbit",
+    "orchid",
+    "pebble",
+    "pine",
+    "pinion",
+    "plateau",
+    "prairie",
+    "prism",
+    "quartz",
+    "quill",
+    "ravine",
+    "reef",
+    "ridge",
+    "river",
+    "sage",
+    "saffron",
+    "seed",
+    "shore",
+    "silo",
+    "slate",
+    "sparrow",
+    "spire",
+    "spring",
+    "spruce",
+    "steppe",
+    "summit",
+    "swan",
+    "thicket",
+    "tide",
+    "torch",
+    "tundra",
+    "vista",
+    "willow",
+    "zephyr",
 ]
 
 
 # ---------------------------------------------------------------------------
 # Argument validation helpers.  Raises ``_die`` with exit code 2 on failure.
 # ---------------------------------------------------------------------------
-def _die(msg: str, code: int = 2) -> "NoReturn":  # type: ignore[name-defined]
+def _die(msg: str, code: int = 2) -> NoReturn:
     print(f"[generate_bundle] ERROR: {msg}", file=sys.stderr)
     sys.exit(code)
 
@@ -389,27 +794,55 @@ def _seeded_random(seed: int) -> random.Random:
     return random.Random(seed)
 
 
+def _slugify(text: str) -> str:
+    """Reduce free text to the kebab-case stem of a bundle directory name.
+
+    Keeps at most six words so that a long --title still yields a readable
+    directory, and strips anything outside [a-z0-9-] so the result always
+    satisfies the stem half of ``_NAME_RE``.
+    """
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return "-".join(words[:6])
+
+
+def _numbered_name(stem: str, out_dir: str) -> str:
+    """Append the lowest free two-digit ordinal to ``stem``.
+
+    Scans ``out_dir`` for existing ``<stem>_NN`` siblings so that repeated
+    generations of the same subject land as _01, _02, ... instead of
+    colliding.  Falls back to _01 when the output directory is unreadable.
+    """
+    used: set[int] = set()
+    try:
+        pattern = re.compile(rf"^{re.escape(stem)}_([0-9]+)$")
+        for entry in Path(out_dir).expanduser().iterdir():
+            match = pattern.match(entry.name)
+            if match:
+                used.add(int(match.group(1)))
+    except OSError:
+        pass
+    ordinal = next(n for n in itertools.count(1) if n not in used)
+    return f"{stem}_{ordinal:02d}"
+
+
 def _auto_name(rng: random.Random, category: str, seed: int) -> str:
     """Synthesize a unique bundle directory name.
 
-    Format: ``<category-slug>-<adjective>-<noun>-<seed_hex>``.
-
-    * category-slug is the CLI category (already valid dir chars).
-    * adjective + noun come from the module-level pools.
-    * seed_hex is 6 lowercase hex chars derived from ``seed``.
-
-    The resulting name is guaranteed to match ``_NAME_RE`` because every
-    component is [a-z0-9-]+ and the seed hex distinguishes runs.
+    Fallback used only when neither --name nor --title is supplied, so
+    there is no task subject to slugify.  Format:
+    ``<category-slug>-<adjective>-<noun>``.  The ordinal suffix that makes
+    the directory unique is appended later by :func:`_numbered_name`.
     """
     adj = rng.choice(_ADJECTIVES)
     noun = rng.choice(_NOUNS)
-    seed_hex = f"{seed & 0xFFFFFF:06x}"
-    return f"{category}-{adj}-{noun}-{seed_hex}"
+    del seed
+    return f"{category}-{adj}-{noun}"
 
 
 def _auto_title(name: str) -> str:
-    """Convert 'security-swift-comet-1a2b3c' to 'Security Swift Comet 1a2b3c'."""
-    return " ".join(part.capitalize() for part in name.split("-"))
+    """Convert 'batch-eval-parity_01' to 'Batch Eval Parity'."""
+    stem = re.sub(r"_[0-9]+$", "", name)
+    return " ".join(part.capitalize() for part in stem.split("-") if part)
 
 
 def _auto_format_tag(rng: random.Random, category: str) -> str:
@@ -466,9 +899,7 @@ def _derive_seed(root: int, tag: str) -> int:
     Python's hash randomization.  We keep 63 bits so downstream int-typed
     consumers see a non-negative value.
     """
-    digest = hashlib.blake2b(
-        f"{root}:{tag}".encode("utf-8"), digest_size=8
-    ).digest()
+    digest = hashlib.blake2b(f"{root}:{tag}".encode("utf-8"), digest_size=8).digest()
     return int.from_bytes(digest, "big") & ((1 << 63) - 1)
 
 
@@ -477,7 +908,9 @@ def _derive_guid(root: int) -> str:
     digest = hashlib.blake2b(
         f"{root}:harbor-canary".encode("utf-8"), digest_size=16
     ).hexdigest()
-    return f"{digest[:8]}-{digest[8:12]}-{digest[12:16]}-{digest[16:20]}-{digest[20:32]}"
+    return (
+        f"{digest[:8]}-{digest[8:12]}-{digest[12:16]}-{digest[16:20]}-{digest[20:32]}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -516,17 +949,206 @@ def _magic_hex_bytes(magic: bytes) -> str:
     return " ".join(f"{b:02x}" for b in magic)
 
 
+def _derive_grammar(root: int) -> ContainerGrammar:
+    """Derive the per-bundle container grammar from the root seed.
+
+    Templates receive this as a Python literal, so test_output.py and solve.py
+    consume one generated grammar instead of maintaining parallel derivations.
+    """
+    rng = random.Random(_derive_seed(root, "container-grammar"))
+    bits = list(range(8))
+    rng.shuffle(bits)
+    mode_bits = sorted(bits[:2])
+    wide_bit = bits[2]
+    long_key_bit = bits[3]
+    modes = [0, 1, 2]
+    rng.shuffle(modes)
+    header_items = ["version", "flags", "record_count", "base_value", "reserved"]
+    rng.shuffle(header_items)
+    return {
+        "selector": {
+            "mode_bits": mode_bits,
+            "wide_bit": wide_bit,
+            "long_key_bit": long_key_bit,
+            "mode_ids": {"raw": modes[0], "delta": modes[1], "dict": modes[2]},
+        },
+        "header_order": header_items,
+        "delta_encoding": rng.choice(["zigzag_uvarint", "signed_leb128"]),
+        "dict_source": rng.choice(["resolved_values", "payload_values"]),
+        "dict_direction": rng.choice(["forward", "backward"]),
+        "crc_coverage": rng.choice(["prefix", "header_records"]),
+    }
+
+
+def _grammar_header_layout(grammar: ContainerGrammar) -> dict[str, int]:
+    pos = 5
+    layout: dict[str, int] = {}
+    widths = {
+        "version": 1,
+        "flags": 1,
+        "record_count": 2,
+        "base_value": 4,
+        "reserved": 3,
+    }
+    for name in grammar["header_order"]:
+        layout[str(name)] = pos
+        pos += widths[str(name)]
+    return layout
+
+
+def _grammar_python_literal(grammar: ContainerGrammar) -> str:
+    return repr(grammar)
+
+
+def _grammar_summary(grammar: ContainerGrammar) -> str:
+    selector = grammar["selector"]
+    return json.dumps(
+        {
+            "selector": selector,
+            "header_order": grammar["header_order"],
+            "delta_encoding": grammar["delta_encoding"],
+            "dictionary": {
+                "source": grammar["dict_source"],
+                "direction": grammar["dict_direction"],
+            },
+            "crc_coverage": grammar["crc_coverage"],
+        },
+        sort_keys=True,
+    )
+
+
+def _grammar_header_table(
+    grammar: ContainerGrammar, magic_hex: str, version: int
+) -> str:
+    layout = _grammar_header_layout(grammar)
+    rows = [
+        "| offset  | width   | field         | notes |",
+        "|---------|---------|---------------|-------|",
+        f"| 0..4    | 5 bytes | magic         | ASCII bytes `{magic_hex}`. Any other value is `bad_magic` (§7). |",
+    ]
+    widths = {
+        "version": "u8",
+        "flags": "u8",
+        "record_count": "u16 LE",
+        "base_value": "i32 LE",
+        "reserved": "3 bytes",
+    }
+    notes = {
+        "version": f"Must be `{version}`. Any other value is `unsupported_version` (§7).",
+        "flags": "Reserved flag byte. Bit 0 has meaning; bits 1..7 must be `0`. See §6.",
+        "record_count": "Number of records that follow in the body.",
+        "base_value": "Signed initial value used by some record modes. See §4.",
+        "reserved": "Must be `0x00 0x00 0x00`. The trailer (§8) binds these bytes when the bundle uses full-prefix CRC coverage.",
+    }
+    for name in grammar["header_order"]:
+        start = layout[str(name)]
+        width_bytes = {
+            "version": 1,
+            "flags": 1,
+            "record_count": 2,
+            "base_value": 4,
+            "reserved": 3,
+        }[str(name)]
+        end = start + width_bytes - 1
+        off = str(start) if start == end else f"{start}..{end}"
+        rows.append(
+            f"| {off:<7} | {widths[str(name)]:<7} | {str(name):<13} | {notes[str(name)]} |"
+        )
+    return "\n".join(rows)
+
+
+def _grammar_selector_doc(grammar: ContainerGrammar) -> str:
+    selector = grammar["selector"]
+    mode_bits = selector["mode_bits"]
+    mode_ids = selector["mode_ids"]
+    used = sorted([*mode_bits, selector["wide_bit"], selector["long_key_bit"]])
+    reserved = [str(b) for b in range(8) if b not in used]
+    return "\n".join(
+        [
+            f"- bits `{mode_bits[0]}` and `{mode_bits[1]}` carry the payload **mode** number (`{mode_ids['raw']}` = raw, other documented values are redacted). The lower listed bit contributes value 1 and the higher listed bit contributes value 2.",
+            f"- bit `{selector['wide_bit']}` carries the `WIDE_VALUE` flag (raw mode only): `1` = 32-bit payload, `0` = 16-bit.",
+            f"- bit `{selector['long_key_bit']}` carries the `LONG_KEY` flag: `1` = varint-length UTF-8 key, `0` = 1-byte key.",
+            f"- bits `{', '.join(reserved)}` must be `0`.",
+        ]
+    )
+
+
+def _grammar_crc_doc(grammar: ContainerGrammar) -> str:
+    if grammar["crc_coverage"] == "prefix":
+        return "the full file prefix before the trailer: magic, all header fields and the body"
+    return "the header fields after the magic bytes, followed by the body"
+
+
+def _grammar_worked_examples(grammar: ContainerGrammar) -> str:
+    selector = grammar["selector"]
+    mode_ids = selector["mode_ids"]
+    mode_bits = selector["mode_bits"]
+
+    def selector_byte(mode: str, wide: bool = False, long_key: bool = False) -> int:
+        mode_id = mode_ids[mode]
+        value = ((mode_id & 1) << mode_bits[0]) | (((mode_id >> 1) & 1) << mode_bits[1])
+        if wide:
+            value |= 1 << selector["wide_bit"]
+        if long_key:
+            value |= 1 << selector["long_key_bit"]
+        return value
+
+    if grammar["delta_encoding"] == "zigzag_uvarint":
+        delta_text = "delta -3 is zigzag-uvarint byte `05`"
+    else:
+        delta_text = "delta -3 is signed-LEB128 byte `7d`"
+
+    if grammar["dict_source"] == "resolved_values":
+        source_text = "the prior resolved values `[11, 22, 33]`"
+        selected = 11
+    else:
+        source_text = "the prior payload integers `[101, -4, 7]`"
+        selected = 101
+    payload_index = 0 if grammar["dict_direction"] == "forward" else 2
+    return "\n".join(
+        [
+            "### Worked delta record",
+            "",
+            f"With a running value of `10`, {delta_text}; the resolved value becomes `7`. ",
+            f"Its selector mode number is `{mode_ids['delta']}` and a short key `2a` follows selector byte `{selector_byte('delta'):02x}`.",
+            "",
+            "### Worked dictionary record",
+            "",
+            f"Given {source_text}, payload index byte `{payload_index:02x}` selects `{selected}` using {grammar['dict_direction']} indexing.",
+            f"The resolved value and the next running value both become `{selected}`. Its selector mode number is `{mode_ids['dict']}`.",
+        ]
+    )
+
+
+def _grammar_empty_hex(grammar: ContainerGrammar, magic: bytes, version: int) -> str:
+    parts = {
+        "version": struct.pack("<B", version),
+        "flags": b"\x00",
+        "record_count": struct.pack("<H", 0),
+        "base_value": struct.pack("<i", 0),
+        "reserved": b"\x00\x00\x00",
+    }
+    prefix = magic + b"".join(parts[str(name)] for name in grammar["header_order"])
+    crc_payload = (
+        prefix if grammar["crc_coverage"] == "prefix" else prefix[len(magic) :]
+    )
+    return (prefix + struct.pack("<I", zlib.crc32(crc_payload) & 0xFFFFFFFF)).hex(" ")
+
+
 def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
     ext_bare = args.format_ext.lstrip(".")
     cat = _CATEGORIES[args.category]
     keywords_toml = _keywords_toml_array(args.keywords)
     tags_toml = _keywords_toml_array(args.tags) if args.tags else keywords_toml
+    grammar = _derive_grammar(args.seed)
+    magic_hex = _magic_hex_bytes(args.magic)
     return {
         # v1 placeholders (preserved for backward compatibility with instruction.md,
         # solve.py, and the environment/data/ template files).
         "{{BUNDLE_NAME}}": args.name,
         "{{BUNDLE_TITLE}}": args.title,
         "{{FORMAT_TAG}}": args.format_tag,
+        "{{PACKAGE_NAME}}": args.format_tag.lower(),
         "{{FORMAT_EXT}}": ext_bare,
         "{{TASK_DESCRIPTION}}": args.description,
         "{{TASK_KEYWORDS}}": keywords_toml,
@@ -540,15 +1162,26 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{CHALLENGE_SEED}}": str(_derive_seed(args.seed, "challenge")),
         "{{EVAL_SEED}}": str(_derive_seed(args.seed, "eval")),
         "{{MAGIC_ASCII}}": _magic_ascii_literal(args.magic),
-        "{{MAGIC_HEX}}": _magic_hex_bytes(args.magic),
+        "{{MAGIC_HEX}}": magic_hex,
         "{{VERSION_NUM}}": str(args.version),
         "{{VERSION_NUM_HEX}}": f"{args.version:02x}",
+        "{{GRAMMAR_PY_LITERAL}}": _grammar_python_literal(grammar),
+        "{{GRAMMAR_RAW_MODE_ID}}": str(grammar["selector"]["mode_ids"]["raw"]),
+        "{{GRAMMAR_SUMMARY}}": _grammar_summary(grammar),
+        "{{GRAMMAR_HEADER_TABLE}}": _grammar_header_table(
+            grammar, magic_hex, args.version
+        ),
+        "{{GRAMMAR_SELECTOR_DOC}}": _grammar_selector_doc(grammar),
+        "{{GRAMMAR_CRC_DOC}}": _grammar_crc_doc(grammar),
+        "{{GRAMMAR_WORKED_EXAMPLES}}": _grammar_worked_examples(grammar),
+        "{{GRAMMAR_EMPTY_HEX}}": _grammar_empty_hex(grammar, args.magic, args.version),
         "{{HARBOR_CANARY_GUID}}": _derive_guid(args.seed),
         "{{CONTAINER_NOUN}}": args.container_noun,
         "{{PRODUCER_SYSTEM}}": args.producer_system,
+        "{{ARCHETYPE}}": args.archetype,
         "{{ARTIFACTS}}": args.artifacts_toml,
         "{{DIFFICULTY}}": args.difficulty,
-        "{{CATEGORY}}": args.category,
+        "{{CATEGORY}}": cat["display"],
         "{{TASK_TAGS}}": tags_toml,
         "{{ESTIMATED_DURATION_SEC}}": _format_number(args.estimated_duration_sec),
         "{{EXPERT_TIME_MIN}}": _format_number(args.expert_time_estimate_min),
@@ -576,9 +1209,17 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
 def _is_text_file(path: Path) -> bool:
     if path.name == "Dockerfile":
         return True
-    if path.suffix == "":
+    try:
+        sample = path.read_bytes()[:8192]
+    except OSError:
         return False
-    return path.suffix.lower() in _TEXT_SUFFIXES
+    if b"\x00" in sample:
+        return False
+    try:
+        sample.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
 
 
 def _apply_substitutions(text: str, subs: dict[str, str]) -> str:
@@ -597,10 +1238,175 @@ def _rewrite_path(rel_path: Path, subs: dict[str, str]) -> Path:
     return Path(*parts) if parts else rel_path
 
 
+def _discover_archetypes() -> list[str]:
+    if not _TEMPLATE_ROOT.is_dir():
+        return []
+    return sorted(
+        d.name
+        for d in _TEMPLATE_ROOT.iterdir()
+        if _ARCHETYPE_RE.fullmatch(d.name)
+        and d.is_dir()
+        and (d / _ARCHETYPE_MANIFEST).is_file()
+    )
+
+
+def _archetype_dir(archetype: str) -> Path:
+    if not _ARCHETYPE_RE.fullmatch(archetype):
+        _die(f"invalid archetype name {archetype!r}")
+    root = _TEMPLATE_ROOT.resolve()
+    candidate = (_TEMPLATE_ROOT / archetype).resolve()
+    if candidate.parent != root:
+        _die(f"archetype {archetype!r} escapes the templates directory")
+    return candidate
+
+
+def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
+    manifest = _archetype_dir(archetype) / _ARCHETYPE_MANIFEST
+    if not manifest.is_file():
+        _die(f"archetype '{archetype}' has no {_ARCHETYPE_MANIFEST} at {manifest}")
+    try:
+        with manifest.open("rb") as fh:
+            data = tomllib.load(fh)
+    except tomllib.TOMLDecodeError as exc:
+        _die(f"{manifest} is not valid TOML: {exc}")
+
+    name = data.get("name")
+    summary = data.get("summary")
+    artifacts = data.get("artifacts")
+    if not isinstance(name, str) or not name:
+        _die(f"{manifest}: name must be a non-empty string")
+    if name != archetype:
+        _die(f"{manifest}: name must equal archetype directory {archetype!r}")
+    if not isinstance(summary, str) or not summary:
+        _die(f"{manifest}: summary must be a non-empty string")
+    if not isinstance(artifacts, list) or not all(
+        isinstance(item, str) for item in artifacts
+    ):
+        _die(f"{manifest}: artifacts must be a list of strings")
+    default_description = data.get("default_description")
+    if default_description is not None and not isinstance(default_description, str):
+        _die(f"{manifest}: default_description must be a string")
+    default_keywords = data.get("default_keywords")
+    if default_keywords is not None and (
+        not isinstance(default_keywords, list)
+        or not all(isinstance(item, str) for item in default_keywords)
+    ):
+        _die(f"{manifest}: default_keywords must be a list of strings")
+    source_archives = data.get("source_archives")
+    if source_archives is not None and (
+        not isinstance(source_archives, list)
+        or not all(
+            isinstance(item, dict)
+            and isinstance(item.get("source"), str)
+            and isinstance(item.get("output"), str)
+            for item in source_archives
+        )
+    ):
+        _die(f"{manifest}: source_archives must contain source/output strings")
+    post_generate = data.get("post_generate")
+    if post_generate is not None and (
+        not isinstance(post_generate, list)
+        or not post_generate
+        or not all(isinstance(item, str) and item for item in post_generate)
+    ):
+        _die(f"{manifest}: post_generate must be a non-empty list of strings")
+    result: ArchetypeManifest = {
+        "name": name,
+        "summary": summary,
+        "artifacts": artifacts,
+    }
+    if default_description is not None:
+        result["default_description"] = default_description
+    if default_keywords is not None:
+        result["default_keywords"] = default_keywords
+    if source_archives is not None:
+        result["source_archives"] = source_archives
+    if post_generate is not None:
+        result["post_generate"] = post_generate
+    return result
+
+
+def _safe_relative_path(raw: str, label: str) -> Path:
+    if "\\" in raw or "\x00" in raw:
+        _die(f"{label} contains an unsafe character: {raw!r}")
+    path = Path(raw)
+    if path.is_absolute() or not path.parts or ".." in path.parts:
+        _die(f"{label} must be a relative path inside the archetype: {raw!r}")
+    return path
+
+
+def _write_source_archive(
+    template_dir: Path,
+    target: Path,
+    archive: SourceArchive,
+    subs: dict[str, str],
+) -> None:
+    source_rel = _safe_relative_path(archive["source"], "source archive input")
+    source = (template_dir / source_rel).resolve()
+    if not source.is_relative_to(template_dir) or not source.is_dir():
+        _die(f"source archive input is missing or escapes its archetype: {source_rel}")
+    output_rel = _rewrite_path(
+        _safe_relative_path(archive["output"], "source archive output"), subs
+    )
+    output = (target / output_rel).resolve()
+    if not output.is_relative_to(target):
+        _die(f"source archive output escapes the bundle: {output_rel}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    members = sorted(source.rglob("*"))
+    symlinks = [path for path in members if path.is_symlink()]
+    if symlinks:
+        shown = ", ".join(str(path.relative_to(source)) for path in symlinks[:5])
+        _die(f"source archive input contains symlinks: {shown}")
+    seen_names: set[str] = set()
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as zf:
+        for src in (path for path in members if path.is_file()):
+            resolved = src.resolve()
+            if not resolved.is_relative_to(source):
+                _die(f"source archive member escapes its source root: {src}")
+            rel = _rewrite_path(src.relative_to(source), subs)
+            if rel.is_absolute() or ".." in rel.parts:
+                _die(f"rewritten source archive member is unsafe: {rel}")
+            member_name = rel.as_posix()
+            collision_key = member_name.casefold()
+            if collision_key in seen_names:
+                _die(
+                    f"duplicate source archive member after substitution: {member_name}"
+                )
+            seen_names.add(collision_key)
+            info = zipfile.ZipInfo(rel.as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.external_attr = 0o100644 << 16
+            if _is_text_file(src):
+                payload = _apply_substitutions(
+                    src.read_text(encoding="utf-8"), subs
+                ).encode()
+            else:
+                payload = src.read_bytes()
+            zf.writestr(info, payload)
+
+
+def _run_post_generate(target: Path, command: list[str]) -> None:
+    script_rel = _safe_relative_path(command[0], "post_generate script")
+    script = (target / script_rel).resolve()
+    if not script.is_relative_to(target) or not script.is_file():
+        _die(f"post_generate script is missing or escapes the bundle: {script_rel}")
+    try:
+        subprocess.run(
+            [sys.executable, str(script), *command[1:]],
+            cwd=target,
+            check=True,
+            timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        _die(f"post_generate command failed: {exc}")
+
+
 def _walk_templates(root: Path) -> Iterable[Path]:
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
         for fname in filenames:
+            if fname in _SKIP_FILE_NAMES:
+                continue
             if any(fname.endswith(suf) for suf in _SKIP_FILE_SUFFIXES):
                 continue
             yield Path(dirpath, fname)
@@ -636,9 +1442,8 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     if args.random or args.category is None:
         args.category = rng.choice(sorted(_CATEGORIES.keys()))
     if args.category not in _CATEGORIES:
-        _die(
-            f"--category '{args.category}' not in {sorted(_CATEGORIES)}"
-        )
+        _die(f"--category '{args.category}' not in {sorted(_CATEGORIES)}")
+    manifest = _load_archetype_manifest(args.archetype)
 
     # 3. Every other identifying arg is auto-generated if missing.
     #    Order matters: --format-tag, --format-ext, --name, --title,
@@ -649,15 +1454,23 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     if args.format_ext is None:
         args.format_ext = _auto_format_ext(rng, args.category)
     if args.name is None:
-        args.name = _auto_name(rng, args.category, args.seed)
+        # Draw unconditionally so the RNG sequence -- and therefore every
+        # later auto-derived field -- stays identical whether or not a
+        # --title was supplied.
+        fallback = _auto_name(rng, args.category, args.seed)
+        stem = _slugify(args.title) if args.title else fallback
+        args.name = _numbered_name(stem, args.out)
     if args.title is None:
         args.title = _auto_title(args.name)
     if args.description is None:
-        args.description = _auto_description(
+        args.description = manifest.get("default_description") or _auto_description(
             rng, args.category, args.format_tag, args.format_ext
         )
     if args.keywords is None:
-        args.keywords = _auto_keywords(rng, args.category)
+        defaults = manifest.get("default_keywords")
+        args.keywords = (
+            ",".join(defaults) if defaults else _auto_keywords(rng, args.category)
+        )
 
     # 4. Derived format parameters (never CLI-visible).
     args.magic = _auto_magic(rng, args.category)
@@ -665,15 +1478,16 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     args.container_noun = _auto_container_noun(rng, args.category)
     args.producer_system = _auto_producer(rng, args.category)
 
-    # 5. Slim task.toml defaults.  These match the format-recovery bundles
-    #    the generator ships; per-task overrides come in through CLI flags.
+    # 5. Slim task.toml defaults shared by the current archetypes; per-task
+    #    overrides come in through CLI flags.
     if args.difficulty is None:
         args.difficulty = "hard"
     if args.docker_image is None:
         args.docker_image = f"terminal-bench/{args.name}:latest"
     if args.tags is None:
         args.tags = args.keywords
-    args.artifacts_toml = '["/app/decode.py", "/app/encode.py"]'
+    args.archetype_manifest = manifest
+    args.artifacts_toml = json.dumps(manifest["artifacts"])
     args.mcp_servers_toml = "[]"
     if args.estimated_duration_sec is None:
         args.estimated_duration_sec = 7200.0
@@ -720,8 +1534,10 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
     args = _resolve_args(args)
     _validate_args(args)
 
-    if not _TEMPLATE_ROOT.is_dir():
-        _die(f"templates/ directory missing: {_TEMPLATE_ROOT}")
+    template_dir = _archetype_dir(args.archetype)
+    if not template_dir.is_dir():
+        known = ", ".join(_discover_archetypes()) or "<none>"
+        _die(f"unknown archetype '{args.archetype}'; available: {known}")
 
     subs = _build_substitutions(args)
 
@@ -740,9 +1556,36 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
 
     target.mkdir(parents=True)
 
-    for src in _walk_templates(_TEMPLATE_ROOT):
-        rel = src.relative_to(_TEMPLATE_ROOT)
+    source_archives = args.archetype_manifest.get("source_archives", [])
+    archive_sources = {
+        _safe_relative_path(item["source"], "source archive input")
+        for item in source_archives
+    }
+    archive_outputs = [
+        _rewrite_path(
+            _safe_relative_path(item["output"], "source archive output"), subs
+        )
+        for item in source_archives
+    ]
+    emitted_paths: list[tuple[str, ...]] = []
+
+    def register_output(path: Path) -> None:
+        if path.is_absolute() or ".." in path.parts:
+            _die(f"template output path is unsafe after substitution: {path}")
+        key = tuple(part.casefold() for part in path.parts)
+        for existing in emitted_paths:
+            if key == existing[: len(key)] or existing == key[: len(existing)]:
+                _die(f"template output path collides with another output: {path}")
+        emitted_paths.append(key)
+
+    for archive_output in archive_outputs:
+        register_output(archive_output)
+    for src in _walk_templates(template_dir):
+        rel = src.relative_to(template_dir)
+        if any(rel == source or source in rel.parents for source in archive_sources):
+            continue
         rel_out = _rewrite_path(rel, subs)
+        register_output(rel_out)
         dst = target / rel_out
         dst.parent.mkdir(parents=True, exist_ok=True)
 
@@ -759,6 +1602,13 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
             shutil.copy2(src, dst)
 
         _preserve_exec(src, dst)
+
+    for archive in source_archives:
+        _write_source_archive(template_dir, target, archive, subs)
+
+    post_generate = args.archetype_manifest.get("post_generate")
+    if post_generate:
+        _run_post_generate(target, post_generate)
 
     _ensure_exec(target / "solution" / "solve.sh")
     _ensure_exec(target / "tests" / "test.sh")
@@ -844,7 +1694,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--difficulty",
-        choices=("easy", "medium", "hard"),
+        choices=("trivial", "easy", "medium", "hard", "expert"),
         default=None,
         help="Task difficulty written to [metadata].difficulty (default: hard).",
     )
@@ -852,8 +1702,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "--docker-image",
         default=None,
         help=(
-            "Docker image tag written to [environment].docker_image "
-            "(default: terminal-bench/<name>:latest)."
+            "Legacy compatibility option retained for callers; the current "
+            "slim task.toml template does not emit docker_image."
         ),
     )
     p.add_argument(
@@ -895,6 +1745,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="[environment].build_timeout_sec (default: 900.0).",
     )
     p.add_argument(
+        "--archetype",
+        default=_DEFAULT_ARCHETYPE,
+        help="Task archetype to scaffold; selects the templates/<archetype>/ "
+        "tree.  Available: "
+        + (", ".join(_discover_archetypes()) or "<none>")
+        + f".  Default: {_DEFAULT_ARCHETYPE}.",
+    )
+    p.add_argument(
         "--force",
         action="store_true",
         help="Overwrite an existing <out>/<name>/ tree.",
@@ -914,15 +1772,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[generate_bundle] magic:    {args.magic!r}  version: {args.version}")
     print(f"[generate_bundle] seed:     {args.seed}")
     print("[generate_bundle] next steps:")
-    print("  1. Edit environment/data/*-v1.0-DRAFT.md if you want to alter the format.")
-    print("  2. python3 tests/test_output.py environment  # regenerate corpus")
     print(
-        "  3. python3 '{parent}/validate_bundle.py' '{target}'".format(
+        "  1. python3 '{parent}/validate_bundle.py' '{target}'".format(
             parent=_REPO_ROOT, target=target
         )
     )
-    print("  4. harbor run --path <bundle> --agent oracle   # expect reward 1.000")
-    print("  5. harbor run --path <bundle> --agent nop      # expect reward < 1.000")
+    print("  2. harbor run --path <bundle> --agent oracle   # expect reward 1.000")
+    print("  3. harbor run --path <bundle> --agent nop      # expect reward < 1.000")
     return 0
 
 

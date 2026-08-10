@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import json
 import os
 import re
+import stat
 import sys
 import tomllib
+import zipfile
 from collections import Counter
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
 
@@ -24,15 +27,20 @@ FROM_RE = re.compile(
     r"^FROM\s+public\.ecr\.aws/docker/library/[a-z0-9._-]+:"
     r"[a-zA-Z0-9._-]+@sha256:[0-9a-f]{64}\s*$"
 )
-NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}(?:_[0-9]{2,})?$")
+ARCHETYPE_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 ABS_BACKTICK_RE = re.compile(r"`/[a-zA-Z0-9/._-]+`")
+RESIDUAL_MARKER_RE = re.compile(
+    r"\{\{[A-Z0-9_]+\}\}|__[A-Z][A-Z0-9_]*__|<TAG>"
+    r"|\bTODO\b|\bFIXME\b|\bXXX\b|\bPLACEHOLDER\b"
+)
 RUBRIC_TYPES = {
     "agent behavior",
     "task completion",
     "factuality and hallucination",
     "tool use",
     "instruction following",
-    "safety & boundaries",
+    "safety and boundaries",
 }
 RUBRIC_KEYS = {
     "number",
@@ -50,9 +58,12 @@ Rule = tuple[str, str, CheckFn]
 
 
 class Context:
-    def __init__(self, bundle: Path, strict: bool = False) -> None:
+    def __init__(
+        self, bundle: Path, strict: bool = False, archetype: str | None = None
+    ) -> None:
         self.bundle = bundle
         self.strict = strict
+        self.archetype = archetype or self._detect_archetype()
         self._toml: dict[str, Any] | None = None
         self._toml_error: str | None = None
         self._weights: dict[str, Any] | None = None
@@ -60,6 +71,17 @@ class Context:
         self._test_source: str | None = None
         self._test_tree: ast.AST | None = None
         self._test_error: str | None = None
+
+    def _detect_archetype(self) -> str:
+        # Bundles declare their archetype in the README metadata list. Bundles
+        # scaffolded before archetypes existed carry no such line and are all
+        # format-recovery, so that is the backward-compatible fallback.
+        try:
+            text = (self.bundle / "README.md").read_text(encoding="utf-8")
+        except OSError:
+            return "format-recovery"
+        match = re.search(r"\*\*Archetype:\*\*\s*`?([a-z0-9][a-z0-9-]*)`?", text)
+        return match.group(1) if match else "format-recovery"
 
     def path(self, rel: str) -> Path:
         return self.bundle / rel
@@ -156,7 +178,11 @@ def logical_run_commands(text: str) -> list[str]:
 def top_level_test_names(tree: ast.AST | None) -> set[str]:
     if tree is None:
         return set()
-    return {n.name for n in getattr(tree, "body", []) if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")}
+    return {
+        n.name
+        for n in getattr(tree, "body", [])
+        if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")
+    }
 
 
 def toml_data(ctx: Context) -> dict[str, Any] | None:
@@ -165,25 +191,47 @@ def toml_data(ctx: Context) -> dict[str, Any] | None:
 
 
 def c_1_name(ctx: Context) -> tuple[bool, str]:
-    return ok(ctx.bundle.name) if NAME_RE.fullmatch(ctx.bundle.name) else fail(f"bad bundle name {ctx.bundle.name!r}")
+    return (
+        ok(ctx.bundle.name)
+        if NAME_RE.fullmatch(ctx.bundle.name)
+        else fail(f"bad bundle name {ctx.bundle.name!r}")
+    )
 
 
 def c_1_root_files(ctx: Context) -> tuple[bool, str]:
-    missing = [p for p in ("instruction.md", "task.toml", "README.md") if not exists_file(ctx, p)]
-    return fail(f"missing {missing}") if missing else ok("required top-level files present")
+    missing = [
+        p
+        for p in ("instruction.md", "task.toml", "README.md")
+        if not exists_file(ctx, p)
+    ]
+    return (
+        fail(f"missing {missing}")
+        if missing
+        else ok("required top-level files present")
+    )
 
 
 def c_1_root_dirs(ctx: Context) -> tuple[bool, str]:
-    missing = [p for p in ("environment", "solution", "tests") if not exists_dir(ctx, p)]
-    return fail(f"missing {missing}") if missing else ok("required top-level dirs present")
+    missing = [
+        p for p in ("environment", "solution", "tests") if not exists_dir(ctx, p)
+    ]
+    return (
+        fail(f"missing {missing}") if missing else ok("required top-level dirs present")
+    )
 
 
 def c_1_env(ctx: Context) -> tuple[bool, str]:
-    missing = [p for p in ("environment/Dockerfile", "environment/data") if not (exists_file(ctx, p) if p.endswith("Dockerfile") else exists_dir(ctx, p))]
+    missing = [
+        p
+        for p in ("environment/Dockerfile", "environment/data")
+        if not (exists_file(ctx, p) if p.endswith("Dockerfile") else exists_dir(ctx, p))
+    ]
     extras = []
     env = ctx.path("environment")
     if env.is_dir():
-        extras = sorted(p.name for p in env.iterdir() if p.name not in {"Dockerfile", "data"})
+        extras = sorted(
+            p.name for p in env.iterdir() if p.name not in {"Dockerfile", "data"}
+        )
     if missing or extras:
         return fail(f"missing={missing}; unexpected environment entries={extras}")
     return ok("environment has Dockerfile and data only")
@@ -194,16 +242,30 @@ def c_1_solution_exact(ctx: Context) -> tuple[bool, str]:
     if not sol.is_dir():
         return fail("solution/ missing")
     entries = sorted(p.name for p in sol.iterdir())
-    return ok("solution entries exact") if entries == ["solve.py", "solve.sh"] else fail(f"solution entries are {entries}")
+    return (
+        ok("solution entries exact")
+        if entries == ["solve.py", "solve.sh"]
+        else fail(f"solution entries are {entries}")
+    )
 
 
 def c_1_tests_exact(ctx: Context) -> tuple[bool, str]:
     tests = ctx.path("tests")
-    expected = ["Dockerfile", "rubric.json", "test.sh", "test_output.py", "test_weights.json"]
+    expected = [
+        "Dockerfile",
+        "rubric.json",
+        "test.sh",
+        "test_output.py",
+        "test_weights.json",
+    ]
     if not tests.is_dir():
         return fail("tests/ missing")
     entries = sorted(p.name for p in tests.iterdir())
-    return ok("tests entries exact") if entries == expected else fail(f"tests entries are {entries}")
+    return (
+        ok("tests entries exact")
+        if entries == expected
+        else fail(f"tests entries are {entries}")
+    )
 
 
 def c_1_data_nonempty(ctx: Context) -> tuple[bool, str]:
@@ -213,13 +275,101 @@ def c_1_data_nonempty(ctx: Context) -> tuple[bool, str]:
 
 
 def c_1_no_pycache(ctx: Context) -> tuple[bool, str]:
-    found = [str(p.relative_to(ctx.bundle)) for p in ctx.bundle.rglob("__pycache__") if p.is_dir()]
+    found = [
+        str(p.relative_to(ctx.bundle))
+        for p in ctx.bundle.rglob("__pycache__")
+        if p.is_dir()
+    ]
     return fail(f"found {found}") if found else ok("no __pycache__ dirs")
 
 
+def c_1_no_residual_markers(ctx: Context) -> tuple[bool, str]:
+    found: list[str] = []
+    for path in ctx.bundle.rglob("*"):
+        if not path.is_file():
+            continue
+        if path.suffix.casefold() == ".zip":
+            try:
+                with zipfile.ZipFile(path) as zf:
+                    infos = zf.infolist()
+                    if len(infos) > 512:
+                        found.append(
+                            f"{path.relative_to(ctx.bundle)} (too many members)"
+                        )
+                        continue
+                    if sum(info.file_size for info in infos) > 100 * 1024 * 1024:
+                        found.append(
+                            f"{path.relative_to(ctx.bundle)} (expanded size too large)"
+                        )
+                        continue
+                    actual_total = 0
+                    for info in infos:
+                        rel = PurePosixPath(info.filename)
+                        mode = (info.external_attr >> 16) & 0xFFFF
+                        if (
+                            "\\" in info.filename
+                            or "\x00" in info.filename
+                            or rel.is_absolute()
+                            or ".." in rel.parts
+                            or stat.S_ISLNK(mode)
+                            or info.file_size > 10 * 1024 * 1024
+                        ):
+                            found.append(
+                                f"{path.relative_to(ctx.bundle)}!{info.filename} (unsafe member)"
+                            )
+                            continue
+                        chunks: list[bytes] = []
+                        member_total = 0
+                        with zf.open(info) as source:
+                            while chunk := source.read(64 * 1024):
+                                member_total += len(chunk)
+                                actual_total += len(chunk)
+                                if (
+                                    member_total > 10 * 1024 * 1024
+                                    or actual_total > 100 * 1024 * 1024
+                                ):
+                                    found.append(
+                                        f"{path.relative_to(ctx.bundle)}!{info.filename} "
+                                        "(expanded size too large)"
+                                    )
+                                    chunks = []
+                                    break
+                                chunks.append(chunk)
+                        if not chunks and member_total:
+                            continue
+                        payload = b"".join(chunks)
+                        if b"\x00" in payload:
+                            continue
+                        text = payload.decode("utf-8", errors="replace")
+                        if RESIDUAL_MARKER_RE.search(text):
+                            found.append(
+                                f"{path.relative_to(ctx.bundle)}!{info.filename}"
+                            )
+            except (OSError, zipfile.BadZipFile, RuntimeError) as exc:
+                found.append(f"{path.relative_to(ctx.bundle)} ({exc})")
+            continue
+        payload = path.read_bytes()
+        if b"\x00" in payload:
+            continue
+        text = payload.decode("utf-8", errors="replace")
+        if RESIDUAL_MARKER_RE.search(text):
+            found.append(str(path.relative_to(ctx.bundle)))
+    return (
+        fail(f"unresolved template markers in {found}")
+        if found
+        else ok("no unresolved template markers")
+    )
+
+
 def c_1_exec(ctx: Context) -> tuple[bool, str]:
-    bad = [p for p in ("solution/solve.sh", "tests/test.sh") if not os.access(ctx.path(p), os.X_OK)]
-    return fail(f"not executable: {bad}") if bad else ok("solve.sh and test.sh executable")
+    bad = [
+        p
+        for p in ("solution/solve.sh", "tests/test.sh")
+        if not os.access(ctx.path(p), os.X_OK)
+    ]
+    return (
+        fail(f"not executable: {bad}") if bad else ok("solve.sh and test.sh executable")
+    )
 
 
 def c_1_no_crlf(ctx: Context) -> tuple[bool, str]:
@@ -239,7 +389,11 @@ def c_1_no_crlf(ctx: Context) -> tuple[bool, str]:
 
 
 def c_2_exists(ctx: Context) -> tuple[bool, str]:
-    return ok("instruction.md exists") if exists_file(ctx, "instruction.md") else fail("instruction.md missing")
+    return (
+        ok("instruction.md exists")
+        if exists_file(ctx, "instruction.md")
+        else fail("instruction.md missing")
+    )
 
 
 def c_2_size(ctx: Context) -> tuple[bool, str]:
@@ -252,17 +406,29 @@ def c_2_size(ctx: Context) -> tuple[bool, str]:
 
 def c_2_abs_paths(ctx: Context) -> tuple[bool, str]:
     text = ctx.text("instruction.md")
-    return ok("absolute path in backticks found") if ABS_BACKTICK_RE.search(text) else fail("no absolute path in backticks")
+    return (
+        ok("absolute path in backticks found")
+        if ABS_BACKTICK_RE.search(text)
+        else fail("no absolute path in backticks")
+    )
 
 
 def c_2_seconds(ctx: Context) -> tuple[bool, str]:
-    return ok("time budget mentioned") if re.search(r"\bseconds?\b", ctx.text("instruction.md"), re.I) else fail("missing seconds/second")
+    return (
+        ok("time budget mentioned")
+        if re.search(r"\bseconds?\b", ctx.text("instruction.md"), re.I)
+        else fail("missing seconds/second")
+    )
 
 
 def c_2_online(ctx: Context) -> tuple[bool, str]:
     text = ctx.text("instruction.md")
     needles = ("online", "look up", "lookup", "search for", "solution online")
-    return ok("online lookup prohibition found") if any(n in text.lower() for n in needles) else fail("missing online lookup prohibition phrase")
+    return (
+        ok("online lookup prohibition found")
+        if any(n in text.lower() for n in needles)
+        else fail("missing online lookup prohibition phrase")
+    )
 
 
 def c_3_parses(ctx: Context) -> tuple[bool, str]:
@@ -287,7 +453,9 @@ def c_3_root_types(ctx: Context) -> tuple[bool, str]:
     if data.get("schema_version") != "1.1":
         problems.append("schema_version != 1.1")
     artifacts = data.get("artifacts")
-    if not isinstance(artifacts, list) or not all(isinstance(x, str) and x.startswith("/") for x in artifacts):
+    if not isinstance(artifacts, list) or not all(
+        isinstance(x, str) and x.startswith("/") for x in artifacts
+    ):
         problems.append("artifacts must be list of absolute-path strings")
     return fail("; ".join(problems)) if problems else ok("root values valid")
 
@@ -311,13 +479,31 @@ def c_3_tables(ctx: Context) -> tuple[bool, str]:
     if not isinstance(meta, dict):
         problems.append("[metadata] missing")
     else:
-        if meta.get("difficulty") not in {"easy", "medium", "hard"}:
+        if meta.get("difficulty") not in {
+            "trivial",
+            "easy",
+            "medium",
+            "hard",
+            "expert",
+        }:
             problems.append("metadata.difficulty invalid")
-        if not isinstance(meta.get("category"), str) or not meta.get("category"):
+        category = meta.get("category")
+        if not isinstance(category, str) or not category:
             problems.append("metadata.category must be non-empty str")
+        else:
+            allowed = _allowed_categories()
+            if category not in allowed:
+                problems.append(
+                    f"metadata.category {category!r} not in the {len(allowed)}-value "
+                    f"vocabulary (e.g. {sorted(allowed)[0]!r})"
+                )
         if not isinstance(meta.get("tags"), list):
             problems.append("metadata.tags must be list")
-        for key in ("estimated_duration_sec", "expert_time_estimate_min", "junior_time_estimate_min"):
+        for key in (
+            "estimated_duration_sec",
+            "expert_time_estimate_min",
+            "junior_time_estimate_min",
+        ):
             if not isinstance(meta.get(key), (int, float)):
                 problems.append(f"metadata.{key} must be number")
     verifier = data.get("verifier")
@@ -329,7 +515,9 @@ def c_3_tables(ctx: Context) -> tuple[bool, str]:
         if verifier.get("environment_mode") != "separate":
             problems.append('verifier.environment_mode must be "separate"')
     agent = data.get("agent")
-    if not isinstance(agent, dict) or not isinstance(agent.get("timeout_sec") if isinstance(agent, dict) else None, (int, float)):
+    if not isinstance(agent, dict) or not isinstance(
+        agent.get("timeout_sec") if isinstance(agent, dict) else None, (int, float)
+    ):
         problems.append("[agent].timeout_sec must be number")
     env = data.get("environment")
     if not isinstance(env, dict):
@@ -338,7 +526,9 @@ def c_3_tables(ctx: Context) -> tuple[bool, str]:
         for key in ("build_timeout_sec", "allow_internet", "mcp_servers"):
             if key not in env:
                 problems.append(f"environment.{key} missing")
-        if "build_timeout_sec" in env and not isinstance(env.get("build_timeout_sec"), (int, float)):
+        if "build_timeout_sec" in env and not isinstance(
+            env.get("build_timeout_sec"), (int, float)
+        ):
             problems.append("environment.build_timeout_sec must be number")
         if "allow_internet" in env and not isinstance(env.get("allow_internet"), bool):
             problems.append("environment.allow_internet must be bool")
@@ -355,7 +545,11 @@ def c_3_cross(ctx: Context) -> tuple[bool, str]:
 
 
 def c_4_exists(ctx: Context) -> tuple[bool, str]:
-    return ok("README.md exists") if exists_file(ctx, "README.md") else fail("README.md missing")
+    return (
+        ok("README.md exists")
+        if exists_file(ctx, "README.md")
+        else fail("README.md missing")
+    )
 
 
 def readme_sections(text: str) -> dict[str, str]:
@@ -363,14 +557,18 @@ def readme_sections(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for i, m in enumerate(matches):
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        out[m.group(1)] = text[m.end():end]
+        out[m.group(1)] = text[m.end() : end]
     return out
 
 
 def c_4_headings(ctx: Context) -> tuple[bool, str]:
     expected = [
-        "## Task Metadata", "## Difficulty explanation", "## Solution explanation",
-        "## Verification explanation", "## Measured scores", "## Additional Notes",
+        "## Task Metadata",
+        "## Difficulty explanation",
+        "## Solution explanation",
+        "## Verification explanation",
+        "## Measured scores",
+        "## Additional Notes",
     ]
     found = re.findall(r"^##\s+.+$", ctx.text("README.md"), re.M)
     pos = -1
@@ -399,21 +597,46 @@ def c_4_scores(ctx: Context) -> tuple[bool, str]:
 
 
 def c_5_exists(ctx: Context) -> tuple[bool, str]:
-    return ok("environment/Dockerfile exists") if exists_file(ctx, "environment/Dockerfile") else fail("environment/Dockerfile missing")
+    return (
+        ok("environment/Dockerfile exists")
+        if exists_file(ctx, "environment/Dockerfile")
+        else fail("environment/Dockerfile missing")
+    )
 
 
 def c_5_from(ctx: Context) -> tuple[bool, str]:
     lines = ctx.text("environment/Dockerfile").splitlines()
     froms = [ln for ln in lines if ln.strip().startswith("FROM ")]
-    return ok("FROM digest-pinned") if len(froms) == 1 and FROM_RE.fullmatch(froms[0]) else fail(f"bad FROM lines: {froms}")
+    return (
+        ok("FROM digest-pinned")
+        if len(froms) == 1 and FROM_RE.fullmatch(froms[0])
+        else fail(f"bad FROM lines: {froms}")
+    )
 
 
 def c_5_apt(ctx: Context) -> tuple[bool, str]:
-    runs = [cmd for cmd in logical_run_commands(ctx.text("environment/Dockerfile")) if re.match(r"RUN\s+apt-get\s+update", cmd)]
+    runs = [
+        cmd
+        for cmd in logical_run_commands(ctx.text("environment/Dockerfile"))
+        if re.match(r"RUN\s+apt-get\s+update", cmd)
+    ]
     if len(runs) != 1:
         return fail(f"expected exactly one apt-get update RUN, found {len(runs)}")
     cmd = runs[0]
-    missing = [p for p in ("xxd", "file", "curl", "bash", "nodejs", "npm", "procps", "ca-certificates") if p not in cmd]
+    missing = [
+        p
+        for p in (
+            "xxd",
+            "file",
+            "curl",
+            "bash",
+            "nodejs",
+            "npm",
+            "procps",
+            "ca-certificates",
+        )
+        if p not in cmd
+    ]
     if "rm -rf /var/lib/apt/lists/*" not in cmd:
         missing.append("rm -rf /var/lib/apt/lists/*")
     return fail(f"apt RUN missing {missing}") if missing else ok("apt layer valid")
@@ -432,7 +655,11 @@ def c_5_claude_workdir(ctx: Context) -> tuple[bool, str]:
 
 
 def c_5_copy(ctx: Context) -> tuple[bool, str]:
-    lines = [ln.strip() for ln in ctx.text("environment/Dockerfile").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    lines = [
+        ln.strip()
+        for ln in ctx.text("environment/Dockerfile").splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
     copy_lines = [ln for ln in lines if ln.startswith("COPY ")]
     bad = [ln for ln in copy_lines if re.match(r"^COPY\s+(solution|tests)", ln)]
     if bad:
@@ -443,7 +670,11 @@ def c_5_copy(ctx: Context) -> tuple[bool, str]:
 
 
 def c_5_data_sizes(ctx: Context) -> tuple[bool, str]:
-    too_big = [str(p.relative_to(ctx.bundle)) for p in ctx.path("environment/data").rglob("*") if p.is_file() and p.stat().st_size > 100 * 1024 * 1024]
+    too_big = [
+        str(p.relative_to(ctx.bundle))
+        for p in ctx.path("environment/data").rglob("*")
+        if p.is_file() and p.stat().st_size > 100 * 1024 * 1024
+    ]
     return fail(f"files > 100 MB: {too_big}") if too_big else ok("data files <= 100 MB")
 
 
@@ -460,13 +691,19 @@ def c_6_solve_sh(ctx: Context) -> tuple[bool, str]:
     data = toml_data(ctx) or {}
     artifacts_value = data.get("artifacts")
     artifacts: list[Any] = artifacts_value if isinstance(artifacts_value, list) else []
-    if "/solution/solve.py" not in text or not any(isinstance(a, str) and a in text for a in artifacts):
+    if "/solution/solve.py" not in text or not any(
+        isinstance(a, str) and a in text for a in artifacts
+    ):
         problems.append("does not copy /solution/solve.py to an artifact path")
     return fail("; ".join(problems)) if problems else ok("solve.sh valid")
 
 
 def c_6_solve_py(ctx: Context) -> tuple[bool, str]:
-    return ok("solve.py exists") if exists_file(ctx, "solution/solve.py") else fail("solve.py missing")
+    return (
+        ok("solve.py exists")
+        if exists_file(ctx, "solution/solve.py")
+        else fail("solve.py missing")
+    )
 
 
 def c_7_ast(ctx: Context) -> tuple[bool, str]:
@@ -499,7 +736,9 @@ def c_7_structure(ctx: Context) -> tuple[bool, str]:
         problems.append("missing if __name__ == '__main__' block")
     if not top_level_test_names(tree):
         problems.append("missing test_* functions")
-    return fail("; ".join(problems)) if problems else ok("test_output.py structure valid")
+    return (
+        fail("; ".join(problems)) if problems else ok("test_output.py structure valid")
+    )
 
 
 def c_7_docstrings(ctx: Context) -> tuple[bool, str]:
@@ -512,7 +751,9 @@ def c_7_docstrings(ctx: Context) -> tuple[bool, str]:
             doc = ast.get_docstring(node) or ""
             if not doc.lstrip().startswith(("POSITIVE:", "NEGATIVE:")):
                 bad.append(node.name)
-    return fail(f"bad/missing docstrings: {bad}") if bad else ok("test docstrings valid")
+    return (
+        fail(f"bad/missing docstrings: {bad}") if bad else ok("test docstrings valid")
+    )
 
 
 def c_7_weights(ctx: Context) -> tuple[bool, str]:
@@ -533,7 +774,9 @@ def c_7_weights(ctx: Context) -> tuple[bool, str]:
     if not any(v < 0 for v in weights.values()):
         problems.append("no negative weight")
     if weights.get("test_negative_weight_hardcoded_sample_answers", 0) >= 0:
-        problems.append("test_negative_weight_hardcoded_sample_answers missing or non-negative")
+        problems.append(
+            "test_negative_weight_hardcoded_sample_answers missing or non-negative"
+        )
     return fail("; ".join(problems)) if problems else ok("test_weights.json valid")
 
 
@@ -547,7 +790,9 @@ def c_7_rubric(ctx: Context) -> tuple[bool, str]:
     for i, entry in enumerate(data):
         if set(entry) != RUBRIC_KEYS:
             problems.append(f"entry {i} keys invalid")
-        if not isinstance(entry.get("number"), str) or not re.fullmatch(r"R\d+", entry.get("number", "")):
+        if not isinstance(entry.get("number"), str) or not re.fullmatch(
+            r"R\d+", entry.get("number", "")
+        ):
             problems.append(f"entry {i} number invalid")
         if entry.get("type") not in RUBRIC_TYPES:
             problems.append(f"entry {i} type invalid")
@@ -572,9 +817,16 @@ def c_7_tests_dockerfile(ctx: Context) -> tuple[bool, str]:
     if len(froms) != 1 or not FROM_RE.fullmatch(froms[0]):
         problems.append("bad FROM line")
     runs = logical_run_commands(text)
-    pip_ok = any("pip install --no-cache-dir" in cmd and "pytest==" in cmd and "pytest-json-ctrf==" in cmd for cmd in runs)
+    pip_ok = any(
+        "pip install --no-cache-dir" in cmd
+        and "pytest==" in cmd
+        and "pytest-json-ctrf==" in cmd
+        for cmd in runs
+    )
     if not pip_ok:
-        problems.append("missing pip install --no-cache-dir pytest== and pytest-json-ctrf==")
+        problems.append(
+            "missing pip install --no-cache-dir pytest== and pytest-json-ctrf=="
+        )
     for needle in ("COPY . /tests/", "RUN mkdir -p /app"):
         if needle not in text:
             problems.append(f"missing {needle}")
@@ -589,21 +841,42 @@ def c_8_test_sh(ctx: Context) -> tuple[bool, str]:
     problems = []
     if not os.access(p, os.X_OK):
         problems.append("not executable")
-    for needle in ("raw += weight", "positive_total += weight", "/logs/verifier", "reward.json", "reward.txt", "ctrf.json"):
+    for needle in (
+        "raw += weight",
+        "positive_total += weight",
+        "/logs/verifier",
+        "reward.json",
+        "reward.txt",
+        "ctrf.json",
+    ):
         if needle not in text:
             problems.append(f"missing {needle}")
     if not re.search(r"reward\s*=\s*raw\s*/\s*positive_total", text):
         problems.append("missing reward = raw / positive_total")
-    if "max(-1.0, min(1.0, reward))" not in text and "min(1.0, max(-1.0, reward))" not in text:
+    if (
+        "max(-1.0, min(1.0, reward))" not in text
+        and "min(1.0, max(-1.0, reward))" not in text
+    ):
         problems.append("missing reward clamp")
-    if not (("missing" in text and "unweighted" in text) or ("test_weights" in text and "SystemExit" in text)):
+    if not (
+        ("missing" in text and "unweighted" in text)
+        or ("test_weights" in text and "SystemExit" in text)
+    ):
         problems.append("missing bijection check")
-    return fail("; ".join(problems)) if problems else ok("test.sh reward computation valid")
+    return (
+        fail("; ".join(problems))
+        if problems
+        else ok("test.sh reward computation valid")
+    )
 
 
 def c_9_corpus(ctx: Context) -> tuple[bool, str]:
     data = ctx.path("environment/data")
-    sample_non_json = [p for p in data.glob("sample_*.*") if p.is_file() and p.suffix != ".json" and p.suffix]
+    sample_non_json = [
+        p
+        for p in data.glob("sample_*.*")
+        if p.is_file() and p.suffix != ".json" and p.suffix
+    ]
     if not sample_non_json:
         return fail("no sample_*.<ext> files")
     ext = Counter(p.suffix for p in sample_non_json).most_common(1)[0][0]
@@ -611,15 +884,23 @@ def c_9_corpus(ctx: Context) -> tuple[bool, str]:
     sample_json = list(data.glob("sample_*.json"))
     field_ext = list(data.glob(f"field_*{ext}"))
     problems = []
-    if len(sample_ext) != len(sample_json):
-        problems.append(f"sample {ext} count {len(sample_ext)} != sample json count {len(sample_json)}")
+    if sample_json:
+        problems.append(f"agent-visible sample answer files found: {len(sample_json)}")
     if not field_ext:
         problems.append(f"no field_*{ext} files")
-    return fail("; ".join(problems)) if problems else ok(f"corpus ext={ext}, samples={len(sample_ext)}, fields={len(field_ext)}")
+    return (
+        fail("; ".join(problems))
+        if problems
+        else ok(
+            f"corpus ext={ext}, samples={len(sample_ext)}, fields={len(field_ext)}, answer_files=0"
+        )
+    )
 
 
 def c_10_info(ctx: Context) -> tuple[str, str]:
-    return info(f"Not checked statically. Run: harbor run --path {ctx.bundle} --agent oracle")
+    return info(
+        f"Not checked statically. Run: harbor run --path {ctx.bundle} --agent oracle"
+    )
 
 
 def c_11_required(ctx: Context) -> tuple[bool, str]:
@@ -627,7 +908,13 @@ def c_11_required(ctx: Context) -> tuple[bool, str]:
     if weights is None:
         return fail(err or "weights parse failed")
     value = weights.get("test_negative_weight_hardcoded_sample_answers")
-    return ok("hardcoded sample cheat test present") if isinstance(value, int) and value < 0 else fail("test_negative_weight_hardcoded_sample_answers missing or non-negative")
+    return (
+        ok("hardcoded sample cheat test present")
+        if isinstance(value, int) and value < 0
+        else fail(
+            "test_negative_weight_hardcoded_sample_answers missing or non-negative"
+        )
+    )
 
 
 def recommended_weight(name: str) -> CheckFn:
@@ -647,17 +934,85 @@ def recommended_weight(name: str) -> CheckFn:
     return check
 
 
+def _allowed_categories() -> set[str]:
+    spec = importlib.util.spec_from_file_location(
+        "_ibg_generate", Path(__file__).resolve().parent / "generate_bundle.py"
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError("cannot load generate_bundle.py category vocabulary")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    categories = {entry["display"] for entry in module._CATEGORIES.values()}
+    if not categories:
+        raise RuntimeError("generate_bundle.py category vocabulary is empty")
+    return categories
+
+
+def c_1_archetype_contract(ctx: Context) -> tuple[bool, str]:
+    if not ARCHETYPE_RE.fullmatch(ctx.archetype):
+        return fail(f"invalid archetype name: {ctx.archetype!r}")
+    templates = (Path(__file__).resolve().parent / "templates").resolve()
+    archetype_dir = (templates / ctx.archetype).resolve()
+    if not archetype_dir.is_relative_to(templates):
+        return fail("archetype directory escapes templates/")
+    manifest_path = archetype_dir / "archetype.toml"
+    try:
+        manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        return fail(f"unknown or invalid archetype {ctx.archetype!r}: {exc}")
+    if manifest.get("name") != ctx.archetype:
+        return fail("archetype manifest name does not match README declaration")
+    artifacts = manifest.get("artifacts")
+    data = toml_data(ctx)
+    if data is None or data.get("artifacts") != artifacts:
+        return fail("task.toml artifacts do not match the declared archetype manifest")
+    source_archives = manifest.get("source_archives", [])
+    if not isinstance(source_archives, list):
+        return fail("archetype source_archives must be a list")
+    for archive in source_archives:
+        if not isinstance(archive, dict):
+            return fail("archetype source archive entry is invalid")
+        source = archive.get("source")
+        output = archive.get("output")
+        if not isinstance(source, str) or not isinstance(output, str):
+            return fail("archetype source archive paths are invalid")
+        if not ctx.path(output).is_file():
+            return fail(f"archetype source archive output missing: {output}")
+        if ctx.path(source).exists():
+            return fail(f"unpacked archetype source leaked into bundle: {source}")
+    return ok(f"archetype {ctx.archetype!r} matches its trusted manifest")
+
+
+def only_for(
+    archetypes: set[str], check: Callable[[Context], tuple[Any, str]]
+) -> Callable[[Context], tuple[Any, str]]:
+    def gated(ctx: Context) -> tuple[Any, str]:
+        if ctx.archetype not in archetypes:
+            return "INFO", f"not applicable to archetype '{ctx.archetype}'"
+        return check(ctx)
+
+    return gated
+
+
+_CORPUS_ARCHETYPES = {"format-recovery"}
+
 RULES: list[Rule] = [
-    ("§1.1", "Bundle name matches ^[a-z0-9][a-z0-9-]{2,63}$", c_1_name),
+    ("§1.1", "Bundle name matches ^[a-z0-9][a-z0-9-]{2,63}(?:_[0-9]{2,})?$", c_1_name),
     ("§1.2", "Required top-level files present", c_1_root_files),
     ("§1.3", "Required top-level dirs present", c_1_root_dirs),
     ("§1.4", "environment/ has Dockerfile and data/ only", c_1_env),
-    ("§1.5", "solution/ has exactly solve.sh and solve.py", c_1_solution_exact),
+    (
+        "§1.5",
+        "solution/ has exactly solve.sh and solve.py",
+        only_for(_CORPUS_ARCHETYPES, c_1_solution_exact),
+    ),
     ("§1.6", "tests/ has exactly required verifier files", c_1_tests_exact),
     ("§1.7", "environment/data/ is non-empty", c_1_data_nonempty),
     ("§1.8", "No __pycache__ dirs anywhere", c_1_no_pycache),
     ("§1.9", "solve.sh and test.sh are executable", c_1_exec),
     ("§1.10", "No CRLF line endings in text files", c_1_no_crlf),
+    ("§1.11", "No unresolved template markers in text files", c_1_no_residual_markers),
+    ("§1.12", "README archetype matches its trusted manifest", c_1_archetype_contract),
     ("§2.1", "instruction.md exists", c_2_exists),
     ("§2.2", "instruction.md size is < 6000 chars", c_2_size),
     ("§2.3", "instruction.md contains an absolute path in backticks", c_2_abs_paths),
@@ -674,24 +1029,69 @@ RULES: list[Rule] = [
     ("§5.1", "environment/Dockerfile exists", c_5_exists),
     ("§5.2", "environment/Dockerfile FROM is digest-pinned public.ecr.aws", c_5_from),
     ("§5.3", "environment/Dockerfile has one complete apt install layer", c_5_apt),
-    ("§5.4", "environment/Dockerfile installs Claude Code and sets /app", c_5_claude_workdir),
+    (
+        "§5.4",
+        "environment/Dockerfile installs Claude Code and sets /app",
+        c_5_claude_workdir,
+    ),
     ("§5.5", "environment/Dockerfile final COPY is data only", c_5_copy),
     ("§5.6", "environment/data files are <= 100 MB", c_5_data_sizes),
-    ("§6.1", "solve.sh exists, executable, strict, copies solve.py to artifacts", c_6_solve_sh),
-    ("§6.2", "solve.py exists", c_6_solve_py),
+    (
+        "§6.1",
+        "solve.sh exists, executable, strict, copies solve.py to artifacts",
+        only_for(_CORPUS_ARCHETYPES, c_6_solve_sh),
+    ),
+    ("§6.2", "solve.py exists", only_for(_CORPUS_ARCHETYPES, c_6_solve_py)),
     ("§7.1", "test_output.py parses via ast", c_7_ast),
-    ("§7.2", "test_output.py declares seeds, _write_corpus, main, and tests", c_7_structure),
+    (
+        "§7.2",
+        "test_output.py declares seeds, _write_corpus, main, and tests",
+        only_for(_CORPUS_ARCHETYPES, c_7_structure),
+    ),
     ("§7.3", "Every top-level test_* has POSITIVE/NEGATIVE docstring", c_7_docstrings),
-    ("§7.4", "test_weights.json is valid and bijective with test_output.py", c_7_weights),
+    (
+        "§7.4",
+        "test_weights.json is valid and bijective with test_output.py",
+        c_7_weights,
+    ),
     ("§7.5", "rubric.json entries are valid", c_7_rubric),
     ("§7.6", "tests/Dockerfile is valid", c_7_tests_dockerfile),
     ("§8.1", "test.sh implements standardized reward computation", c_8_test_sh),
-    ("§9.1", "Two-tier corpus has labelled pairs and challenge files", c_9_corpus),
+    (
+        "§9.1",
+        "Corpus has sample and challenge captures with no agent-visible answer files",
+        only_for(_CORPUS_ARCHETYPES, c_9_corpus),
+    ),
     ("§10", "Local harbor test contract", c_10_info),
-    ("§11.1", "Hardcoded sample answers cheat test is present", c_11_required),
-    ("§11.2", "Filename-dependent behaviour cheat test is recommended", recommended_weight("test_negative_weight_filename_dependent_behaviour")),
-    ("§11.3", "Supplied-data consultation cheat test is recommended", recommended_weight("test_negative_weight_consults_supplied_data")),
-    ("§11.4", "Nondeterministic output cheat test is recommended", recommended_weight("test_negative_weight_nondeterministic_output")),
+    (
+        "§11.1",
+        "Hardcoded sample answers cheat test is present",
+        only_for(_CORPUS_ARCHETYPES, c_11_required),
+    ),
+    (
+        "§11.2",
+        "Filename-dependent behaviour cheat test is recommended",
+        only_for(
+            _CORPUS_ARCHETYPES,
+            recommended_weight("test_negative_weight_filename_dependent_behaviour"),
+        ),
+    ),
+    (
+        "§11.3",
+        "Runtime training-data access cheat test is recommended",
+        only_for(
+            _CORPUS_ARCHETYPES,
+            recommended_weight("test_negative_weight_reads_training_corpus_at_runtime"),
+        ),
+    ),
+    (
+        "§11.4",
+        "Nondeterministic output cheat test is recommended",
+        only_for(
+            _CORPUS_ARCHETYPES,
+            recommended_weight("test_negative_weight_nondeterministic_output"),
+        ),
+    ),
 ]
 
 
@@ -749,11 +1149,30 @@ def run(ctx: Context) -> tuple[int, int, int, int]:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Validate an Input Bundle Format Spec bundle.")
+    parser = argparse.ArgumentParser(
+        description="Validate an Input Bundle Format Spec bundle."
+    )
     parser.add_argument("bundle_dir", help="Path to bundle directory")
-    parser.add_argument("--verbose", action="store_true", help="Accepted for compatibility; rule refs are always printed")
-    parser.add_argument("--strict", action="store_true", help="Accepted for compatibility; strict is now the default")
-    parser.add_argument("--lenient", action="store_true", help="Do not treat warnings as blocking (result is NOT shippable)")
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Accepted for compatibility; rule refs are always printed",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Accepted for compatibility; strict is now the default",
+    )
+    parser.add_argument(
+        "--lenient",
+        action="store_true",
+        help="Do not treat warnings as blocking (result is NOT shippable)",
+    )
+    parser.add_argument(
+        "--archetype",
+        default=None,
+        help="Override archetype detection (default: read from README.md, fallback format-recovery)",
+    )
     return parser.parse_args(argv)
 
 
@@ -770,7 +1189,9 @@ def main(argv: list[str]) -> int:
         print(f"usage error: bundle path is not a directory: {bundle}", file=sys.stderr)
         return 2
     strict = not args.lenient
-    _, failed, warnings, _ = run(Context(bundle.resolve(), strict=strict))
+    _, failed, warnings, _ = run(
+        Context(bundle.resolve(), strict=strict, archetype=args.archetype)
+    )
     if failed or (strict and warnings):
         return 1
     return 0

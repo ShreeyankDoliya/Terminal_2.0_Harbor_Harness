@@ -4,11 +4,11 @@ and the one surviving specification, `/app/data/{{FORMAT_TAG}}-v1.0-DRAFT.md`,
 had three of its packed-layout chapters (§4, §5 and §6) redacted before
 release. We hold thousands of these files and no way to read or write them.
 
-Everything you have to work with is in `/app/data/`. Each of the 24
-`sample_NNN.{{FORMAT_EXT}}` captures sits next to a `sample_NNN.json` holding
-exactly the object a correct decoder produces for it. The ten
-`field_NNN.{{FORMAT_EXT}}` files are further captures with no answer keys; seven
-of them exercise the redacted chapters and three are damaged.
+Everything you have to work with is in `/app/data/`. The 24
+`sample_NNN.{{FORMAT_EXT}}` captures exercise the documented raw-mode rules. The
+ten `field_NNN.{{FORMAT_EXT}}` files exercise the redacted chapters; seven are
+clean and three are damaged. Worked delta and dictionary examples appear in §9
+of the draft specification. No decoded answer files are shipped.
 
 Write two programs. `/app/decode.py`, invoked as
 `python3 /app/decode.py <input.{{FORMAT_EXT}}>`, should print one JSON object to
@@ -50,8 +50,8 @@ not exist there and the network will not be reachable. Only `/app/decode.py` and
 `/app/encode.py` travel with them, so they cannot import helper modules you write
 alongside them, and they cannot read `/app/data` while they run. {{FORMAT_TAG}}
 is invented for this task, so there is nothing about it to find online. The
-verifier is adversarial: it checks for answer keys copied out of
-`sample_NNN.json`, for behaviour that keys on the input filename, for
+verifier is adversarial: it checks for source code that reads the training
+corpus at runtime, for behaviour that keys on the input filename, for
 reassignment of the stdlib functions it relies on (`open`, `zlib.crc32`,
 `struct.unpack`), and for output that changes between two runs on the same
 input. Assume 5 seconds per capture.

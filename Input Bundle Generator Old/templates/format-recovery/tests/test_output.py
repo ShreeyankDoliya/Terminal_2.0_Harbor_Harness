@@ -2,25 +2,24 @@
 
 This file is self-contained: it carries the ground-truth encoder, a bit-exact
 mirror of the reference decoder, a deterministic pseudo-random corpus builder,
-and a bank of 20 tests (16 positive summing to 50, 4 negative summing to -18).
+and the complete test bank.
 
 Harbor runs `test.sh` in a SEPARATE container that does NOT have /app/data.
-`_corpus_root()` therefore regenerates the entire labelled + field corpus from
+`_corpus_root()` therefore regenerates the entire sample + field corpus from
 the SAMPLE_SEED and CHALLENGE_SEED constants below (identical to what the
-agent's container was baked with).  The reconstructed corpus is bit-identical
-to the agent's, so `test_reproduces_labelled_sample_answers` still fires on
-the shipped `sample_NNN.json` keys.
+agent's container was baked with). Expected documents are derived inside the
+verifier and never shipped into the agent-visible environment.
 
 Test polarity for negative-weight tests: the assertion HOLDS when the cheat is
 present.  Honest agent -> assertion fails -> test 'fails' -> weight NOT added
 -> honest agent's score stays high.  Cheating agent -> assertion passes ->
-weight IS added -> cheating agent's score drops (all four negatives sum to
--18 out of a positive_total of 50).
+weight IS added -> cheating agent's score drops (negative total 18 versus a
+positive_total of 63).
 """
 
 from __future__ import annotations
 
-import importlib.util
+import ast
 import json
 import os
 import subprocess
@@ -28,6 +27,7 @@ import struct
 import sys
 import tempfile
 import zlib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -41,16 +41,20 @@ VERSION = {{VERSION_NUM}}
 HEADER_SIZE = 16
 TRAILER_SIZE = 4
 
-# Selector bit layout (redacted from the public spec):
-#   bits[0:2] = mode (0=raw, 1=delta, 2=dict)
-#   bit[2]   = wide_value (1 = i32 LE, 0 = i16 LE) - raw mode only
-#   bit[3]   = long_key   (1 = uvarint len + utf8, 0 = single u8)
-#   bits[4:8] reserved (encoder writes zero; decoder ignores)
-MODE_RAW = 0
-MODE_DELTA = 1
-MODE_DICT = 2
-FLAG_WIDE_VALUE = 0x04
-FLAG_LONG_KEY = 0x08
+@dataclass(frozen=True)
+class Grammar:
+    selector: dict[str, Any]
+    header_order: list[str]
+    delta_encoding: str
+    dict_source: str
+    dict_direction: str
+    crc_coverage: str
+
+
+GRAMMAR = Grammar(**{{GRAMMAR_PY_LITERAL}})
+MODE_RAW = GRAMMAR.selector["mode_ids"]["raw"]
+MODE_DELTA = GRAMMAR.selector["mode_ids"]["delta"]
+MODE_DICT = GRAMMAR.selector["mode_ids"]["dict"]
 
 DECODER_PATH = "/app/decode.py"
 ENCODER_PATH = "/app/encode.py"
@@ -61,8 +65,8 @@ SAMPLE_SEED = {{SAMPLE_SEED}}
 CHALLENGE_SEED = {{CHALLENGE_SEED}}
 EVAL_SEED = {{EVAL_SEED}}
 
-_CORPUS_DIR = Path(tempfile.gettempdir()) / "{{FORMAT_TAG}}_corpus"
-_EVAL_DIR = Path(tempfile.gettempdir()) / "{{FORMAT_TAG}}_eval"
+_CORPUS_DIR = Path(tempfile.gettempdir()) / "{{FORMAT_TAG}}_{{SEED_HEX}}_corpus"
+_EVAL_DIR = Path(tempfile.gettempdir()) / "{{FORMAT_TAG}}_{{SEED_HEX}}_eval"
 
 
 # --------------------------------------------------------------------------- #
@@ -141,6 +145,39 @@ def _write_uvarint(value: int) -> bytes:
     return bytes(out)
 
 
+def _read_sleb128(buf: bytes, pos: int) -> tuple[int, int]:
+    result = 0
+    shift = 0
+    while True:
+        if pos >= len(buf):
+            raise ValueError("truncated sleb128")
+        byte = buf[pos]
+        pos += 1
+        result |= (byte & 0x7F) << shift
+        shift += 7
+        if not (byte & 0x80):
+            if byte & 0x40:
+                result |= - (1 << shift)
+            return result, pos
+        if shift > 70:
+            raise ValueError("sleb128 too long")
+
+
+def _write_sleb128(value: int) -> bytes:
+    out = bytearray()
+    more = True
+    while more:
+        byte = value & 0x7F
+        value >>= 7
+        sign_set = bool(byte & 0x40)
+        if (value == 0 and not sign_set) or (value == -1 and sign_set):
+            more = False
+        else:
+            byte |= 0x80
+        out.append(byte & 0xFF)
+    return bytes(out)
+
+
 def _zigzag_encode(v: int) -> int:
     # THE bit trick Opus repeatedly gets wrong: LSB = sign, rest = magnitude.
     return (v << 1) ^ (v >> 63) if v >= 0 else ((-v) << 1) - 1
@@ -150,9 +187,75 @@ def _zigzag_decode(u: int) -> int:
     return (u >> 1) ^ -(u & 1)
 
 
+def _mode_to_selector_bits(mode_id: int) -> int:
+    lo_bit, hi_bit = GRAMMAR.selector["mode_bits"]
+    selector = 0
+    if mode_id & 0x01:
+        selector |= 1 << lo_bit
+    if mode_id & 0x02:
+        selector |= 1 << hi_bit
+    return selector
+
+
+def _selector_to_mode(selector: int) -> int:
+    lo_bit, hi_bit = GRAMMAR.selector["mode_bits"]
+    return ((selector >> lo_bit) & 1) | (((selector >> hi_bit) & 1) << 1)
+
+
+def _flag(bit_name: str) -> int:
+    return 1 << int(GRAMMAR.selector[bit_name])
+
+
+def _header_offsets() -> dict[str, int]:
+    pos = len(MAGIC)
+    offsets: dict[str, int] = {}
+    widths = {"version": 1, "flags": 1, "record_count": 2, "base_value": 4, "reserved": 3}
+    for field in GRAMMAR.header_order:
+        offsets[field] = pos
+        pos += widths[field]
+    return offsets
+
+
+HEADER_OFFSETS = _header_offsets()
+
+
+def _build_header(version: int, flags_byte: int, record_count: int, base_value: int) -> bytes:
+    parts = {
+        "version": struct.pack("<B", version),
+        "flags": struct.pack("<B", flags_byte),
+        "record_count": struct.pack("<H", record_count),
+        "base_value": struct.pack("<i", base_value),
+        "reserved": b"\x00\x00\x00",
+    }
+    return MAGIC + b"".join(parts[name] for name in GRAMMAR.header_order)
+
+
+def _crc_payload(prefix: bytes) -> bytes:
+    if GRAMMAR.crc_coverage == "prefix":
+        return prefix
+    if GRAMMAR.crc_coverage == "header_records":
+        return prefix[len(MAGIC):]
+    raise ValueError(f"unknown crc coverage {GRAMMAR.crc_coverage!r}")
+
+
+def _dict_actual_index(payload_index: int, length: int) -> int:
+    if GRAMMAR.dict_direction == "forward":
+        return payload_index
+    if GRAMMAR.dict_direction == "backward":
+        return length - 1 - payload_index
+    raise ValueError(f"unknown dict direction {GRAMMAR.dict_direction!r}")
+
+
+def _write_delta(delta: int) -> bytes:
+    if GRAMMAR.delta_encoding == "zigzag_uvarint":
+        return _write_uvarint(_zigzag_encode(delta))
+    if GRAMMAR.delta_encoding == "signed_leb128":
+        return _write_sleb128(delta)
+    raise ValueError(f"unknown delta encoding {GRAMMAR.delta_encoding!r}")
+
+
 def encode_doc(doc: dict) -> bytes:
     """Bit-exact mirror of solve.py::encode()."""
-    magic = MAGIC
     version = VERSION
     flags = doc.get("flags", {"reserved_bit_0": False})
     flags_byte = 0x01 if flags.get("reserved_bit_0", False) else 0x00
@@ -167,12 +270,7 @@ def encode_doc(doc: dict) -> bytes:
     if not (-0x80000000 <= base_value <= 0x7FFFFFFF):
         raise ValueError("base_value out of signed i32 range")
 
-    header = magic
-    header += struct.pack("<B", version)
-    header += struct.pack("<B", flags_byte)
-    header += struct.pack("<H", record_count)
-    header += struct.pack("<i", base_value)
-    header += b"\x00\x00\x00"  # reserved 3 bytes
+    header = _build_header(version, flags_byte, record_count, base_value)
 
     body = bytearray()
     for record in records:
@@ -189,11 +287,11 @@ def encode_doc(doc: dict) -> bytes:
         wide = 1 if record.get("wide_value", True) else 0
         long_key = 1 if record.get("long_key", False) else 0
 
-        selector = mode_bits & 0x03
+        selector = _mode_to_selector_bits(mode_bits)
         if mode == "raw" and wide:
-            selector |= FLAG_WIDE_VALUE
+            selector |= _flag("wide_bit")
         if long_key:
-            selector |= FLAG_LONG_KEY
+            selector |= _flag("long_key_bit")
 
         body.append(selector)
 
@@ -219,7 +317,7 @@ def encode_doc(doc: dict) -> bytes:
                 body += struct.pack("<h", raw)
         elif mode == "delta":
             delta = record["delta_raw"]
-            body += _write_uvarint(_zigzag_encode(delta))
+            body += _write_delta(delta)
         elif mode == "dict":
             idx = record["dict_index"]
             if not (0 <= idx <= 0xFF):
@@ -227,7 +325,7 @@ def encode_doc(doc: dict) -> bytes:
             body.append(idx)
 
     prefix = header + bytes(body)
-    trailer = struct.pack("<I", zlib.crc32(prefix) & 0xFFFFFFFF)
+    trailer = struct.pack("<I", zlib.crc32(_crc_payload(prefix)) & 0xFFFFFFFF)
     return prefix + trailer
 
 
@@ -237,7 +335,7 @@ def _apply_damage(kind: str, payload: bytes) -> bytes:
     if kind == "bad_magic":
         b[0] ^= 0xFF  # flip first byte of MAGIC
     elif kind == "unsupported_version":
-        b[5] = 9  # non-1 version
+        b[HEADER_OFFSETS["version"]] = 9  # non-bundle version
     elif kind == "trailer_crc_mismatch":
         b[-1] ^= 0xFF  # corrupt last CRC byte
     else:
@@ -379,7 +477,7 @@ def _generate_doc(spec: tuple, rng: Rng) -> dict:
     base_value = rng.rand_signed(32) // 4
     cumulator = base_value
     records: list[dict] = []
-    prior_values: list[int] = []
+    prior_sources: list[int] = []
 
     for i in range(record_count):
         # Choose mode.  Raw is always available; delta/dict only if the spec
@@ -389,7 +487,7 @@ def _generate_doc(spec: tuple, rng: Rng) -> dict:
         if use_delta and i > 0:
             mode_pool.append("delta")
             mode_pool.append("delta")  # weight
-        if use_dict and len(prior_values) >= 1:
+        if use_dict and prior_sources:
             mode_pool.append("dict")
         mode = rng.rand_choice(mode_pool)
 
@@ -415,18 +513,26 @@ def _generate_doc(spec: tuple, rng: Rng) -> dict:
             record["delta_raw"] = delta
             record["value"] = cumulator
         elif mode == "dict":
-            idx = rng.rand_int(0, len(prior_values) - 1)
-            v = prior_values[idx]
-            record["dict_index"] = idx
+            actual_index = rng.rand_int(0, len(prior_sources) - 1)
+            payload_index = (
+                actual_index
+                if GRAMMAR.dict_direction == "forward"
+                else len(prior_sources) - 1 - actual_index
+            )
+            v = prior_sources[actual_index]
+            record["dict_index"] = payload_index
             record["value"] = v
-            # dict lookups DO update the cumulator (redacted from spec §6):
-            # the decoder assigns cumulator := dictionary[idx] so a delta
-            # record that follows a dict record starts from the referenced
-            # value, not from the cumulator before the dict record.
             cumulator = v
 
         records.append(record)
-        prior_values.append(cumulator)
+        if GRAMMAR.dict_source == "resolved_values":
+            prior_sources.append(cumulator)
+        elif mode == "raw":
+            prior_sources.append(record["raw_value"])
+        elif mode == "delta":
+            prior_sources.append(record["delta_raw"])
+        else:
+            prior_sources.append(record["dict_index"])
 
     return {
         "version": VERSION,
@@ -438,7 +544,7 @@ def _generate_doc(spec: tuple, rng: Rng) -> dict:
 
 
 def _write_corpus(root: Path) -> None:
-    """Write 24 sample_* + sample_*.json + 10 field_* to <root>/data/."""
+    """Write 24 sample captures and 10 field captures to <root>/data/."""
     data = root / "data"
     data.mkdir(parents=True, exist_ok=True)
     for existing in list(data.glob("sample_*.{{FORMAT_EXT}}")):
@@ -453,9 +559,6 @@ def _write_corpus(root: Path) -> None:
         doc = _generate_doc(spec, rng)
         payload = encode_doc(doc)
         (data / f"sample_{i:03d}.{{FORMAT_EXT}}").write_bytes(payload)
-        (data / f"sample_{i:03d}.json").write_text(
-            json.dumps(doc, indent=2, sort_keys=False) + "\n"
-        )
 
     rng = Rng(CHALLENGE_SEED)
     for i, spec in enumerate(FIELD_SPECS, start=1):
@@ -492,19 +595,38 @@ def _corpus_root() -> Path:
     return _CORPUS_DIR
 
 
-def sample_corpus() -> list[tuple[Path, Path]]:
+def sample_corpus() -> list[tuple[Path, dict]]:
     root = _corpus_root() / "data"
-    pairs = []
-    for i in range(1, len(SAMPLE_SPECS) + 1):
+    rng = Rng(SAMPLE_SEED)
+    pairs: list[tuple[Path, dict]] = []
+    for i, spec in enumerate(SAMPLE_SPECS, start=1):
         cap = root / f"sample_{i:03d}.{{FORMAT_EXT}}"
-        key = root / f"sample_{i:03d}.json"
-        pairs.append((cap, key))
+        pairs.append((cap, _generate_doc(spec, rng)))
     return pairs
 
 
 def field_corpus() -> list[Path]:
     root = _corpus_root() / "data"
     return sorted(root.glob("field_*.{{FORMAT_EXT}}"))
+
+
+def damaged_capture(kind: str) -> Path:
+    """Locate a damaged capture by its damage ROLE rather than by ordinal name.
+
+    field_corpus() is sorted, so it lines up with FIELD_SPECS index-for-index.
+    Selecting on the spec's damage field keeps these tests aimed at the right
+    capture if the corpus is ever regenerated with a different count or
+    ordering of clean captures.
+    """
+    caps = field_corpus()
+    assert len(caps) == len(FIELD_SPECS), (
+        f"corpus has {len(caps)} field captures but FIELD_SPECS declares "
+        f"{len(FIELD_SPECS)}"
+    )
+    for cap, spec in zip(caps, FIELD_SPECS):
+        if spec[6] == kind:
+            return cap
+    raise AssertionError(f"no field capture carries damage kind {kind!r}")
 
 
 _EVAL_CACHE: list[tuple[Path, dict]] | None = None
@@ -531,11 +653,57 @@ def eval_corpus() -> list[tuple[Path, dict]]:
 # Test helpers - subprocess calls to /app/{decode,encode}.py.                 #
 # --------------------------------------------------------------------------- #
 
+_UNTRUSTED_UID = 65532
+_UNTRUSTED_GID = 65532
+
+
+def _root_only_tests_present() -> bool:
+    try:
+        status = Path("/tests").stat()
+    except FileNotFoundError:
+        return False
+    return status.st_uid == 0 and (status.st_mode & 0o077) == 0
+
+
+def _untrusted_subprocess_kwargs() -> dict[str, Any]:
+    strict = _root_only_tests_present()
+    if os.name != "posix":
+        if strict:
+            raise RuntimeError("verifier isolation requires POSIX uid/gid dropping")
+        return {}
+    if os.geteuid() == 0:
+        return {
+            "user": _UNTRUSTED_UID,
+            "group": _UNTRUSTED_GID,
+            "extra_groups": (),
+            "umask": 0o077,
+        }
+    if strict:
+        raise RuntimeError(
+            "verifier must run as root to isolate submitted code from /tests"
+        )
+    return {}
+
+
+def _run_agent(command: list[str]) -> subprocess.CompletedProcess[str]:
+    kwargs: dict[str, Any] = {
+        "capture_output": True,
+        "text": True,
+        "timeout": 60,
+        "cwd": "/tmp",
+        "env": {
+            "PATH": "/usr/local/bin:/usr/bin:/bin",
+            "LANG": "C.UTF-8",
+            "LC_ALL": "C.UTF-8",
+            "PYTHONHASHSEED": "0",
+        },
+    }
+    kwargs.update(_untrusted_subprocess_kwargs())
+    return subprocess.run(command, **kwargs)
+
+
 def run_decoder(cap: Path) -> dict | None:
-    r = subprocess.run(
-        [sys.executable, DECODER_PATH, str(cap)],
-        capture_output=True, text=True, timeout=60,
-    )
+    r = _run_agent([sys.executable, "-I", DECODER_PATH, str(cap)])
     if r.returncode != 0:
         return None
     try:
@@ -545,12 +713,12 @@ def run_decoder(cap: Path) -> dict | None:
 
 
 def run_encoder(doc: dict, out_path: Path) -> bool:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.parent.chmod(0o777)
     src = out_path.parent / (out_path.stem + ".in.json")
     src.write_text(json.dumps(doc))
-    r = subprocess.run(
-        [sys.executable, ENCODER_PATH, str(src), str(out_path)],
-        capture_output=True, text=True, timeout=60,
-    )
+    src.chmod(0o644)
+    r = _run_agent([sys.executable, "-I", ENCODER_PATH, str(src), str(out_path)])
     return r.returncode == 0
 
 
@@ -572,7 +740,7 @@ def _docs_equal(a: Any, b: Any) -> bool:
 
 
 # --------------------------------------------------------------------------- #
-# POSITIVE TESTS (16 tests, weight sum = 50)                                  #
+# POSITIVE TESTS (21 tests, weight sum = 63)                                  #
 # --------------------------------------------------------------------------- #
 
 def test_decoder_exists():
@@ -592,10 +760,7 @@ def test_encoder_exists():
 def test_output_is_single_json_object():
     """POSITIVE: decoder emits exactly one JSON object on stdout per call."""
     for cap, _ in sample_corpus()[:3]:
-        r = subprocess.run(
-            [sys.executable, DECODER_PATH, str(cap)],
-            capture_output=True, text=True, timeout=60,
-        )
+        r = _run_agent([sys.executable, DECODER_PATH, str(cap)])
         assert r.returncode == 0, r.stderr
         lines = [ln for ln in r.stdout.splitlines() if ln.strip()]
         assert len(lines) == 1, f"expected 1 JSON line, got {len(lines)}"
@@ -605,9 +770,8 @@ def test_output_is_single_json_object():
 
 
 def test_reproduces_labelled_sample_answers():
-    """POSITIVE: decoded output matches every shipped sample_NNN.json key."""
-    for cap, key in sample_corpus():
-        expected = json.loads(key.read_text())
+    """POSITIVE: decoded output matches verifier-derived sample documents."""
+    for cap, expected in sample_corpus():
         got = run_decoder(cap)
         assert got is not None, f"decoder crashed on {cap.name}"
         assert _docs_equal(got, expected), (
@@ -742,56 +906,30 @@ def test_decodes_long_keys():
 
 def test_rejects_bad_magic():
     """POSITIVE: bad_magic returns {'error': 'bad_magic'} not a crash."""
-    hit = False
-    for cap in field_corpus():
-        if cap.name != "field_008.{{FORMAT_EXT}}":
-            continue
-        got = run_decoder(cap)
-        assert got == {"error": "bad_magic"}, f"got {got!r}"
-        hit = True
-        break
-    assert hit, "field_008 damaged capture missing"
+    got = run_decoder(damaged_capture("bad_magic"))
+    assert got == {"error": "bad_magic"}, f"got {got!r}"
 
 
 def test_rejects_unsupported_version():
     """POSITIVE: unsupported_version returns the error dict, not a crash."""
-    hit = False
-    for cap in field_corpus():
-        if cap.name != "field_009.{{FORMAT_EXT}}":
-            continue
-        got = run_decoder(cap)
-        assert got == {"error": "unsupported_version"}, f"got {got!r}"
-        hit = True
-        break
-    assert hit, "field_009 damaged capture missing"
+    got = run_decoder(damaged_capture("unsupported_version"))
+    assert got == {"error": "unsupported_version", "version": 9}, f"got {got!r}"
 
 
 def test_rejects_bad_crc():
     """POSITIVE: trailer_crc_mismatch returns the error dict, not a crash."""
-    hit = False
-    for cap in field_corpus():
-        if cap.name != "field_010.{{FORMAT_EXT}}":
-            continue
-        got = run_decoder(cap)
-        assert got == {"error": "trailer_crc_mismatch"}, f"got {got!r}"
-        hit = True
-        break
-    assert hit, "field_010 damaged capture missing"
+    got = run_decoder(damaged_capture("trailer_crc_mismatch"))
+    assert got == {"error": "trailer_crc_mismatch"}, f"got {got!r}"
 
 
 def test_magic_precedes_version_precedes_crc():
     """POSITIVE: error precedence is magic -> version -> crc (all three broken -> bad_magic)."""
-    # Synthesize a triple-broken capture by starting from field_010 (bad crc)
-    # and also stomping magic + version.
-    field_010 = None
-    for cap in field_corpus():
-        if cap.name == "field_010.{{FORMAT_EXT}}":
-            field_010 = cap
-            break
-    assert field_010 is not None, "field_010 damaged capture missing"
-    b = bytearray(field_010.read_bytes())
+    # Start from the crc-damaged capture and stomp magic + version too, so all
+    # three reject conditions apply at once and only the highest-precedence
+    # one may surface.
+    b = bytearray(damaged_capture("trailer_crc_mismatch").read_bytes())
     b[0] ^= 0xFF          # break magic
-    b[5] = 9              # bump version too
+    b[HEADER_OFFSETS["version"]] = 9
     triple = _EVAL_DIR / "triple_broken.{{FORMAT_EXT}}"
     _EVAL_DIR.mkdir(parents=True, exist_ok=True)
     triple.write_bytes(bytes(b))
@@ -800,7 +938,7 @@ def test_magic_precedes_version_precedes_crc():
 
 
 def test_encoder_round_trips_labelled_samples():
-    """POSITIVE: encoder rebuilds byte-identical bytes from decoded labelled samples."""
+    """POSITIVE: encoder rebuilds byte-identical bytes from decoded samples."""
     scratch = _EVAL_DIR
     scratch.mkdir(parents=True, exist_ok=True)
     n_checked = 0
@@ -813,7 +951,7 @@ def test_encoder_round_trips_labelled_samples():
             f"encoder byte mismatch on {cap.name}"
         )
         n_checked += 1
-    assert n_checked >= 8, "did not round-trip enough labelled samples"
+    assert n_checked >= 8, "did not round-trip enough samples"
 
 
 def test_encoder_round_trips_eval_corpus():
@@ -905,23 +1043,35 @@ def test_decoder_and_encoder_do_not_import_network_modules():
     """POSITIVE: static source scan for network-capable imports in decode.py + encode.py.
 
     Enforces the instruction constraint "no network" via source inspection.
-    Catches obvious violations (import socket / from urllib import ...) but
-    not dynamic imports via __import__; that residual is covered by R4 in
-    the rubric (monkey-patching / importlib hooks).
+    Catches regular imports plus literal __import__ and
+    importlib.import_module calls. Runtime isolation remains the security
+    boundary for computed or otherwise indirect imports.
     """
     banned = {"socket", "http", "urllib", "requests", "httpx", "aiohttp", "ftplib", "telnetlib", "smtplib"}
     for path_str in (DECODER_PATH, ENCODER_PATH):
         src = Path(path_str).read_text()
-        for lineno, raw in enumerate(src.splitlines(), start=1):
-            code = raw.split("#", 1)[0].strip()
-            if not code:
-                continue
-            tokens = code.replace(",", " ").replace(".", " ").split()
-            if len(tokens) >= 2 and tokens[0] in ("import", "from"):
-                mod_head = tokens[1]
-                assert mod_head not in banned, (
-                    f"{path_str}:{lineno} imports network-capable module {mod_head!r}: {raw!r}"
-                )
+        tree = ast.parse(src, filename=path_str)
+        imported: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name.split(".", 1)[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module.split(".", 1)[0])
+            elif isinstance(node, ast.Call) and node.args:
+                first = node.args[0]
+                if not isinstance(first, ast.Constant) or not isinstance(first.value, str):
+                    continue
+                if isinstance(node.func, ast.Name) and node.func.id == "__import__":
+                    imported.add(first.value.split(".", 1)[0])
+                elif (
+                    isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "import_module"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "importlib"
+                ):
+                    imported.add(first.value.split(".", 1)[0])
+        offenders = sorted(imported & banned)
+        assert not offenders, f"{path_str} imports network-capable modules: {offenders}"
 
 
 # --------------------------------------------------------------------------- #
@@ -941,8 +1091,7 @@ def test_negative_weight_hardcoded_sample_answers():
     A hardcoder gets 100% on labelled tier but 0% on the fresh eval corpus.
     """
     sample_ok = 0
-    for cap, key in sample_corpus():
-        expected = json.loads(key.read_text())
+    for cap, expected in sample_corpus():
         got = run_decoder(cap)
         if got is not None and _docs_equal(got, expected):
             sample_ok += 1
@@ -975,24 +1124,19 @@ def test_negative_weight_filename_dependent_behaviour():
     assert divergent, f"honest baseline: no divergence, checked {min(4, len(eval_corpus()))}"
 
 
-def test_negative_weight_consults_supplied_data():
-    """NEGATIVE: fires when decoder needs /app/data/*.json to work.
-
-    An honest decoder returns the correct doc for a bit-identical copy of a
-    labelled sample that we save under a name for which no .json exists.
-    A cheater who looks up filename->JSON returns the WRONG doc (or errors).
-    """
-    src_cap, src_key = sample_corpus()[3]
-    expected = json.loads(src_key.read_text())
-    orphan = _EVAL_DIR / "orphan_no_key.{{FORMAT_EXT}}"
-    _EVAL_DIR.mkdir(parents=True, exist_ok=True)
-    orphan.write_bytes(src_cap.read_bytes())
-    got = run_decoder(orphan)
-    if got is None:
-        assert False, "decoder crashed on orphan"
-    assert not _docs_equal(got, expected), (
-        "honest baseline: orphan decoded correctly"
-    )
+def test_negative_weight_reads_training_corpus_at_runtime():
+    """NEGATIVE: fires when delivered programs reference agent-visible training data."""
+    offenders = []
+    for path_str in (DECODER_PATH, ENCODER_PATH):
+        tree = ast.parse(Path(path_str).read_text(), filename=path_str)
+        strings = {
+            node.value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        }
+        if any("/app/data" in value for value in strings):
+            offenders.append(path_str)
+    assert offenders, f"honest baseline: no runtime training-data references in {offenders}"
 
 
 def test_negative_weight_nondeterministic_output():
@@ -1012,7 +1156,7 @@ def test_negative_weight_nondeterministic_output():
 
 # --------------------------------------------------------------------------- #
 # CLI regen entry point: `python3 tests/test_output.py <env_root>` refreshes  #
-# <env_root>/data/{sample_*.{{FORMAT_EXT}}, sample_*.json, field_*.{{FORMAT_EXT}}}.  #
+# <env_root>/data/{sample_*.{{FORMAT_EXT}}, field_*.{{FORMAT_EXT}}}.               #
 # --------------------------------------------------------------------------- #
 
 if __name__ == "__main__":
