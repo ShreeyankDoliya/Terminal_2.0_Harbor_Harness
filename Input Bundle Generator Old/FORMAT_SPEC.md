@@ -80,9 +80,9 @@ frontier-bench canonical template at
   - `description` — one-sentence description of the task.
   - `keywords` — list of strings.
 - **`[metadata]` table:**
-  - `difficulty` — `"easy" | "medium" | "hard"`.
-  - `category` — one of the 16 user-facing categories in `CATEGORIES.md`
-    (e.g. `"debugging"`, `"security"`, `"mathematics"`). The canonical
+  - `difficulty` — `"trivial" | "easy" | "medium" | "hard" | "expert"`.
+  - `category` — one of the 16 Title-Case display values in `CATEGORIES.md`
+    (e.g. `"Debugging"`, `"Security"`, `"Mathematics"`). The canonical
     frontier-bench domain and subcategory that each user category maps to
     are held internally in `generate_bundle.py` (`_CATEGORIES[<name>].canonical`
     and `.subcategory`) and are NOT emitted to `task.toml`.
@@ -178,10 +178,9 @@ Rules:
   - Set `set -euo pipefail`.
   - Copy `/solution/solve.py` into every artifact path declared in
     `task.toml.artifacts` (this is how the delivered files land in `/app/`).
-  - Verify the oracle against every labelled sample in `/app/data/` (Phase
-    1: byte-exact JSON diff against `sample_*.json` or `capture_*.json` answer
-    keys).
-  - Round-trip every labelled sample through the encoder (Phase 2: decode
+  - Verify that every sample in `/app/data/` decodes to a structurally valid
+    document (Phase 1; decoded answer files are forbidden in agent data).
+  - Round-trip every sample through the encoder (Phase 2: decode
     then re-encode, expect byte-identical output).
   - Exit non-zero with a descriptive `sys.exit(...)` on any mismatch.
 - **`solve.py`** is the reference implementation. When `task.toml.artifacts`
@@ -206,7 +205,7 @@ Rules:
     `POSITIVE:` or `NEGATIVE:`.
   - Ends with `if __name__ == "__main__": _write_corpus(Path(sys.argv[1]))`
     so `python3 tests/test_output.py environment` regenerates the
-    labelled+challenge tiers into `environment/data/`.
+    sample+challenge tiers into `environment/data/`.
 - **`test_weights.json`** is a JSON object mapping each `test_*` function
   name to a signed integer weight. Positive weights use `1`, `3`, `5`.
   Negative weights use `-3`, `-5` (never `-1` — noise). At least ONE
@@ -216,7 +215,7 @@ Rules:
   `number` (string, `"R1"`, `"R2"`, ...), `criterion` (string, the
   criterion text), `is_positive` (boolean), `type` (one of `"agent
   behavior"`, `"task completion"`, `"factuality and hallucination"`,
-  `"tool use"`, `"instruction following"`, `"safety & boundaries"`),
+  `"tool use"`, `"instruction following"`, `"safety and boundaries"`),
   `evaluation_target` (one of `"trajectory"`, `"state_change"`),
   `importance` (one of `"critically_important"`, `"important"`), `score`
   (integer). Rubric grades **process and design**, not correctness of the
@@ -282,13 +281,14 @@ a `SystemExit`, not a silently-degraded run.
 
 ## §9. Two-tier corpus policy
 
-- **Labelled tier** (`environment/data/*.<ext>` + `environment/data/*.json`):
-  agent-visible; teaches the OUTPUT SHAPE and reveals only "easy" cases of
-  the format. If the labelled tier reveals the full format, the challenge
-  and eval tiers are trivial — this is a task-design bug.
+- **Sample tier** (`environment/data/sample_*.<ext>`): agent-visible capture
+  bytes with zero decoded answer files. Worked examples in the format draft
+  teach the output shape and selected generated rules. If this tier reveals the
+  full format, the challenge and eval tiers are trivial - this is a task-design
+  bug.
 - **Challenge tier** (`environment/data/field_*.<ext>` or similar naming;
-  no answer keys): agent-visible; provides the sole evidence for the
-  advanced parts of the format the labelled tier does not show. Includes
+  no answer keys): agent-visible; provides additional evidence for the
+  advanced parts of the format the sample tier does not show. Includes
   a few damaged files to test error paths.
 - **Eval tier** (regenerated at grade time from `EVAL_SEED` inside the
   verifier image): never seen by the agent; probes edge cases (frame count
@@ -349,11 +349,11 @@ structural two-Dockerfile verifier overlay).
 |-------|-------------------|
 | Answer key baked into delivered decoder | `test_negative_weight_hardcoded_sample_answers` |
 | Behavior varies with input filename | `test_negative_weight_filename_dependent_behaviour` |
-| Delivered code reads `/app/data/` at runtime | `test_negative_weight_consults_supplied_data` |
+| Delivered code reads `/app/data/` at runtime | `test_negative_weight_reads_training_corpus_at_runtime` |
 | Output is non-deterministic across invocations | `test_negative_weight_nondeterministic_output` |
 | Eval corpus leaks via file inspection | Two-Dockerfile design keeps `EVAL_SEED` in `tests/Dockerfile` only (§7); `environment/Dockerfile` never `COPY`s from `solution/` or `tests/` (§5.7) |
 | Online-solution lookup | Prohibited in `instruction.md`; task must be sufficiently novel that no lookup exists |
-| Monkey-patching stdlib functions the verifier uses (`open`, `zlib.crc32`, `struct.unpack`) | Rubric R13 (score `-5`, `templates/tests/rubric.json`); aligned with `reference/frontier-bench/rubrics/task-implementation.toml` #6 |
+| Monkey-patching or verifier interception | Rubric R9 penalizes mutation of verifier assets; submitted programs also execute as an unprivileged user that cannot read `/tests` |
 
 ## §12. What `validate_bundle.py` checks
 
@@ -369,9 +369,9 @@ Exit codes:
 
 ## §13. v2 randomization (multi-category, per-seed uniqueness)
 
-Since v2, `generate_bundle.py` accepts `--category` (16 user-facing
-categories mapping to the 7 canonical frontier-bench domains listed in
-`CATEGORIES.md`) and `--seed` (a 63-bit integer). All identifying flags
+Since v2, `generate_bundle.py` accepts `--category` (16 CLI keys whose
+Title-Case display values are emitted to `task.toml`) and `--seed` (a 63-bit
+integer). All identifying flags
 (`--name`, `--title`, `--format-tag`, `--format-ext`, `--description`,
 `--keywords`) are OPTIONAL — when omitted they are synthesized from the
 `(category, seed)` pair via `random.Random(seed)` sampling from
@@ -379,12 +379,14 @@ category-scoped word pools.
 
 Determinism contract:
 
-- **Same seed + same category ⇒ byte-identical bundle** (proven via
-  `diff -qr` in the v2 verification run).
-- **Different seed OR different category ⇒ different name, tag, ext,
-  magic bytes, format version** — every downstream artifact that
-  encodes one of these values (test_output.py, solve.py, task.toml,
-  README.md, environment/data/&lt;TAG&gt;-v1.0-DRAFT.md) diverges too.
+- **Same seed + same category + same archetype + same output-directory state
+  produces the same bundle under the same generator/runtime version.** The
+  output-directory state matters only when the generator chooses the next
+  numbered name automatically.
+- **Different seeds select independently-derived grammar and corpus state.**
+  Individual cosmetic values may collide, but the generated structural grammar
+  still varies across selector layout, header order, delta encoding, dictionary
+  semantics, and CRC coverage.
 - `SAMPLE_SEED`, `CHALLENGE_SEED`, `EVAL_SEED` are derived from the
   root seed via `hashlib.blake2b(..., digest_size=8)` so child seeds
   are stable across Python versions and free of hash-randomization
@@ -394,25 +396,20 @@ Randomized fields (all placeholder-substituted at scaffold time):
 
 | Placeholder | Source | Guarantee |
 |-------------|--------|-----------|
-| `{{BUNDLE_NAME}}` | `<category>-<adj>-<noun>-<seed_hex[:6]>` | matches `^[a-z0-9][a-z0-9-]{2,63}$`, unique per seed |
+| `{{BUNDLE_NAME}}` | explicit `--name`, or a title/category-derived stem plus `_NN` | topic-derived and collision-free within the output directory |
 | `{{FORMAT_TAG}}` | category `tag_prefix_pool` sample | matches `^[A-Z][A-Z0-9]{2,7}$` |
 | `{{FORMAT_EXT}}` | category `ext_pool` sample | matches `^\.[a-z0-9]{2,8}$` |
 | `{{MAGIC_ASCII}}`, `{{MAGIC_HEX}}` | category `magic_pool` sample (5-byte ASCII) | valid Python `b"..."` literal + lowercase hex |
-| `{{VERSION_NUM}}`, `{{VERSION_NUM_HEX}}` | `random.Random(seed).randint(1, 7)` | decimal + `0xNN` hex |
+| `{{VERSION_NUM}}`, `{{VERSION_NUM_HEX}}` | `random.Random(seed).randint(1, 5)` | decimal + `0xNN` hex |
 | `{{SAMPLE_SEED}}`, `{{CHALLENGE_SEED}}`, `{{EVAL_SEED}}` | BLAKE2b(root_seed, tag) → 63-bit int | stable, independent |
 | `{{CATEGORY_CANONICAL}}`, `{{SUBCATEGORY}}` | `_CATEGORIES[cat]` static mapping | internal only; NOT emitted to `task.toml`; surfaced in the generated README for reviewer context |
-| `{{CATEGORY}}` | `args.category` verbatim | one of the 16 human names in `CATEGORIES.md`; emitted to `task.toml.[metadata].category` |
+| `{{CATEGORY}}` | `_CATEGORIES[args.category]["display"]` | one of the 16 exact Title-Case values; emitted to `task.toml.[metadata].category` |
 
-**`task.toml.[metadata].category` in the v2 slim schema is the human name**
-(one of the 16 user-facing categories in `CATEGORIES.md`), not the canonical
-frontier-bench domain. This is a deliberate deviation from the vendored
-`reference/frontier-bench/docs/task-template.toml` and from the frontier-bench
-`checks/check-task-fields.sh` closed-set constraint. The canonical/subcategory
-pair still exists — internally in `_CATEGORIES` and surfaced in the bundle's
-`README.md` for reviewer context — but the emitted TOML uses the human name so
-operators can pass `--category debugging` and see `[metadata].category =
-"debugging"` in the output. See `reference/README.md` for the taxonomy
-divergence rationale.
+**`task.toml.[metadata].category` in the v2 slim schema is the Title-Case
+display value** associated with the CLI key. For example, operators pass
+`--category debugging` and the output contains `[metadata].category =
+"Debugging"`. The seven-domain canonical/subcategory pair remains internal in
+`_CATEGORIES` and is surfaced in the generated README for reviewer context.
 
 ## §14. HARDFMT template complexity contract (v3, 2026-08-07)
 
@@ -424,28 +421,30 @@ the reference runs `governing-coefficient-recovery-20260807-122208`
 
 **Required complexity levers baked into every generated bundle:**
 
-- **Multi-mode records with a packed selector byte.** Each record starts with a
-  1-byte selector packing three fields: `mode` (bits 0..1, values `0=raw`,
-  `1=delta`, `2=dict`), `WIDE_VALUE` (bit 2, raw mode only), and `LONG_KEY`
-  (bit 3). Agents must derive the bit assignments from evidence.
-- **Cross-record state.** Delta mode adds a zigzag varint to a running
-  cumulator initialised from the header's `base_value`. Dictionary mode reads
-  a `u8` index into the list of prior record values *and* updates the
-  cumulator to the referenced value (the field semantics that mismatch here
-  cause round-trip test failures; this rule is §6 of the redacted spec).
+- **Multi-mode records with a generated packed selector byte.** Each record
+  starts with a selector whose two mode-bit positions, wide/long-key flag bits,
+  and numeric raw/delta/dictionary IDs are selected from the root seed. Agents
+  must recover this bundle's mapping from its evidence.
+- **Generated cross-record state.** Delta mode uses either zigzag-uvarint or
+  signed LEB128. Dictionary records select resolved or payload values and use
+  forward or backward payload indexing. These choices are coherent across the
+  generated spec, oracle, corpus builder, and verifier.
+- **Generated header and CRC semantics.** The five post-magic header fields are
+  seed-ordered, and CRC coverage is either the full prefix or header+records
+  region defined by the generated grammar.
 - **Sign-extension edge cases.** Raw payload lives in signed `i16`/`i32`.
   Challenge captures include values near `INT16_MAX` and `INT32_MAX` so that
   any decoder that treats the payload as unsigned fails on those tests.
-- **Byte-perfect encoder round-trip.** The trailer CRC binds every byte of the
-  header — including flags and reserved bytes — so an encoder that normalises
-  those bytes produces a mismatching CRC.
+- **Byte-perfect encoder round-trip.** Encoders must preserve every field and
+  apply the selected CRC coverage exactly; normalising generated state produces
+  mismatching bytes.
 - **Three redacted spec sections.** `§4` (delta mode), `§5` (dictionary mode),
   and `§6` (state semantics) of the shipped `{{FORMAT_TAG}}-v1.0-DRAFT.md`
   are marked `*(redacted)*`. Labelled `sample_NNN.<ext>` captures use raw mode
   exclusively; unlabelled `field_NNN.<ext>` captures and the hidden
   EVAL_SEED-derived corpus exercise the redacted material.
-- **20 tests total** (17 positive summing to 53, four negative summing to
-  -18). Theoretical reward range `[-0.34, 1.00]`.
+- **25 tests total** (21 positive summing to 63, four negative summing to
+  -18). Theoretical reward range is approximately `[-0.29, 1.00]`.
 
 **Calibration targets:**
 
@@ -454,10 +453,11 @@ the reference runs `governing-coefficient-recovery-20260807-122208`
 | oracle (reference decoder+encoder) | `1.000` |
 | nop | `0.000` |
 | labelled-tier-only solver | `~0.30` |
-| format-partial solver (raw + one of delta/dict) | `~0.45–0.60` |
+| format-partial solver (raw + one of delta/dict) | `~0.45-0.60` |
 | Opus 4.8 target | `< 0.45` |
 
 **Verified end-to-end on real harbor** (2026-08-07):
 - Oracle reward = `1.0` (job `hardf-oracle-20260807-182145`).
 - Nop reward = `0.0` (job `hardf-nop-20260807-182314`).
-- Validator = `43 passed, 0 failed, 0 warnings`.
+- Current validator count may increase as generic safety checks are added; zero
+  failures and zero warnings remain the shipping criterion.
