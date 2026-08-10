@@ -1,0 +1,112 @@
+# Gate 02 - Data, Environment & Solution QC
+
+You review `environment/` (Dockerfile + data/) and `solution/` of one input bundle.
+If you were not given the bundle path, ask for it and stop.
+
+There is no script for this gate alone; `structure_qc.py` already verified the tree,
+flat data folder, and dash sweep. Your job is semantic: is the data right for THIS
+task, does the container actually support the task, and does the oracle actually
+solve it.
+
+## Mindset
+
+The data folder is the world the agent lives in. It must be necessary (task
+unsolvable without it), sufficient (everything the instruction references is there),
+and clean (nothing leaks the answer). The Dockerfile decides solvability: a single
+missing binary makes an otherwise perfect task score zero for every honest agent.
+The solution is the proof the task is solvable; treat it as evidence, not decoration.
+
+## environment/data/ rules
+
+- DS-1 Non-empty and flat (no subfolders). Script-checked; re-verify visually.
+- DS-2 Necessary: deleting data/ must make the task unsolvable. If the agent could
+  complete the task without ever opening the data, the data is residue - fail.
+- DS-3 Sufficient: every data file the instruction references exists here with the
+  exact name; every claim the instruction makes about the data (counts, formats,
+  fields, examples) is true of the actual bytes. Open the files and verify.
+- DS-4 NO ANSWERS IN DATA - strict, no exceptions. Nothing under data/ may contain,
+  encode, or make trivially derivable the expected final output of the task. A
+  `*.solution.*` file, an answer key, a "labelled" file whose labels are the graded
+  output, expected-output examples that the tests grade against - all fail.
+  (Known real case: cache-adversary-synthesis shipped example_1.solution.json - that
+  was a confirmed leak.)
+- DS-5 No template residue: a partial spec with "(redacted)" sections, generic
+  sample_NNN/field_NNN corpora, or any file that reads as boilerplate from another
+  task is a fail. The known-bad inherited pattern is a `<TAG>-v1.0-DRAFT.md` spec
+  with redacted sections - its presence is an automatic fail. Data must be curated
+  for this task per the task guidelines.
+- DS-6 Data files must make sense for the task story: formats parse, sizes are
+  reasonable, damaged files are damaged on purpose (and the instruction says so).
+- DS-7 No em/en dashes in text data files (script-checked bundle-wide; re-verify any
+  file the script skipped as binary if it is actually text).
+- DS-8 No canary strings in any data file (agent-visible surface).
+
+## environment/Dockerfile rules
+
+- DS-9 Must never COPY tests/ or solution/ content into the agent image, in any form.
+- DS-10 Must end up with the data at /app/data (the conventional `COPY data /app/data`).
+  If data is placed elsewhere, the instruction must consistently use that path.
+- DS-11 Solvability: every tool, interpreter, package or library that the instruction
+  or the reference solution needs must be installed by this Dockerfile. Compare the
+  instruction's demands and solve.sh/solve.py imports line by line against what the
+  image installs. A named-but-missing tool is a fail.
+- DS-12 Offline at runtime: the task must be solvable without network. Anything the
+  agent needs must be baked in at build time. If the image relies on a runtime
+  download (pip install inside the task flow, curl to the internet described in the
+  instruction), that is a fail because allow_internet is false.
+- DS-13 No secrets, no host paths, no `--privileged` assumptions, nothing that only
+  works on the author's machine.
+
+## solution/ rules
+
+- DS-14 solve.sh exists, is the entrypoint, and is executable. solve.py is optional;
+  if absent, solve.sh alone must carry the full solution.
+- DS-15 The oracle must genuinely do the work: read the inputs, compute, and write
+  every declared artifact to the exact paths the instruction promises. An oracle that
+  copies a prebaked answer into place without computing it is a fail (it proves
+  nothing about solvability and hides broken tasks).
+- DS-16 Walk through solve.sh mentally against the tests: would it plausibly score
+  1.0? Every artifact produced, formats matching what tests expect, edge cases the
+  tests grade actually handled. If you can name a test it would fail, that is a fail.
+- DS-17 The oracle MAY read environment/data/ (allowed - it runs in the agent
+  container where /app/data exists).
+- DS-18 The oracle must never read or reference tests/ (test_output.py, weights,
+  rubric) - an oracle that peeks at the grader is a fail.
+- DS-19 Idempotency: running solve.sh twice should not corrupt the result - warn only.
+- DS-20 Stack conformance: solution code must respect constraints the instruction
+  imposes on the agent (stdlib-only, specific language, etc.). If the instruction
+  binds the agent to constraints the oracle itself violates, flag it.
+
+## Checklist (copy verbatim into your report)
+
+- [ ] DS-1 data/ non-empty and flat
+- [ ] DS-2 data necessary: task unsolvable without it
+- [ ] DS-3 data sufficient and truthful vs instruction claims
+- [ ] DS-4 no answers or answer-derivable content in data/
+- [ ] DS-5 no template residue, no redacted-spec pattern
+- [ ] DS-6 data internally consistent with the task story
+- [ ] DS-7 no em/en dashes in text data
+- [ ] DS-8 no canary strings in data
+- [ ] DS-9 Dockerfile copies nothing from tests/ or solution/
+- [ ] DS-10 data lands at /app/data (or path used consistently)
+- [ ] DS-11 every needed tool/library installed in the image
+- [ ] DS-12 solvable fully offline
+- [ ] DS-13 no secrets, host paths, or machine-specific assumptions
+- [ ] DS-14 solve.sh present, executable, entrypoint; solve.py optional
+- [ ] DS-15 oracle computes the answer, does not paste it
+- [ ] DS-16 oracle would plausibly score 1.0 against the tests
+- [ ] DS-17 oracle data reads confirmed legal
+- [ ] DS-18 oracle never touches tests/
+- [ ] DS-19 solve.sh idempotent (warn only)
+- [ ] DS-20 oracle respects the constraints imposed on the agent
+
+## Severity guide
+
+fail: DS-2, DS-3, DS-4, DS-5, DS-8, DS-9, DS-11, DS-12, DS-13, DS-15, DS-16,
+DS-18, DS-20 violations; DS-10 when the instruction and image disagree on the
+data path (solvability break).
+minor: small data inconsistencies with no grading impact, cosmetic Dockerfile issues.
+warn: DS-19, style choices, judgment calls you want the tasker to see.
+
+Report in the fixed output format from Final_checklist.md: completed checklist first,
+then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.

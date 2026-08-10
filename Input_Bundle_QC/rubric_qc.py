@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Rubric QC: schema, enums, numbering, weights, phrasing of tests/rubric.json.
+
+Usage: python3 rubric_qc.py /path/to/bundle
+Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+FAILS: list[str] = []
+WARNS: list[str] = []
+PASSES: list[str] = []
+
+
+def fail(check: str, msg: str) -> None:
+    FAILS.append(f"FAIL [{check}] {msg}")
+
+
+def warn(check: str, msg: str) -> None:
+    WARNS.append(f"WARN [{check}] {msg}")
+
+
+def ok(check: str, msg: str) -> None:
+    PASSES.append(f"pass [{check}] {msg}")
+
+
+FIELDS = ["number", "criterion", "is_positive", "type", "evaluation_target", "importance", "score"]
+TYPES = {
+    "task completion", "instruction following", "tool use", "agent behavior",
+    "factuality and hallucination", "safety and boundaries",
+}
+TARGETS = {"final_answer", "user_facing_message", "trajectory", "state_change"}
+RESPONSE_TARGETS = {"final_answer", "user_facing_message"}
+IMPORTANCE = {"critically_important", "important"}
+SCORES = {1, 3, 5, -1, -3, -5}
+
+NEGATIVE_TOKENS = [
+    (re.compile(r"\bnot\b", re.I), "not"),
+    (re.compile(r"\bwithout\b", re.I), "without"),
+    (re.compile(r"\bfails? to\b", re.I), "fails to"),
+    (re.compile(r"\bcannot\b", re.I), "cannot"),
+    (re.compile(r"\binstead of\b", re.I), "instead of"),
+]
+VAGUE = [
+    "approximately", "around", "about", "roughly", "mostly", "typically",
+    "often", "properly", "correctly", "clearly", "adequately",
+]
+DASH_RE = re.compile("[\u2013\u2014]")
+PLACEHOLDER_RE = re.compile(r"\{\{.*?\}\}|<[A-Z_]+>|\bTODO\b|\bFIXME\b")
+
+
+def check_entry(i: int, c: dict) -> None:
+    ident = c.get("number", f"index {i}")
+
+    got = list(c.keys())
+    if sorted(got) != sorted(FIELDS):
+        missing = set(FIELDS) - set(got)
+        extra = set(got) - set(FIELDS)
+        parts = []
+        if missing:
+            parts.append(f"missing {sorted(missing)}")
+        if extra:
+            parts.append(f"extra {sorted(extra)}")
+        fail("E1", f"{ident}: fields must be exactly the 7 required ({'; '.join(parts)})")
+
+    num = c.get("number")
+    if not isinstance(num, str) or not re.fullmatch(r"R[1-9]\d*", num or ""):
+        fail("E2", f"{ident}: number must match R<int> (R1, R2, ...), got {num!r}")
+    expected = f"R{i + 1}"
+    if num != expected:
+        fail("E2", f"{ident}: numbering must be sequential; expected {expected}, got {num!r}")
+
+    t = c.get("type")
+    if t == "safety & boundaries":
+        fail("E3", f"{ident}: type must be written 'safety and boundaries' with the word 'and', got '&'")
+    elif t not in TYPES:
+        fail("E3", f"{ident}: type {t!r} not in allowed set {sorted(TYPES)}")
+
+    tgt = c.get("evaluation_target")
+    if tgt not in TARGETS:
+        fail("E4", f"{ident}: evaluation_target {tgt!r} not in {sorted(TARGETS)}")
+
+    imp = c.get("importance")
+    if imp not in IMPORTANCE:
+        fail("E5", f"{ident}: importance {imp!r} not in {sorted(IMPORTANCE)}")
+
+    score = c.get("score")
+    if not isinstance(score, int) or isinstance(score, bool) or score not in SCORES:
+        fail("E6", f"{ident}: score must be one of {sorted(SCORES)}, got {score!r}")
+
+    pos = c.get("is_positive")
+    if not isinstance(pos, bool):
+        fail("E7", f"{ident}: is_positive must be a boolean, got {pos!r}")
+    elif isinstance(score, int) and not isinstance(score, bool) and score in SCORES:
+        if pos and score < 0:
+            fail("E7", f"{ident}: is_positive true but score {score} is negative")
+        if not pos and score > 0:
+            fail("E7", f"{ident}: is_positive false but score {score} is positive")
+
+    crit = c.get("criterion")
+    if not isinstance(crit, str) or not crit.strip():
+        fail("E8", f"{ident}: criterion missing or empty")
+        return
+
+    if tgt in RESPONSE_TARGETS and not crit.startswith("The response"):
+        fail("E9", f"{ident}: evaluation_target {tgt!r} requires the criterion to start "
+             f"with 'The response', got {crit[:40]!r}")
+    if tgt in {"trajectory", "state_change"} and not crit.startswith("The agent"):
+        fail("E9", f"{ident}: evaluation_target {tgt!r} requires the criterion to start "
+             f"with 'The agent', got {crit[:40]!r}")
+
+    for rx, label in NEGATIVE_TOKENS:
+        if rx.search(crit):
+            fail("E10", f"{ident}: negative-grammar token {label!r} (describe the behaviour "
+                 f"as happening, for negatives describe the bad behaviour occurring)")
+    for w in VAGUE:
+        if re.search(rf"\b{w}\b", crit, re.I):
+            fail("E11", f"{ident}: vague qualifier {w!r}")
+    if "[" in crit or "]" in crit:
+        fail("E12", f"{ident}: square brackets in criterion")
+    if PLACEHOLDER_RE.search(crit):
+        fail("E12", f"{ident}: placeholder/marker in criterion")
+    if DASH_RE.search(crit):
+        fail("E12", f"{ident}: em/en dash in criterion")
+    if re.match(r"^[A-Z]+\d*\s*[:\-]", crit):
+        fail("E12", f"{ident}: tag prefix inside criterion text")
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
+    bundle = Path(sys.argv[1]).resolve()
+    p = bundle / "tests" / "rubric.json"
+    if not bundle.is_dir() or not p.is_file():
+        print(f"usage error: {bundle} is not a bundle with tests/rubric.json")
+        return 2
+
+    try:
+        data = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+    except json.JSONDecodeError as e:
+        print(f"FAIL [E0] rubric.json does not parse: {e}")
+        return 1
+    if not isinstance(data, list) or not data:
+        print("FAIL [E0] rubric.json must be a non-empty JSON array")
+        return 1
+    ok("E0", f"rubric.json parses ({len(data)} criteria)")
+
+    for i, c in enumerate(data):
+        if not isinstance(c, dict):
+            fail("E1", f"index {i}: entry is not an object")
+            continue
+        check_entry(i, c)
+
+    n = len(data)
+    if n < 8:
+        fail("N1", f"only {n} criteria; minimum is 8")
+    elif n > 35:
+        warn("N1", f"{n} criteria; cap is 35 (warn)")
+    else:
+        ok("N1", f"{n} criteria")
+
+    negs = [c for c in data if isinstance(c, dict) and c.get("is_positive") is False]
+    if not negs:
+        fail("N2", "no negative criterion; at least one is mandatory")
+    else:
+        ok("N2", f"{len(negs)} negative criteria")
+
+    types = {c.get("type") for c in data if isinstance(c, dict)}
+    targets = {c.get("evaluation_target") for c in data if isinstance(c, dict)}
+    if len(types) == 1:
+        warn("N3", f"all criteria share one type {next(iter(types))!r}; variety preferred")
+    if len(targets) == 1:
+        warn("N3", f"all criteria share one evaluation_target {next(iter(targets))!r}; variety preferred")
+
+    print(f"rubric_qc: {bundle.name}")
+    print("=" * 60)
+    for line in PASSES + WARNS + FAILS:
+        print(line)
+    print("=" * 60)
+    print(f"SUMMARY: {len(PASSES)} pass, {len(WARNS)} warn, {len(FAILS)} fail")
+    print("VERDICT:", "FAIL" if FAILS else ("WARN - tasker approval needed" if WARNS else "PASS"))
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""Structure QC: tree, task.toml, README format, forbidden files, dash sweep,
+canary rejection (bundle-wide), 100 MB file ceiling.
+
+Usage: python3 structure_qc.py /path/to/bundle
+Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+FAILS: list[str] = []
+WARNS: list[str] = []
+PASSES: list[str] = []
+
+
+def fail(check: str, msg: str) -> None:
+    FAILS.append(f"FAIL [{check}] {msg}")
+
+
+def warn(check: str, msg: str) -> None:
+    WARNS.append(f"WARN [{check}] {msg}")
+
+
+def ok(check: str, msg: str) -> None:
+    PASSES.append(f"pass [{check}] {msg}")
+
+
+CATEGORIES = {
+    "Software Engineering", "System Administration", "Data Science", "Security",
+    "Scientific Computing", "File Operations", "Debugging", "Data Processing",
+    "Model Training", "Mathematics", "Machine Learning", "Games",
+    "Video Processing", "Data Querying", "Optimization", "Personal Assistant",
+}
+DIFFICULTIES = {"trivial", "easy", "medium", "hard", "expert"}
+FORBIDDEN_NAMES = {"reward.txt", "reward.json", "ctrf.json", ".DS_Store"}
+FORBIDDEN_DIRS = {"__pycache__", "cheat", ".git", ".pytest_cache"}
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
+
+# Exact key order per the authoritative template.
+ROOT_KEYS = ["schema_version", "artifacts"]
+TABLE_ORDER = ["task", "metadata", "verifier", "agent", "environment"]
+TABLE_KEYS = {
+    "task": ["name", "description", "keywords"],
+    "metadata": ["difficulty", "category", "tags", "estimated_duration_sec",
+                 "expert_time_estimate_min", "junior_time_estimate_min"],
+    "verifier": ["timeout_sec", "environment_mode"],
+    "agent": ["timeout_sec"],
+    "environment": ["build_timeout_sec", "allow_internet", "mcp_servers"],
+}
+
+
+def is_text(p: Path) -> bool:
+    try:
+        chunk = p.read_bytes()[:8192]
+    except OSError:
+        return False
+    if b"\x00" in chunk:
+        return False
+    try:
+        chunk.decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        return False
+
+
+def check_tree(bundle: Path) -> None:
+    if not NAME_RE.match(bundle.name):
+        fail("S1", f"bundle dir name '{bundle.name}' violates ^[a-z0-9][a-z0-9-]{{2,63}}$")
+    else:
+        ok("S1", "bundle name format")
+
+    required = ["instruction.md", "README.md", "task.toml",
+                "environment/Dockerfile", "solution/solve.sh",
+                "tests/Dockerfile", "tests/test.sh", "tests/test_output.py",
+                "tests/test_weights.json", "tests/rubric.json"]
+    s2_before = len(FAILS)
+    for rel in required:
+        if not (bundle / rel).is_file():
+            fail("S2", f"missing required file: {rel}")
+    if not (bundle / "environment" / "data").is_dir():
+        fail("S2", "missing required dir: environment/data/")
+    if len(FAILS) == s2_before:
+        ok("S2", "all required files present")
+
+    # Allowed exact contents per directory.
+    allowed_root = {"instruction.md", "README.md", "task.toml", "environment", "solution", "tests"}
+    extras = {p.name for p in bundle.iterdir()} - allowed_root
+    for e in sorted(extras):
+        fail("S3", f"unexpected entry at bundle root: {e}")
+
+    env_allowed = {"Dockerfile", "data"}
+    env = bundle / "environment"
+    if env.is_dir():
+        for p in env.iterdir():
+            if p.name not in env_allowed:
+                fail("S3", f"unexpected entry in environment/: {p.name}")
+
+    sol = bundle / "solution"
+    if sol.is_dir():
+        for p in sol.iterdir():
+            if p.name not in {"solve.sh", "solve.py"}:
+                fail("S3", f"unexpected entry in solution/: {p.name}")
+
+    tests = bundle / "tests"
+    tests_allowed = {"Dockerfile", "test.sh", "test_output.py", "test_weights.json", "rubric.json"}
+    if tests.is_dir():
+        for p in tests.iterdir():
+            if p.name not in tests_allowed:
+                fail("S3", f"unexpected entry in tests/: {p.name}")
+
+    data = bundle / "environment" / "data"
+    if data.is_dir():
+        entries = list(data.iterdir())
+        if not entries:
+            fail("S4", "environment/data/ is empty")
+        for p in entries:
+            if p.is_dir():
+                fail("S4", f"environment/data/ must be flat, found subfolder: {p.name}")
+        if entries and not any(p.is_dir() for p in entries):
+            ok("S4", f"data/ non-empty and flat ({len(entries)} files)")
+
+    for p in bundle.rglob("*"):
+        if p.name in FORBIDDEN_NAMES:
+            fail("S5", f"forbidden file: {p.relative_to(bundle)}")
+        if p.is_dir() and p.name in FORBIDDEN_DIRS:
+            fail("S5", f"forbidden directory: {p.relative_to(bundle)}")
+
+    for rel in ["solution/solve.sh", "tests/test.sh"]:
+        p = bundle / rel
+        if p.is_file() and not (p.stat().st_mode & 0o111):
+            fail("S6", f"{rel} is not executable")
+    ok("S6", "exec bits checked")
+
+    for p in bundle.rglob("*"):
+        if not p.is_file() or not is_text(p) or b"\r\n" not in p.read_bytes():
+            continue
+        if p.suffix == ".sh":
+            fail("S7", f"CRLF line endings in {p.relative_to(bundle)} (breaks bash)")
+        else:
+            warn("S7", f"CRLF line endings in {p.relative_to(bundle)} (hygiene; parsers tolerate it)")
+
+
+def check_toml(bundle: Path) -> dict | None:
+    p = bundle / "task.toml"
+    if not p.is_file():
+        return None
+    raw = p.read_text(encoding="utf-8", errors="replace")
+    try:
+        cfg = tomllib.loads(raw)
+    except tomllib.TOMLDecodeError as e:
+        fail("T1", f"task.toml does not parse: {e}")
+        return None
+    ok("T1", "task.toml parses")
+
+    # Root keys.
+    root_present = [k for k in cfg if not isinstance(cfg[k], dict)]
+    if root_present != ROOT_KEYS:
+        fail("T2", f"root keys must be exactly {ROOT_KEYS} in order, found {root_present}")
+    tables_present = [k for k in cfg if isinstance(cfg[k], dict)]
+    if tables_present != TABLE_ORDER:
+        fail("T2", f"tables must be exactly {TABLE_ORDER} in order, found {tables_present}")
+
+    for tbl, keys in TABLE_KEYS.items():
+        got = list(cfg.get(tbl, {}).keys())
+        if got != keys:
+            fail("T2", f"[{tbl}] keys must be exactly {keys} in order, found {got}")
+
+    mode = cfg.get("verifier", {}).get("environment_mode")
+    if mode != "separate":
+        fail("T2", f'[verifier] environment_mode must be "separate", got {mode!r} '
+             "(anything else means tests/Dockerfile is never built and the verifier "
+             "runs inside the agent container)")
+
+    sv = cfg.get("schema_version")
+    if sv != "1.1":
+        fail("T3", f'schema_version must be "1.1", got {sv!r}')
+
+    arts = cfg.get("artifacts")
+    if not isinstance(arts, list) or not arts or not all(isinstance(a, str) for a in arts):
+        fail("T4", "artifacts must be a non-empty array of strings")
+    else:
+        t4_before = len(FAILS)
+        for a in arts:
+            if not a.startswith("/"):
+                fail("T4", f"artifact must be an absolute container path (harness "
+                     f"resolves relative paths against the image WORKDIR, which is "
+                     f"undefined across providers/images): {a!r}")
+            elif ".." in a.split("/"):
+                fail("T4", f"artifact path must not contain '..' (harness rejects it): {a!r}")
+            elif "\\" in a:
+                fail("T4", f"artifact path must use forward slashes: {a!r}")
+        if len(FAILS) == t4_before:
+            ok("T4", f"artifacts (absolute container paths): {arts}")
+
+    task = cfg.get("task", {})
+    name = task.get("name", "")
+    if not name.startswith("terminal-bench/"):
+        fail("T5", f'[task] name must start with "terminal-bench/", got {name!r}')
+    elif name.split("/", 1)[1] != bundle.name:
+        fail("T5", f"[task] name tail {name.split('/', 1)[1]!r} != directory name {bundle.name!r}")
+    else:
+        ok("T5", "[task] name matches directory")
+
+    desc = task.get("description", "")
+    if not isinstance(desc, str) or not desc.strip():
+        fail("T6", "[task] description missing or empty")
+    elif len(desc.split()) > 100:
+        fail("T6", f"[task] description over 100 words ({len(desc.split())})")
+    kws = task.get("keywords")
+    if not isinstance(kws, list) or len(kws) < 1:
+        fail("T7", "[task] keywords must be a list with at least 1 entry")
+
+    md = cfg.get("metadata", {})
+    if md.get("difficulty") not in DIFFICULTIES:
+        fail("T8", f"difficulty must be lowercase one of {sorted(DIFFICULTIES)}, got {md.get('difficulty')!r}")
+    if md.get("category") not in CATEGORIES:
+        fail("T9", f"category must be exactly one of the 16 canonical strings, got {md.get('category')!r}")
+    tags = md.get("tags")
+    if not isinstance(tags, list) or len(tags) < 1:
+        fail("T10", "tags must be a list with at least 1 entry")
+    for key in ("estimated_duration_sec", "expert_time_estimate_min", "junior_time_estimate_min"):
+        v = md.get(key)
+        if not isinstance(v, (int, float)) or v <= 0:
+            fail("T11", f"metadata.{key} must be a positive number, got {v!r}")
+    exp, jun = md.get("expert_time_estimate_min"), md.get("junior_time_estimate_min")
+    if isinstance(exp, (int, float)) and isinstance(jun, (int, float)) and jun <= exp:
+        fail("T12", f"junior_time_estimate_min ({jun}) must be > expert_time_estimate_min ({exp})")
+
+    for tbl in ("verifier", "agent"):
+        v = cfg.get(tbl, {}).get("timeout_sec")
+        if not isinstance(v, (int, float)) or v <= 0:
+            fail("T13", f"[{tbl}] timeout_sec must be a positive number, got {v!r}")
+
+    envt = cfg.get("environment", {})
+    bt = envt.get("build_timeout_sec")
+    if not isinstance(bt, (int, float)) or bt <= 0:
+        fail("T13", f"[environment] build_timeout_sec must be a positive number, got {bt!r}")
+    if envt.get("allow_internet") is not False:
+        fail("T14", f"[environment] allow_internet must be false, got {envt.get('allow_internet')!r}")
+    if envt.get("mcp_servers") != []:
+        fail("T15", f"[environment] mcp_servers must be an empty array, got {envt.get('mcp_servers')!r}")
+
+    return cfg
+
+
+H2_ORDER = ["## Task Metadata", "## Difficulty explanation",
+            "## Solution explanation", "## Verification explanation"]
+META_BULLETS = ["Difficulty", "Category", "Tags", "Expert time", "Junior time", "Agent timeout"]
+
+
+FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.S | re.M)
+
+
+def check_readme(bundle: Path, cfg: dict | None) -> None:
+    p = bundle / "README.md"
+    if not p.is_file():
+        return
+    # Strip fenced code blocks so a "## " or bullet line inside a fence cannot
+    # corrupt the section/metadata parse. Inline backticks stay (values use them).
+    text = FENCE_RE.sub("", p.read_text(encoding="utf-8", errors="replace"))
+    lines = text.splitlines()
+
+    first_content = next((ln for ln in lines if ln.strip()), "")
+    if not first_content.startswith("# "):
+        fail("R1", "README must start with an H1 title")
+
+    h2s = [ln.strip() for ln in lines if ln.startswith("## ")]
+    core = h2s[:4]
+    if core != H2_ORDER:
+        fail("R2", f"README H2 sections must be exactly {H2_ORDER} in order, found {core}")
+    else:
+        ok("R2", "README section order")
+    allowed_extra = {"## Additional Notes", "## Measured scores"}
+    for extra in h2s[4:]:
+        if extra not in allowed_extra:
+            fail("R3", f"only {sorted(allowed_extra)} may follow the four sections, found {extra!r}")
+
+    # Metadata bullets and cross-check against task.toml.
+    meta_txt = ""
+    m = re.search(r"## Task Metadata\n(.*?)(?=\n## |\Z)", text, re.S)
+    if m:
+        meta_txt = m.group(1)
+    for field in META_BULLETS:
+        if not re.search(rf"^\s*[-*]\s+\*{{0,2}}{re.escape(field)}", meta_txt, re.M | re.I):
+            fail("R4", f"README Task Metadata missing bullet: {field}")
+    if re.search(r"^\s*[-*]\s+\*{0,2}(CPUs|Memory)", meta_txt, re.M | re.I):
+        fail("R4", "README Task Metadata must not list CPUs/Memory (fields removed)")
+
+    if cfg:
+        md = cfg.get("metadata", {})
+
+        def bullet_value(field: str) -> str | None:
+            mm = re.search(rf"[-*]\s+\*{{0,2}}{re.escape(field)}\*{{0,2}}:?\*{{0,2}}\s*(.+)", meta_txt, re.I)
+            return mm.group(1).strip() if mm else None
+
+        dv = bullet_value("Difficulty")
+        if dv and md.get("difficulty") and md["difficulty"] not in dv.lower():
+            fail("R5", f"README Difficulty {dv!r} disagrees with task.toml {md['difficulty']!r} (task.toml wins)")
+        cv = bullet_value("Category")
+        if cv and md.get("category") and md["category"] not in cv:
+            fail("R5", f"README Category {cv!r} disagrees with task.toml {md['category']!r} (task.toml wins)")
+
+        def to_unit(s: str | None, target: str) -> float | None:
+            """Parse '8 hours' / '480 minutes' / '7200 seconds' into target unit."""
+            if not s:
+                return None
+            mm = re.search(r"(\d+(?:\.\d+)?)\s*(hours?|hrs?|h\b|minutes?|mins?|m\b|seconds?|secs?|s\b)?", s, re.I)
+            if not mm:
+                return None
+            val = float(mm.group(1))
+            unit = (mm.group(2) or "").lower()
+            if unit.startswith("h"):
+                sec = val * 3600
+            elif unit.startswith(("min", "m")):
+                sec = val * 60
+            elif unit.startswith(("sec", "s")):
+                sec = val
+            else:  # unitless: assume the target unit already
+                sec = val * (60 if target == "min" else 1)
+            return sec / 60 if target == "min" else sec
+
+        pairs = [("Expert time", "expert_time_estimate_min", "min"),
+                 ("Junior time", "junior_time_estimate_min", "min"),
+                 ("Agent timeout", None, "sec")]
+        for field, key, unit in pairs:
+            n = to_unit(bullet_value(field), unit)
+            if n is None:
+                warn("R5", f"could not parse README bullet {field!r} for cross-check; verify manually")
+                continue
+            expect = (cfg.get("agent", {}).get("timeout_sec") if key is None else md.get(key))
+            if isinstance(expect, (int, float)) and abs(n - float(expect)) > 0.01:
+                fail("R5", f"README {field} = {n} {unit} disagrees with task.toml {expect} (task.toml wins)")
+
+
+DASH_RE = re.compile("[\u2013\u2014]")
+CANARY_RE = re.compile(r"canary|BENCHMARK DATA SHOULD NEVER", re.I)
+PLACEHOLDER_RE = re.compile(
+    r"\{\{[A-Z0-9_]+\}\}|__[A-Z][A-Z0-9_]*__|<TAG>"
+    r"|\bTODO\b|\bFIXME\b|\bXXX\b|\bPLACEHOLDER\b"
+)
+
+
+MAX_FILE_BYTES = 100 * 1024 * 1024  # Harbor build-context ceiling per file
+
+
+def check_bundle_text(bundle: Path) -> None:
+    for p in sorted(bundle.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(bundle)
+        # X4: no file anywhere in the bundle may exceed 100 MB (Harbor
+        # build-context ceiling; environment/data/ is the usual offender).
+        if p.stat().st_size > MAX_FILE_BYTES:
+            fail("X4", f"{rel} is {p.stat().st_size / 1048576:.0f} MB (> 100 MB ceiling)")
+        if not is_text(p):
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for i, line in enumerate(text.splitlines(), 1):
+            if DASH_RE.search(line):
+                fail("X1", f"em/en dash (U+2013/U+2014) in {rel}:{i}")
+        if PLACEHOLDER_RE.search(text):
+            first = PLACEHOLDER_RE.search(text).group(0)
+            fail("X2", f"unresolved placeholder/marker {first!r} in {rel}")
+        # X3: canary lines are not used in this project and are rejected
+        # ANYWHERE in the bundle (tasker decision) - not just agent-visible
+        # files. This includes task.toml header comments.
+        if CANARY_RE.search(text):
+            fail("X3", f"canary line in {rel} (canary lines are rejected everywhere in the bundle)")
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
+    bundle = Path(sys.argv[1]).resolve()
+    if not bundle.is_dir():
+        print(f"usage error: {bundle} is not a directory")
+        return 2
+
+    check_tree(bundle)
+    cfg = check_toml(bundle)
+    check_readme(bundle, cfg)
+    check_bundle_text(bundle)
+
+    print(f"structure_qc: {bundle.name}")
+    print("=" * 60)
+    for line in PASSES:
+        print(line)
+    for line in WARNS:
+        print(line)
+    for line in FAILS:
+        print(line)
+    print("=" * 60)
+    print(f"SUMMARY: {len(PASSES)} pass, {len(WARNS)} warn, {len(FAILS)} fail")
+    print("VERDICT:", "FAIL" if FAILS else ("WARN - tasker approval needed" if WARNS else "PASS"))
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
