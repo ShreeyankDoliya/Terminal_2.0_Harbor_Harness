@@ -431,6 +431,16 @@ def _keywords_toml_array(raw: str) -> str:
     return "[" + ", ".join(json.dumps(tok) for tok in tokens) + "]"
 
 
+def _format_number(value: float | int) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if float(value).is_integer():
+        return f"{value:.1f}"
+    return repr(float(value))
+
+
 def _magic_ascii_literal(magic: bytes) -> str:
     """Render 5-byte ASCII MAGIC as a Python-source b"..." literal.
 
@@ -451,15 +461,19 @@ def _magic_hex_bytes(magic: bytes) -> str:
 def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
     ext_bare = args.format_ext.lstrip(".")
     cat = _CATEGORIES[args.category]
+    keywords_toml = _keywords_toml_array(args.keywords)
+    tags_toml = _keywords_toml_array(args.tags) if args.tags else keywords_toml
     return {
-        # v1 placeholders (preserved for backward compatibility).
+        # v1 placeholders (preserved for backward compatibility with instruction.md,
+        # solve.py, and the environment/data/ template files).
         "{{BUNDLE_NAME}}": args.name,
         "{{BUNDLE_TITLE}}": args.title,
         "{{FORMAT_TAG}}": args.format_tag,
         "{{FORMAT_EXT}}": ext_bare,
         "{{TASK_DESCRIPTION}}": args.description,
-        "{{TASK_KEYWORDS}}": _keywords_toml_array(args.keywords),
-        # v2 placeholders.
+        "{{TASK_KEYWORDS}}": keywords_toml,
+        # v2 placeholders retained for docs/README that still reference the
+        # human-vs-canonical taxonomy split.
         "{{CATEGORY_CANONICAL}}": cat["canonical"],
         "{{SUBCATEGORY}}": cat["subcategory"],
         "{{CATEGORY_HUMAN}}": args.category,
@@ -472,6 +486,23 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{VERSION_NUM}}": str(args.version),
         "{{VERSION_NUM_HEX}}": f"{args.version:02x}",
         "{{HARBOR_CANARY_GUID}}": _derive_guid(args.seed),
+        "{{ARTIFACTS}}": args.artifacts_toml,
+        "{{DIFFICULTY}}": args.difficulty,
+        "{{CATEGORY}}": args.category,
+        "{{TASK_TAGS}}": tags_toml,
+        "{{ESTIMATED_DURATION_SEC}}": _format_number(args.estimated_duration_sec),
+        "{{EXPERT_TIME_MIN}}": _format_number(args.expert_time_estimate_min),
+        "{{JUNIOR_TIME_MIN}}": _format_number(args.junior_time_estimate_min),
+        "{{VERIFIER_TIMEOUT_SEC}}": _format_number(args.verifier_timeout_sec),
+        "{{AGENT_TIMEOUT_SEC}}": _format_number(args.agent_timeout_sec),
+        "{{BUILD_TIMEOUT_SEC}}": _format_number(args.build_timeout_sec),
+        "{{DOCKER_IMAGE}}": args.docker_image,
+        "{{CPUS}}": str(args.cpus),
+        "{{MEMORY_MB}}": str(args.memory_mb),
+        "{{STORAGE_MB}}": str(args.storage_mb),
+        "{{GPUS}}": str(args.gpus),
+        "{{ALLOW_INTERNET}}": "true" if args.allow_internet else "false",
+        "{{MCP_SERVERS}}": args.mcp_servers_toml,
     }
 
 
@@ -567,6 +598,28 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     # 4. Derived format parameters (never CLI-visible).
     args.magic = _auto_magic(rng, args.category)
     args.version = _auto_version(rng)
+
+    # 5. Slim task.toml defaults.  These match the format-recovery bundles
+    #    the generator ships; per-task overrides come in through CLI flags.
+    if args.difficulty is None:
+        args.difficulty = "hard"
+    if args.docker_image is None:
+        args.docker_image = f"terminal-bench/{args.name}:latest"
+    if args.tags is None:
+        args.tags = args.keywords
+    args.artifacts_toml = '["/app/decode.py", "/app/encode.py"]'
+    args.mcp_servers_toml = "[]"
+    args.estimated_duration_sec = 7200.0
+    args.expert_time_estimate_min = 480.0
+    args.junior_time_estimate_min = 1440.0
+    args.verifier_timeout_sec = 2700.0
+    args.agent_timeout_sec = 7200.0
+    args.build_timeout_sec = 900.0
+    args.cpus = 2
+    args.memory_mb = 2048
+    args.storage_mb = 10240
+    args.gpus = 0
+    args.allow_internet = True
 
     return args
 
@@ -711,6 +764,25 @@ def _build_parser() -> argparse.ArgumentParser:
         "--keywords",
         default=None,
         help="Comma-separated keyword list for task.toml (auto-synthesized when omitted).",
+    )
+    p.add_argument(
+        "--tags",
+        default=None,
+        help="Comma-separated tag list for [metadata].tags (defaults to --keywords).",
+    )
+    p.add_argument(
+        "--difficulty",
+        choices=("easy", "medium", "hard"),
+        default=None,
+        help="Task difficulty written to [metadata].difficulty (default: hard).",
+    )
+    p.add_argument(
+        "--docker-image",
+        default=None,
+        help=(
+            "Docker image tag written to [environment].docker_image "
+            "(default: terminal-bench/<name>:latest)."
+        ),
     )
     p.add_argument(
         "--force",

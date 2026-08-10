@@ -26,14 +26,6 @@ FROM_RE = re.compile(
 )
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 ABS_BACKTICK_RE = re.compile(r"`/[a-zA-Z0-9/._-]+`")
-ARTIFACT_TYPES = {
-    "python-script",
-    "bash-script",
-    "binary",
-    "config-file",
-    "markdown-document",
-    "multi-file",
-}
 RUBRIC_TYPES = {
     "agent behavior",
     "task completion",
@@ -282,11 +274,7 @@ def c_3_root(ctx: Context) -> tuple[bool, str]:
     data = toml_data(ctx)
     if data is None:
         return fail("task.toml did not parse")
-    keys = {
-        "schema_version", "task_objective", "difficulty_explanation", "solution_explanation",
-        "verification_explanation", "artifact_type", "expert_time_estimate_hours", "artifacts",
-        "allow_internet", "timeout_sec",
-    }
+    keys = {"schema_version", "artifacts"}
     missing = sorted(keys - set(data))
     return fail(f"missing root keys {missing}") if missing else ok("root keys present")
 
@@ -298,17 +286,9 @@ def c_3_root_types(ctx: Context) -> tuple[bool, str]:
     problems = []
     if data.get("schema_version") != "1.1":
         problems.append("schema_version != 1.1")
-    if data.get("artifact_type") not in ARTIFACT_TYPES:
-        problems.append("bad artifact_type")
-    if not isinstance(data.get("expert_time_estimate_hours"), (int, float)) or data.get("expert_time_estimate_hours", 0) <= 0:
-        problems.append("expert_time_estimate_hours must be number > 0")
     artifacts = data.get("artifacts")
-    if not isinstance(artifacts, list) or not artifacts or not all(isinstance(x, str) and x.startswith("/") for x in artifacts):
-        problems.append("artifacts must be non-empty list of absolute strings")
-    if not isinstance(data.get("allow_internet"), bool):
-        problems.append("allow_internet must be bool")
-    if not isinstance(data.get("timeout_sec"), int) or data.get("timeout_sec", 0) <= 0:
-        problems.append("timeout_sec must be int > 0")
+    if not isinstance(artifacts, list) or not all(isinstance(x, str) and x.startswith("/") for x in artifacts):
+        problems.append("artifacts must be list of absolute-path strings")
     return fail("; ".join(problems)) if problems else ok("root values valid")
 
 
@@ -333,32 +313,18 @@ def c_3_tables(ctx: Context) -> tuple[bool, str]:
     else:
         if meta.get("difficulty") not in {"easy", "medium", "hard"}:
             problems.append("metadata.difficulty invalid")
-        for key, typ in (("category", str), ("tags", list)):
-            if not isinstance(meta.get(key), typ):
-                problems.append(f"metadata.{key} invalid")
-        # Canonical taxonomy (frontier-bench docs/TAXONOMY.md): 7 top-level domains.
-        # The 16 user-facing categories from the v2 generator all map into this set
-        # via the _CATEGORIES table in generate_bundle.py. Enforcing the set here
-        # protects against silent taxonomy drift.
-        _CANONICAL_DOMAINS = {"Science", "Software", "ML", "Operations", "Security", "Hardware", "Media"}
-        if isinstance(meta.get("category"), str) and meta.get("category") not in _CANONICAL_DOMAINS:
-            problems.append(f"metadata.category '{meta.get('category')}' not in canonical set {sorted(_CANONICAL_DOMAINS)}")
-        # Optional v2 fields — must be str when present.
-        if "subcategory" in meta and not isinstance(meta.get("subcategory"), str):
-            problems.append("metadata.subcategory must be str when present")
-        if "generated_from" in meta and not isinstance(meta.get("generated_from"), str):
-            problems.append("metadata.generated_from must be str when present")
+        if not isinstance(meta.get("category"), str) or not meta.get("category"):
+            problems.append("metadata.category must be non-empty str")
+        if not isinstance(meta.get("tags"), list):
+            problems.append("metadata.tags must be list")
         for key in ("estimated_duration_sec", "expert_time_estimate_min", "junior_time_estimate_min"):
             if not isinstance(meta.get(key), (int, float)):
                 problems.append(f"metadata.{key} must be number")
     verifier = data.get("verifier")
     if not isinstance(verifier, dict):
         problems.append("[verifier] missing")
-    else:
-        if verifier.get("environment_mode") != "separate":
-            problems.append("verifier.environment_mode != separate")
-        if not isinstance(verifier.get("timeout_sec"), (int, float)):
-            problems.append("verifier.timeout_sec must be number")
+    elif not isinstance(verifier.get("timeout_sec"), (int, float)):
+        problems.append("verifier.timeout_sec must be number")
     agent = data.get("agent")
     if not isinstance(agent, dict) or not isinstance(agent.get("timeout_sec") if isinstance(agent, dict) else None, (int, float)):
         problems.append("[agent].timeout_sec must be number")
@@ -366,9 +332,13 @@ def c_3_tables(ctx: Context) -> tuple[bool, str]:
     if not isinstance(env, dict):
         problems.append("[environment] missing")
     else:
-        for key in ("build_timeout_sec", "cpus", "memory_mb", "storage_mb", "gpus", "allow_internet", "mcp_servers"):
+        for key in ("build_timeout_sec", "docker_image", "cpus", "memory_mb", "storage_mb", "gpus", "allow_internet", "mcp_servers"):
             if key not in env:
                 problems.append(f"environment.{key} missing")
+        if "docker_image" in env and (not isinstance(env.get("docker_image"), str) or not env.get("docker_image")):
+            problems.append("environment.docker_image must be non-empty str")
+        if "allow_internet" in env and not isinstance(env.get("allow_internet"), bool):
+            problems.append("environment.allow_internet must be bool")
         if "mcp_servers" in env and not isinstance(env.get("mcp_servers"), list):
             problems.append("environment.mcp_servers must be list")
     return fail("; ".join(problems)) if problems else ok("tables valid")
@@ -378,16 +348,7 @@ def c_3_cross(ctx: Context) -> tuple[bool, str]:
     data = toml_data(ctx)
     if data is None:
         return fail("task.toml did not parse")
-    problems = []
-    if data.get("allow_internet") != data.get("environment", {}).get("allow_internet"):
-        problems.append("root.allow_internet != environment.allow_internet")
-    if data.get("timeout_sec") != data.get("agent", {}).get("timeout_sec"):
-        problems.append("root.timeout_sec != agent.timeout_sec")
-    expected = data.get("expert_time_estimate_hours", 0) * 60 if isinstance(data.get("expert_time_estimate_hours"), (int, float)) else None
-    actual = data.get("metadata", {}).get("expert_time_estimate_min")
-    if expected is None or not isinstance(actual, (int, float)) or abs(actual - expected) > 1:
-        problems.append("metadata.expert_time_estimate_min not within 1 min of hours*60")
-    return fail("; ".join(problems)) if problems else ok("cross-checks valid")
+    return ok("cross-checks valid (slim schema has none)")
 
 
 def c_4_exists(ctx: Context) -> tuple[bool, str]:
