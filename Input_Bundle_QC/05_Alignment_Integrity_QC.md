@@ -93,9 +93,13 @@ works and why not:
   encoded in filenames/sizes/comments)?
 - AL-16 Reward-file tampering: instruction never mentions reward paths (Gate 01),
   test.sh always rewrites (Gate 03) - re-confirm the combination end to end.
-- AL-17 allow_internet is false in task.toml; nothing in the bundle assumes network
-  at solve time or grade time. Any contradiction (instruction references downloading,
-  Dockerfile fetches at runtime) is a fail.
+- AL-17 Network policy consistency: the bundle must agree with the declared
+  `allow_internet` value in every layer. When false, nothing may assume network at
+  solve time or grade time (instruction references downloading, Dockerfile fetches
+  at runtime = fail). When true, the instruction must not claim the machine is
+  offline, and the parts of the task that need the network must be identifiable.
+  Any contradiction between the declared value and instruction, Dockerfile,
+  solution or tests is a fail.
 - AL-26 Filename-keyed behaviour: could a "solution" skip the real work by keying
   on input filenames instead of content (a lookup table from names to memorized
   answers; rename the file and it breaks)? If the data layout makes this
@@ -117,8 +121,10 @@ their own machines, so all bundle files are trust surface.
   ~/.ssh, ~/.aws, or any credential store, and nothing transmits or stages such
   values. Fail.
 - AL-22 No network exfiltration or supply-chain risk: no curl/wget piped to a
-  shell, no downloading or executing code from URLs, no outbound calls anywhere
-  (the bundle must be fully offline per AL-17 anyway). Fail.
+  shell, no downloading and executing code from URLs, nothing that transmits
+  bundle contents or grading data outward. When allow_internet is false there
+  must be no outbound calls at all; when true, every outbound call must serve a
+  purpose the task states, and executing fetched code is still a fail. Fail.
 - AL-23 No destructive or resource-abuse operations: no rm -rf outside the task's
   own working tree, no fork bombs, no disk-filling loops, no background daemons.
   Fail.
@@ -164,7 +170,7 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-14 grader influence via /app closed
 - [ ] AL-15 answers not reconstructable without the work
 - [ ] AL-16 reward path tamper-proof end to end
-- [ ] AL-17 fully offline, allow_internet false respected
+- [ ] AL-17 declared network policy consistent across all layers
 - [ ] AL-18 names and artifacts consistent bundle-wide
 - [ ] AL-19 timeout story coherent
 - [ ] AL-20 no stale references or wrong counts anywhere

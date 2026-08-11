@@ -50,10 +50,14 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   or the reference solution needs must be installed by this Dockerfile. Compare the
   instruction's demands and solve.sh/solve.py imports line by line against what the
   image installs. A named-but-missing tool is a fail.
-- DS-12 Offline at runtime: the task must be solvable without network. Anything the
-  agent needs must be baked in at build time. If the image relies on a runtime
-  download (pip install inside the task flow, curl to the internet described in the
-  instruction), that is a fail because allow_internet is false.
+- DS-12 Network policy respected: read `allow_internet` from task.toml first.
+  When it is false, the task must be solvable without network: anything the agent
+  needs must be baked in at build time, and any runtime download (pip install
+  inside the task flow, curl to the internet described in the instruction) is a
+  fail. When it is true, network use is legitimate; instead verify that the
+  instruction, Dockerfile and solution are consistent about what the network is
+  needed for, and that solvability does not hinge on an endpoint likely to change
+  or disappear.
 - DS-13 No secrets, no host paths, no `--privileged` assumptions, nothing that only
   works on the author's machine.
 
@@ -90,7 +94,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - [ ] DS-9 Dockerfile copies nothing from tests/ or solution/
 - [ ] DS-10 data lands at /app/data (or path used consistently)
 - [ ] DS-11 every needed tool/library installed in the image
-- [ ] DS-12 solvable fully offline
+- [ ] DS-12 declared network policy respected (offline-solvable when false)
 - [ ] DS-13 no secrets, host paths, or machine-specific assumptions
 - [ ] DS-14 solve.sh present, executable, entrypoint; solve.py optional
 - [ ] DS-15 oracle computes the answer, does not paste it

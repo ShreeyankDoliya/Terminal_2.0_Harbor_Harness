@@ -9,7 +9,7 @@ What this script enforces (each check ID maps to a rule in the MD gates):
          schema_version "1.1", absolute artifact paths, name matches directory,
          description/keywords/tags limits, difficulty and category enums,
          positive timings, junior > expert, environment_mode = "separate",
-         allow_internet = false, mcp_servers = [].
+         allow_internet boolean, mcp_servers = [].
   R1-R5  README.md: H1 title, the four exact H2 sections in order, only
          "Additional Notes"/"Measured scores" extras, six metadata bullets,
          metadata agrees with task.toml (task.toml always wins).
@@ -209,7 +209,9 @@ def check_toml(bundle: Path) -> dict | None:
     T11 estimated_duration_sec, expert/junior_time_estimate_min: positive.
     T12 junior_time_estimate_min strictly greater than expert's.
     T13 verifier/agent timeout_sec and build_timeout_sec: positive numbers.
-    T14 allow_internet is false - tasks are offline by design.
+    T14 allow_internet is a boolean; true opens the network for the task,
+        false runs it offline. The declared value must agree with the
+        instruction, Dockerfile and solution (checked in gates 02/05).
     T15 mcp_servers is the empty array.
 
     Returns the parsed config so the README cross-check can use it.
@@ -308,8 +310,8 @@ def check_toml(bundle: Path) -> dict | None:
     bt = envt.get("build_timeout_sec")
     if not isinstance(bt, (int, float)) or bt <= 0:
         fail("T13", f"[environment] build_timeout_sec must be a positive number, got {bt!r}")
-    if envt.get("allow_internet") is not False:
-        fail("T14", f"[environment] allow_internet must be false, got {envt.get('allow_internet')!r}")
+    if not isinstance(envt.get("allow_internet"), bool):
+        fail("T14", f"[environment] allow_internet must be a boolean, got {envt.get('allow_internet')!r}")
     if envt.get("mcp_servers") != []:
         fail("T15", f"[environment] mcp_servers must be an empty array, got {envt.get('mcp_servers')!r}")
 

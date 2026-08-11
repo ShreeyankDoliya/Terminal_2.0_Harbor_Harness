@@ -95,7 +95,7 @@ timeout_sec = <positive number, must equal the N in "You have N seconds">
 
 [environment]
 build_timeout_sec = <positive number>
-allow_internet = false
+allow_internet = <true or false>
 mcp_servers = []
 ```
 
@@ -106,7 +106,10 @@ Rules the template encodes:
 - `[verifier] environment_mode = "separate"` is required; absent or any other value
   is a fail (see harness fact 1). `timeout_sec` comes before `environment_mode`
   (aligned with the upstream generator template).
-- `allow_internet` must be `false`; `mcp_servers` must be `[]`.
+- `allow_internet` is a boolean and it is the task's declared network policy:
+  `false` runs the task offline, `true` opens the network. The value must agree
+  with the instruction, the Dockerfile and the solution (gates 02 and 05 check
+  this). `mcp_servers` must be `[]`.
 - The 16 canonical categories: Software Engineering, System Administration,
   Data Science, Security, Scientific Computing, File Operations, Debugging,
   Data Processing, Model Training, Mathematics, Machine Learning, Games,

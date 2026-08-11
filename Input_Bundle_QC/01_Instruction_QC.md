@@ -85,6 +85,10 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   required value, flag it.
 - IN-11 The "do not look up solutions online" sentence has NO check: its presence or
   absence is never reported or judged. Leave it alone either way.
+- IN-12 Network wording matches the declared policy: read `allow_internet` from
+  task.toml. When false, the instruction must not ask the agent to download,
+  fetch or browse anything. When true, the instruction must not claim the
+  machine is offline. A mismatch either way is a fail.
 
 ## Checklist (copy verbatim into your report)
 
@@ -106,11 +110,12 @@ The prompt must read like a natural human wrote it in plain paragraphs.
 - [ ] IN-9 no answer or algorithm leak
 - [ ] IN-10 examples clearly examples, not mistakable for requirements
 - [ ] IN-11 online-lookup sentence: no check performed (tasker decision)
+- [ ] IN-12 network wording matches the declared allow_internet value
 
 ## Severity guide
 
-fail: IN-1..IN-9 violations, banned formatting, register so off it reads as AI
-slop, repeated grammar or spelling errors (IN-L2).
+fail: IN-1..IN-9 and IN-12 violations, banned formatting, register so off it
+reads as AI slop, repeated grammar or spelling errors (IN-L2).
 minor: single awkward sentence, one isolated grammar slip, one borderline word,
 IN-10 ambiguity with low stakes.
 warn: unfenced code lines, style judgment calls.
