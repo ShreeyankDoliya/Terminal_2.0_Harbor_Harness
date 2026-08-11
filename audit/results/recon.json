@@ -1,0 +1,95 @@
+{
+  "crucible_view_digest": "42057163a90b22769fd5c303285897162a3f94d6280bd76c740e971a4dab757e",
+  "git_dirty": true,
+  "git_dirty_entries": 14,
+  "git_dirty_paths": [
+    "emory/crucible_view.yaml",
+    "memory/engram.py",
+    "memory/forge_view.yaml",
+    "memory/freshness.yaml",
+    "memory/projector.py",
+    "Output/_archive/",
+    "Output/incremental-restore-chain/",
+    "Output/ledger-skew-reconciliation/",
+    "Output/lockfile-regression-resolve/",
+    "Output/opus-hard-424242-pass2/",
+    "Output/telemetry-codec-recovery-pass2/",
+    "Output/wire-handshake-client/",
+    "audit/",
+    "trinity/"
+  ],
+  "git_history_commits": "1447",
+  "git_sha": "84e406117a9d3ffd136bf34a6adf196ebb3e36dc",
+  "python_version": "3.13.13",
+  "roots_digest": "b448863b81ac31fb038721ab17457e3d80ccdc64f37f42a3d2b579d7bb18438b",
+  "sandbox_docker_available": true,
+  "sandbox_image_pinned": false,
+  "scanners": {
+    "gitleaks": {
+      "available": true,
+      "database_digest": null,
+      "database_pinned": false,
+      "database_version": null,
+      "version": "gitleaks version 8.30.1"
+    },
+    "grype": {
+      "available": false,
+      "database_digest": null,
+      "database_pinned": false,
+      "database_version": null,
+      "version": null
+    },
+    "semgrep": {
+      "available": true,
+      "database_digest": null,
+      "database_pinned": false,
+      "database_version": null,
+      "version": "1.169.0"
+    },
+    "shellcheck": {
+      "available": false,
+      "database_digest": null,
+      "database_pinned": false,
+      "database_version": null,
+      "version": null
+    },
+    "syft": {
+      "available": false,
+      "database_digest": null,
+      "database_pinned": false,
+      "database_version": null,
+      "version": null
+    },
+    "trivy": {
+      "available": false,
+      "database_digest": null,
+      "database_pinned": false,
+      "database_version": null,
+      "version": null
+    }
+  },
+  "surfaces": {
+    "dataset_bundles": [
+      "419acd4c-e551-5d52-8e3f-9864d2881300",
+      "55c08684-d6af-5abb-94a5-0ab303c4ad17",
+      "837213b5-efab-53b3-8a2b-f9c853a7a61f",
+      "9438613f-38e5-5eaa-9943-6946532f2b6b",
+      "ef54c4d2-c559-535b-bc3e-2aacc68c4eb0"
+    ],
+    "dataset_tree_digest": "4d93ab2b3c6dcb8d12931e264a9424b865369e6d36fdb7a59b5f7ab4706ac81e",
+    "samples_bundles": [],
+    "samples_tree_digest": "dd66bb1bbb3e4d2871cbe81a4a962f4a748df96a6a4f951218b791c6c810f24f",
+    "tasks_input_bundles": [
+      "archive-index-recovery",
+      "event-ledger-recovery",
+      "governing-coefficient-recovery",
+      "opus-hard-424242",
+      "save-state-recovery",
+      "snapshot-index-recovery",
+      "telemetry-codec-recovery"
+    ],
+    "tasks_input_tree_digest": "52683d90664b329d28880c4b5ab61c62efa19c734159f1b783bed405c04f9a6b"
+  },
+  "trinity_registered_submodule": false,
+  "trinity_worktree_head": "0097ae102a0a600ca1fd8c41e5f95f947f2556fd"
+}

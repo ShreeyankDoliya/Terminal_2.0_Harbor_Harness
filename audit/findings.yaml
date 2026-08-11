@@ -1,0 +1,298 @@
+schema_version: 1
+view: CRUCIBLE_FINDINGS
+generated_at: "2026-08-11T13:10:00Z"
+evidence_source: audit/evidence.yaml
+scope_digest: 8166dbd886d71305c241c33394337a6686ebcfb9c3c04cc17be72945fe58374a
+
+judge_reliability:
+  discipline_applied: false
+  trials_run: 1
+  trials_required: 11
+  position_randomization: false
+  conformal_prediction_sets: false
+  perturbation_suite: false
+  consequence: >-
+    Verifier principle 5a requires the full discipline before a model judgement is admitted. A
+    single pass ran, so Bucket N judgement here narrows and enriches the deterministic result and
+    may not be treated as a validated judge verdict. This alone caps the gate at HOLD independent
+    of every other row below.
+
+deterministic_cap: HOLD
+bucket_n_cap: HOLD
+disposition: HOLD
+
+resolved_conditions:
+  - id: B1
+    condition: unpinned_scanner_database
+    was: BLOCK
+    now: resolved
+    detail: >-
+      The first gate run reached BLOCK because gitleaks produced evidence cited by findings F7
+      and F8 while running on an unrecorded rule database. An unpinned database is a listed BLOCK
+      condition, because a finding set that cannot be reproduced against a recorded version is
+      not a measurement anyone can recheck. This was a defect in the audit harness rather than in
+      the audited project, and crucible verify surfaced it rather than the run predicting it.
+    resolution: >-
+      The gitleaks rule set ships embedded in the binary rather than being fetched at run time,
+      so the binary digest determines the rules completely and is a sufficient pin. Recon now
+      records the resolved binary path, its SHA-256, the version string, and the ruleset source
+      for every scanner, and marks a scanner pinned only when its rules are embedded. A scanner
+      that fetches a remote database stays unpinned, because a binary digest cannot pin rules
+      that arrive later.
+    pinned_database_version: gitleaks version 8.30.1
+    pinned_database_digest: f414bc2fb952be6c9072b75cb411e3368614ef4b16d48dbd9ad238034afd2302
+    integrity_check:
+      claim: the pin changed reproducibility and not results
+      method: >-
+        Recomputed the finding set before and after pinning and compared both the count and a
+        digest over the sorted file, rule, and commit triples.
+      finding_count_before: 90
+      finding_count_after: 90
+      finding_set_digest_before: f648056d0050012ca5a8db59c99dcd14
+      finding_set_digest_after: f648056d0050012ca5a8db59c99dcd14
+      identical: true
+      why_this_matters: >-
+        Pinning a scanner is only honest when the same rules still run. Had the finding set moved,
+        the pin would have silently retuned the gate into a cleaner answer, which is the failure
+        mode this check exists to catch. No rule was added, removed, or retuned.
+
+findings:
+  - id: F1
+    instrument: G-REWARD-CEILING
+    class: domain_integrity
+    severity: high
+    confirmed: true
+    revalidated: static_and_observational
+    bundles:
+      - Tasks_INPUT/snapshot-index-recovery
+      - Tasks_INPUT/telemetry-codec-recovery
+    summary: >-
+      Graded functions read /app/data at grade time in bundles that bind verifier
+      environment_mode separate. The verifier container is built from tests/ alone and never
+      receives that directory, so those functions can never pass and their positive weight is
+      unearnable.
+    consequence: >-
+      The achievable reward is capped below the bound maximum. In snapshot-index-recovery three
+      functions carrying nine of fifty positive weight are unreachable, so the ceiling is 0.82
+      rather than 1.0. A recorded run in Output/ scored exactly 0.82 with those three functions
+      failing on FileNotFoundError, which corroborates the static result observationally.
+    corroboration: >-
+      Independently confirmed by the project's own QC gate rule D1 in Input_Bundle_QC/tests_qc.py,
+      which reports the same loci.
+    remediation_owner: project
+    note: >-
+      This also makes the oracle-scores-full-reward gate unsatisfiable for these bundles, so a
+      recorded oracle pass at 1.000 could not have come from the bytes as committed.
+
+  - id: F2
+    instrument: G-CON-RECORD
+    class: contamination
+    severity: high
+    confirmed: true
+    revalidated: deterministic
+    bundles: all_five_dataset_bundles
+    summary: >-
+      Every committed provenance carrier reports four of six screening atoms as not_measured:
+      exclusion matching, freeze holdout, near duplicate screening, and sanitization.
+    consequence: >-
+      Contamination screening has no exempt path and no presence gate. Four atoms per bundle
+      resolve to a recorded absence rather than a pass, so no bundle carries a completed screen.
+    remediation_owner: project
+    note: >-
+      The carriers record this honestly rather than asserting a clean screen, which is the
+      correct authoring behaviour. The finding is the unmeasured state, not a misrepresentation.
+
+  - id: F3
+    instrument: G-UPSTREAM-RECON
+    class: domain_integrity
+    severity: high
+    confirmed: true
+    revalidated: deterministic
+    bundles: all_five_dataset_bundles
+    summary: >-
+      Every upstream provenance record carries a null task-generating-event timestamp, and every
+      record carries null canonical repository identity, null fork ancestry snapshot, and null
+      base commit SHA under source_kind synthetic.
+    consequence: >-
+      G-CON-FREEZE requires a generating-event timestamp strictly later than every applicable
+      freeze row. With the field null, that atom cannot resolve even after a freeze table root is
+      pinned, so pinning roots alone will not clear the screening gap.
+    remediation_owner: project
+
+  - id: F4
+    instrument: G-DEL-LAYOUT
+    class: delivery
+    severity: medium
+    confirmed: true
+    revalidated: deterministic
+    bundles:
+      - Tasks_INPUT/governing-coefficient-recovery
+      - Tasks_INPUT/opus-hard-424242
+    summary: >-
+      governing-coefficient-recovery commits a cheat/ directory, which the delivery format does
+      not define. opus-hard-424242 resolves none of instruction.md, environment/Dockerfile,
+      solution/ or tests/ and is a manifest with no bundle behind it.
+    consequence: >-
+      A bundle that does not resolve required paths cannot be built, run, or graded. A committed
+      cheat/ directory is an undefined path in the delivery format.
+    remediation_owner: project
+
+  - id: F5
+    instrument: G-DEL-PIN
+    class: delivery
+    severity: medium
+    confirmed: true
+    revalidated: deterministic
+    bundles:
+      - Tasks_INPUT/governing-coefficient-recovery
+      - Tasks_INPUT/telemetry-codec-recovery
+    summary: Container image references carry no @sha256 digest in four Dockerfiles.
+    consequence: >-
+      An unpinned base image cannot rebuild byte-identically, so any reproducibility claim over
+      these bundles is unverifiable and reset determinism cannot be asserted.
+    remediation_owner: project
+
+  - id: F6
+    instrument: G-DEL-REWARD
+    class: delivery
+    severity: medium
+    confirmed: true
+    revalidated: deterministic
+    bundles:
+      - Tasks_INPUT/opus-hard-424242
+    summary: tests/test.sh is absent, so the verifier writes no reward contract path.
+    consequence: A bundle whose verifier writes no reward cannot be graded at all.
+    remediation_owner: project
+
+  - id: F7
+    instrument: G-SECRET-HISTORY
+    class: secret_exposure
+    severity: medium
+    confirmed: true
+    revalidated: static_only
+    locus: adapters/crmarena/README.md
+    summary: >-
+      A Salesforce test-org credential set is committed in a setup snippet: a username, a
+      password, and a security token in plaintext.
+    consequence: >-
+      A live credential committed to a repository is exposed to everyone with read access and to
+      anyone who clones the history, and rotation is the only remediation once published.
+    remediation_owner: upstream_vendored
+    downgrade_reason: >-
+      Severity is medium rather than high because the credential belongs to a vendored upstream
+      adapter carried in from the Harbor fork at commit d7358498, not to work this project
+      authored, and because it names a test org rather than a production tenant. It was not
+      dynamically revalidated: no attempt was made to authenticate with it, so liveness is
+      unconfirmed. It remains in scope because the audit covers the complete parent project.
+
+  - id: F8
+    instrument: G-SECRET-HISTORY
+    class: secret_exposure
+    severity: informational
+    confirmed: false
+    revalidated: false
+    count: 89
+    summary: >-
+      Eighty-nine further matches, all from the single generic-api-key rule, in agent
+      trajectories, session transcripts, and unit-test environment fixtures.
+    downgrade_reason: >-
+      Downgraded to informational and not confirmed. Every match comes from the most false
+      positive prone rule in the scanner, and the loci are recorded agent output and test
+      fixtures rather than configuration. None was dynamically revalidated. Reported rather than
+      dropped, because a silent prune is indistinguishable from a missed defect, but they are not
+      counted as confirmed defects.
+
+  - id: F9
+    instrument: recon
+    class: scope_integrity
+    severity: high
+    confirmed: true
+    revalidated: deterministic
+    summary: >-
+      The recorded tree is dirty with fourteen entries, and trinity/ is an untracked plain clone
+      with no .gitmodules entry, so the parent records no pinned contract commit.
+    consequence: >-
+      SHIP requires a clean recorded tree. A contract source with no parent-recorded pin means
+      the audit cannot state which contract bytes it ran against beyond an observed worktree
+      head, which is mutable.
+    remediation_owner: project
+
+coverage_gaps:
+  - id: D-COVERAGE-GAP-SCREENING-ROOTS
+    instruments: [G-CON-EXCLUSION, G-CON-FREEZE, G-CON-NEARDUP]
+    caps_at: HOLD
+    detail: >-
+      All four ENGRAM-owned screening roots are null. The exclusion list carries no named row, so
+      it cannot resolve even at the minimum of SWE-bench, SWE-bench Verified, Terminal-Bench,
+      LiveCodeBench and the Stack lineage. These instruments refused rather than reporting clean.
+  - id: D-COVERAGE-GAP-SANDBOX-UNPINNED
+    instruments: [G-CON-STRIP, G-CON-EMPTY, G-TRUTH-REGEN, G-CAL-REPRODUCIBILITY]
+    caps_at: HOLD
+    detail: >-
+      Docker is available but no sandbox image or network policy is pinned, so every dynamic
+      instrument and every revalidation-dependent finding caps here.
+  - id: D-COVERAGE-GAP-NO-EXECUTION-ATTESTATION
+    instruments: [G-REWARD-PROVENANCE, G-ROLLOUT-INTEGRITY]
+    caps_at: HOLD
+    detail: >-
+      No DSSE execution attestation exists under audit/attestations/execution/, and recorded
+      rollouts sit under Output/ rather than dataset/<uuid>/trajectories/. Reward provenance and
+      rollout integrity cannot resolve an operator-signed trajectory root.
+  - id: D-COVERAGE-GAP-FIDELITY-UPSTREAM-UNPINNED
+    instruments: [G-REF-OBTAIN]
+    caps_at: HOLD
+    detail: No bundle declares an upstream identity or pinned version to obtain.
+  - id: D-COVERAGE-GAP-NO-SIGNED-PILOT
+    instruments: [G-CAL-MONOTONICITY]
+    caps_at: HOLD
+    detail: >-
+      No signed pilot pass-rate aggregate is projected. Recorded runs in Output/ are unsigned
+      local measurements, which the contracts treat as carrying no weight.
+  - id: D-COVERAGE-GAP-SCANNERS-ABSENT
+    instruments: [G-DEP-SCAN, G-PY-SAST]
+    caps_at: HOLD
+    detail: >-
+      trivy, grype, syft and shellcheck are not installed. semgrep is present but no pinned
+      ruleset is configured, and an automatic config is forbidden. These instruments refused and
+      are not recorded as clean.
+  - id: D-COVERAGE-GAP-VIEW-PARTIAL
+    instruments: [G-DEL-SCHEMA, G-LEAK-RERUN, G-CON-RECORD, G-UPSTREAM-RECON]
+    caps_at: HOLD
+    detail: >-
+      CRUCIBLE_VIEW projects per-bundle inputs for the five dataset bundles and for none of the
+      seven Tasks_INPUT bundles, which commit no provenance carrier. Those four instruments
+      resolved on five of twelve committed bundles and refused on the remaining seven.
+  - id: D-COVERAGE-GAP-NO-EXTERNAL-TRUST-ROOT
+    instruments: [verify]
+    caps_at: HOLD
+    detail: >-
+      SHIP requires a detached signature over the manifest from an external trust root.
+      memory/roots.yaml registers one signer whose own limitation field states it is not an
+      independent third-party attestation, and its private key is held on the audit host.
+
+acknowledged_clean:
+  - instrument: G-LEAK-RERUN
+    detail: >-
+      No derived canary surfaced on the agent-visible side of any of the five projected bundles,
+      and no private carrier met the bound containment threshold under the audit harness own
+      normalizer. This is not evidence that the boundary held for the seven unprojected bundles,
+      which were not scanned.
+  - instrument: G-DATASET-SAMPLES
+    detail: >-
+      samples/ commits no bundle, so the curated-subset reconciliation is vacuous. Recorded as
+      clean only in the sense that nothing contradicted it, never as evidence that a subset was
+      verified.
+  - instrument: G-RUB-COMPLETENESS
+    detail: >-
+      Every bundle carrying a weights file holds a bijection with its graded functions, and every
+      rubric item carries the fields the judge consumes.
+
+liveness:
+  both_halves_proven: 9
+  both_halves_required: 9
+  inert_instruments: []
+  note: >-
+    One defect was caught by the liveness proof itself and repaired before the gate ran. The leak
+    instrument initially measured containment over tests/Dockerfile, which legitimately resembles
+    environment/Dockerfile because both pin the same base, and it therefore fired on a clean
+    fixture. A check that fires on clean bytes is as broken as one that never fires.

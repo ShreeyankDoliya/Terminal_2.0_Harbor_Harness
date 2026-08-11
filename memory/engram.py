@@ -176,8 +176,9 @@ def verify(now: str = typer.Option(None, help="RFC 3339 UTC evaluation instant."
     canary = canon.load("canary.yaml", []) or []
     fv = projector.forge_view(vector, hardness, scope, roots_versions,
                               ledger, sups, canary, instant)
+    bundles = projector.dataset_survey(PARENT / "dataset")
     cv = projector.crucible_view(scope, roots_versions, ledger, sups,
-                                 hardness, canary, instant)
+                                 hardness, canary, instant, bundles=bundles)
     leaks = (projector.audit(fv, projector.FORBIDDEN_IN_FORGE)
              + projector.audit(cv, projector.FORBIDDEN_IN_CRUCIBLE))
     if leaks:

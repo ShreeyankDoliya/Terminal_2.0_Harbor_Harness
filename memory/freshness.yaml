@@ -3,8 +3,8 @@ binding:
   approved_scope_digest: 3042d2703190792293cd06c380c603d661d486eb8a56d79b0204fc4df6e91282
   cfer_count: 0
   clean: false
-  dataset_digest: c3e4dea14aca5fd9e93694114bd21695989586fbc5e943f90e73f119d8c3bbd0
-  git_sha: 9b85c8c1a2c61dbed6a2f4ce8812cc39297698ba
+  dataset_digest: 9c38a20be776b32f59588b37a7e21df98525fad65d91b60dfcdb566c2fac11ca
+  git_sha: 84e406117a9d3ffd136bf34a6adf196ebb3e36dc
   ledger_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
   requirements_digest: 436b8234dd27eeb5e67e1976a2db99c6deeeac25e94998fdb51a5ac2af19e57c
   touchstone_digest: 2bd6dc7715efb6159dafe94cb6ec8d118e4b59bf5ec450392c2e7136cfe03daa
@@ -16,7 +16,7 @@ bucket_d_liveness:
   recovery_procedure: true
   signature_verifier: true
 disposition: STALE
-evaluation_instant: '2026-08-10T04:00:00Z'
+evaluation_instant: '2026-08-11T12:39:48Z'
 reasons:
 - ledger honestly carries zero CFERs; no signed proof has landed
 - 'requirements-not-adopted: requirements/ is a scribe draft. A human has not adopted

@@ -1,0 +1,43 @@
+schema_version: 1
+view: CRUCIBLE_CAPABILITIES
+phase: "0"
+bound_by: audit/scope.approved
+
+optional:
+  dynamic_revalidation_depth:
+    state: default
+    pinned_image: null
+    network_policy: null
+    required_surviving_exploit: null
+    note: >-
+      Day-one default. A stronger policy must name its pinned image, its network policy, and the
+      exact exploit each dependent finding must survive. None are named, so revalidation-dependent
+      findings cap at HOLD under verifier principle 5b.
+
+  contamination:
+    state: default
+    corpus_snapshot_digest: null
+    threshold: null
+    note: >-
+      This capability screens a model training corpus and sits beyond the mandatory G-CON
+      benchmark-source floor, never beside it and never replacing it. It is not declared, so no
+      corpus re-run is performed. The G-CON floor remains mandatory and unaffected.
+
+  stronger_identity_policy:
+    state: default
+
+  multi_operator_witness:
+    state: default
+
+  orthogonality:
+    state: default
+
+declared_not_implemented: []
+
+implemented: []
+
+effect_on_disposition:
+  raises: none
+  note: >-
+    Every capability is at day-one default. No capability is declared, so none is decorative and
+    none can be a silent fallback. Capability state contributes no cap of its own on this run.

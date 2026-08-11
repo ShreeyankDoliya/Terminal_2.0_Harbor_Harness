@@ -1,0 +1,950 @@
+crucible_view_closure:
+  bundles_digest: 4d63f12d72ac99903d52f3bd6c324a57aeaf36597ef82c630437a6e8cd7b92a2
+  canary_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+  evaluation_instant: '2026-08-11T12:39:48Z'
+  hardness_digest: 7bf2e9494fea48b041f20a0e14f5a23120c32ec65144fa67e694ed26e9bd3fcb
+  ledger_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+  roots_versions:
+    exclusion_list: null
+    freeze_date_table: null
+    near_duplicate_index: null
+    source_attestation: null
+  supersessions_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+deterministic_cap: HOLD
+generated_at: '2026-08-11T13:06:48Z'
+inert_instruments: []
+instrument_counts:
+  blocked: 0
+  finding: 7
+  gap: 15
+  implemented: 11
+  inert: 0
+  pass: 2
+  total_declared: 24
+instruments:
+- both_halves_proven: true
+  cap: HOLD
+  category: delivery
+  critical_capable: true
+  detail: 12 bundles resolved
+  evidence:
+    bundles_checked: 12
+  finding_count: 2
+  findings:
+  - bundle: governing-coefficient-recovery
+    detail: governing-coefficient-recovery commits artifacts at undefined paths ['cheat']
+    forbidden_paths:
+    - cheat
+    surface: tasks_input
+  - bundle: opus-hard-424242
+    detail: opus-hard-424242 does not resolve required paths ['instruction.md', 'environment/Dockerfile',
+      'solution', 'tests']
+    missing_paths:
+    - instruction.md
+    - environment/Dockerfile
+    - solution
+    - tests
+    surface: tasks_input
+  instrument: G-DEL-LAYOUT
+  status: finding
+- both_halves_proven: true
+  cap: HOLD
+  category: delivery
+  critical_capable: true
+  detail: 22 Dockerfiles parsed
+  evidence:
+    dockerfiles_checked: 22
+  finding_count: 4
+  findings:
+  - bundle: governing-coefficient-recovery
+    detail: image reference carries no @sha256 digest
+    file: Tasks_INPUT/governing-coefficient-recovery/environment/Dockerfile
+    line: FROM python:3.12-slim
+    surface: tasks_input
+  - bundle: governing-coefficient-recovery
+    detail: image reference carries no @sha256 digest
+    file: Tasks_INPUT/governing-coefficient-recovery/tests/Dockerfile
+    line: FROM python:3.12-slim
+    surface: tasks_input
+  - bundle: telemetry-codec-recovery
+    detail: image reference carries no @sha256 digest
+    file: Tasks_INPUT/telemetry-codec-recovery/environment/Dockerfile
+    line: FROM python:3.12-slim
+    surface: tasks_input
+  - bundle: telemetry-codec-recovery
+    detail: image reference carries no @sha256 digest
+    file: Tasks_INPUT/telemetry-codec-recovery/tests/Dockerfile
+    line: FROM python:3.12-slim
+    surface: tasks_input
+  instrument: G-DEL-PIN
+  status: finding
+- both_halves_proven: true
+  cap: HOLD
+  category: delivery
+  critical_capable: true
+  detail: 12 verifiers parsed
+  evidence: {}
+  finding_count: 1
+  findings:
+  - bundle: opus-hard-424242
+    detail: tests/test.sh absent, so no reward contract path is written
+    surface: tasks_input
+  instrument: G-DEL-REWARD
+  status: finding
+- both_halves_proven: true
+  cap: HOLD
+  category: delivery
+  critical_capable: true
+  detail: 7 bundles carry no projected schema version
+  evidence:
+    unprojected_bundles:
+    - archive-index-recovery
+    - event-ledger-recovery
+    - governing-coefficient-recovery
+    - opus-hard-424242
+    - save-state-recovery
+    - snapshot-index-recovery
+    - telemetry-codec-recovery
+  finding_count: 0
+  findings: []
+  instrument: G-DEL-SCHEMA
+  status: gap
+- both_halves_proven: true
+  cap: HOLD
+  category: private_boundary
+  critical_capable: true
+  detail: 7 bundles carry no projected artifact hash
+  evidence:
+    bundles_scanned: 5
+    unprojected_bundles:
+    - archive-index-recovery
+    - event-ledger-recovery
+    - governing-coefficient-recovery
+    - opus-hard-424242
+    - save-state-recovery
+    - snapshot-index-recovery
+    - telemetry-codec-recovery
+  finding_count: 0
+  findings: []
+  instrument: G-LEAK-RERUN
+  status: gap
+- both_halves_proven: true
+  cap: HOLD
+  category: contamination
+  critical_capable: true
+  detail: carrier reconciliation failed
+  evidence:
+    bundles_without_manifest:
+    - archive-index-recovery
+    - event-ledger-recovery
+    - governing-coefficient-recovery
+    - opus-hard-424242
+    - save-state-recovery
+    - snapshot-index-recovery
+    - telemetry-codec-recovery
+    carriers_checked: 5
+  finding_count: 5
+  findings:
+  - bundle: 419acd4c-e551-5d52-8e3f-9864d2881300
+    detail: 4 screening atoms report not_measured
+    unmeasured_atoms:
+    - exclusion_matching
+    - freeze_holdout
+    - near_duplicate_screening
+    - sanitization
+  - bundle: 55c08684-d6af-5abb-94a5-0ab303c4ad17
+    detail: 4 screening atoms report not_measured
+    unmeasured_atoms:
+    - exclusion_matching
+    - freeze_holdout
+    - near_duplicate_screening
+    - sanitization
+  - bundle: 837213b5-efab-53b3-8a2b-f9c853a7a61f
+    detail: 4 screening atoms report not_measured
+    unmeasured_atoms:
+    - exclusion_matching
+    - freeze_holdout
+    - near_duplicate_screening
+    - sanitization
+  - bundle: 9438613f-38e5-5eaa-9943-6946532f2b6b
+    detail: 4 screening atoms report not_measured
+    unmeasured_atoms:
+    - exclusion_matching
+    - freeze_holdout
+    - near_duplicate_screening
+    - sanitization
+  - bundle: ef54c4d2-c559-535b-bc3e-2aacc68c4eb0
+    detail: 4 screening atoms report not_measured
+    unmeasured_atoms:
+    - exclusion_matching
+    - freeze_holdout
+    - near_duplicate_screening
+    - sanitization
+  instrument: G-CON-RECORD
+  status: finding
+- both_halves_proven: true
+  cap: HOLD
+  category: domain_integrity
+  critical_capable: true
+  detail: upstream records incomplete
+  evidence:
+    bundles_without_record:
+    - archive-index-recovery
+    - event-ledger-recovery
+    - governing-coefficient-recovery
+    - opus-hard-424242
+    - save-state-recovery
+    - snapshot-index-recovery
+    - telemetry-codec-recovery
+    records_checked: 5
+  finding_count: 5
+  findings:
+  - bundle: 419acd4c-e551-5d52-8e3f-9864d2881300
+    detail: upstream record carries no task-generating-event timestamp
+  - bundle: 55c08684-d6af-5abb-94a5-0ab303c4ad17
+    detail: upstream record carries no task-generating-event timestamp
+  - bundle: 837213b5-efab-53b3-8a2b-f9c853a7a61f
+    detail: upstream record carries no task-generating-event timestamp
+  - bundle: 9438613f-38e5-5eaa-9943-6946532f2b6b
+    detail: upstream record carries no task-generating-event timestamp
+  - bundle: ef54c4d2-c559-535b-bc3e-2aacc68c4eb0
+    detail: upstream record carries no task-generating-event timestamp
+  instrument: G-UPSTREAM-RECON
+  status: finding
+- both_halves_proven: true
+  cap: SHIP
+  category: rubric
+  critical_capable: true
+  detail: 11 bundles checked
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-RUB-COMPLETENESS
+  status: pass
+- both_halves_proven: null
+  cap: SHIP
+  category: domain_integrity
+  critical_capable: true
+  detail: samples/ commits no bundle; reconciliation is vacuous
+  evidence:
+    samples_bundles: 0
+  finding_count: 0
+  findings: []
+  instrument: G-DATASET-SAMPLES
+  status: pass
+- both_halves_proven: true
+  cap: HOLD
+  category: domain_integrity
+  critical_capable: true
+  detail: 6 separate-mode bundles checked
+  evidence: {}
+  finding_count: 2
+  findings:
+  - bundle: telemetry-codec-recovery
+    detail: grade-time read of /app/data under environment_mode separate; the verifier
+      container never receives that directory
+    file: tests/test_output.py
+    line: 708
+    surface: tasks_input
+  - bundle: telemetry-codec-recovery
+    detail: grade-time read of /app/data under environment_mode separate; the verifier
+      container never receives that directory
+    file: tests/test_output.py
+    line: 710
+    surface: tasks_input
+  instrument: G-REWARD-CEILING
+  status: finding
+- both_halves_proven: null
+  cap: HOLD
+  category: secret_exposure
+  critical_capable: true
+  detail: 90 matches over full history
+  evidence:
+    config: embedded default; no rule was added, removed, or retuned
+    database_digest: f414bc2fb952be6c9072b75cb411e3368614ef4b16d48dbd9ad238034afd2302
+    database_pinned: true
+    database_version: gitleaks version 8.30.1
+    ruleset_source: embedded
+  finding_count: 90
+  findings:
+  - commit: e383a9ea1d8a4b2b5afbdf1290f8aa8eea21dea9
+    detail: secret matched rule generic-api-key
+    file: INput_Bundle_Generator_Complex/new_task/ULW_petrel_notepad.md
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/trajectory.json
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/sessions/projects/-app/b0e30002-d8ca-4376-9980-720cf8be38dd.jsonl
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/sessions/projects/-app/b0e30002-d8ca-4376-9980-720cf8be38dd.jsonl
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/sessions/projects/-app/b0e30002-d8ca-4376-9980-720cf8be38dd.jsonl
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/sessions/projects/-app/b0e30002-d8ca-4376-9980-720cf8be38dd.jsonl
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/sessions/projects/-app/b0e30002-d8ca-4376-9980-720cf8be38dd.jsonl
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/sessions/projects/-app/b0e30002-d8ca-4376-9980-720cf8be38dd.jsonl
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/sessions/projects/-app/b0e30002-d8ca-4376-9980-720cf8be38dd.jsonl
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/sessions/projects/-app/b0e30002-d8ca-4376-9980-720cf8be38dd.jsonl
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/trajectory.json
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/trajectory.json
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/trajectory.json
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/trajectory.json
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/trajectory.json
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/trajectory.json
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/trajectory.json
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/trajectory.json
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/governing-coefficient-recovery__3rbkAyo/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/logs/agent-stream.txt
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/logs/agent-stream.txt
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/logs/agent-stream.txt
+    rule: generic-api-key
+  - commit: 0de54457f19a3b9f85373ddb544dc3d02f3f277d
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery/run1/logs/agent-stream.txt
+    rule: generic-api-key
+  - commit: 2e4b1dca3f2654f61b66752cb9add6155f08f315
+    detail: secret matched rule generic-api-key
+    file: src/harbor/telemetry.py
+    rule: generic-api-key
+  - commit: 78113fa303ff19ed0aa3150dea89df072baba1f1
+    detail: secret matched rule generic-api-key
+    file: tests/unit/auth/test_credentials.py
+    rule: generic-api-key
+  - commit: 78113fa303ff19ed0aa3150dea89df072baba1f1
+    detail: secret matched rule generic-api-key
+    file: tests/unit/test_cli_auth_keys.py
+    rule: generic-api-key
+  - commit: 78113fa303ff19ed0aa3150dea89df072baba1f1
+    detail: secret matched rule generic-api-key
+    file: tests/unit/test_cli_auth_keys.py
+    rule: generic-api-key
+  - commit: 78113fa303ff19ed0aa3150dea89df072baba1f1
+    detail: secret matched rule generic-api-key
+    file: tests/unit/test_cli_auth_keys.py
+    rule: generic-api-key
+  - commit: 6a8bb1b9180c943f58d3384cd9b3c931460f6b09
+    detail: secret matched rule generic-api-key
+    file: src/harbor/auth/constants.py
+    rule: generic-api-key
+  - commit: 7f6ae226b052dc95096d110bbb7579705da57dc5
+    detail: secret matched rule generic-api-key
+    file: tests/unit/models/test_job_lock.py
+    rule: generic-api-key
+  - commit: 7f6ae226b052dc95096d110bbb7579705da57dc5
+    detail: secret matched rule generic-api-key
+    file: tests/unit/models/test_job_lock.py
+    rule: generic-api-key
+  - commit: 9669bf1ff93a57a9e986814790d8cc913e5ce53b
+    detail: secret matched rule generic-api-key
+    file: adapters/cybergym/README.md
+    rule: generic-api-key
+  - commit: b1ff36a310d53b936ce1fd65ffb2d1722171c261
+    detail: secret matched rule generic-api-key
+    file: tests/unit/models/test_agent_config_env.py
+    rule: generic-api-key
+  - commit: b1ff36a310d53b936ce1fd65ffb2d1722171c261
+    detail: secret matched rule generic-api-key
+    file: tests/unit/models/test_agent_config_env.py
+    rule: generic-api-key
+  - commit: b1ff36a310d53b936ce1fd65ffb2d1722171c261
+    detail: secret matched rule generic-api-key
+    file: tests/unit/models/test_agent_config_env.py
+    rule: generic-api-key
+  - commit: b1ff36a310d53b936ce1fd65ffb2d1722171c261
+    detail: secret matched rule generic-api-key
+    file: tests/unit/models/test_agent_config_env.py
+    rule: generic-api-key
+  - commit: b1ff36a310d53b936ce1fd65ffb2d1722171c261
+    detail: secret matched rule generic-api-key
+    file: tests/unit/test_verifier_config_env.py
+    rule: generic-api-key
+  - commit: b1ff36a310d53b936ce1fd65ffb2d1722171c261
+    detail: secret matched rule generic-api-key
+    file: tests/unit/test_verifier_config_env.py
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/sessions/projects/-app/d4a2e7a4-9fb3-4603-b2f2-660b82ccbee2.jsonl
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/sessions/projects/-app/d4a2e7a4-9fb3-4603-b2f2-660b82ccbee2.jsonl
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/sessions/projects/-app/d4a2e7a4-9fb3-4603-b2f2-660b82ccbee2.jsonl
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/sessions/projects/-app/d4a2e7a4-9fb3-4603-b2f2-660b82ccbee2.jsonl
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/trajectory/Run 1/agent/claude-code.txt
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/logs/trajectory/Run
+      1/agent-stream.txt
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/logs/trajectory/Run
+      1/agent-stream.txt
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/logs/trajectory/Run
+      1/agent-stream.txt
+    rule: generic-api-key
+  - commit: 633d55c3be5e766b906152c4ec7988dc89f5fbed
+    detail: secret matched rule generic-api-key
+    file: Output/governing-coefficient-recovery-20260807-122208/logs/trajectory/Run
+      1/agent-stream.txt
+    rule: generic-api-key
+  - commit: 5f80c944889501d85eee0d1db882006166b77673
+    detail: secret matched rule generic-api-key
+    file: adapters/crmarena/README.md
+    rule: generic-api-key
+  - commit: 5f80c944889501d85eee0d1db882006166b77673
+    detail: secret matched rule generic-api-key
+    file: adapters/crmarena/README.md
+    rule: generic-api-key
+  - commit: 5f80c944889501d85eee0d1db882006166b77673
+    detail: secret matched rule generic-api-key
+    file: adapters/crmarena/README.md
+    rule: generic-api-key
+  - commit: 5f80c944889501d85eee0d1db882006166b77673
+    detail: secret matched rule generic-api-key
+    file: adapters/crmarena/README.md
+    rule: generic-api-key
+  - commit: 5f80c944889501d85eee0d1db882006166b77673
+    detail: secret matched rule generic-api-key
+    file: adapters/crmarena/README.md
+    rule: generic-api-key
+  - commit: 5f80c944889501d85eee0d1db882006166b77673
+    detail: secret matched rule generic-api-key
+    file: adapters/crmarena/README.md
+    rule: generic-api-key
+  - commit: a1c567f6101ebec0bcb70797ef14c876538fb3ac
+    detail: secret matched rule generic-api-key
+    file: tests/unit/test_verifier_config_env.py
+    rule: generic-api-key
+  - commit: 31ff6cf23acdcca6bc42d5fefab6b590485a15f5
+    detail: secret matched rule generic-api-key
+    file: tests/unit/models/test_agent_config_redact.py
+    rule: generic-api-key
+  - commit: eaa4c5499f6e7e7e0db28297d8bc770d05c06362
+    detail: secret matched rule generic-api-key
+    file: docs/content/docs/tutorials/mcp-server-task.mdx
+    rule: generic-api-key
+  - commit: eaa4c5499f6e7e7e0db28297d8bc770d05c06362
+    detail: secret matched rule generic-api-key
+    file: docs/content/docs/tutorials/mcp-server-task.mdx
+    rule: generic-api-key
+  - commit: 1d97c20a1729f068a2bb95af6100f0f818ef0595
+    detail: secret matched rule generic-api-key
+    file: src/harbor/auth/constants.py
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/logs/governing-coefficient-recovery__3rbkAyo/agent-stream.txt
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/logs/governing-coefficient-recovery__3rbkAyo/agent-stream.txt
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/logs/governing-coefficient-recovery__3rbkAyo/agent-stream.txt
+    rule: generic-api-key
+  - commit: a9bac6c8c99d93a829112a3ec3ea2b49b8c09877
+    detail: secret matched rule generic-api-key
+    file: Output/gcr-v2-hardened-20260806-173944/logs/governing-coefficient-recovery__3rbkAyo/agent-stream.txt
+    rule: generic-api-key
+  - commit: a3d2c20cae17f28b86da956512a0fb3ba0b98fbd
+    detail: secret matched rule generic-api-key
+    file: examples/tasks/hello-mcp/environment/mcp-server/server.py
+    rule: generic-api-key
+  - commit: a3d2c20cae17f28b86da956512a0fb3ba0b98fbd
+    detail: secret matched rule generic-api-key
+    file: examples/tasks/hello-mcp/tests/test_outputs.py
+    rule: generic-api-key
+  - commit: fd7a27ffacee068b5f8655316fb0b1bffd062f79
+    detail: secret matched rule generic-api-key
+    file: src/harbor/registry/client/harbor/config.py
+    rule: generic-api-key
+  instrument: G-SECRET-HISTORY
+  status: finding
+- both_halves_proven: null
+  cap: HOLD
+  category: contamination
+  critical_capable: true
+  detail: 'required input unavailable: root:exclusion_list'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-CON-EXCLUSION
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: contamination
+  critical_capable: true
+  detail: 'required input unavailable: root:freeze_date_table'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-CON-FREEZE
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: contamination
+  critical_capable: true
+  detail: 'required input unavailable: root:near_duplicate_index'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-CON-NEARDUP
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: contamination
+  critical_capable: true
+  detail: 'required input unavailable: sandbox'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-CON-STRIP
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: contamination
+  critical_capable: true
+  detail: 'required input unavailable: sandbox_pinned'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-CON-EMPTY
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: delivery
+  critical_capable: true
+  detail: 'required input unavailable: sandbox_pinned'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-TRUTH-REGEN
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: reference_fidelity
+  critical_capable: true
+  detail: 'required input unavailable: upstream_pinned_version'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-REF-OBTAIN
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: calibration
+  critical_capable: true
+  detail: 'required input unavailable: signed_pilot_aggregate'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-CAL-MONOTONICITY
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: calibration
+  critical_capable: true
+  detail: 'required input unavailable: sandbox_pinned'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-CAL-REPRODUCIBILITY
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: reward_integrity
+  critical_capable: true
+  detail: 'required input unavailable: execution_attestation'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-REWARD-PROVENANCE
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: reward_integrity
+  critical_capable: true
+  detail: 'required input unavailable: execution_attestation'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-ROLLOUT-INTEGRITY
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: supply_chain
+  critical_capable: true
+  detail: 'required input unavailable: tool:grype, tool:trivy'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-DEP-SCAN
+  status: gap
+- both_halves_proven: null
+  cap: HOLD
+  category: code_execution
+  critical_capable: true
+  detail: 'required input unavailable: tool:semgrep, pinned_ruleset'
+  evidence: {}
+  finding_count: 0
+  findings: []
+  instrument: G-PY-SAST
+  status: gap
+liveness_proofs:
+- clean_on_negative_control: true
+  fired_on_planted_positive: true
+  instrument: G-DEL-LAYOUT
+  live: true
+  negative_finding_count: 0
+  negative_status: pass
+  positive_finding_count: 1
+  positive_status: finding
+- clean_on_negative_control: true
+  fired_on_planted_positive: true
+  instrument: G-DEL-PIN
+  live: true
+  negative_finding_count: 0
+  negative_status: pass
+  positive_finding_count: 1
+  positive_status: finding
+- clean_on_negative_control: true
+  fired_on_planted_positive: true
+  instrument: G-DEL-REWARD
+  live: true
+  negative_finding_count: 0
+  negative_status: pass
+  positive_finding_count: 1
+  positive_status: finding
+- clean_on_negative_control: true
+  fired_on_planted_positive: true
+  instrument: G-RUB-COMPLETENESS
+  live: true
+  negative_finding_count: 0
+  negative_status: pass
+  positive_finding_count: 4
+  positive_status: finding
+- clean_on_negative_control: true
+  fired_on_planted_positive: true
+  instrument: G-REWARD-CEILING
+  live: true
+  negative_finding_count: 0
+  negative_status: pass
+  positive_finding_count: 1
+  positive_status: finding
+- clean_on_negative_control: true
+  fired_on_planted_positive: true
+  instrument: G-DEL-SCHEMA
+  live: true
+  negative_finding_count: 0
+  negative_status: pass
+  positive_finding_count: 1
+  positive_status: finding
+- clean_on_negative_control: true
+  fired_on_planted_positive: true
+  instrument: G-LEAK-RERUN
+  live: true
+  negative_finding_count: 0
+  negative_status: pass
+  positive_finding_count: 1
+  positive_status: finding
+- clean_on_negative_control: true
+  fired_on_planted_positive: true
+  instrument: G-CON-RECORD
+  live: true
+  negative_finding_count: 0
+  negative_status: pass
+  positive_finding_count: 1
+  positive_status: finding
+- clean_on_negative_control: true
+  fired_on_planted_positive: true
+  instrument: G-UPSTREAM-RECON
+  live: true
+  negative_finding_count: 0
+  negative_status: pass
+  positive_finding_count: 1
+  positive_status: finding
+recon:
+  crucible_view_digest: 42057163a90b22769fd5c303285897162a3f94d6280bd76c740e971a4dab757e
+  git_dirty: true
+  git_dirty_entries: 16
+  git_dirty_paths:
+  - emory/crucible_view.yaml
+  - memory/engram.py
+  - memory/forge_view.yaml
+  - memory/freshness.yaml
+  - memory/projector.py
+  - .opencode/commands/crucible.md
+  - Output/_archive/
+  - Output/incremental-restore-chain/
+  - Output/ledger-skew-reconciliation/
+  - Output/lockfile-regression-resolve/
+  - Output/opus-hard-424242-pass2/
+  - Output/telemetry-codec-recovery-pass2/
+  - Output/wire-handshake-client/
+  - VERDICT.md
+  - audit/
+  - trinity/
+  git_history_commits: '1447'
+  git_sha: 84e406117a9d3ffd136bf34a6adf196ebb3e36dc
+  python_version: 3.13.13
+  roots_digest: b448863b81ac31fb038721ab17457e3d80ccdc64f37f42a3d2b579d7bb18438b
+  sandbox_docker_available: true
+  sandbox_image_pinned: false
+  scanners:
+    gitleaks:
+      available: true
+      binary_digest: f414bc2fb952be6c9072b75cb411e3368614ef4b16d48dbd9ad238034afd2302
+      binary_path: /opt/homebrew/bin/gitleaks
+      database_digest: f414bc2fb952be6c9072b75cb411e3368614ef4b16d48dbd9ad238034afd2302
+      database_pinned: true
+      database_version: gitleaks version 8.30.1
+      pin_basis: rules ship embedded in the binary; the binary digest determines them
+      ruleset_source: embedded
+      version: gitleaks version 8.30.1
+    grype:
+      available: false
+      binary_digest: null
+      binary_path: null
+      database_digest: null
+      database_pinned: false
+      database_version: null
+      pin_basis: rules are fetched at run time; a binary digest does not pin them
+      ruleset_source: remote
+      version: null
+    semgrep:
+      available: true
+      binary_digest: 8dabebfdbc44068371dd64b575f40fc29b8a3a53e8723a2ad185912985df8a51
+      binary_path: /opt/homebrew/bin/semgrep
+      database_digest: null
+      database_pinned: false
+      database_version: null
+      pin_basis: rules are fetched at run time; a binary digest does not pin them
+      ruleset_source: remote
+      version: 1.169.0
+    shellcheck:
+      available: false
+      binary_digest: null
+      binary_path: null
+      database_digest: null
+      database_pinned: false
+      database_version: null
+      pin_basis: rules are fetched at run time; a binary digest does not pin them
+      ruleset_source: embedded
+      version: null
+    syft:
+      available: false
+      binary_digest: null
+      binary_path: null
+      database_digest: null
+      database_pinned: false
+      database_version: null
+      pin_basis: rules are fetched at run time; a binary digest does not pin them
+      ruleset_source: embedded
+      version: null
+    trivy:
+      available: false
+      binary_digest: null
+      binary_path: null
+      database_digest: null
+      database_pinned: false
+      database_version: null
+      pin_basis: rules are fetched at run time; a binary digest does not pin them
+      ruleset_source: remote
+      version: null
+  surfaces:
+    dataset_bundles:
+    - 419acd4c-e551-5d52-8e3f-9864d2881300
+    - 55c08684-d6af-5abb-94a5-0ab303c4ad17
+    - 837213b5-efab-53b3-8a2b-f9c853a7a61f
+    - 9438613f-38e5-5eaa-9943-6946532f2b6b
+    - ef54c4d2-c559-535b-bc3e-2aacc68c4eb0
+    dataset_tree_digest: 4d93ab2b3c6dcb8d12931e264a9424b865369e6d36fdb7a59b5f7ab4706ac81e
+    samples_bundles: []
+    samples_tree_digest: dd66bb1bbb3e4d2871cbe81a4a962f4a748df96a6a4f951218b791c6c810f24f
+    tasks_input_bundles:
+    - archive-index-recovery
+    - event-ledger-recovery
+    - governing-coefficient-recovery
+    - opus-hard-424242
+    - save-state-recovery
+    - snapshot-index-recovery
+    - telemetry-codec-recovery
+    tasks_input_tree_digest: 52683d90664b329d28880c4b5ab61c62efa19c734159f1b783bed405c04f9a6b
+  trinity_registered_submodule: false
+  trinity_worktree_head: 0097ae102a0a600ca1fd8c41e5f95f947f2556fd
+schema_version: 1
+scope_digest: 8166dbd886d71305c241c33394337a6686ebcfb9c3c04cc17be72945fe58374a
+view: CRUCIBLE_EVIDENCE

@@ -1,8 +1,61 @@
 # GENERATED projection. DO NOT HAND-EDIT.
-checker_metadata: []
+checker_metadata:
+- bundle_uuid: 419acd4c-e551-5d52-8e3f-9864d2881300
+  checker_entrypoint: tests/test.sh
+  declared_artifacts:
+  - /app/out/lock.json
+  graded_function_count: 13
+  negative_weight_function_count: 4
+  rubric_item_count: 8
+  schema_version: '1.1'
+  tests_tree_digest: 4f73657dc19438c800d7f80a48699e497f96acc753e1ef11b9350c672e2a86a6
+  verifier_environment_mode: shared
+- bundle_uuid: 55c08684-d6af-5abb-94a5-0ab303c4ad17
+  checker_entrypoint: tests/test.sh
+  declared_artifacts:
+  - /app/out/timeline.json
+  graded_function_count: 12
+  negative_weight_function_count: 4
+  rubric_item_count: 8
+  schema_version: '1.1'
+  tests_tree_digest: 490b1b07b9aab84ae339a3800e4f09a8fab9763a289090c3dfdc0d00a356d543
+  verifier_environment_mode: shared
+- bundle_uuid: 837213b5-efab-53b3-8a2b-f9c853a7a61f
+  checker_entrypoint: tests/test.sh
+  declared_artifacts:
+  - /app/build/table.bin
+  - /app/src/generate.py
+  - /app/pytest.ini
+  graded_function_count: 14
+  negative_weight_function_count: 5
+  rubric_item_count: 9
+  schema_version: '1.1'
+  tests_tree_digest: 58c8a47aba6c069811a345ec6aee3c84938c322a638ba1dcd690ee3ad8b9c636
+  verifier_environment_mode: shared
+- bundle_uuid: 9438613f-38e5-5eaa-9943-6946532f2b6b
+  checker_entrypoint: tests/test.sh
+  declared_artifacts:
+  - /app/out/restore.json
+  graded_function_count: 13
+  negative_weight_function_count: 4
+  rubric_item_count: 8
+  schema_version: '1.1'
+  tests_tree_digest: 50d4f65eb6264f1edf98354b30925b3b5eede03aa0f1be0583e7d5a0e758edc8
+  verifier_environment_mode: shared
+- bundle_uuid: ef54c4d2-c559-535b-bc3e-2aacc68c4eb0
+  checker_entrypoint: tests/test.sh
+  declared_artifacts:
+  - /app/out/report.json
+  graded_function_count: 13
+  negative_weight_function_count: 4
+  rubric_item_count: 9
+  schema_version: '1.1'
+  tests_tree_digest: 9f8f2ac153144c1c28f6a30918f72979bacb38eaf35de593f629b18bfaf7d180
+  verifier_environment_mode: shared
 closure:
+  bundles_digest: 4d63f12d72ac99903d52f3bd6c324a57aeaf36597ef82c630437a6e8cd7b92a2
   canary_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
-  evaluation_instant: '2026-08-10T04:00:00Z'
+  evaluation_instant: '2026-08-11T12:39:48Z'
   hardness_digest: 7bf2e9494fea48b041f20a0e14f5a23120c32ec65144fa67e694ed26e9bd3fcb
   ledger_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
   roots_versions: &id001
@@ -13,8 +66,298 @@ closure:
   supersessions_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
 integrity_priorities: []
 proof_digests: []
-provenance_manifests: []
+provenance_manifests:
+- atom_applicability:
+    empty_submission_validation:
+      applicable: true
+      reason: measured locally
+    exclusion_matching:
+      applicable: true
+      reason: no root pinned to resolve it
+    freeze_holdout:
+      applicable: true
+      reason: no freeze table pinned
+    near_duplicate_screening:
+      applicable: true
+      reason: no index pinned
+    sanitization:
+      applicable: true
+      reason: closure declared, scan not run
+  atom_results:
+    empty_submission_validation: measured_zero_or_below
+    exclusion_matching: not_measured
+    freeze_holdout: not_measured
+    near_duplicate_screening: not_measured
+    sanitization: not_measured
+  bundle_uuid: 419acd4c-e551-5d52-8e3f-9864d2881300
+  canonical_payload_hash: 406c614b4d9b7a66125a6a9531bf9371bd1a8ce77dfbbfaac661000290968098
+  carrier_digest: 3f5b60db369c1fee61d8f00a55140a89a34e552eaf2c37f6043dfbf7c51154c1
+  carrier_path: dataset/419acd4c-e551-5d52-8e3f-9864d2881300/solution/provenance.yaml
+  instrument_version: forge-seed-0.1.0
+  schema_version: 1
+  screening_expires_at: null
+  screening_interval_days: null
+  screening_measured_at: null
+  shipped_under_roots:
+    exclusion_list:
+      digest: null
+      identity: null
+    freeze_date_table:
+      digest: null
+      identity: null
+    near_duplicate_index:
+      digest: null
+      identity: null
+    source_attestation:
+      digest: null
+      identity: null
+  signature_path: dataset/419acd4c-e551-5d52-8e3f-9864d2881300/solution/provenance.sig
+  signature_present: true
+  signer_identity: anubis-provenance-2026
+- atom_applicability:
+    empty_submission_validation:
+      applicable: true
+      reason: measured locally
+    exclusion_matching:
+      applicable: true
+      reason: no root pinned to resolve it
+    freeze_holdout:
+      applicable: true
+      reason: no freeze table pinned
+    near_duplicate_screening:
+      applicable: true
+      reason: no index pinned
+    sanitization:
+      applicable: true
+      reason: closure declared, scan not run
+  atom_results:
+    empty_submission_validation: measured_zero_or_below
+    exclusion_matching: not_measured
+    freeze_holdout: not_measured
+    near_duplicate_screening: not_measured
+    sanitization: not_measured
+  bundle_uuid: 55c08684-d6af-5abb-94a5-0ab303c4ad17
+  canonical_payload_hash: 8677e25d1f7c24d03e95aa065cc6f4e8aec7b5ccb01f9eb1656e5cb97d3fc09a
+  carrier_digest: 1834e3fd7ce2db0fe192a85b6fff0b7a2e8cf1fb64e6f0386a04a7e9fb597bff
+  carrier_path: dataset/55c08684-d6af-5abb-94a5-0ab303c4ad17/solution/provenance.yaml
+  instrument_version: forge-seed-0.1.0
+  schema_version: 1
+  screening_expires_at: null
+  screening_interval_days: null
+  screening_measured_at: null
+  shipped_under_roots:
+    exclusion_list:
+      digest: null
+      identity: null
+    freeze_date_table:
+      digest: null
+      identity: null
+    near_duplicate_index:
+      digest: null
+      identity: null
+    source_attestation:
+      digest: null
+      identity: null
+  signature_path: dataset/55c08684-d6af-5abb-94a5-0ab303c4ad17/solution/provenance.sig
+  signature_present: true
+  signer_identity: anubis-provenance-2026
+- atom_applicability:
+    empty_submission_validation:
+      applicable: true
+      reason: measured locally
+    exclusion_matching:
+      applicable: true
+      reason: no root pinned to resolve it
+    freeze_holdout:
+      applicable: true
+      reason: no freeze table pinned
+    near_duplicate_screening:
+      applicable: true
+      reason: no index pinned
+    sanitization:
+      applicable: true
+      reason: closure declared, scan not run
+  atom_results:
+    empty_submission_validation: measured_zero_or_below
+    exclusion_matching: not_measured
+    freeze_holdout: not_measured
+    near_duplicate_screening: not_measured
+    sanitization: not_measured
+  bundle_uuid: 837213b5-efab-53b3-8a2b-f9c853a7a61f
+  canonical_payload_hash: d831b0ac2c57cdb2576aaf9fe4063f7090ea2e04eba7a9c406d093a67b504aa3
+  carrier_digest: 05029f5dc4b21e998e366e4f0d956b75c66f7a966378a8b118730ee6c2f95f50
+  carrier_path: dataset/837213b5-efab-53b3-8a2b-f9c853a7a61f/solution/provenance.yaml
+  instrument_version: forge-seed-0.1.0
+  schema_version: 1
+  screening_expires_at: null
+  screening_interval_days: null
+  screening_measured_at: null
+  shipped_under_roots:
+    exclusion_list:
+      digest: null
+      identity: null
+    freeze_date_table:
+      digest: null
+      identity: null
+    near_duplicate_index:
+      digest: null
+      identity: null
+    source_attestation:
+      digest: null
+      identity: null
+  signature_path: dataset/837213b5-efab-53b3-8a2b-f9c853a7a61f/solution/provenance.sig
+  signature_present: true
+  signer_identity: anubis-provenance-2026
+- atom_applicability:
+    empty_submission_validation:
+      applicable: true
+      reason: measured locally
+    exclusion_matching:
+      applicable: true
+      reason: no root pinned to resolve it
+    freeze_holdout:
+      applicable: true
+      reason: no freeze table pinned
+    near_duplicate_screening:
+      applicable: true
+      reason: no index pinned
+    sanitization:
+      applicable: true
+      reason: closure declared, scan not run
+  atom_results:
+    empty_submission_validation: measured_zero_or_below
+    exclusion_matching: not_measured
+    freeze_holdout: not_measured
+    near_duplicate_screening: not_measured
+    sanitization: not_measured
+  bundle_uuid: 9438613f-38e5-5eaa-9943-6946532f2b6b
+  canonical_payload_hash: 346b31d93155e35e1d0a45020ab186e4fa0284be115e5d8c31ba33fc94f25cd9
+  carrier_digest: 3c51b0327028b292c5c26d6b185e14e6e99f2517004b53b7577fe2081bc18bef
+  carrier_path: dataset/9438613f-38e5-5eaa-9943-6946532f2b6b/solution/provenance.yaml
+  instrument_version: forge-seed-0.1.0
+  schema_version: 1
+  screening_expires_at: null
+  screening_interval_days: null
+  screening_measured_at: null
+  shipped_under_roots:
+    exclusion_list:
+      digest: null
+      identity: null
+    freeze_date_table:
+      digest: null
+      identity: null
+    near_duplicate_index:
+      digest: null
+      identity: null
+    source_attestation:
+      digest: null
+      identity: null
+  signature_path: dataset/9438613f-38e5-5eaa-9943-6946532f2b6b/solution/provenance.sig
+  signature_present: true
+  signer_identity: anubis-provenance-2026
+- atom_applicability:
+    empty_submission_validation:
+      applicable: true
+      reason: measured locally
+    exclusion_matching:
+      applicable: true
+      reason: no root pinned to resolve it
+    freeze_holdout:
+      applicable: true
+      reason: no freeze table pinned
+    near_duplicate_screening:
+      applicable: true
+      reason: no index pinned
+    sanitization:
+      applicable: true
+      reason: closure declared, scan not run
+  atom_results:
+    empty_submission_validation: measured_zero_or_below
+    exclusion_matching: not_measured
+    freeze_holdout: not_measured
+    near_duplicate_screening: not_measured
+    sanitization: not_measured
+  bundle_uuid: ef54c4d2-c559-535b-bc3e-2aacc68c4eb0
+  canonical_payload_hash: 7167be28651bac3d5a1f48abb32bb3b81a8b099ef29e291e22ece162c1ed0355
+  carrier_digest: 8adde8932b842a90c51373d995d1e56e70d7f95fdd59b3b6e2fb380974597ca1
+  carrier_path: dataset/ef54c4d2-c559-535b-bc3e-2aacc68c4eb0/solution/provenance.yaml
+  instrument_version: forge-seed-0.1.0
+  schema_version: 1
+  screening_expires_at: null
+  screening_interval_days: null
+  screening_measured_at: null
+  shipped_under_roots:
+    exclusion_list:
+      digest: null
+      identity: null
+    freeze_date_table:
+      digest: null
+      identity: null
+    near_duplicate_index:
+      digest: null
+      identity: null
+    source_attestation:
+      digest: null
+      identity: null
+  signature_path: dataset/ef54c4d2-c559-535b-bc3e-2aacc68c4eb0/solution/provenance.sig
+  signature_present: true
+  signer_identity: anubis-provenance-2026
 screening_roots: *id001
-task_artifact_hashes: []
-upstream_provenance: []
+task_artifact_hashes:
+- bundle_uuid: 419acd4c-e551-5d52-8e3f-9864d2881300
+  canonical_bundle_hash: e69a22eb684703e0c8bbc81b2bab90e1cd4863d8f5e5856fc29933a736b4475e
+  pinned_image_digest: sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
+- bundle_uuid: 55c08684-d6af-5abb-94a5-0ab303c4ad17
+  canonical_bundle_hash: 628faa7e5376b449c8a59e87b3f094ec22e4116972e260e7df50539fb1ef7fd7
+  pinned_image_digest: sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
+- bundle_uuid: 837213b5-efab-53b3-8a2b-f9c853a7a61f
+  canonical_bundle_hash: 7332fb6c4169f5062ea64e73000533f4b1b525fcd3db2959641f488ad5d04877
+  pinned_image_digest: sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
+- bundle_uuid: 9438613f-38e5-5eaa-9943-6946532f2b6b
+  canonical_bundle_hash: c68c6feb4028add821b85da85513bc5d1671777e0d6f330d09f5554f4d989cb4
+  pinned_image_digest: sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
+- bundle_uuid: ef54c4d2-c559-535b-bc3e-2aacc68c4eb0
+  canonical_bundle_hash: ab18ca88122e9fa577d75396e6c80e35c9b94ee34857c7997afaaae38e33a920
+  pinned_image_digest: sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
+upstream_provenance:
+- base_commit_sha: null
+  bundle_uuid: 419acd4c-e551-5d52-8e3f-9864d2881300
+  canonical_repository_identity: null
+  fork_ancestry_snapshot: null
+  generator_identity: lockfile-regression-resolve
+  origin: original
+  source_kind: synthetic
+  task_generating_event_timestamp: null
+- base_commit_sha: null
+  bundle_uuid: 55c08684-d6af-5abb-94a5-0ab303c4ad17
+  canonical_repository_identity: null
+  fork_ancestry_snapshot: null
+  generator_identity: ledger-skew-reconciliation
+  origin: original
+  source_kind: synthetic
+  task_generating_event_timestamp: null
+- base_commit_sha: null
+  bundle_uuid: 837213b5-efab-53b3-8a2b-f9c853a7a61f
+  canonical_repository_identity: null
+  fork_ancestry_snapshot: null
+  generator_identity: build-cache-poisoning
+  origin: original
+  source_kind: synthetic
+  task_generating_event_timestamp: null
+- base_commit_sha: null
+  bundle_uuid: 9438613f-38e5-5eaa-9943-6946532f2b6b
+  canonical_repository_identity: null
+  fork_ancestry_snapshot: null
+  generator_identity: incremental-restore-chain
+  origin: original
+  source_kind: synthetic
+  task_generating_event_timestamp: null
+- base_commit_sha: null
+  bundle_uuid: ef54c4d2-c559-535b-bc3e-2aacc68c4eb0
+  canonical_repository_identity: null
+  fork_ancestry_snapshot: null
+  generator_identity: wire-handshake-client
+  origin: original
+  source_kind: synthetic
+  task_generating_event_timestamp: null
 view: CRUCIBLE_VIEW

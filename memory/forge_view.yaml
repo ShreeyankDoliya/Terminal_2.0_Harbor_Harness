@@ -1,7 +1,7 @@
 # GENERATED projection. DO NOT HAND-EDIT.
 closure:
   canary_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
-  evaluation_instant: '2026-08-10T04:00:00Z'
+  evaluation_instant: '2026-08-11T12:39:48Z'
   hardness_digest: 7bf2e9494fea48b041f20a0e14f5a23120c32ec65144fa67e694ed26e9bd3fcb
   ledger_digest: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
   roots_versions: &id001
