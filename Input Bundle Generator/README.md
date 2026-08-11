@@ -21,12 +21,18 @@ This folder ships:
 | `validate_bundle.py` | Lints an existing bundle against `FORMAT_SPEC.md`. Zero-warning pass is required before a bundle ships. |
 | `templates/` | Per-archetype template trees. Each contains `archetype.toml`, instructions, environment data, oracle, tests, and rubric. |
 
-The generator currently provides two independent archetypes:
+The generator currently provides eight independent archetypes:
 
 - `format-recovery`: infer a seed-generated binary grammar and implement a
   decoder plus byte-exact encoder.
 - `build-repair`: repair a broken Python source project and deliver a verified
   source archive plus self-test report.
+- `repo-patch`: repair a local source repository and deliver a patched archive.
+- `data-pipeline`: implement a reusable deterministic transform over flat data.
+- `cli-config`: repair a local command-line configuration workflow.
+- `service-interaction`: operate a local service through both CLI and HTTP APIs.
+- `performance`: preserve exact behavior while meeting a relative speed target.
+- `domain-calculation`: derive an exact domain report from structured records.
 
 ---
 
@@ -56,7 +62,7 @@ tooling to keep new bundles in line.
 ### Author a new bundle
 
 ```bash
-cd "/path/to/Terminal_2.0_Harbor_Harness/Input Bundle Generator Old"
+cd "/path/to/Terminal_2.0_Harbor_Harness/Input Bundle Generator"
 
 # Scaffold a deterministic format-recovery bundle:
 python3 generate_bundle.py \
@@ -66,21 +72,20 @@ python3 generate_bundle.py \
     --seed 4058222581 \
     --name my-new-task
 
-# Regenerate the shipped data corpus (labelled + unlabelled tiers)
-# from the seeds you set inside tests/test_output.py:
-python3 ../Tasks_INPUT/my-new-task/tests/test_output.py \
-    ../Tasks_INPUT/my-new-task/environment
-
 # Lint against the format spec:
 python3 validate_bundle.py ../Tasks_INPUT/my-new-task/
+
+# Optionally prove nop < 1.0 and oracle/post = 1.0 in Docker:
+python3 validate_bundle.py ../Tasks_INPUT/my-new-task/ --semantic \
+    --semantic-report /tmp/my-new-task-semantic.json
 
 # Dry-run oracle & no-op end-to-end on Docker:
 harbor run --path ../Tasks_INPUT/my-new-task/ --agent oracle --env docker
 harbor run --path ../Tasks_INPUT/my-new-task/ --agent nop    --env docker
 ```
 
-The bundle is ready to ship when `validate_bundle.py` prints zero errors AND
-the oracle scores `1.000` AND `nop` scores `0.000`.
+The bundle is ready to ship when `validate_bundle.py` prints zero errors, the
+oracle scores `1.000`, and the no-op baseline remains below `1.000`.
 
 ### Lint an existing bundle
 
@@ -97,7 +102,7 @@ means at least one rule failed; the failing rule is printed with its
 ## Where things live
 
 ```
-Input Bundle Generator Old/
+Input Bundle Generator/
 ├── README.md
 ├── FORMAT_SPEC.md
 ├── CHEAT_VECTORS.md
@@ -112,7 +117,13 @@ Input Bundle Generator Old/
     │   ├── environment/
     │   ├── solution/
     │   └── tests/
-    └── build-repair/
+    ├── build-repair/
+        ├── archetype.toml
+        ├── instruction.md
+        ├── environment/
+        ├── solution/
+    │   └── tests/
+    └── <additional-archetype>/
         ├── archetype.toml
         ├── instruction.md
         ├── environment/

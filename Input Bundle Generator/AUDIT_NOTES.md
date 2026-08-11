@@ -122,12 +122,17 @@ frontier-bench canonical shape (see `reference/frontier-bench/docs/task-template
   via two Dockerfiles was never removed and still stands independently — see
   the table above and `CHEAT_VECTORS.md` §5.
 
-**Environment policy change.** `[environment].allow_internet` is now hardcoded
-`false` in `templates/task.toml`, and `generate_bundle.py` defaults its
-internal `args.allow_internet` to `False` to match. Every generated
-`instruction.md` already forbids network access, so the previous `true` value
-contradicted the task text. All six `Tasks_INPUT/` bundles were backfilled to
-`false`.
+**Environment policy change.** `[environment].allow_internet` is
+requirement-driven per task. Each `archetype.toml` declares an `allow_internet`
+value (default `false` when unset); `templates/task.toml` carries the
+`{{ALLOW_INTERNET}}` placeholder, and `generate_bundle.py` resolves it from the
+manifest, with an explicit `--allow-internet` / `--no-allow-internet` flag
+overriding the declaration. Every archetype shipped today is stdlib-only and its
+`instruction.md` forbids network access, so all declare `false`. The downstream
+QC gate (`structure_qc.py` T14) accepts either boolean; a task that genuinely
+needs network sets its manifest to `true`, and gates 01/02/05 (IN-12, DS-12,
+AL-17) then require the instruction, Dockerfile and solution to agree with that
+declared value. (Earlier this field was blanket-hardcoded `false`.)
 
 **Rationale.** The upstream `docs/task-template.toml` in
 `reference/frontier-bench/docs/` carries only Harbor-native fields. The guide-

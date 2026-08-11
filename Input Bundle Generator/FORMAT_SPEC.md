@@ -98,9 +98,15 @@ frontier-bench canonical template at
     frontier-bench `checks/check-instruction-suffix.sh`.
 - **`[environment]` table:**
   - `build_timeout_sec` — float, image build bound.
-  - `allow_internet` — bool, hardcoded `false`. Every generated
-    `instruction.md` forbids network access, so the environment declaration
-    matches the task text.
+  - `allow_internet` — bool, requirement-driven per task. Each archetype
+    declares its network requirement in `archetype.toml` (`allow_internet`,
+    default `false` when unset); the generator substitutes that value into
+    `{{ALLOW_INTERNET}}`. An explicit `--allow-internet` / `--no-allow-internet`
+    flag overrides the declaration. Every archetype shipped today is stdlib-only
+    and its `instruction.md` forbids network access, so all declare `false`. The
+    downstream QC gate (`structure_qc.py` T14) accepts either boolean; when a task
+    declares `true`, gates 01/02/05 (IN-12, DS-12, AL-17) additionally require the
+    instruction, Dockerfile and solution to be consistent with that value.
   - `mcp_servers` — list, empty.
 
 **Verifier isolation, declared *and* structural.** `[verifier]` carries
@@ -160,9 +166,8 @@ Rules:
 3. Baseline apt packages: `xxd file curl bash nodejs npm procps
    ca-certificates`. Additional packages are permitted; version pins on apt
    packages are forbidden (they break arch mirrors).
-4. Pre-install Claude Code globally: `RUN npm install -g
-   @anthropic-ai/claude-code || true`. This is a runtime-cost optimization
-   documented as load-bearing by the Anubis auth-bridge design.
+4. Keep the image agent-neutral. Harbor supplies the selected agent at run time;
+   the task image MUST NOT install Claude Code or another agent CLI.
 5. `WORKDIR /app`.
 6. `RUN mkdir -p /app` (before `COPY`, to guarantee the artifact landing
    dir exists even if `COPY data /app/data` fails).
@@ -221,6 +226,9 @@ Rules:
   (integer). Rubric grades **process and design**, not correctness of the
   produced files. Correctness is the automated tests' job. Both channels
   must never grade the same property twice.
+- The canonical timeout sentence in `instruction.md` is owned by Harbor's
+  `[agent].timeout_sec` enforcement and suffix checker. Rubric criteria and
+  artifact tests do not duplicate that harness-owned control.
 - **`Dockerfile`** MUST be:
   ```dockerfile
   FROM public.ecr.aws/docker/library/python:3.12-slim@sha256:646fb0bca3dd3ea1bcc6feb72c17ed16eed6e10cffc732fcc1478bd3e7f02d7b
