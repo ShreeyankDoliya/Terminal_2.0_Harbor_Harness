@@ -1,0 +1,10 @@
+name = "repo-patch"
+summary = "Repair a broken local Python source repository and deliver a patched source archive plus truthful repair report."
+artifacts = ["/app/out/patched-repo.zip", "/app/out/repair-report.json"]
+allow_internet = false
+default_description = "Repair the shipped stdlib-only Python repository, preserve its visible tests, and deliver a patched source archive with a truthful repair report."
+default_keywords = ["python", "repo-patch", "debugging", "source-repair", "stdlib"]
+
+[[source_archives]]
+source = "environment/data/repo"
+output = "environment/data/repo.zip"
