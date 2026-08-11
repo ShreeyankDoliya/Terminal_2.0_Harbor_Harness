@@ -89,6 +89,15 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   task.toml. When false, the instruction must not ask the agent to download,
   fetch or browse anything. When true, the instruction must not claim the
   machine is offline. A mismatch either way is a fail.
+- IN-13 Metadata truthfulness: decide for yourself what kind of work DOMINATES
+  the instruction, then compare against task.toml. `[metadata] category` must
+  name that dominant kind of work: a mismatch is a fail, and it is still a fail
+  when the declared category appears only as a side aspect of the task (a
+  Debugging task with a security flavour declared as "Security" fails).
+  `[task] description` must be an honest summary of what the instruction asks:
+  misleading = fail, sloppy but true = minor. `keywords` and `tags` must relate
+  to the task's actual subject matter: completely unrelated entries are a fail,
+  weak-but-related entries are a warn.
 
 ## Checklist (copy verbatim into your report)
 
@@ -111,14 +120,18 @@ The prompt must read like a natural human wrote it in plain paragraphs.
 - [ ] IN-10 examples clearly examples, not mistakable for requirements
 - [ ] IN-11 online-lookup sentence: no check performed (tasker decision)
 - [ ] IN-12 network wording matches the declared allow_internet value
+- [ ] IN-13 category names the dominant work; description honest; keywords/tags related
 
 ## Severity guide
 
 fail: IN-1..IN-9 and IN-12 violations, banned formatting, register so off it
-reads as AI slop, repeated grammar or spelling errors (IN-L2).
+reads as AI slop, repeated grammar or spelling errors (IN-L2), IN-13 category
+mismatch (including dominant-vs-side), misleading description, unrelated
+keywords/tags.
 minor: single awkward sentence, one isolated grammar slip, one borderline word,
-IN-10 ambiguity with low stakes.
-warn: unfenced code lines, style judgment calls.
+IN-10 ambiguity with low stakes, IN-13 sloppy-but-true description.
+warn: unfenced code lines, style judgment calls, IN-13 weak-but-related
+keywords/tags.
 
 Report in the fixed output format from Final_checklist.md: completed checklist first,
 then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.

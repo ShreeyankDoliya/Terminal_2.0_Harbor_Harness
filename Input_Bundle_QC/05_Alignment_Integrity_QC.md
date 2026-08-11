@@ -109,6 +109,15 @@ works and why not:
   different output on each run luck into reward? Grading must be robust to this
   (enough independent inputs that guessing cannot win, or repeated-run identity
   where the instruction promises determinism).
+- AL-28 Metadata truthfulness: read instruction.md, decide for yourself what kind
+  of work DOMINATES the task, then compare against the declared metadata.
+  `[metadata] category` must name that dominant kind of work: a mismatch is a
+  fail, and it is still a fail when the declared category appears only as a side
+  aspect of the task (a Debugging task with a security flavour declared as
+  "Security" fails). `[task] description` must be an honest summary of what the
+  instruction asks: misleading = fail, sloppy but true = minor. `keywords` and
+  `tags` must relate to the task's actual subject matter: completely unrelated
+  entries are a fail, weak-but-related entries are a warn.
 
 ## Task security (malicious-code audit)
 
@@ -181,14 +190,17 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-25 no prompt injection in agent-visible files
 - [ ] AL-26 filename-keyed shortcut closed
 - [ ] AL-27 nondeterministic-output shortcut closed
+- [ ] AL-28 category names the dominant work; description honest; keywords/tags related
 
 ## Severity guide
 
 fail: any foundational check, AL-1/2/3/4/5 contradictions and gaps, open cheat
 vector, AL-8 disagreement, AL-9 unearned claims, AL-17 network assumptions, any
-task-security finding (AL-21..AL-25).
-minor: single stale number with no grading impact, prose inconsistencies.
-warn: AL-10 borderline difficulty judgment.
+task-security finding (AL-21..AL-25), AL-28 category mismatch (including
+dominant-vs-side), misleading description, unrelated keywords/tags.
+minor: single stale number with no grading impact, prose inconsistencies,
+AL-28 sloppy-but-true description.
+warn: AL-10 borderline difficulty judgment, AL-28 weak-but-related keywords/tags.
 
 Report in the fixed output format from Final_checklist.md: completed checklist first,
 then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.
