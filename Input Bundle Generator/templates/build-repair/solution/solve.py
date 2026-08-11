@@ -161,9 +161,14 @@ def build_archive() -> None:
     keep = [PROJECT / "pyproject.toml", PROJECT / "README.md"]
     keep.extend(sorted((PROJECT / "src").rglob("*.py")))
     keep.extend(sorted((PROJECT / "tests").rglob("test_*.py")))
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED) as zf:
         for path in keep:
-            zf.write(path, path.relative_to(PROJECT).as_posix())
+            name = path.relative_to(PROJECT).as_posix()
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.create_system = 3
+            info.external_attr = (stat.S_IFREG | 0o644) << 16
+            zf.writestr(info, path.read_bytes())
 
 
 def extract_source() -> None:

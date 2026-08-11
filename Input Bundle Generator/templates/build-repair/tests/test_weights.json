@@ -3,6 +3,7 @@
   "test_archive_has_expected_project_layout": 3,
   "test_pyproject_metadata_is_python312_stdlib_only": 5,
   "test_archive_installs_offline_and_imports": 5,
+  "test_public_api_calls_complete_within_five_seconds": 3,
   "test_public_api_scores_hidden_seeded_manifests": 5,
   "test_load_manifest_uses_stdlib_tomllib": 3,
   "test_edge_cases_and_report_are_correct": 5,

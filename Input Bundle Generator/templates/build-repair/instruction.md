@@ -18,7 +18,7 @@ and the shipped tests. Also write `/app/out/selftest.json` with a short machine
 readable summary of the checks you ran, including the package name, version, and
 whether the repair succeeded. The archive must expose a conventional importable
 `src/` package tree for Python 3.12, and the package must not depend on
-third-party modules. Assume each verifier import or API call should complete
-within a few seconds.
+third-party modules. Each verifier import or API call must complete within 5
+seconds.
 
 You have {{AGENT_TIMEOUT_SEC_INT}} seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

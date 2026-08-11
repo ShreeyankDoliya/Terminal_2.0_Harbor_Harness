@@ -45,14 +45,14 @@ the source archive at `/app/out/package.zip` with `zipfile`, and writes
 
 ## Verification explanation
 
-`tests/test_output.py` declares 14 tests (10 positive summing to 36, four
+`tests/test_output.py` declares 15 tests (11 positive summing to 39, four
 negative summing to -16). The verifier's `test.sh` runs each declared test,
 sums positive weights on pass, and computes `reward = raw / positive_total`
 clamped to `[-1, 1]`.
 
 Positive tests check that both artifacts exist, the archive has the expected
 source layout, package metadata is Python-3.12-compatible and stdlib-only, the
-archive imports offline from its `src/` tree, the public API handles hidden
+archive imports offline from its `src/` tree within the five-second call bound, the public API handles hidden
 seeded manifests and edge cases, the selftest file is truthful, the shipped tests
 are preserved, and the source avoids network-capable imports.
 

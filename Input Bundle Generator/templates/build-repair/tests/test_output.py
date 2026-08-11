@@ -20,6 +20,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -272,7 +273,7 @@ def run_package(action: str, payload: dict[str, Any]) -> Any:
         "input": json.dumps(payload),
         "capture_output": True,
         "text": True,
-        "timeout": 30,
+        "timeout": 5,
         "cwd": "/tmp",
         "env": {
             "PATH": "/usr/local/bin:/usr/bin:/bin",
@@ -338,6 +339,20 @@ def test_archive_installs_offline_and_imports():
     assert metadata["version"] == "1.0.0"
     for attr in ("load_manifest", "score_entry", "score_batch", "summarize", "render_report"):
         assert attr in metadata["callables"], f"missing public callable {attr}"
+
+
+def test_public_api_calls_complete_within_five_seconds():
+    """POSITIVE: representative imports and API calls each finish within 5 seconds."""
+    cases = [
+        ("metadata", {}),
+        ("score_batch", {"entries": hidden_entries()[:4]}),
+        ("summarize", {"entries": hidden_entries()[:4]}),
+    ]
+    for action, payload in cases:
+        started = time.monotonic()
+        run_package(action, payload)
+        elapsed = time.monotonic() - started
+        assert elapsed < 5.0, f"{action} took {elapsed:.3f}s (limit 5s)"
 
 
 def test_public_api_scores_hidden_seeded_manifests():
