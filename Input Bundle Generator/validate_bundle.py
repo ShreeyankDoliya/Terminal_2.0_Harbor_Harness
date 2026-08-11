@@ -12,10 +12,12 @@ import argparse
 import ast
 import importlib.util
 import json
-import os
 import re
+import shutil
 import stat
+import subprocess
 import sys
+import tempfile
 import tomllib
 import zipfile
 from collections import Counter
@@ -27,7 +29,7 @@ FROM_RE = re.compile(
     r"^FROM\s+public\.ecr\.aws/docker/library/[a-z0-9._-]+:"
     r"[a-zA-Z0-9._-]+@sha256:[0-9a-f]{64}\s*$"
 )
-NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}(?:_[0-9]{2,})?$")
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 ARCHETYPE_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 ABS_BACKTICK_RE = re.compile(r"`/[a-zA-Z0-9/._-]+`")
 RESIDUAL_MARKER_RE = re.compile(
@@ -361,14 +363,10 @@ def c_1_no_residual_markers(ctx: Context) -> tuple[bool, str]:
     )
 
 
-def c_1_exec(ctx: Context) -> tuple[bool, str]:
-    bad = [
-        p
-        for p in ("solution/solve.sh", "tests/test.sh")
-        if not os.access(ctx.path(p), os.X_OK)
-    ]
+def c_1_exec(ctx: Context) -> tuple[Any, str]:
     return (
-        fail(f"not executable: {bad}") if bad else ok("solve.sh and test.sh executable")
+        "INFO",
+        "exec bit not enforced upstream (QC S6 retired); +x set at packaging time",
     )
 
 
@@ -642,16 +640,20 @@ def c_5_apt(ctx: Context) -> tuple[bool, str]:
     return fail(f"apt RUN missing {missing}") if missing else ok("apt layer valid")
 
 
-def c_5_claude_workdir(ctx: Context) -> tuple[bool, str]:
+def c_5_workdir(ctx: Context) -> tuple[bool, str]:
     text = ctx.text("environment/Dockerfile")
     problems = []
-    if not re.search(r"npm\s+install\s+-g\s+@anthropic-ai/claude-code", text):
-        problems.append("missing Claude Code install")
+    if "@anthropic-ai/claude-code" in text:
+        problems.append("agent-specific Claude Code install must not be baked in")
     if not re.search(r"^WORKDIR\s+/app\s*$", text, re.M):
         problems.append("missing WORKDIR /app")
     if not re.search(r"^RUN\s+mkdir\s+-p\s+/app\s*$", text, re.M):
         problems.append("missing RUN mkdir -p /app")
-    return fail("; ".join(problems)) if problems else ok("Claude/workdir/mkdir present")
+    return (
+        fail("; ".join(problems))
+        if problems
+        else ok("agent-neutral workdir/mkdir present")
+    )
 
 
 def c_5_copy(ctx: Context) -> tuple[bool, str]:
@@ -684,8 +686,6 @@ def c_6_solve_sh(ctx: Context) -> tuple[bool, str]:
         return fail("solve.sh missing")
     problems = []
     text = p.read_text(encoding="utf-8")
-    if not os.access(p, os.X_OK):
-        problems.append("not executable")
     if "set -euo pipefail" not in text:
         problems.append("missing set -euo pipefail")
     data = toml_data(ctx) or {}
@@ -839,8 +839,6 @@ def c_8_test_sh(ctx: Context) -> tuple[bool, str]:
         return fail("test.sh missing")
     text = p.read_text(encoding="utf-8")
     problems = []
-    if not os.access(p, os.X_OK):
-        problems.append("not executable")
     for needle in (
         "raw += weight",
         "positive_total += weight",
@@ -997,7 +995,7 @@ def only_for(
 _CORPUS_ARCHETYPES = {"format-recovery"}
 
 RULES: list[Rule] = [
-    ("§1.1", "Bundle name matches ^[a-z0-9][a-z0-9-]{2,63}(?:_[0-9]{2,})?$", c_1_name),
+    ("§1.1", "Bundle name matches ^[a-z0-9][a-z0-9-]{2,63}$", c_1_name),
     ("§1.2", "Required top-level files present", c_1_root_files),
     ("§1.3", "Required top-level dirs present", c_1_root_dirs),
     ("§1.4", "environment/ has Dockerfile and data/ only", c_1_env),
@@ -1009,7 +1007,7 @@ RULES: list[Rule] = [
     ("§1.6", "tests/ has exactly required verifier files", c_1_tests_exact),
     ("§1.7", "environment/data/ is non-empty", c_1_data_nonempty),
     ("§1.8", "No __pycache__ dirs anywhere", c_1_no_pycache),
-    ("§1.9", "solve.sh and test.sh are executable", c_1_exec),
+    ("§1.9", "solve.sh and test.sh exec bit (retired: set at packaging)", c_1_exec),
     ("§1.10", "No CRLF line endings in text files", c_1_no_crlf),
     ("§1.11", "No unresolved template markers in text files", c_1_no_residual_markers),
     ("§1.12", "README archetype matches its trusted manifest", c_1_archetype_contract),
@@ -1031,14 +1029,14 @@ RULES: list[Rule] = [
     ("§5.3", "environment/Dockerfile has one complete apt install layer", c_5_apt),
     (
         "§5.4",
-        "environment/Dockerfile installs Claude Code and sets /app",
-        c_5_claude_workdir,
+        "environment/Dockerfile stays agent-neutral and sets /app",
+        c_5_workdir,
     ),
     ("§5.5", "environment/Dockerfile final COPY is data only", c_5_copy),
     ("§5.6", "environment/data files are <= 100 MB", c_5_data_sizes),
     (
         "§6.1",
-        "solve.sh exists, executable, strict, copies solve.py to artifacts",
+        "solve.sh exists, strict, copies solve.py to artifacts",
         only_for(_CORPUS_ARCHETYPES, c_6_solve_sh),
     ),
     ("§6.2", "solve.py exists", only_for(_CORPUS_ARCHETYPES, c_6_solve_py)),
@@ -1090,6 +1088,14 @@ RULES: list[Rule] = [
         only_for(
             _CORPUS_ARCHETYPES,
             recommended_weight("test_negative_weight_nondeterministic_output"),
+        ),
+    ),
+    (
+        "§11.5",
+        "Verifier-dependency rebinding cheat test is recommended",
+        only_for(
+            _CORPUS_ARCHETYPES,
+            recommended_weight("test_negative_weight_rebinds_verifier_dependencies"),
         ),
     ),
 ]
@@ -1148,6 +1154,141 @@ def run(ctx: Context) -> tuple[int, int, int, int]:
     return passed, failed, warnings, infos
 
 
+def _docker_run(args: list[str], *, capture: bool = False) -> str:
+    result = subprocess.run(
+        ["docker", *args],
+        check=True,
+        text=True,
+        capture_output=capture,
+    )
+    return result.stdout.strip() if capture else ""
+
+
+def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
+    if shutil.which("docker") is None:
+        print("SEMANTIC: FAIL - docker executable is unavailable", file=sys.stderr)
+        return False
+    data = tomllib.loads((bundle / "task.toml").read_text(encoding="utf-8"))
+    artifacts = data.get("artifacts")
+    if not isinstance(artifacts, list) or not all(
+        isinstance(item, str) and item.startswith("/app/") for item in artifacts
+    ):
+        print("SEMANTIC: FAIL - task.toml artifacts are invalid", file=sys.stderr)
+        return False
+    if report_path is not None:
+        resolved_report = report_path.expanduser().resolve()
+        try:
+            resolved_report.relative_to(bundle)
+        except ValueError:
+            pass
+        else:
+            print(
+                "SEMANTIC: FAIL - report path must be outside the bundle",
+                file=sys.stderr,
+            )
+            return False
+
+    with tempfile.TemporaryDirectory(prefix="ibg-semantic-") as temp_name:
+        temp = Path(temp_name)
+        token = re.sub(r"[^a-z0-9]", "", temp.name.lower())[-20:]
+        env_image = f"ibg-semantic-{token}-env"
+        tests_image = f"ibg-semantic-{token}-tests"
+        agent = f"ibg-semantic-{token}-agent"
+        pre = f"ibg-semantic-{token}-pre"
+        post = f"ibg-semantic-{token}-post"
+        containers = [agent, pre, post]
+        images = [env_image, tests_image]
+        try:
+            _docker_run(
+                [
+                    "build",
+                    "-q",
+                    "-t",
+                    env_image,
+                    "-f",
+                    str(bundle / "environment" / "Dockerfile"),
+                    str(bundle / "environment"),
+                ]
+            )
+            _docker_run(
+                [
+                    "build",
+                    "-q",
+                    "-t",
+                    tests_image,
+                    "-f",
+                    str(bundle / "tests" / "Dockerfile"),
+                    str(bundle / "tests"),
+                ]
+            )
+            _docker_run(["create", "--name", agent, env_image, "sleep", "infinity"])
+            _docker_run(["start", agent])
+            _docker_run(["cp", f"{bundle / 'solution'}/.", f"{agent}:/solution"])
+
+            _docker_run(["create", "--name", pre, tests_image, "sleep", "infinity"])
+            _docker_run(["start", pre])
+            _docker_run(["exec", pre, "bash", "/tests/test.sh"])
+            pre_reward = float(
+                _docker_run(
+                    ["exec", pre, "cat", "/logs/verifier/reward.txt"], capture=True
+                )
+            )
+
+            _docker_run(["exec", agent, "bash", "/solution/solve.sh"])
+            transfer = temp / "artifacts"
+            for artifact in artifacts:
+                relative = artifact.removeprefix("/app/")
+                host_path = transfer / relative
+                host_path.parent.mkdir(parents=True, exist_ok=True)
+                _docker_run(["cp", f"{agent}:{artifact}", str(host_path)])
+
+            _docker_run(["create", "--name", post, tests_image, "sleep", "infinity"])
+            _docker_run(["start", post])
+            for artifact in artifacts:
+                relative = artifact.removeprefix("/app/")
+                parent = str(PurePosixPath(artifact).parent)
+                _docker_run(["exec", post, "mkdir", "-p", parent])
+                _docker_run(["cp", str(transfer / relative), f"{post}:{artifact}"])
+            _docker_run(["exec", post, "bash", "/tests/test.sh"])
+            post_reward = float(
+                _docker_run(
+                    ["exec", post, "cat", "/logs/verifier/reward.txt"], capture=True
+                )
+            )
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            print(f"SEMANTIC: FAIL - {exc}", file=sys.stderr)
+            return False
+        finally:
+            subprocess.run(
+                ["docker", "rm", "-f", *containers],
+                text=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            subprocess.run(
+                ["docker", "image", "rm", "-f", *images],
+                text=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+
+    report = {
+        "bundle": bundle.name,
+        "nop_reward": pre_reward,
+        "oracle_reward": post_reward,
+        "post_reward": post_reward,
+        "passed": pre_reward < 1.0 and post_reward == 1.0,
+    }
+    rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
+    if report_path is not None:
+        report_path.expanduser().resolve().write_text(rendered, encoding="utf-8")
+    print("SEMANTIC RESULTS")
+    print(rendered, end="")
+    return bool(report["passed"])
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Validate an Input Bundle Format Spec bundle."
@@ -1173,6 +1314,17 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=None,
         help="Override archetype detection (default: read from README.md, fallback format-recovery)",
     )
+    parser.add_argument(
+        "--semantic",
+        action="store_true",
+        help="Build Docker images and prove nop < 1.0 and oracle/post = 1.0",
+    )
+    parser.add_argument(
+        "--semantic-report",
+        type=Path,
+        default=None,
+        help="Write semantic measurements outside the bundle as JSON",
+    )
     return parser.parse_args(argv)
 
 
@@ -1193,6 +1345,8 @@ def main(argv: list[str]) -> int:
         Context(bundle.resolve(), strict=strict, archetype=args.archetype)
     )
     if failed or (strict and warnings):
+        return 1
+    if args.semantic and not run_semantic(bundle.resolve(), args.semantic_report):
         return 1
     return 0
 
