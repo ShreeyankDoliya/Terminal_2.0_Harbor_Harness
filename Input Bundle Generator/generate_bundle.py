@@ -99,8 +99,12 @@ class ArchetypeManifest(TypedDict):
     name: str
     summary: str
     artifacts: list[str]
-    default_description: NotRequired[str]
-    default_keywords: NotRequired[list[str]]
+    default_description: str
+    default_keywords: list[str]
+    cpus: NotRequired[int]
+    memory_mb: NotRequired[int]
+    storage_mb: NotRequired[int]
+    gpus: NotRequired[int]
     source_archives: NotRequired[list[SourceArchive]]
     post_generate: NotRequired[list[str]]
     allow_internet: NotRequired[bool]
@@ -862,22 +866,6 @@ def _auto_format_ext(rng: random.Random, category: str) -> str:
     return "." + rng.choice(_CATEGORIES[category]["ext_pool"])
 
 
-def _auto_description(rng: random.Random, category: str, tag: str, ext: str) -> str:
-    verb = rng.choice(_CATEGORIES[category]["verb_pool"])
-    noun = rng.choice(_CATEGORIES[category]["noun_pool"])
-    return (
-        f"Recover the decoder for {tag}, an invented {noun} format used as "
-        f"a proof-of-concept task; every {ext.lstrip('.')} file must be "
-        f"{verb} into a JSON document."
-    )
-
-
-def _auto_keywords(rng: random.Random, category: str) -> str:
-    pool = list(_CATEGORIES[category]["keyword_pool"])
-    rng.shuffle(pool)
-    return ",".join(pool[:5])
-
-
 def _auto_magic(rng: random.Random, category: str) -> bytes:
     return rng.choice(_CATEGORIES[category]["magic_pool"])
 
@@ -1384,14 +1372,23 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
     ):
         _die(f"{manifest}: artifacts must be a list of strings")
     default_description = data.get("default_description")
-    if default_description is not None and not isinstance(default_description, str):
-        _die(f"{manifest}: default_description must be a string")
+    if not isinstance(default_description, str) or not default_description.strip():
+        _die(f"{manifest}: default_description must be a non-empty string")
     default_keywords = data.get("default_keywords")
-    if default_keywords is not None and (
+    if (
         not isinstance(default_keywords, list)
+        or not default_keywords
         or not all(isinstance(item, str) for item in default_keywords)
     ):
-        _die(f"{manifest}: default_keywords must be a list of strings")
+        _die(f"{manifest}: default_keywords must be a non-empty list of strings")
+    resource_defaults: dict[str, int] = {}
+    for key in ("cpus", "memory_mb", "storage_mb", "gpus"):
+        value = data.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            _die(f"{manifest}: {key} must be a non-negative integer")
+        resource_defaults[key] = value
     source_archives = data.get("source_archives")
     if source_archives is not None and (
         not isinstance(source_archives, list)
@@ -1417,11 +1414,17 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         "name": name,
         "summary": summary,
         "artifacts": artifacts,
+        "default_description": default_description,
+        "default_keywords": default_keywords,
     }
-    if default_description is not None:
-        result["default_description"] = default_description
-    if default_keywords is not None:
-        result["default_keywords"] = default_keywords
+    if "cpus" in resource_defaults:
+        result["cpus"] = resource_defaults["cpus"]
+    if "memory_mb" in resource_defaults:
+        result["memory_mb"] = resource_defaults["memory_mb"]
+    if "storage_mb" in resource_defaults:
+        result["storage_mb"] = resource_defaults["storage_mb"]
+    if "gpus" in resource_defaults:
+        result["gpus"] = resource_defaults["gpus"]
     if source_archives is not None:
         result["source_archives"] = source_archives
     if post_generate is not None:
@@ -1572,10 +1575,15 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     #    Order matters: --format-tag, --format-ext, --name, --title,
     #    --description, --keywords all consume from the RNG so the same
     #    seed always produces the same output.
-    if args.format_tag is None:
-        args.format_tag = _auto_format_tag(rng, args.category)
-    if args.format_ext is None:
-        args.format_ext = _auto_format_ext(rng, args.category)
+    is_format_recovery = args.archetype == _DEFAULT_ARCHETYPE
+    if is_format_recovery:
+        if args.format_tag is None:
+            args.format_tag = _auto_format_tag(rng, args.category)
+        if args.format_ext is None:
+            args.format_ext = _auto_format_ext(rng, args.category)
+    else:
+        args.format_tag = "TASK"
+        args.format_ext = ".dat"
     if args.name is None:
         # Consume the historical fallback draws so later seed-derived fields
         # remain reproducible, but name the directory from the actual task
@@ -1585,21 +1593,34 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
         args.name = _numbered_name(stem, args.out)
     if args.title is None:
         args.title = _auto_title(args.name)
+    description_from_cli = args.description is not None
+    keywords_from_cli = args.keywords is not None
     if args.description is None:
-        args.description = manifest.get("default_description") or _auto_description(
-            rng, args.category, args.format_tag, args.format_ext
-        )
+        args.description = manifest["default_description"]
     if args.keywords is None:
-        defaults = manifest.get("default_keywords")
-        args.keywords = (
-            ",".join(defaults) if defaults else _auto_keywords(rng, args.category)
-        )
+        args.keywords = ",".join(manifest["default_keywords"])
 
     # 4. Derived format parameters (never CLI-visible).
-    args.magic = _auto_magic(rng, args.category)
-    args.version = _auto_version(rng)
-    args.container_noun = _auto_container_noun(rng, args.category)
-    args.producer_system = _auto_producer(rng, args.category)
+    if is_format_recovery:
+        # format-recovery previously fell back to generated description and
+        # keywords because its manifest lacked defaults.  Consume those legacy
+        # draws when the corresponding CLI values are absent so fixed-seed
+        # format-recovery grammar fields keep their historical RNG positions.
+        if not description_from_cli:
+            rng.choice(_CATEGORIES[args.category]["verb_pool"])
+            rng.choice(_CATEGORIES[args.category]["noun_pool"])
+        if not keywords_from_cli:
+            pool = list(_CATEGORIES[args.category]["keyword_pool"])
+            rng.shuffle(pool)
+        args.magic = _auto_magic(rng, args.category)
+        args.version = _auto_version(rng)
+        args.container_noun = _auto_container_noun(rng, args.category)
+        args.producer_system = _auto_producer(rng, args.category)
+    else:
+        args.magic = b""
+        args.version = 0
+        args.container_noun = ""
+        args.producer_system = ""
 
     # 5. Slim task.toml defaults shared by the current archetypes; per-task
     #    overrides come in through CLI flags.
@@ -1630,10 +1651,14 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
         args.agent_timeout_sec = 7200.0
     if args.build_timeout_sec is None:
         args.build_timeout_sec = 900.0
-    args.cpus = 2
-    args.memory_mb = 2048
-    args.storage_mb = 10240
-    args.gpus = 0
+    if args.cpus is None:
+        args.cpus = int(manifest.get("cpus", 2))
+    if args.memory_mb is None:
+        args.memory_mb = int(manifest.get("memory_mb", 2048))
+    if args.storage_mb is None:
+        args.storage_mb = int(manifest.get("storage_mb", 10240))
+    if args.gpus is None:
+        args.gpus = int(manifest.get("gpus", 0))
     # allow_internet is requirement-driven: each archetype.toml declares whether
     # its task needs network access.  An explicit --allow-internet/--no-allow-internet
     # flag overrides that declaration; otherwise the manifest value wins and the
@@ -1647,18 +1672,23 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
 def _validate_args(args: argparse.Namespace) -> None:
     if not _NAME_RE.match(args.name):
         _die(f"--name '{args.name}' violates {_NAME_RE.pattern}")
-    if not _TAG_RE.match(args.format_tag):
-        _die(f"--format-tag '{args.format_tag}' violates {_TAG_RE.pattern}")
-    if not _EXT_RE.match(args.format_ext):
-        _die(f"--format-ext '{args.format_ext}' violates {_EXT_RE.pattern}")
+    if args.archetype == _DEFAULT_ARCHETYPE:
+        if not _TAG_RE.match(args.format_tag):
+            _die(f"--format-tag '{args.format_tag}' violates {_TAG_RE.pattern}")
+        if not _EXT_RE.match(args.format_ext):
+            _die(f"--format-ext '{args.format_ext}' violates {_EXT_RE.pattern}")
+        if len(args.magic) != 5:
+            _die(f"MAGIC bytes must be length 5, got {len(args.magic)}")
     if not args.title.strip():
         _die("--title cannot be blank")
     if not args.description.strip():
         _die("--description cannot be blank")
     if not args.keywords.strip():
         _die("--keywords cannot be blank")
-    if len(args.magic) != 5:
-        _die(f"MAGIC bytes must be length 5, got {len(args.magic)}")
+    for key in ("cpus", "memory_mb", "storage_mb", "gpus"):
+        value = getattr(args, key)
+        if value < 0:
+            _die(f"--{key.replace('_', '-')} must be a non-negative integer")
 
 
 # ---------------------------------------------------------------------------
@@ -1877,6 +1907,32 @@ def _build_parser() -> argparse.ArgumentParser:
         type=float,
         default=None,
         help="[environment].build_timeout_sec (default: 900.0).",
+    )
+    p.add_argument(
+        "--cpus",
+        type=int,
+        default=None,
+        help="Overrides the archetype manifest / default (README metadata only).",
+    )
+    p.add_argument(
+        "--memory-mb",
+        dest="memory_mb",
+        type=int,
+        default=None,
+        help="Overrides the archetype manifest / default (README metadata only).",
+    )
+    p.add_argument(
+        "--storage-mb",
+        dest="storage_mb",
+        type=int,
+        default=None,
+        help="Overrides the archetype manifest / default (README metadata only).",
+    )
+    p.add_argument(
+        "--gpus",
+        type=int,
+        default=None,
+        help="Overrides the archetype manifest / default (README metadata only).",
     )
     p.add_argument(
         "--allow-internet",
