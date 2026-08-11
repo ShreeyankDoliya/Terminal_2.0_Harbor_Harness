@@ -33,6 +33,7 @@ from harbor.llms.base import (
     LLMResponse,
     OutputLengthExceededError,
 )
+from harbor.llms.headroom import maybe_compress
 from harbor.llms.utils import (
     add_anthropic_caching,
     split_provider_model_name,
@@ -295,8 +296,16 @@ class LiteLLM(BaseLLM):
             )
             response_format = None
 
-        # Prepare messages with caching for Anthropic models
+        # Prepare messages with caching for Anthropic models.
+        #
+        # Order is load-bearing: Headroom compression runs BEFORE
+        # ``add_anthropic_caching`` so the caching pass tags the final message
+        # list. Anthropic rejects a request carrying more than four
+        # ``cache_control`` breakpoints, and compressing after tagging could
+        # drop, duplicate, or strand them. ``maybe_compress`` is a no-op unless
+        # HARBOR_HEADROOM_ENABLED is set, and never raises.
         messages = message_history + [{"role": "user", "content": prompt}]
+        messages, headroom_stats = maybe_compress(messages, self._model_name)
         messages = add_anthropic_caching(messages, self._model_name)
 
         try:
@@ -421,6 +430,12 @@ class LiteLLM(BaseLLM):
             prompt_token_ids, completion_token_ids = self._extract_token_ids(response)
             logprobs = self._extract_logprobs(response)
             extra = self._extract_provider_extra(response)
+
+        # Report compression separately from usage: UsageInfo forbids extra
+        # fields and owns token accounting, so Headroom stats ride alongside in
+        # LLMResponse.extra without touching that schema.
+        if headroom_stats:
+            extra = {**(extra or {}), "headroom": headroom_stats}
 
         choice = response["choices"][0]
         message = choice["message"]

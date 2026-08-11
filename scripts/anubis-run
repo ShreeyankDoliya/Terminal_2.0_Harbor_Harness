@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# anubis-run — one command for a full trajectory run.
+#
+#   scripts/anubis-run wire-handshake            # pass@1
+#   scripts/anubis-run wire-handshake 2          # pass@2
+#   scripts/anubis-run dataset/ef54c4d2-...      # explicit path also works
+#   scripts/anubis-run --list                    # what can be run
+#
+# Wraps run-with-subscription.sh so the parts that never change are not typed
+# every time: the login, --judge-with, -o Output, the job name, and the
+# trajectory-usage endpoint. Everything after the task and k is passed straight
+# through, so `scripts/anubis-run foo 2 --no-grade` works.
+#
+# Task lookup accepts, in order: an existing path; a directory name under
+# dataset/ or Tasks_INPUT/; or a substring of a task's `[task] name` in its
+# task.toml (so "wire-handshake" finds terminal-tasks/wire-handshake-client).
+# ---------------------------------------------------------------------------
+set -euo pipefail
+
+_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_root="$(cd "$_dir/.." && pwd)"
+
+_err() { printf '\033[31m[anubis-run]\033[0m %s\n' "$*" >&2; }
+_ok()  { printf '\033[32m[anubis-run]\033[0m %s\n' "$*"; }
+
+# --- task discovery --------------------------------------------------------
+_task_name() {  # <task dir> -> the [task] name, or empty
+    [ -f "$1/task.toml" ] || return 0
+    grep -m1 -E '^\s*name\s*=' "$1/task.toml" 2>/dev/null | cut -d'"' -f2 || true
+}
+
+_list_tasks() {
+    local d n
+    for d in "$_root"/dataset/*/ "$_root"/Tasks_INPUT/*/; do
+        [ -f "$d/task.toml" ] || continue
+        n="$(_task_name "$d")"
+        printf '  %-40s %s\n' "$(basename "$d")" "${n:-<unnamed>}"
+    done
+}
+
+_resolve_task() {  # <query> -> absolute task dir on stdout
+    local q="$1" d n
+    # 1. a path, absolute or relative to the harness root
+    for cand in "$q" "$_root/$q"; do
+        if [ -d "$cand" ] && [ -f "$cand/task.toml" ]; then
+            (cd "$cand" && pwd); return 0
+        fi
+    done
+    # 2. exact directory name, then 3. substring of the declared task name
+    for d in "$_root"/dataset/*/ "$_root"/Tasks_INPUT/*/; do
+        [ -f "$d/task.toml" ] || continue
+        [ "$(basename "$d")" = "$q" ] && { (cd "$d" && pwd); return 0; }
+    done
+    for d in "$_root"/dataset/*/ "$_root"/Tasks_INPUT/*/; do
+        [ -f "$d/task.toml" ] || continue
+        n="$(_task_name "$d")"
+        case "$n" in *"$q"*) (cd "$d" && pwd); return 0 ;; esac
+    done
+    return 1
+}
+
+# --- args ------------------------------------------------------------------
+case "${1:-}" in
+    ""|-h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --list) echo "Runnable tasks:"; _list_tasks; exit 0 ;;
+esac
+
+QUERY="$1"; shift
+K=1
+if [ "${1:-}" ] && [ -z "${1//[0-9]/}" ]; then K="$1"; shift; fi
+
+if ! TASK_DIR="$(_resolve_task "$QUERY")"; then
+    _err "no task matches '$QUERY'. Try: scripts/anubis-run --list"
+    exit 2
+fi
+
+# Job name from the task's short name; the wrapper renames the bundle to the
+# task name at the end anyway, so this only has to be unique and recognisable.
+SHORT="$(basename "$(_task_name "$TASK_DIR")")"
+[ -n "$SHORT" ] || SHORT="$(basename "$TASK_DIR")"
+JOB_NAME="${SHORT}-pass${K}"
+
+# --- endpoint --------------------------------------------------------------
+# Read from the same per-laptop config as the credentials, so submission is
+# configured once. Unset simply means the record is written locally.
+CONF="${ANUBIS_HOME:-$HOME/.anubis}/subscription.env"
+if [ -z "${ANUBIS_USAGE_API_URL:-}" ] && [ -f "$CONF" ]; then
+    _line="$(grep -E '^[[:space:]]*ANUBIS_USAGE_API_URL=' "$CONF" 2>/dev/null | tail -n1 || true)"
+    if [ -n "$_line" ]; then
+        ANUBIS_USAGE_API_URL="${_line#*=}"
+        ANUBIS_USAGE_API_URL="${ANUBIS_USAGE_API_URL%\"}"
+        ANUBIS_USAGE_API_URL="${ANUBIS_USAGE_API_URL#\"}"
+        export ANUBIS_USAGE_API_URL
+    fi
+fi
+if [ -n "${ANUBIS_USAGE_API_URL:-}" ]; then
+    _ok "usage records will be submitted to ${ANUBIS_USAGE_API_URL}"
+else
+    _ok "ANUBIS_USAGE_API_URL unset — usage records written locally only"
+fi
+
+# --- headroom ---------------------------------------------------------------
+# Bridge-side prompt compression (scripts/claude_oauth/compression.py). On by
+# default here so every trajectory runs with it; ANUBIS_CC_HEADROOM=0 opts out.
+#
+# Expect it to be a no-op on claude-code: measured 2026-08-11 on a real run,
+# 99.99% of the prompt (191,239 of 191,251 tokens) was under cache_control, and
+# the compressor skips cached blocks on purpose. Compressing a cache *read*
+# (billed ~0.1x) into fresh input (1.0x) would raise the bill, not lower it. An
+# empty telemetry file is the correct outcome, not a failure.
+: "${ANUBIS_CC_HEADROOM:=1}"
+export ANUBIS_CC_HEADROOM
+if [ -z "${ANUBIS_CC_HEADROOM_LOG_PATH:-}" ]; then
+    export ANUBIS_CC_HEADROOM_LOG_PATH="$_root/Output/${JOB_NAME}/logs/headroom.jsonl"
+    mkdir -p "$(dirname "$ANUBIS_CC_HEADROOM_LOG_PATH")"
+fi
+
+_ok "task: $(_task_name "$TASK_DIR") ($(basename "$TASK_DIR"))"
+_ok "pass@${K}, job name ${JOB_NAME}"
+_ok "headroom: ANUBIS_CC_HEADROOM=${ANUBIS_CC_HEADROOM} (log: ${ANUBIS_CC_HEADROOM_LOG_PATH})"
+
+# --- go --------------------------------------------------------------------
+# shellcheck disable=SC1091
+. "$_dir/anubis-auth" login >/dev/null
+
+exec "$_dir/run-with-subscription.sh" \
+    -p "$TASK_DIR" \
+    -o "$_root/Output" \
+    -k "$K" \
+    --job-name "$JOB_NAME" \
+    --judge-with \
+    "$@"

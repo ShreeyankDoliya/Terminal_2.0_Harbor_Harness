@@ -192,6 +192,21 @@ else
     fi
 fi
 
+# --- Headroom context compression -----------------------------------------
+# On by default for trajectory runs: the bridge compresses the accumulated
+# tool output in each request before it is billed as input tokens. Structural
+# fields (tool_use/tool_result pairing, cache_control markers) are never
+# touched, and any failure sends the original body, so the worst case is that
+# a run costs what it costs today.
+#
+# Opt out for a single run with: ANUBIS_CC_HEADROOM=0 scripts/run-with-subscription.sh ...
+#
+# Whether the package is actually importable is reported by the bridge at
+# startup — probing it here would spend an extra "$PYTHON" invocation, which
+# the wrapper's integration tests stub and count.
+: "${ANUBIS_CC_HEADROOM:=1}"
+export ANUBIS_CC_HEADROOM
+
 # --- harbor ---------------------------------------------------------------
 HARBOR_BIN="${HARBOR_BIN:-}"
 if [ -z "$HARBOR_BIN" ]; then

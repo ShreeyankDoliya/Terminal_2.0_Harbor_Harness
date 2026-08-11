@@ -59,6 +59,16 @@ harbor-langsmith = { workspace = true }
 # currently publishes macOS/Linux wheels, but no win32 wheel.
 antigravity = ["google-antigravity>=0.1.1; sys_platform != 'win32'"]
 huggingface = ["datasets>=4.4.1"]
+# Optional context compression for in-process LLM calls, gated behind
+# HARBOR_HEADROOM_ENABLED. harbor.llms.headroom imports it lazily inside
+# try/except, so it must stay out of the default dependency set.
+#
+# Floor is 0.25, not the 0.24 used by sibling harnesses: headroom-ai<=0.24
+# hard-pins `litellm==1.82.3`, which is unsatisfiable against Harbor's
+# `litellm>=1.83.14`. 0.25 relaxed that to `litellm>=1.86.2,<2.0`, which the
+# already-locked litellm 1.86.2 satisfies, so this extra does not move any
+# existing pin.
+headroom = ["headroom-ai>=0.34,<0.35"]
 cua = ["cua-train>=0.1.0"]
 adapter = ["claude-agent-sdk>=0.1.17"]
 langsmith = ["harbor-langsmith", "langsmith[sandbox]>=0.8.8"]

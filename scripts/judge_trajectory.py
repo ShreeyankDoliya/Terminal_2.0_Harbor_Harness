@@ -199,7 +199,8 @@ def call_judge_api(
     base_url: str,
     api_key: str,
     max_retries: int = 3,
-) -> str:
+) -> tuple[str, dict]:
+    """Return ``(text, usage)`` -- the response's own token counts, or ``{}``."""
     url = base_url.rstrip("/") + "/v1/messages"
     body = {
         "model": model,
@@ -219,9 +220,13 @@ def call_judge_api(
                 resp = client.post(url, headers=headers, json=body)
                 resp.raise_for_status()
                 data = resp.json()
+                # Keep the usage block: judge spend is otherwise unaccountable
+                # after the fact. {} when the response omits it.
+                usage = data.get("usage")
+                usage = usage if isinstance(usage, dict) else {}
                 for block in data.get("content", []):
                     if block.get("type") == "text":
-                        return block.get("text", "")
+                        return block.get("text", ""), usage
                 raise RuntimeError("No text block in judge response")
         except Exception as e:  # noqa: BLE001
             last_err = e
@@ -334,7 +339,9 @@ def judge_one_trial(
         len(transcript),
         len(output_files),
     )
-    response_text = call_judge_api(JUDGE_SYSTEM_PROMPT, user_prompt, model, base_url, api_key)
+    response_text, judge_usage = call_judge_api(
+        JUDGE_SYSTEM_PROMPT, user_prompt, model, base_url, api_key
+    )
     (trial_dir / "judge_response.txt").write_text(response_text)
 
     verdicts = parse_verdicts(response_text, rubrics)
@@ -354,6 +361,10 @@ def judge_one_trial(
         "final_reward": final,
         "test_weights_percentage": test_pct,
         "rubric_weights_percentage": rubric_pct,
+        # Judge spend, attributed to the trial it graded. `model` above is the
+        # display label; `judge_model` is what was actually billed.
+        "judge_model": model,
+        "judge_usage": judge_usage,
     }
     out_path = trial_dir / "report.json"
     out_path.write_text(json.dumps(report, indent=2) + "\n")

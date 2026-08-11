@@ -128,7 +128,33 @@ else
     fi
 fi
 
-echo "[finalize] step 4/4: generate_pass_summary.py"
+echo "[finalize] step 4/5: generate_pass_summary.py"
 "$PYTHON" "${SCRIPT_DIR}/generate_pass_summary.py" "$JOBS_DIR"
+
+# Trajectory-usage records: written into the bundle, and submitted when
+# ANUBIS_USAGE_API_URL is configured. Safe to re-run -- each accepted record is
+# noted in trajectory_usage.sent.json, so a re-finalise (finalize_pending.sh
+# sweeps bundles on every run) skips it instead of duplicating a billing row.
+# Deliberately last and non-fatal: this is metadata about a run that already
+# happened, so a failure here must never turn a graded bundle into a failed one.
+echo "[finalize] step 5/5: build_trajectory_usage.py"
+# Prefer an interpreter that can import litellm: judge_cost_usd is priced from
+# litellm's table (the same source harbor uses for agent cost), and the scripts
+# venv does not carry it. Falls back to $PYTHON, which just leaves the cost null.
+_USAGE_PYTHON="$PYTHON"
+for _cand in "${SCRIPT_DIR}/../.venv/bin/python3" "$PYTHON"; do
+    if [ -x "$_cand" ] && "$_cand" -c 'import litellm' 2>/dev/null; then
+        _USAGE_PYTHON="$_cand"
+        break
+    fi
+done
+_USAGE_ARGS=("$JOBS_DIR" -o "$JOBS_DIR/trajectory_usage.json")
+if [ -n "${ANUBIS_USAGE_API_URL:-}" ]; then
+    _USAGE_ARGS+=(--post)
+else
+    echo "[finalize] ANUBIS_USAGE_API_URL unset — writing the record locally, not submitting"
+fi
+"$_USAGE_PYTHON" "${SCRIPT_DIR}/build_trajectory_usage.py" "${_USAGE_ARGS[@]}" \
+    || echo "[finalize] warning: trajectory usage step failed (grading is unaffected)"
 
 echo "[finalize] done. bundle: $JOBS_DIR"

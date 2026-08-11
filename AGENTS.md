@@ -331,6 +331,25 @@ To pass arbitrary environment variables to an agent at runtime, use `--ae` / `--
 harbor run ... --ae AWS_REGION=us-east-1 --ae CUSTOM_VAR=value
 ```
 
+### Headroom context compression (optional)
+
+`harbor.llms.headroom` compresses prompts before they leave `LiteLLM.call()`,
+cutting tokens on long terminus-2 / computer-1 rollouts. It is off unless both
+the extra is installed (`uv sync --extra headroom`) and the flag is set, and it
+fails open — any error sends the original messages. Installed agents that call
+provider APIs from inside their own sandbox are not covered.
+
+- `HARBOR_HEADROOM_ENABLED` - master switch (default `false`)
+- `HARBOR_HEADROOM_MIN_TOKENS` - skip messages below this size (default `1000`;
+  applied **per message**, not per conversation — a much higher floor makes
+  compression a silent no-op for typical agent turns)
+- `HARBOR_HEADROOM_TARGET_RATIO` - target compression ratio (default `0.4`)
+- `HARBOR_HEADROOM_PROTECT_RECENT` - recent messages left untouched (default `4`)
+- `HARBOR_HEADROOM_LOG_PATH` - optional JSONL sink for per-call compression stats
+
+Per-call stats are also attached to `LLMResponse.extra["headroom"]`. Token
+accounting in `UsageInfo` is deliberately untouched.
+
 ## Common Tasks for AI Assistants
 
 ### Adding a New Agent

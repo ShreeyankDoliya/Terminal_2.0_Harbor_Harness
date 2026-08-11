@@ -39,6 +39,8 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .stream_tee import StreamTee
+from .attribution import record_account_use
+from .compression import compress_body_outbound, log_compression_status
 from .credentials import (
     CredentialProvider,
     CredentialsError,
@@ -640,6 +642,10 @@ async def _forward_non_streaming(
             # refresh with time.sleep backoff, and a blocking flock. Run it off
             # the event loop so one refresh can't freeze every concurrent request.
             access_token = await asyncio.to_thread(provider.get_access_token)
+            # Provenance only: notes which pooled account served this run so a
+            # usage record can name it. Swallows everything internally, and is
+            # a no-op unless ANUBIS_CC_ACCOUNT_LOG is set.
+            record_account_use(access_token)
         except CredentialsError as e:
             return JSONResponse(
                 {
@@ -799,6 +805,10 @@ async def _stream_with_failover(
             # refresh with time.sleep backoff, and a blocking flock. Run it off
             # the event loop so one refresh can't freeze every concurrent request.
             access_token = await asyncio.to_thread(provider.get_access_token)
+            # Provenance only: notes which pooled account served this run so a
+            # usage record can name it. Swallows everything internally, and is
+            # a no-op unless ANUBIS_CC_ACCOUNT_LOG is set.
+            record_account_use(access_token)
         except CredentialsError as e:
             return JSONResponse(
                 {
@@ -1166,6 +1176,10 @@ def build_app(provider: ProviderLike | None = None) -> FastAPI:
     # user's subscription by POSTing to the bridge. When ANUBIS_CC_BRIDGE_SECRET is
     # set, every proxied request must present it (x-api-key OR Authorization
     # bearer OR x-anubis-bridge-secret). Bind to 127.0.0.1 regardless.
+    # Report compression state once, at startup: the wrapper only exports the
+    # flag, so this is where "on but not installed" becomes visible.
+    log_compression_status()
+
     bridge_secret = os.environ.get("ANUBIS_CC_BRIDGE_SECRET", "").strip()
     if not bridge_secret:
         _LOG.warning(
@@ -1268,6 +1282,12 @@ def build_app(provider: ProviderLike | None = None) -> FastAPI:
                         body_json = apply_billing_attribution(body_json, raw_body)
                     if _tool_rename_enabled():
                         body_json = rename_tools_outbound(body_json)
+                    # Last outbound transform: shrink accumulated tool output
+                    # before it is billed. No-op unless ANUBIS_CC_HEADROOM is
+                    # set, and fails open to the unmodified body. Runs after
+                    # tool renaming so it sees the final block structure it
+                    # fingerprints.
+                    body_json, _ = compress_body_outbound(body_json)
                     raw_body = json.dumps(body_json).encode("utf-8")
             except ValueError as e:
                 _LOG.warning("Skipping system-prefix injection (bad JSON): %s", e)
