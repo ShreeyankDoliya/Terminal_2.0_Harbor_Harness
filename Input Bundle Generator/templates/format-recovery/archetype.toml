@@ -1,4 +1,5 @@
 name = "format-recovery"
 summary = "Reverse-engineer a partially-redacted binary container spec, then write a decoder and a byte-exact encoder."
 artifacts = ["/app/decode.py", "/app/encode.py"]
+allow_internet = false
 post_generate = ["tests/test_output.py", "environment"]

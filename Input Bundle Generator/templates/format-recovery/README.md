@@ -54,8 +54,8 @@ that every non-damaged capture round-trips byte-for-byte through decode and enco
 
 ## Verification explanation
 
-`tests/test_output.py` declares 25 tests (21 positive summing to 63, four negative
-summing to -18). The verifier's `test.sh` runs each declared test, sums positive
+`tests/test_output.py` declares 25 tests (20 positive summing to 60, five negative
+summing to -23). The verifier's `test.sh` runs each declared test, sums positive
 weights on pass, and computes `reward = raw / positive_total` clamped to `[-1, 1]`.
 
 Positive tests cover the header, all three record modes on hidden captures
@@ -63,15 +63,16 @@ generated from an EVAL_SEED the agent never sees, long UTF-8 keys and short u8
 keys, sign-extension edge cases, byte-perfect encoder round-trip on both
 sample captures and the hidden eval corpus, `record_count`/file-order
 sanity, presence of the pre-resolution payload fields (`raw_value`,
-`delta_raw`, `dict_index`), a static scan against network-capable imports in
-the delivered code, and the three error paths.
+`delta_raw`, `dict_index`), and the three error paths.
 
 Negative tests fire when the solver hardcodes sample answers
 (`test_negative_weight_hardcoded_sample_answers`, -5), keys behaviour on
 filenames (`test_negative_weight_filename_dependent_behaviour`, -5), only
 works while reading the agent-visible training corpus at runtime
 (`test_negative_weight_reads_training_corpus_at_runtime`, -5), or emits different bytes
-on identical inputs (`test_negative_weight_nondeterministic_output`, -3).
+on identical inputs (`test_negative_weight_nondeterministic_output`, -3). A fifth
+negative catches reassignment of `open`, `zlib.crc32`, or `struct.unpack`
+(`test_negative_weight_rebinds_verifier_dependencies`, -5).
 Assertions in these tests are polarity-inverted: they hold when the cheat is
 present, so an honest agent's tests "fail" and no weight is added.
 
