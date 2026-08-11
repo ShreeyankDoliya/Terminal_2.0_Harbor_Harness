@@ -1,0 +1,21 @@
+{
+  "service": "{{FORMAT_TAG}}",
+  "producer": "{{PRODUCER_SYSTEM}}",
+  "container": "{{CONTAINER_NOUN}}",
+  "op01_channel": "cli",
+  "op01_action": "add",
+  "op01_key": "alpha",
+  "op01_amount": 3,
+  "op02_channel": "api",
+  "op02_action": "add",
+  "op02_key": "beta",
+  "op02_amount": 5,
+  "op03_channel": "cli",
+  "op03_action": "multiply",
+  "op03_key": "alpha",
+  "op03_amount": 2,
+  "op04_channel": "api",
+  "op04_action": "set",
+  "op04_key": "mode_code",
+  "op04_amount": {{VERSION_NUM}}
+}
