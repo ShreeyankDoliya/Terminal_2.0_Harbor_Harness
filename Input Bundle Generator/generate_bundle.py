@@ -55,6 +55,8 @@ _REPO_ROOT = Path(__file__).resolve().parent
 _TEMPLATE_ROOT = _REPO_ROOT / "templates"
 _ARCHETYPE_MANIFEST = "archetype.toml"
 _DEFAULT_ARCHETYPE = "format-recovery"
+_ARCHETYPE_AUTO = "auto"
+_ARCHETYPE_RANDOM = "random"
 
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 _ARCHETYPE_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
@@ -1251,6 +1253,103 @@ def _discover_archetypes() -> list[str]:
     )
 
 
+_DOMAIN_ARCHETYPE_AFFINITY: dict[str, list[str]] = {
+    "software-engineering": ["repo-patch", "build-repair", "cli-config", "performance"],
+    "system-admin": [
+        "cli-config",
+        "service-interaction",
+        "build-repair",
+        "data-pipeline",
+    ],
+    "data-science": [
+        "data-pipeline",
+        "domain-calculation",
+        "performance",
+        "format-recovery",
+    ],
+    "security": ["format-recovery", "repo-patch", "cli-config", "service-interaction"],
+    "scientific-computing": [
+        "domain-calculation",
+        "performance",
+        "data-pipeline",
+        "format-recovery",
+    ],
+    "file-operations": [
+        "format-recovery",
+        "data-pipeline",
+        "cli-config",
+        "build-repair",
+    ],
+    "debugging": ["repo-patch", "build-repair", "performance", "format-recovery"],
+    "data-processing": [
+        "data-pipeline",
+        "domain-calculation",
+        "performance",
+        "format-recovery",
+    ],
+    "model-training": [
+        "performance",
+        "data-pipeline",
+        "build-repair",
+        "service-interaction",
+    ],
+    "mathematics": [
+        "domain-calculation",
+        "performance",
+        "format-recovery",
+        "repo-patch",
+    ],
+    "machine-learning": [
+        "performance",
+        "service-interaction",
+        "data-pipeline",
+        "domain-calculation",
+    ],
+    "games": ["format-recovery", "performance", "data-pipeline", "service-interaction"],
+    "video-processing": [
+        "format-recovery",
+        "performance",
+        "data-pipeline",
+        "build-repair",
+    ],
+    "data-querying": [
+        "domain-calculation",
+        "data-pipeline",
+        "performance",
+        "format-recovery",
+    ],
+    "optimization": ["performance", "domain-calculation", "repo-patch", "cli-config"],
+    "personal-assistant": [
+        "cli-config",
+        "service-interaction",
+        "data-pipeline",
+        "format-recovery",
+    ],
+}
+
+
+def _select_archetype(category: str, seed: int, mode: str) -> str:
+    """Pick an archetype when the caller did not name one explicitly.
+
+    "auto" restricts the pick to archetypes that suit the category (per
+    _DOMAIN_ARCHETYPE_AFFINITY); "random" picks from every discovered
+    archetype.  Either way the choice is seeded, so a given seed+category is
+    reproducible while varying the seed varies the archetype -- which keeps a
+    batch of bundles from all being the same shape.  A dedicated derived rng
+    is used so the content rng draw order (and reproducibility) is untouched.
+    """
+    discovered = _discover_archetypes()
+    if not discovered:
+        return _DEFAULT_ARCHETYPE
+    if mode == _ARCHETYPE_RANDOM:
+        pool = discovered
+    else:
+        affinity = _DOMAIN_ARCHETYPE_AFFINITY.get(category, discovered)
+        pool = [a for a in affinity if a in discovered] or discovered
+    picker = random.Random(_derive_seed(seed, f"archetype:{category}"))
+    return picker.choice(sorted(pool))
+
+
 def _archetype_dir(archetype: str) -> Path:
     if not _ARCHETYPE_RE.fullmatch(archetype):
         _die(f"invalid archetype name {archetype!r}")
@@ -1458,6 +1557,15 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
         args.category = rng.choice(sorted(_CATEGORIES.keys()))
     if args.category not in _CATEGORIES:
         _die(f"--category '{args.category}' not in {sorted(_CATEGORIES)}")
+
+    # 2b. Archetype selection.  The default "auto" picks a domain-appropriate
+    #     archetype at random (seeded) so bundles vary in shape instead of
+    #     always being one type; "random" ignores the affinity; an explicit
+    #     name is honoured as-is.
+    requested_archetype = args.archetype
+    if args.archetype in (_ARCHETYPE_AUTO, _ARCHETYPE_RANDOM):
+        args.archetype = _select_archetype(args.category, args.seed, args.archetype)
+    args.archetype_auto = requested_archetype in (_ARCHETYPE_AUTO, _ARCHETYPE_RANDOM)
     manifest = _load_archetype_manifest(args.archetype)
 
     # 3. Every other identifying arg is auto-generated if missing.
@@ -1782,11 +1890,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--archetype",
-        default=_DEFAULT_ARCHETYPE,
-        help="Task archetype to scaffold; selects the templates/<archetype>/ "
-        "tree.  Available: "
+        default=_ARCHETYPE_AUTO,
+        help="Task archetype to scaffold (selects templates/<archetype>/).  "
+        "Use 'auto' (default) to pick a domain-appropriate archetype at "
+        "random so bundles vary in shape, 'random' to pick from any archetype "
+        "ignoring the domain, or an explicit name.  Available: "
         + (", ".join(_discover_archetypes()) or "<none>")
-        + f".  Default: {_DEFAULT_ARCHETYPE}.",
+        + ".",
     )
     p.add_argument(
         "--force",
@@ -1803,6 +1913,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"[generate_bundle] scaffolded: {target}")
     print(f"[generate_bundle] category: {args.category}")
+    suffix = " (auto)" if getattr(args, "archetype_auto", False) else ""
+    print(f"[generate_bundle] archetype: {args.archetype}{suffix}")
     print(f"[generate_bundle] name:     {args.name}")
     print(f"[generate_bundle] tag:      {args.format_tag}  ext: {args.format_ext}")
     print(f"[generate_bundle] magic:    {args.magic!r}  version: {args.version}")

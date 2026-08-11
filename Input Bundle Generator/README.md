@@ -17,6 +17,7 @@ This folder ships:
 | `FORMAT_SPEC.md` | The authoritative format spec. Every bundle must match it. |
 | `CHEAT_VECTORS.md` | Matrix of known agent cheats and the concrete mitigation the format requires. |
 | `AUDIT_NOTES.md` | Where this format sits relative to the upstream `README (2).md` guide and Harbor's binary-reward memo. |
+| `ARCHETYPE_SELECTION.md` | How the generator auto-selects an archetype per domain (`auto`/`random`/explicit) so bundles vary in shape. |
 | `generate_bundle.py` | Scaffolds a seeded bundle from a selected archetype and its manifest. |
 | `validate_bundle.py` | Lints an existing bundle against `FORMAT_SPEC.md`. Zero-warning pass is required before a bundle ships. |
 | `templates/` | Per-archetype template trees. Each contains `archetype.toml`, instructions, environment data, oracle, tests, and rubric. |
@@ -33,6 +34,12 @@ The generator currently provides eight independent archetypes:
 - `service-interaction`: operate a local service through both CLI and HTTP APIs.
 - `performance`: preserve exact behavior while meeting a relative speed target.
 - `domain-calculation`: derive an exact domain report from structured records.
+
+When `--archetype` is omitted the generator **auto-selects** a
+domain-appropriate archetype at random (deterministic per `seed`+`category`), so
+a batch of bundles varies in shape rather than repeating one task type. See
+[`ARCHETYPE_SELECTION.md`](ARCHETYPE_SELECTION.md) for the domain→archetype
+affinity map and the `auto` / `random` / explicit modes.
 
 ---
 
@@ -64,7 +71,16 @@ tooling to keep new bundles in line.
 ```bash
 cd "/path/to/Terminal_2.0_Harbor_Harness/Input Bundle Generator"
 
-# Scaffold a deterministic format-recovery bundle:
+# Scaffold a bundle. With --archetype omitted the generator auto-selects a
+# domain-appropriate archetype at random (see ARCHETYPE_SELECTION.md), so a
+# corpus of bundles varies in shape instead of always being format-recovery:
+python3 generate_bundle.py \
+    --out ../Tasks_INPUT/ \
+    --category file-operations \
+    --seed 4058222581
+# -> [generate_bundle] archetype: data-pipeline (auto)
+
+# Pin a specific archetype instead (deterministic, old behavior):
 python3 generate_bundle.py \
     --out ../Tasks_INPUT/ \
     --archetype format-recovery \
@@ -107,6 +123,7 @@ Input Bundle Generator/
 ├── FORMAT_SPEC.md
 ├── CHEAT_VECTORS.md
 ├── AUDIT_NOTES.md
+├── ARCHETYPE_SELECTION.md
 ├── CATEGORIES.md
 ├── generate_bundle.py
 ├── validate_bundle.py

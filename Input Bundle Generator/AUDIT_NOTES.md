@@ -162,3 +162,29 @@ was the leading cause of drift between `task.toml` and `README.md`.
 | Structural verifier isolation           | each archetype's `tests/Dockerfile` and `environment/Dockerfile` |
 | Integer-second instruction trailer      | each archetype's `instruction.md` uses `{{AGENT_TIMEOUT_SEC_INT}}` |
 | Anti-cheat criteria                     | archetype-specific negative tests plus process-harm rubric criteria |
+
+## Archetype auto-selection (anti-monotony)
+
+**Finding.** With `--archetype` defaulting to `format-recovery`, every bundle
+generated without an explicit override was the *same task shape*. A batch of
+"different" bundles was really one archetype re-skinned, which is exactly the
+sibling-similarity problem the QC F0a/AL-F0a rules warn about.
+
+**Resolution.** When `--archetype` is omitted it now defaults to `auto`: the
+generator picks a domain-appropriate archetype from a 16-row
+`_DOMAIN_ARCHETYPE_AFFINITY` map, choosing randomly *within* that domain's
+fitting set. `--archetype random` picks from all discovered archetypes;
+`--archetype <name>` still pins one explicitly.
+
+- Selection is deterministic per `(seed, category)` via a dedicated
+  `blake2b(seed, salt="archetype:<category>")` RNG, so it is reproducible but
+  varies as the seed varies — variety across a batch comes from varying seeds.
+- The dedicated RNG is separate from the content RNG, so a pinned
+  `--archetype X` bundle is byte-identical to pre-change output (no regression).
+- Only `format-recovery` re-themes its *content* to the category; the other
+  seven archetypes are domain-general, so the affinity map optimises framing
+  fit and shape-variety rather than deep per-domain content theming.
+
+See `ARCHETYPE_SELECTION.md` for the full affinity table and usage. Code:
+`_DOMAIN_ARCHETYPE_AFFINITY`, `_select_archetype()`, and the `# 2b. Archetype
+selection` block in `_resolve_args()` (`generate_bundle.py`).
