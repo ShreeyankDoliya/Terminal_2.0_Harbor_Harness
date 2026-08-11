@@ -1,0 +1,1 @@
+{"kind_weights":{"alpha":3,"beta":5,"gamma":7},"region_offsets":{"north":11,"south":13,"east":17,"west":19},"flag_penalties":{"ok":0,"review":23,"hold":41},"top_n":4,"label":"{{FORMAT_TAG}}-{{SEED_HEX}}"}
