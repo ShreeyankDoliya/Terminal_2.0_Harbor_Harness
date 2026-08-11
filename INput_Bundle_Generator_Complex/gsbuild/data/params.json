@@ -1,8 +1,0 @@
-{
-  "field_prime": 65537,
-  "message_symbols": 40,
-  "key_symbols": 16,
-  "symbol_bits": 16,
-  "codeword_length": 480,
-  "note": "Codeword symbol i is f(x_i) for the secret degree-(message_symbols-1) polynomial f over GF(field_prime); the key is the first key_symbols coefficients, each a 16-bit big-endian value, concatenated as the 256-bit master key."
-}

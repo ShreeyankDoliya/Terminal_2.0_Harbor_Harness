@@ -1,3 +1,0 @@
-# Build-time tooling: not needed inside the agent image.
-# Only data/ is COPY'd by the Dockerfile.
-build/

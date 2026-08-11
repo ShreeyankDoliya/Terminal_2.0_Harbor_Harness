@@ -1,3 +1,0 @@
-variant=scale_6leak n=64 q=257 L=6 omega=81 sigma=0.05 seed=33 hw_mask=0x1ff
-trace_len=4096 n_pois=1920
-sha256(trace.npy)=ad8f572ef6c0ca1b8443e2fe824abef579bb4ba5ab5b6678019d5d6a06117ac6
