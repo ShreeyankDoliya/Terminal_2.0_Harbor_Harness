@@ -56,7 +56,7 @@ _TEMPLATE_ROOT = _REPO_ROOT / "templates"
 _ARCHETYPE_MANIFEST = "archetype.toml"
 _DEFAULT_ARCHETYPE = "format-recovery"
 
-_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}(?:_[0-9]{2,})?$")
+_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 _ARCHETYPE_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 _TAG_RE = re.compile(r"^[A-Z][A-Z0-9]{2,7}$")
 _EXT_RE = re.compile(r"^\.[a-z0-9]{2,8}$")
@@ -101,6 +101,7 @@ class ArchetypeManifest(TypedDict):
     default_keywords: NotRequired[list[str]]
     source_archives: NotRequired[list[SourceArchive]]
     post_generate: NotRequired[list[str]]
+    allow_internet: NotRequired[bool]
 
 
 # ---------------------------------------------------------------------------
@@ -808,13 +809,13 @@ def _slugify(text: str) -> str:
 def _numbered_name(stem: str, out_dir: str) -> str:
     """Append the lowest free two-digit ordinal to ``stem``.
 
-    Scans ``out_dir`` for existing ``<stem>_NN`` siblings so that repeated
-    generations of the same subject land as _01, _02, ... instead of
-    colliding.  Falls back to _01 when the output directory is unreadable.
+    Scans ``out_dir`` for existing ``<stem>-NN`` siblings so that repeated
+    generations of the same subject land as -01, -02, ... instead of
+    colliding. Falls back to -01 when the output directory is unreadable.
     """
     used: set[int] = set()
     try:
-        pattern = re.compile(rf"^{re.escape(stem)}_([0-9]+)$")
+        pattern = re.compile(rf"^{re.escape(stem)}-([0-9]+)$")
         for entry in Path(out_dir).expanduser().iterdir():
             match = pattern.match(entry.name)
             if match:
@@ -822,7 +823,7 @@ def _numbered_name(stem: str, out_dir: str) -> str:
     except OSError:
         pass
     ordinal = next(n for n in itertools.count(1) if n not in used)
-    return f"{stem}_{ordinal:02d}"
+    return f"{stem}-{ordinal:02d}"
 
 
 def _auto_name(rng: random.Random, category: str, seed: int) -> str:
@@ -840,8 +841,8 @@ def _auto_name(rng: random.Random, category: str, seed: int) -> str:
 
 
 def _auto_title(name: str) -> str:
-    """Convert 'batch-eval-parity_01' to 'Batch Eval Parity'."""
-    stem = re.sub(r"_[0-9]+$", "", name)
+    """Convert 'batch-eval-parity-01' to 'Batch Eval Parity'."""
+    stem = re.sub(r"-[0-9]+$", "", name)
     return " ".join(part.capitalize() for part in stem.split("-") if part)
 
 
@@ -1310,6 +1311,9 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         or not all(isinstance(item, str) and item for item in post_generate)
     ):
         _die(f"{manifest}: post_generate must be a non-empty list of strings")
+    allow_internet = data.get("allow_internet")
+    if allow_internet is not None and not isinstance(allow_internet, bool):
+        _die(f"{manifest}: allow_internet must be a boolean")
     result: ArchetypeManifest = {
         "name": name,
         "summary": summary,
@@ -1323,6 +1327,8 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         result["source_archives"] = source_archives
     if post_generate is not None:
         result["post_generate"] = post_generate
+    if allow_internet is not None:
+        result["allow_internet"] = allow_internet
     return result
 
 
@@ -1357,7 +1363,7 @@ def _write_source_archive(
     if symlinks:
         shown = ", ".join(str(path.relative_to(source)) for path in symlinks[:5])
         _die(f"source archive input contains symlinks: {shown}")
-    seen_names: set[str] = set()
+    seen_names: set[tuple[str, ...]] = set()
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as zf:
         for src in (path for path in members if path.is_file()):
             resolved = src.resolve()
@@ -1367,10 +1373,19 @@ def _write_source_archive(
             if rel.is_absolute() or ".." in rel.parts:
                 _die(f"rewritten source archive member is unsafe: {rel}")
             member_name = rel.as_posix()
-            collision_key = member_name.casefold()
+            collision_key = tuple(part.casefold() for part in rel.parts)
             if collision_key in seen_names:
                 _die(
                     f"duplicate source archive member after substitution: {member_name}"
+                )
+            if any(
+                collision_key == existing[: len(collision_key)]
+                or existing == collision_key[: len(existing)]
+                for existing in seen_names
+            ):
+                _die(
+                    "source archive file/directory prefix collision after "
+                    f"substitution: {member_name}"
                 )
             seen_names.add(collision_key)
             info = zipfile.ZipInfo(rel.as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
@@ -1454,11 +1469,11 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     if args.format_ext is None:
         args.format_ext = _auto_format_ext(rng, args.category)
     if args.name is None:
-        # Draw unconditionally so the RNG sequence -- and therefore every
-        # later auto-derived field -- stays identical whether or not a
-        # --title was supplied.
-        fallback = _auto_name(rng, args.category, args.seed)
-        stem = _slugify(args.title) if args.title else fallback
+        # Consume the historical fallback draws so later seed-derived fields
+        # remain reproducible, but name the directory from the actual task
+        # subject (the explicit title or selected archetype).
+        _auto_name(rng, args.category, args.seed)
+        stem = _slugify(args.title) if args.title else args.archetype
         args.name = _numbered_name(stem, args.out)
     if args.title is None:
         args.title = _auto_title(args.name)
@@ -1484,6 +1499,12 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
         args.difficulty = "hard"
     if args.docker_image is None:
         args.docker_image = f"terminal-bench/{args.name}:latest"
+    else:
+        print(
+            "[generate_bundle] WARNING: --docker-image is a compatibility "
+            "no-op; the slim task.toml schema does not emit it",
+            file=sys.stderr,
+        )
     if args.tags is None:
         args.tags = args.keywords
     args.archetype_manifest = manifest
@@ -1505,7 +1526,12 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     args.memory_mb = 2048
     args.storage_mb = 10240
     args.gpus = 0
-    args.allow_internet = False
+    # allow_internet is requirement-driven: each archetype.toml declares whether
+    # its task needs network access.  An explicit --allow-internet/--no-allow-internet
+    # flag overrides that declaration; otherwise the manifest value wins and the
+    # default is offline (False) for tasks that make no declaration.
+    if args.allow_internet is None:
+        args.allow_internet = bool(manifest.get("allow_internet", False))
 
     return args
 
@@ -1743,6 +1769,16 @@ def _build_parser() -> argparse.ArgumentParser:
         type=float,
         default=None,
         help="[environment].build_timeout_sec (default: 900.0).",
+    )
+    p.add_argument(
+        "--allow-internet",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Override [environment].allow_internet for this task, ignoring the "
+        "archetype's declared requirement.  Default: the value declared in the "
+        "archetype's archetype.toml (offline/false when unset).  Downstream QC "
+        "(structure_qc.py T14) accepts either boolean, but the declared value "
+        "must stay consistent with the instruction, Dockerfile and solution.",
     )
     p.add_argument(
         "--archetype",
