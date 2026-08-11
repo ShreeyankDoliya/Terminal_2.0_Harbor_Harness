@@ -1,0 +1,3 @@
+L-300|west|order|2.50
+L-301|north|fee|0.15
+L-302|east|refund|-0.40
