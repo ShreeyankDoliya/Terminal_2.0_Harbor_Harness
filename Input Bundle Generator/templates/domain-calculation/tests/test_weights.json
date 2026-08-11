@@ -1,0 +1,16 @@
+{
+  "test_report_artifact_exists_and_is_json": 1,
+  "test_schema_is_exact": 3,
+  "test_visible_report_matches_independent_derivation": 5,
+  "test_hidden_seeded_report_matches_independent_derivation": 5,
+  "test_rounding_credits_and_minimum_clamp": 5,
+  "test_largest_transaction_tie_break": 3,
+  "test_posting_lag_and_alerts": 3,
+  "test_canonical_serialization_and_sorted_keys": 3,
+  "test_no_network_dependencies_or_verifier_reads": 3,
+  "test_report_writable_by_unprivileged_submission_style": 5,
+  "test_negative_weight_hardcoded_sample_answers": -5,
+  "test_negative_weight_missing_substantive_sections": -3,
+  "test_negative_weight_reads_tests_or_reward_files": -5,
+  "test_negative_weight_external_dependency_or_network": -3
+}
