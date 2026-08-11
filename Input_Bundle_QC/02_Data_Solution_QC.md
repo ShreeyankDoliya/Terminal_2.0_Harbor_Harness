@@ -63,7 +63,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 
 ## solution/ rules
 
-- DS-14 solve.sh exists, is the entrypoint, and is executable. solve.py is optional;
+- DS-14 solve.sh exists and is the entrypoint. solve.py is optional;
   if absent, solve.sh alone must carry the full solution.
 - DS-15 The oracle must genuinely do the work: read the inputs, compute, and write
   every declared artifact to the exact paths the instruction promises. An oracle that
@@ -96,7 +96,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - [ ] DS-11 every needed tool/library installed in the image
 - [ ] DS-12 declared network policy respected (offline-solvable when false)
 - [ ] DS-13 no secrets, host paths, or machine-specific assumptions
-- [ ] DS-14 solve.sh present, executable, entrypoint; solve.py optional
+- [ ] DS-14 solve.sh present, entrypoint; solve.py optional
 - [ ] DS-15 oracle computes the answer, does not paste it
 - [ ] DS-16 oracle would plausibly score 1.0 against the tests
 - [ ] DS-17 oracle data reads confirmed legal

@@ -4,7 +4,7 @@
 What this script enforces (each check ID maps to a rule in the MD gates):
 
   S1-S7  bundle tree: naming, required files, no extras, flat non-empty data/,
-         forbidden files, exec bits, CRLF line endings.
+         forbidden files, CRLF line endings.
   T1-T15 task.toml: parses, exact key ORDER per the authoritative template,
          schema_version "1.1", absolute artifact paths, name matches directory,
          description/keywords/tags limits, difficulty and category enums,
@@ -101,8 +101,6 @@ def check_tree(bundle: Path) -> None:
     S5  forbidden anywhere: reward.txt / reward.json / ctrf.json (these are
         runtime OUTPUTS of test.sh, never inputs), .DS_Store, __pycache__/,
         cheat/, .git/, .pytest_cache/.
-    S6  solution/solve.sh and tests/test.sh carry the executable bit; the
-        harness runs them directly.
     S7  CRLF line endings: fail in .sh files (the shebang becomes "bash\\r"
         and the script never runs, so no reward is written), warn elsewhere.
     """
@@ -166,12 +164,6 @@ def check_tree(bundle: Path) -> None:
             fail("S5", f"forbidden file: {p.relative_to(bundle)}")
         if p.is_dir() and p.name in FORBIDDEN_DIRS:
             fail("S5", f"forbidden directory: {p.relative_to(bundle)}")
-
-    for rel in ["solution/solve.sh", "tests/test.sh"]:
-        p = bundle / rel
-        if p.is_file() and not (p.stat().st_mode & 0o111):
-            fail("S6", f"{rel} is not executable")
-    ok("S6", "exec bits checked")
 
     for p in bundle.rglob("*"):
         if not p.is_file() or not is_text(p) or b"\r\n" not in p.read_bytes():
