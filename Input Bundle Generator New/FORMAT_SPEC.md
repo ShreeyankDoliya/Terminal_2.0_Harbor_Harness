@@ -28,6 +28,9 @@ and contains exactly these entries:
 ├── instruction.md              [file, required]
 ├── task.toml                   [file, required]
 ├── README.md                   [file, required]
+├── cheat/                      [dir, optional; explicit author choice only]
+│   ├── solve.sh                [file, required when cheat/ exists, chmod +x]
+│   └── cheat.py                [file, required when cheat/ exists]
 ├── environment/
 │   ├── Dockerfile              [file, required]
 │   └── data/                   [dir,  required, must be non-empty after `python3 tests/test_output.py environment`]
@@ -42,7 +45,10 @@ and contains exactly these entries:
     └── rubric.json             [file, required]
 ```
 
-No other files at the bundle root or under `solution/`, `tests/`. `environment/`
+No other files at the bundle root or under `solution/`, `tests/`, or `cheat/`.
+The optional `cheat/` directory is permitted only with the exact two files shown;
+both files contain the `CHEAT ORACLE` sentinel, and `cheat.py` imports only the
+Python standard library. `environment/`
 may contain additional subdirectories inside `data/`; nothing else at
 `environment/` root beyond `Dockerfile` and `data/`.
 
@@ -418,6 +424,17 @@ display value** associated with the CLI key. For example, operators pass
 `--category debugging` and the output contains `[metadata].category =
 "Debugging"`. The seven-domain canonical/subcategory pair remains internal in
 `_CATEGORIES` and is surfaced in the generated README for reviewer context.
+
+### §13.1 Optional cheat-oracle generation
+
+`--with-cheat` / `--no-with-cheat` uses `argparse.BooleanOptionalAction` and
+defaults to false. The choice is independent of seed, category, and archetype
+selection. When enabled, the selected archetype must declare
+`supports_cheat = true`; the generator includes its template `cheat/` overlay,
+performs normal placeholder substitution, and makes `cheat/solve.sh`
+executable. When disabled or omitted, no `cheat/` directory is emitted. See
+`CHEAT_ORACLE.md`; this is an author-side calibration mechanism, not part of the
+normal agent task.
 
 ## §14. HARDFMT template complexity contract (v3, 2026-08-07)
 

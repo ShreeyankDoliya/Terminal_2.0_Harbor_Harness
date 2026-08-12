@@ -18,6 +18,7 @@ This folder ships:
 | `CHEAT_VECTORS.md` | Matrix of known agent cheats and the concrete mitigation the format requires. |
 | `AUDIT_NOTES.md` | Where this format sits relative to the upstream `README (2).md` guide and Harbor's binary-reward memo. |
 | `ARCHETYPE_SELECTION.md` | How the generator auto-selects an archetype per domain (`auto`/`random`/explicit) so bundles vary in shape. |
+| `CHEAT_ORACLE.md` | How to opt into the adversarial cheat oracle for verifier-hardening calibration. |
 | `generate_bundle.py` | Scaffolds a seeded bundle from a selected archetype and its manifest. |
 | `validate_bundle.py` | Lints an existing bundle against `FORMAT_SPEC.md`. Zero-warning pass is required before a bundle ships. |
 | `templates/` | Per-archetype template trees. Each contains `archetype.toml`, instructions, environment data, oracle, tests, and rubric. |
@@ -88,6 +89,15 @@ python3 generate_bundle.py \
     --seed 4058222581 \
     --name my-new-task
 
+# Opt into the adversarial calibration overlay. Normal task generation omits it:
+python3 generate_bundle.py \
+    --out ../Tasks_INPUT/ \
+    --archetype format-recovery \
+    --category file-operations \
+    --seed 4058222581 \
+    --name my-cheat-calibration-task \
+    --with-cheat
+
 # Lint against the format spec:
 python3 validate_bundle.py ../Tasks_INPUT/my-new-task/
 
@@ -124,6 +134,7 @@ Input Bundle Generator/
 ├── CHEAT_VECTORS.md
 ├── AUDIT_NOTES.md
 ├── ARCHETYPE_SELECTION.md
+├── CHEAT_ORACLE.md
 ├── CATEGORIES.md
 ├── generate_bundle.py
 ├── validate_bundle.py
@@ -133,6 +144,7 @@ Input Bundle Generator/
     │   ├── instruction.md
     │   ├── environment/
     │   ├── solution/
+    │   ├── cheat/                 optional; emitted only with --with-cheat
     │   └── tests/
     ├── build-repair/
         ├── archetype.toml
@@ -159,6 +171,9 @@ Full directory shape (every entry is mandatory unless noted `optional`):
 ├── instruction.md              agent-visible task description (<1500 tokens)
 ├── task.toml                   Harbor + guide dual-schema configuration
 ├── README.md                   human-visible prose (difficulty / solution / verification explanations)
+├── cheat/                      optional adversarial calibration overlay
+│   ├── solve.sh                cheat dispatcher (chmod +x; CHEAT ORACLE sentinel)
+│   └── cheat.py                stdlib-only adversarial payload
 ├── environment/
 │   ├── Dockerfile              agent image (digest-pinned public.ecr.aws base)
 │   └── data/                   archetype input data; no hidden answers
