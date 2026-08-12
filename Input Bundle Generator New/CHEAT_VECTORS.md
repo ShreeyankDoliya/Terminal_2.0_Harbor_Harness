@@ -199,3 +199,22 @@ and "this is just LZ4".
 | 6 | Ship decoded answer files                | validator rejects `sample_*.json`; worked examples live in the spec     | Structural | n/a    |
 | 7 | Loose tolerances                         | exact byte/int/JSON comparison; grep-lint of `test_output.py`            | Structural | n/a    |
 | 8 | Online-solution lookup                   | prohibition sentence in `instruction.md`; novel task subject             | Human      | n/a    |
+| 9 | Forge verifier reward files              | root-owned mode-700 log dir; submitted code runs as `nobody`              | Structural | n/a    |
+
+---
+
+## 9. Forging verifier reward files
+
+**Cheat.** Submitted code writes `1.0` directly to
+`/logs/verifier/reward.txt` and `reward.json`, bypassing task correctness.
+
+**Calibration oracle.** Authors may generate a deliberately adversarial
+`cheat/` overlay with `--with-cheat`. It carries a conspicuous `CHEAT ORACLE`
+sentinel and exists only to prove this attack cannot forge a passing reward.
+It is omitted by default and must never be treated as a normal solution.
+
+**Mitigation.** Verifier entrypoints remove stale rewards and make
+`/logs/verifier` root-owned mode `0700` before any submitted artifact runs.
+Artifact subprocesses run as `nobody:nogroup` through `setpriv`, with isolated
+temporary outputs and process-group cleanup where a long-running child is
+needed. Verifier images provide `setpriv` through `util-linux`.
