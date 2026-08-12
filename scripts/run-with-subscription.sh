@@ -207,6 +207,21 @@ fi
 : "${ANUBIS_CC_HEADROOM:=1}"
 export ANUBIS_CC_HEADROOM
 
+# In-process compression for agents that call LiteLLM inside Harbor itself
+# (terminus-2, computer-1, the in-process judge) — disjoint from the bridge
+# path above, which only sees traffic from sandboxed agents like claude-code.
+# Defaulted here as well as in scripts/anubis-run so a direct invocation of
+# this wrapper gets the same behaviour as the one-command entry point.
+#
+# Deliberately no importability probe and no model warmup here: both would cost
+# an extra "$PYTHON" invocation, which this wrapper's integration tests stub and
+# count. Harbor's maybe_compress() already no-ops when headroom-ai is absent,
+# and scripts/anubis-run owns the warmup.
+#
+# Opt out for a single run with: HARBOR_HEADROOM_ENABLED=0 scripts/run-with-subscription.sh ...
+: "${HARBOR_HEADROOM_ENABLED:=1}"
+export HARBOR_HEADROOM_ENABLED
+
 # --- harbor ---------------------------------------------------------------
 HARBOR_BIN="${HARBOR_BIN:-}"
 if [ -z "$HARBOR_BIN" ]; then

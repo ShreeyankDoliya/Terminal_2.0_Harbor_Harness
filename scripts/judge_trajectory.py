@@ -22,6 +22,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import httpx
 
@@ -61,15 +62,83 @@ JUDGE_SYSTEM_PROMPT = (
 )
 
 
-JUDGE_USER_TEMPLATE = (
+# The user turn is split so Anthropic prompt caching has a stable prefix.
+#
+# WHY THE RUBRIC MOVED AHEAD OF THE TRANSCRIPT
+# --------------------------------------------
+# Caching only applies to a prefix, and only the leading blocks that are byte
+# identical across calls can be cached. Across the K trials of a pass@K run the
+# task description and rubric are identical; the transcript and output files
+# are not. With the transcript second (the original order) the rubric sat
+# *behind* the one varying block, so the largest reusable chunk — ~1.1K tokens
+# — could never be cached, and what remained in front of it was the ~0.5K
+# system prompt, under Anthropic's 1024-token minimum. The result was a
+# permanently uncacheable judge call: cache_creation and cache_read both zero.
+#
+# Reordered, the cacheable prefix is system + question + rubric (~1.7K tokens),
+# which clears the minimum. Run 1 pays a cache write at 1.25x; every later run
+# in the same job reads it at 0.1x, seconds later and well inside the 5-minute
+# TTL, since judge_trajectory grades all trials in one process.
+#
+# The two halves concatenate to the same content the single template produced —
+# only the order changed.
+JUDGE_USER_STATIC_TEMPLATE = (
     "<question>\n{task_description}\n</question>\n\n"
-    "<agent_conversation>\n{transcript}\n</agent_conversation>\n\n"
-    "<output_files>\n{output_files}\n</output_files>\n\n"
     "RUBRIC ({n_criteria} criteria -- produce one verdict per item, in this order):\n"
-    "{rubrics_block}\n\n"
+    "{rubrics_block}"
+)
+
+JUDGE_USER_VARIABLE_TEMPLATE = (
+    "\n\n<agent_conversation>\n{transcript}\n</agent_conversation>\n\n"
+    "<output_files>\n{output_files}\n</output_files>\n\n"
     "Now produce the <judgment>...</judgment> block with exactly {n_criteria} verdicts in "
     "the format specified by the system prompt."
 )
+
+#: Retained so anything reading the whole prompt (or diffing it) still can.
+#: The request itself is built from the two halves above.
+JUDGE_USER_TEMPLATE = JUDGE_USER_STATIC_TEMPLATE + JUDGE_USER_VARIABLE_TEMPLATE
+
+
+def build_judge_user_blocks(
+    *,
+    task_description: str,
+    transcript: str,
+    output_files: str,
+    n_criteria: int,
+    rubrics_block: str,
+) -> list[dict[str, Any]]:
+    """The judge's user turn as two content blocks, the first cacheable.
+
+    Block 1 (question + rubric) is identical for every trial of a task, so it
+    carries the ``cache_control`` breakpoint. Anthropic caches the whole prefix
+    up to and including it — the system prompt too — and block 2 (transcript +
+    output files) stays outside the cache because it differs per trial.
+
+    A prefix under Anthropic's 1024-token minimum is simply not cached; the
+    marker is ignored and the call proceeds normally. So a task with a short
+    instruction and rubric costs nothing extra, it just reports zero cache
+    tokens, exactly as before this change.
+    """
+    return [
+        {
+            "type": "text",
+            "text": JUDGE_USER_STATIC_TEMPLATE.format(
+                task_description=task_description,
+                n_criteria=n_criteria,
+                rubrics_block=rubrics_block,
+            ),
+            "cache_control": {"type": "ephemeral"},
+        },
+        {
+            "type": "text",
+            "text": JUDGE_USER_VARIABLE_TEMPLATE.format(
+                transcript=transcript,
+                output_files=output_files,
+                n_criteria=n_criteria,
+            ),
+        },
+    ]
 
 
 VERDICT_RE = re.compile(
@@ -236,6 +305,15 @@ def call_judge_api(
 ) -> tuple[str, dict]:
     """Return ``(text, usage)`` -- the response's own token counts, or ``{}``."""
     url = base_url.rstrip("/") + "/v1/messages"
+    # ``user_prompt`` is a list of content blocks on the real path (see
+    # build_judge_user_blocks) and a plain string for callers that pass one.
+    # The Messages API accepts both, so neither needs special-casing here.
+    #
+    # ``system`` deliberately stays a bare string: the OAuth bridge rewrites it
+    # (inject_system_prefix) and, while it handles block form too, leaving the
+    # shape alone keeps this change confined to the user turn. The cache
+    # breakpoint lives on the first user block, and Anthropic caches everything
+    # preceding it — system included — so nothing is lost by not marking it.
     body = {
         "model": model,
         "system": system_prompt,
@@ -357,7 +435,7 @@ def judge_one_trial(
     output_files = collect_output_files(trial_dir)
     rubrics_block = build_rubrics_block(rubrics)
 
-    user_prompt = JUDGE_USER_TEMPLATE.format(
+    user_prompt = build_judge_user_blocks(
         task_description=instruction,
         transcript=transcript,
         output_files=output_files,
@@ -506,6 +584,10 @@ def main() -> int:
         logger.error("not a directory: %s", jobs_dir)
         return 2
 
+    # Both layouts a bundle can be in: trials sit directly under the job dir
+    # while a run is in flight, and reshape_trajectories.py later moves them
+    # into `trajectory/` as "Run N". _discover_trials searches both and
+    # deduplicates by resolved path, so a re-run of finalize still finds them.
     candidates = _discover_trials(
         jobs_dir,
         lambda p: (p / "agent/trajectory.json").exists()

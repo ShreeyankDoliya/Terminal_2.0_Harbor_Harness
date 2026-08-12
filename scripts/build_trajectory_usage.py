@@ -290,8 +290,21 @@ def build_records(
     cache_creation_as_output_cache: bool = True,
     include_diagnostics: bool = True,
     use_account_subscription: bool = True,
+    include_errored: bool = False,
 ) -> list[dict[str, Any]]:
-    """A record per trial in a job bundle, in trial order."""
+    """A record per trial in a job bundle, in trial order.
+
+    Trials that errored before producing a trajectory are skipped by default.
+    An ``AgentSetupTimeoutError`` (or any crash leaving ``exception.txt``) means
+    the agent never ran: there are no token counts, no cost, and no judge to
+    grade it, so the record would carry nothing but a trajectory_id. Posting
+    that books a blank row against the project — and because the endpoint
+    accepts it whenever ``task_id`` happens to be populated, the blank survives
+    and is indistinguishable from a real zero-usage run.
+
+    ``include_errored=True`` restores the old behaviour, matching the flag
+    ``judge_trajectory.py`` uses for the same distinction.
+    """
     project = project if project is not None else ProjectContext.from_env()
     budget = budget if budget is not None else BudgetContext.from_env()
     root = Path(job_dir)
@@ -304,6 +317,20 @@ def build_records(
     trials = iter_trial_dirs(root)
     if not trials and (root / "config.json").is_file():
         trials = [root]
+
+    if not include_errored:
+        kept = []
+        for t in trials:
+            if (t / "exception.txt").is_file():
+                logging.getLogger(__name__).warning(
+                    "%s: skipping -- trial errored (exception.txt present); it has "
+                    "no trajectory or judge usage to report. Use --include-errored "
+                    "to emit a record anyway.",
+                    t.name,
+                )
+                continue
+            kept.append(t)
+        trials = kept
 
     stamp = generated_at or _now_iso()
     return [
@@ -626,6 +653,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Ignore the already-accepted guard. Duplicates records if the endpoint is not idempotent.",
     )
+    p.add_argument(
+        "--include-errored",
+        action="store_true",
+        help=(
+            "Emit records for trials that errored before producing a trajectory "
+            "(exception.txt present). Off by default: such a record is blank "
+            "apart from its ids, and the endpoint accepts it."
+        ),
+    )
     p.add_argument("--log-level", default="info")
     args = p.parse_args(argv)
 
@@ -642,8 +678,21 @@ def main(argv: list[str] | None = None) -> int:
         cache_creation_as_output_cache=not args.no_cache_creation_as_output_cache,
         include_diagnostics=not args.no_diagnostics,
         use_account_subscription=not args.no_account_subscription,
+        include_errored=args.include_errored,
     )
     if not records:
+        # Distinguish "nothing here" from "everything here errored" — the second
+        # is a normal outcome for an infra-failed job and should not read like a
+        # missing bundle.
+        if not args.include_errored and any(
+            (t / "exception.txt").is_file() for t in iter_trial_dirs(Path(args.job_dir))
+        ):
+            _LOG.warning(
+                "every trial under %s errored; nothing to report. "
+                "Re-run the job, or pass --include-errored to emit blank records.",
+                args.job_dir,
+            )
+            return 0
         _LOG.error("no trials found under %s", args.job_dir)
         return 1
 

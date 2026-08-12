@@ -331,15 +331,45 @@ To pass arbitrary environment variables to an agent at runtime, use `--ae` / `--
 harbor run ... --ae AWS_REGION=us-east-1 --ae CUSTOM_VAR=value
 ```
 
-### Headroom context compression (optional)
+### Headroom context compression
 
 `harbor.llms.headroom` compresses prompts before they leave `LiteLLM.call()`,
-cutting tokens on long terminus-2 / computer-1 rollouts. It is off unless both
-the extra is installed (`uv sync --extra headroom`) and the flag is set, and it
-fails open — any error sends the original messages. Installed agents that call
-provider APIs from inside their own sandbox are not covered.
+cutting tokens on long terminus-2 / computer-1 rollouts. It fails open — any
+error sends the original messages. Installed agents that call provider APIs from
+inside their own sandbox are not covered.
 
-- `HARBOR_HEADROOM_ENABLED` - master switch (default `false`)
+Two independent paths cover disjoint traffic, and both are **on by default**
+under `scripts/anubis-run` and `scripts/run-with-subscription.sh`:
+
+| Path | Module | Covers | Switch |
+| --- | --- | --- | --- |
+| In-process | `harbor.llms.headroom` | terminus-2, computer-1, in-process judge | `HARBOR_HEADROOM_ENABLED` |
+| Bridge | `scripts/claude_oauth/compression.py` | sandboxed agents (`claude-code`) | `ANUBIS_CC_HEADROOM` |
+
+Set either to `0` to opt out of a single run. Each writes its own JSONL sink
+under `Output/$JOB_NAME/logs/` (`headroom-inprocess.jsonl` and
+`headroom.jsonl`); the schemas differ, so never merge them.
+
+Two operational requirements, both handled by `scripts/anubis-run`:
+
+1. **The extra must be installed** — `uv sync --extra headroom`. It moves
+   nothing in `uv.lock` (verified: `--dry-run` reports no changes). Never use
+   `headroom-ai[ml]`: it requires `torch>=2.12.1` against the pinned 2.10.0 and
+   the resolver refuses.
+2. **The Kompress model must be on disk** — an ~834 MB HuggingFace download that
+   the wheel does not bundle. Until it is cached the library routes around the
+   deep path and compresses nothing, so `scripts/headroom_warmup.py` fetches it
+   before the run. It is a directory stat on every subsequent invocation and
+   always exits 0.
+
+Expect the bridge path to save little on `claude-code`: measured 2026-08-11,
+99.99% of a 191K-token prompt sat under `cache_control`, and the compressor
+skips cached blocks on purpose — rewriting a cache read (~0.1x) into fresh input
+(1.0x) would raise the bill. The in-process path has no such ceiling because
+`maybe_compress()` runs *before* `add_anthropic_caching()`.
+
+- `HARBOR_HEADROOM_ENABLED` - master switch (default `false` in-library; the run
+  wrappers default it to `1`)
 - `HARBOR_HEADROOM_MIN_TOKENS` - skip messages below this size (default `1000`;
   applied **per message**, not per conversation — a much higher floor makes
   compression a silent no-op for typical agent turns)

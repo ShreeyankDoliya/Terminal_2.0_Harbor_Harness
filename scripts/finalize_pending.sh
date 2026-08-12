@@ -57,8 +57,19 @@ if [ ! -d "$JOBS_DIR" ]; then
     exit 0
 fi
 
-PYTHON="${PYTHON:-${SCRIPT_DIR}/.venv/bin/python3}"
-if [ ! -x "$PYTHON" ]; then
+# Same ladder as finalize_outputs.sh (which this script shells out to): explicit
+# PYTHON wins, then scripts/.venv, then the harness .venv. Without the middle
+# rung a checkout with no scripts/.venv silently lands on the system
+# interpreter. The helpers invoked here are stdlib-only, so unlike
+# finalize_outputs.sh this is not gated on the bridge deps being importable —
+# preferring the harness venv is simply the better default.
+if [ -n "${PYTHON:-}" ]; then
+    :
+elif [ -x "${SCRIPT_DIR}/.venv/bin/python3" ]; then
+    PYTHON="${SCRIPT_DIR}/.venv/bin/python3"
+elif [ -x "${SCRIPT_DIR}/../.venv/bin/python3" ]; then
+    PYTHON="${SCRIPT_DIR}/../.venv/bin/python3"
+else
     PYTHON="$(command -v python3)"
 fi
 

@@ -68,8 +68,26 @@ if [ ! -d "$JOBS_DIR" ]; then
     exit 2
 fi
 
-PYTHON="${PYTHON:-${SCRIPT_DIR}/.venv/bin/python3}"
-if [ ! -x "$PYTHON" ]; then
+# Resolve the interpreter for every step below. Step 3 starts the OAuth bridge
+# (`$PYTHON -m claude_oauth.launcher`), so this needs fastapi/uvicorn/httpx —
+# not merely "a python3".
+#
+# An explicit PYTHON= always wins. Otherwise prefer scripts/.venv, then the
+# harness .venv, which already carries the bridge deps now that these scripts
+# live inside the harness. This is the same ladder run-with-subscription.sh
+# uses; finalize was missing the middle rung, so on a checkout without
+# scripts/.venv it dropped straight to the system interpreter. That python has
+# no httpx, so judge_trajectory.py died on import and the whole grading chain
+# silently degraded: no report.json -> no pass_summary.json -> empty
+# judge_lines in trajectory_usage.json -> blank judge fields downstream.
+if [ -n "${PYTHON:-}" ]; then
+    :
+elif [ -x "${SCRIPT_DIR}/.venv/bin/python3" ]; then
+    PYTHON="${SCRIPT_DIR}/.venv/bin/python3"
+elif [ -x "${SCRIPT_DIR}/../.venv/bin/python3" ] \
+    && "${SCRIPT_DIR}/../.venv/bin/python3" -c 'import fastapi, uvicorn, httpx' 2>/dev/null; then
+    PYTHON="${SCRIPT_DIR}/../.venv/bin/python3"
+else
     PYTHON="$(command -v python3)"
 fi
 
@@ -79,6 +97,15 @@ fi
 
 echo "[finalize] jobs_dir=$JOBS_DIR"
 echo "[finalize] python=$PYTHON"
+
+# Say so up front rather than letting step 3 die on `import httpx` sixty lines
+# later. Not fatal: steps 1, 2, 4 and 5 do not need the bridge deps, and
+# --skip-judge is a legitimate way to run this script.
+if [ "$SKIP_JUDGE" != "1" ] && ! "$PYTHON" -c 'import httpx' 2>/dev/null; then
+    echo "[finalize] WARNING: $PYTHON cannot import httpx — the judge step will fail"
+    echo "[finalize]          and no report.json / pass_summary.json will be produced."
+    echo "[finalize]          Re-run with: PYTHON=<harness>/.venv/bin/python3 $0 $JOBS_DIR"
+fi
 
 echo "[finalize] step 1/4: rescale_rewards.py"
 "$PYTHON" "${SCRIPT_DIR}/rescale_rewards.py" "$JOBS_DIR"

@@ -116,9 +116,72 @@ if [ -z "${ANUBIS_CC_HEADROOM_LOG_PATH:-}" ]; then
     mkdir -p "$(dirname "$ANUBIS_CC_HEADROOM_LOG_PATH")"
 fi
 
+# In-process compression (src/harbor/llms/headroom.py), covering every agent
+# that calls LiteLLM inside the Harbor process — terminus-2, computer-1, and
+# the in-process judge. Complements the bridge path above rather than
+# duplicating it: claude-code talks to Anthropic from inside its own sandbox
+# and never reaches lite_llm, so the two cover disjoint traffic.
+#
+# This is the path with room to gain. maybe_compress() runs BEFORE
+# add_anthropic_caching(), so it sees content before any cache_control marker
+# is applied and is not forced to skip a cached prefix the way the bridge is.
+#
+# Opt out for a single run with: HARBOR_HEADROOM_ENABLED=0 scripts/anubis-run ...
+: "${HARBOR_HEADROOM_ENABLED:=1}"
+export HARBOR_HEADROOM_ENABLED
+if [ -z "${HARBOR_HEADROOM_LOG_PATH:-}" ]; then
+    # Deliberately a DIFFERENT file from the bridge sink: the two rows carry
+    # different schemas (the bridge records call_type, the in-process path
+    # records transforms_count) and are produced by different processes.
+    # Merging them would make both unreadable.
+    export HARBOR_HEADROOM_LOG_PATH="$_root/Output/${JOB_NAME}/logs/headroom-inprocess.jsonl"
+    mkdir -p "$(dirname "$HARBOR_HEADROOM_LOG_PATH")"
+fi
+
+# Fetch the Kompress model before the run rather than during it. Without this
+# the library kicks off a background download and routes around the deep path
+# meanwhile, so a fresh box silently compresses nothing for its first requests.
+# Always exits 0 — see scripts/headroom_warmup.py.
+if [ "$ANUBIS_CC_HEADROOM" != "0" ] || [ "$HARBOR_HEADROOM_ENABLED" != "0" ]; then
+    if [ -x "$_root/.venv/bin/python3" ]; then
+        "$_root/.venv/bin/python3" "$_dir/headroom_warmup.py" || true
+    fi
+fi
+
 _ok "task: $(_task_name "$TASK_DIR") ($(basename "$TASK_DIR"))"
 _ok "pass@${K}, job name ${JOB_NAME}"
-_ok "headroom: ANUBIS_CC_HEADROOM=${ANUBIS_CC_HEADROOM} (log: ${ANUBIS_CC_HEADROOM_LOG_PATH})"
+_ok "headroom: bridge=${ANUBIS_CC_HEADROOM} in-process=${HARBOR_HEADROOM_ENABLED}"
+_ok "headroom logs: ${ANUBIS_CC_HEADROOM_LOG_PATH}"
+_ok "              ${HARBOR_HEADROOM_LOG_PATH}"
+
+# --- agent setup budget ----------------------------------------------------
+# Harbor allows 360s for agent setup: `apt-get install curl procps` plus the
+# Claude Code installer. Measured 2026-08-12 in a container with this task's
+# limits (--cpus=2 --memory=2g), claude-code 2.1.228 took 7m46s — past the
+# budget, so the trial died with AgentSetupTimeoutError before the agent ran a
+# single step. That failure is silent in the worst way: no trajectory means no
+# judge, so no report.json, no pass_summary.json, and an empty usage record.
+# The installer got slower; nothing in this harness changed.
+#
+# x3 -> 18 minutes. This is a ceiling, not a delay — setup that finishes in two
+# minutes still proceeds in two minutes, so a generous value costs a fast box
+# nothing and rescues a slow one.
+#
+# Tune with ANUBIS_SETUP_TIMEOUT_MULTIPLIER; 0 or empty omits the flag and
+# restores Harbor's own default. Passing --agent-setup-timeout-multiplier
+# yourself always wins — we only supply one when the command line has none.
+: "${ANUBIS_SETUP_TIMEOUT_MULTIPLIER:=3}"
+_setup_args=()
+case " $* " in
+    *" --agent-setup-timeout-multiplier "*|*" --agent-setup-timeout-multiplier="*)
+        _ok "agent setup budget: using the multiplier you passed" ;;
+    *)
+        if [ -n "$ANUBIS_SETUP_TIMEOUT_MULTIPLIER" ] \
+            && [ "$ANUBIS_SETUP_TIMEOUT_MULTIPLIER" != "0" ]; then
+            _setup_args=(--agent-setup-timeout-multiplier "$ANUBIS_SETUP_TIMEOUT_MULTIPLIER")
+            _ok "agent setup budget: ${ANUBIS_SETUP_TIMEOUT_MULTIPLIER}x360s (claude-code install measured 7m46s)"
+        fi ;;
+esac
 
 # --- go --------------------------------------------------------------------
 # shellcheck disable=SC1091
@@ -130,4 +193,5 @@ exec "$_dir/run-with-subscription.sh" \
     -k "$K" \
     --job-name "$JOB_NAME" \
     --judge-with \
+    ${_setup_args[@]+"${_setup_args[@]}"} \
     "$@"
