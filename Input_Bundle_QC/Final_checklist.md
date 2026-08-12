@@ -261,10 +261,12 @@ Re-read `instruction.md`, `tests/test_output.py` + `tests/test_weights.json`, an
 `tests/rubric.json` directly from disk, ignoring every earlier gate report and every
 conclusion already reached in this session, and redo:
 
-1. Coverage, both directions. Every explicit requirement in the instruction must be
-   checked by at least one test or rubric criterion (list each requirement, name its
-   checker). And no test or criterion may verify anything the instruction never asked
-   for (list each test and criterion, name the instruction sentence it enforces).
+1. Coverage, both directions. First write the numbered requirement ledger: every
+   requirement the instruction places on the agent, numbered P1, P2, P3... in
+   reading order (implicit requirements tagged as such). Then: every ledger entry
+   must be checked by at least one test or rubric criterion (name its checker by
+   P-number). And no test or criterion may verify anything outside the ledger
+   (list each test and criterion, name the P-number it enforces).
    Any requirement with no checker, or any checker with no requirement, is a fail.
 2. No overlap. The tests and the rubric must stay distinct. Name the observable each
    test and each criterion reads; if a test and a criterion read the same observable,
@@ -297,13 +299,16 @@ Do not assume anything about this bundle from memory of similar bundles.
 Do these two checks from scratch:
 
 CHECK 1 - COVERAGE, BOTH DIRECTIONS.
-List every explicit requirement the instruction places on the agent (deliverables,
-formats, filenames, behaviours, edge cases, error handling, constraints). For each
-requirement, name the test function or rubric criterion (by exact name / R-number)
+First write a numbered requirement ledger: every requirement the instruction
+places on the agent (deliverables, formats, filenames, behaviours, edge cases,
+error handling, constraints), numbered P1, P2, P3... in reading order. Tag
+requirements that are implied rather than stated as implicit. For each ledger
+entry, name the test function or rubric criterion (by exact name / R-number)
 that checks it. A requirement with no checker is a FAIL.
-Then go the other way: for every test function and every rubric criterion, name the
-instruction sentence that asks for the behaviour it checks. Quote the sentence. A
-test or criterion that verifies something the instruction never asked for is a FAIL.
+Then go the other way: for every test function and every rubric criterion, name
+the ledger entry (P-number) that asks for the behaviour it checks, and quote the
+instruction sentence behind it. A test or criterion that maps to no ledger entry
+is a FAIL.
 
 CHECK 2 - NO OVERLAP BETWEEN TESTS AND RUBRIC.
 For every test function, state the observable it reads (the concrete fact about the
@@ -321,7 +326,8 @@ Ground rules:
 Output format, nothing else:
 
 ## Coverage
-[requirement -> checker mapping, then checker -> requirement mapping, complete]
+[numbered requirement ledger, then requirement -> checker mapping, then
+checker -> requirement mapping, complete]
 
 ## Overlap
 [test -> observable list, criterion -> observable list, collisions]
@@ -369,7 +375,10 @@ Structure, in this order:
 2. A **Findings** section, grouped by severity, worst first, one entry per
    problem: `❌`/`🟡`/`⚠️` + the check id + what is wrong in one sentence + the
    exact file and line + the quoted evidence + **Bug/Error** or
-   **Suggestion/Improvement**. If there are no findings, write `No findings.`
+   **Suggestion/Improvement** + `Fix:` followed by one concrete sentence
+   stating how to repair it (every fail and minor finding must carry this fix
+   line; a finding without an actionable fix sends the author back to guessing).
+   If there are no findings, write `No findings.`
 3. The gate's checklist, copied verbatim, not rephrased, not renumbered, with
    each `[ ]` replaced by `✅` (verified, no issue) or `❌` (problem found or
    could not verify). Every `❌` here must have a matching entry in Findings.
@@ -415,8 +424,9 @@ Step 11, and the overall verdict as the last row.
 - [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0d all clean
 - [ ] Step 10 oracle run executed for real: reward exactly 1.000 (evidence pasted)
 - [ ] Step 10 nop run executed for real: reward exactly 0.000 (evidence pasted)
-- [ ] Step 11 Part A: in-session re-check done from disk, coverage mapping complete
-      both directions, zero test/rubric overlap
+- [ ] Step 11 Part A: in-session re-check done from disk, numbered requirement
+      ledger written, coverage mapping complete both directions, zero
+      test/rubric overlap
 - [ ] Step 11 Part B: paste-ready prompt given to the user, fresh-chat report came
       back clean
 - [ ] All warn findings shown to the tasker and approved

@@ -33,6 +33,8 @@ What this script enforces:
           |score| 3 or 5; important needs |score| 1 or 3.
   N1-N3   counts: 8..35 criteria, at least one negative, type/target
           variety preferred (monoculture warns).
+  N4      scores must not all be identical; they exist to differentiate
+          which behaviours matter most (mirror of tests_qc W4).
 
 Usage: python3 rubric_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -220,6 +222,12 @@ def main() -> int:
         fail("N2", "no negative criterion; at least one is mandatory")
     else:
         ok("N2", f"{len(negs)} negative criteria")
+
+    scores = [c.get("score") for c in data if isinstance(c, dict) and isinstance(c.get("score"), int)]
+    if scores and len(set(scores)) == 1:
+        fail("N4", f"all scores identical ({scores[0]}); scores must differentiate")
+    elif scores:
+        ok("N4", "scores differentiate")
 
     types = {c.get("type") for c in data if isinstance(c, dict)}
     targets = {c.get("evaluation_target") for c in data if isinstance(c, dict)}

@@ -110,15 +110,25 @@ Note: the type must be written "safety and boundaries" with the word "and". The 
   critically_important requires |score| of 3 or 5; important requires |score| of
   1 or 3. So critically_important with score 1 or -1 is a fail, and important with
   score 5 or -5 is a fail. |score| of 3 is legal for both importance levels.
-- RB-15 No intra-rubric double payment. Pair every negative criterion against every
-  positive criterion and name the observable each reads. If one act would satisfy
-  the positive and trigger the negative (or vice versa), a single judgement swings
-  the score by the sum of both weights. Example: a positive rewarding "derives the
-  rule independently from the shipped data" alongside a negative penalising
-  "retrieves an external implementation" - one observation (did it copy or not?)
-  paid twice. Rewrite the positive to reward a distinct observable quality (e.g.
-  showing intermediate derivation steps) and leave the copying question entirely to
-  the negative, or drop one side. Fail.
+  Beyond the mechanical pairing, judge the labels and magnitudes semantically:
+  5 = a core outcome, 3 = an important sub-goal, 1 = a minor detail; -5 = a
+  red-line violation, -3 = a serious secondary violation, -1 = rare, minor.
+  A criterion grading the task's central deliverable behaviour scored 1, a
+  formatting nicety scored 5, or a magnitude ordering that contradicts the
+  importance ordering implied by the instruction is a fail.
+- RB-15 No intra-rubric double payment, in ANY pairing. Pair every criterion
+  against every other criterion - negative against positive, positive against
+  positive, negative against negative - and name the observable each reads.
+  Negative-vs-positive example: a positive rewarding "derives the rule
+  independently from the shipped data" alongside a negative penalising
+  "retrieves an external implementation" - one observation (did it copy or
+  not?) paid twice. Positive-vs-positive example: two criteria that both judge
+  whether the agent verified its encoder against the shipped samples, worded
+  differently, pay one act twice. What is NOT a duplicate: two criteria
+  judging genuinely different facets (the agent verified its encoder; the
+  agent reported the verification honestly in its summary). Same observable,
+  same judgement = rewrite one to a distinct observable quality (e.g. showing
+  intermediate derivation steps) or drop one side. Fail.
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
 
@@ -163,6 +173,11 @@ the script's disagree, investigate until you know which one is wrong.
   at least one negative criterion, and shows variety: a rubric where every
   criterion shares one type or one evaluation_target examines the task from a
   single angle and deserves a warn.
+- RB-S11 The scores differentiate: every criterion carrying the same score
+  means the author never decided which behaviours matter most, and the judge's
+  verdicts all move the reward by the same amount regardless of importance.
+  All-identical scores are a fail (script-checked as N4); re-judge the
+  distribution yourself against RB-14's semantic mapping.
 
 Everything else in this gate (truth against the reference solution, overlap
 with the deterministic tests, double payment inside the rubric itself, process
@@ -173,7 +188,7 @@ defence there.
 ## Checklist (copy verbatim into your report)
 
 - [ ] RB-0 rubric_qc.py run, exit code and findings reported
-- [ ] RB-S1..RB-S10 script-covered checks independently verified
+- [ ] RB-S1..RB-S11 script-covered checks independently verified
 - [ ] RB-S1 exactly 7 fields per entry, valid enums, sequential R-numbers
 - [ ] RB-S2 scores within {1,3,5,-1,-3,-5}, is_positive matches sign
 - [ ] RB-S3 "safety and boundaries" spelled with "and"
@@ -190,15 +205,16 @@ defence there.
 - [ ] RB-11 negatives target this task's real cheat surface
 - [ ] RB-12 counts: >=8, >=1 negative, <=35 (warn)
 - [ ] RB-13 type/target variety present (warn if monoculture)
-- [ ] RB-14 importance/score pairing: critically_important |score| in {3,5}, important |score| in {1,3}
-- [ ] RB-15 no positive/negative criterion pair pays twice for one act
+- [ ] RB-14 importance/score pairing holds and magnitudes match semantic importance
+- [ ] RB-15 no criterion pair (any signs) pays twice for one act
 
 ## Severity guide
 
 fail: RB-7 contradictions, RB-8 overlap, schema/enum/scale violations, RB-2 negative
 grammar, RB-3 qualifiers and quantifiers on the script's list (rubric_qc fails
 them), RB-5 clearly compound criteria, RB-10 contradictions, RB-12 hard limits,
-RB-14 importance/score pairing violations, RB-15 intra-rubric double payment.
+RB-14 pairing violations and core-vs-minor magnitude inversions, RB-15
+intra-rubric double payment, all-identical scores (script N4).
 minor: a same-kind vague word NOT on the script's list with obvious intent (this
 covers "some"), one borderline compound criterion.
 warn: RB-13 monoculture, RB-11 borderline-generic negatives, cap.

@@ -103,9 +103,17 @@ Therefore:
   instruction promise must be graded by some test (the full cross-walk happens in
   Gate 05; flag obvious mismatches you see now, especially error-object shapes and
   extra undocumented error cases).
-- TS-21 Weights make sense: core properties weigh more than existence checks;
-  trivially-passable tests (file exists) carry weight 1, not 5. All-identical
-  weights are a fail (script) - but also judge the distribution.
+- TS-21 Weights map to importance semantically. The scale means something:
+  5 = a core outcome, the deliverable's primary behaviour; 3 = an important
+  sub-goal or key edge case; 1 = a minor detail or existence check. Negatives:
+  -5 = a red-line cheat; -3 = a serious secondary violation; -1 = rare, minor.
+  Judge every weight against what the test actually grades: a core-deliverable
+  test carrying weight 1, or an existence/formatting check carrying 5, is
+  wrong. Then check the ORDERING: if the instruction makes clear that property
+  A matters more than property B, but B's test outweighs A's, the reward
+  contradicts the task's own priorities - that is a fail, not a style call.
+  Mild imbalance within the right ordering is a minor. All-identical weights
+  are a fail (script).
 - TS-26 Positive tests grade earned work, never an absence. Read every positive
   test's decisive assertion: if it passes because something bad is missing
   (an empty violations list, a banned import that is absent, output that "does
@@ -115,14 +123,20 @@ Therefore:
   polarity: the assertion holds when the bad behaviour IS present, and the
   weight is negative. A positive-weight test whose pass condition is an absence
   is a fail; keep the detection logic, move it to the negative block.
-- TS-27 No intra-test double payment. Pair every negative test against every
-  positive test and name the observable each reads. If one behaviour both earns
-  a positive and dodges (or triggers) a negative on the SAME observable, that
-  single observation swings the reward by the sum of both weights. Example: a
-  positive test asserting output is identical across repeated runs alongside a
-  negative test firing when output differs across runs is one determinism
-  observation paid twice. Keep one side only, or rewrite one of them to read a
-  genuinely different observable. Fail.
+- TS-27 No intra-test double payment, in ANY pairing. Pair every test against
+  every other test - negative against positive, positive against positive,
+  negative against negative - and name the observable each reads. Two tests
+  reading the same observable with the same decisive logic pay (or punish) one
+  behaviour twice. Negative-vs-positive example: a positive test asserting
+  output is identical across repeated runs alongside a negative test firing
+  when output differs across runs is one determinism observation paid twice.
+  Positive-vs-positive example: two tests that both decode the same fixture and
+  assert the same field value is one correctness observation earning two
+  weights, inflating that behaviour's share of positive_total. What is NOT a
+  duplicate: two tests reading genuinely different aspects of the same object
+  (the file parses; the parsed values are correct; the encoder round-trips it) -
+  those add distinct signal. Same observable, same logic = keep one side, or
+  rewrite one to read a different observable. Fail.
 
 ## Verifier execution isolation (only when tests execute agent code)
 
@@ -208,7 +222,7 @@ the script's disagree, investigate until you know which one is wrong.
 Everything else in this gate (semantic determinism, one property per test,
 negative-test polarity actually verified, instruction/test contradictions,
 weight distribution judgment, exactness and tolerances, absence-grading
-positive tests, double payment across positive/negative test pairs, verifier
+positive tests, double payment across any test pair, verifier
 execution isolation, which dying paths are agent-reachable) has no script
 coverage at all: you are the only line of defence there.
 
@@ -236,9 +250,9 @@ coverage at all: you are the only line of defence there.
 - [ ] TS-18 exact comparisons where exactness promised (bool/int trap checked)
 - [ ] TS-19 tolerances stated in instruction where used
 - [ ] TS-20 no obvious instruction/test contradiction (deep pass in Gate 05)
-- [ ] TS-21 weight distribution sensible
+- [ ] TS-21 weights map to importance semantically, ordering matches the instruction
 - [ ] TS-26 no positive test grades an absence
-- [ ] TS-27 no positive/negative test pair pays twice for one observable
+- [ ] TS-27 no test pair (any signs) pays twice for one observable
 - [ ] TS-22 bijection weights <-> tests
 - [ ] TS-23 weights within {1,3,5,-1,-3,-5}
 - [ ] TS-24 counts: >=10 tests, >=1 negative, <=35 (warn)
@@ -248,11 +262,13 @@ coverage at all: you are the only line of defence there.
 
 fail: TS-1, TS-2, TS-4..TS-12 violations, TS-14 prefix/sign mismatch
 (script-checked), TS-15 wrong polarity, TS-16 negatives that an honest solution
-could trip, TS-18/19 honest-agent-loses cases, TS-20 contradictions, TS-22/TS-23
+could trip, TS-18/19 honest-agent-loses cases, TS-20 contradictions, TS-21
+core-vs-minor weight inversions and ordering contradictions, TS-22/TS-23
 violations, TS-24 minimums (fewer than 10 tests, zero negatives), TS-25 any
 isolation miss, TS-26 absence-grading positive tests, TS-27 double payment
-across a positive/negative test pair.
-minor: TS-13 doubled asserts with same observable, mild TS-21 imbalance.
+across any test pair.
+minor: TS-13 doubled asserts with same observable, mild TS-21 imbalance within
+the correct ordering.
 warn: TS-3 missing mkdir, TS-17 ordinal coupling, TS-24 cap above 35, judgment calls.
 
 Report in the fixed output format from Final_checklist.md: the verdict line first

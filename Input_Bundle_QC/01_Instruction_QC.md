@@ -98,6 +98,25 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   misleading = fail, sloppy but true = minor. `keywords` and `tags` must relate
   to the task's actual subject matter: completely unrelated entries are a fail,
   weak-but-related entries are a warn.
+- IN-14 Internal consistency: the instruction must not contradict itself. Read
+  every requirement against every other requirement. Two statements that demand
+  incompatible things (one paragraph says "print one JSON object", another says
+  "print one line per record"; a constraint forbids a tool another sentence
+  requires), constraints that jointly make the task impossible to complete, or
+  circular dependencies (A must be derived from B while B must be derived from
+  A) are all fails. Name both sentences and explain why an agent cannot satisfy
+  both at once.
+- IN-15 End state, not fix path. The instruction describes WHAT the finished
+  work must look like, never a step-by-step recipe that IS the solution. Fine:
+  natural context and partial direction ("start by reading the policy file",
+  "make sure the totals match across both sources"). Fail: a numbered or
+  implied sequence of operations that, followed verbatim, produces the answer
+  with no reasoning left ("open X, take the value in row 4, multiply by the
+  rate in Y, write it to Z"); an exact formula handed over when deriving that
+  formula is the work; naming the exact join keys or algorithm when discovering
+  them is the difficulty the task claims. The test: could a careless agent
+  score full reward by transcribing the instruction into code without
+  understanding the problem? If yes, the difficulty is fake and this is a fail.
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
 
@@ -167,13 +186,16 @@ all: you are the only line of defence there.
 - [ ] IN-11 online-lookup sentence: no check performed (tasker decision)
 - [ ] IN-12 network wording matches the declared allow_internet value
 - [ ] IN-13 category names the dominant work; description honest; keywords/tags related
+- [ ] IN-14 no internal contradictions, constraints jointly satisfiable
+- [ ] IN-15 describes the end state, never a recipe that is the solution
 
 ## Severity guide
 
 fail: IN-1..IN-9 and IN-12 violations, banned formatting, register so off it
 reads as AI slop, repeated grammar or spelling errors (IN-L2), IN-13 category
 mismatch (including dominant-vs-side), misleading description, unrelated
-keywords/tags.
+keywords/tags, IN-14 contradictions or impossible constraint sets, IN-15
+solution-recipe instructions.
 minor: single awkward sentence, one isolated grammar slip, one borderline word,
 IN-10 ambiguity with low stakes, IN-13 sloppy-but-true description.
 warn: unfenced code lines, style judgment calls, IN-13 weak-but-related

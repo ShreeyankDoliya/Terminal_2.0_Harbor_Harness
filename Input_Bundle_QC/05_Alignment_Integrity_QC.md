@@ -24,16 +24,24 @@ contradiction is yours.
 
 ## The alignment cross-walk (core of this gate)
 
-Build a table with one row per graded observable (every test, every rubric
-criterion) and one row per instruction promise. Then verify BOTH directions:
+Start by writing the requirement ledger, before judging anything. Parse
+instruction.md into a numbered list of every requirement it places on the
+agent: deliverables, output formats, filenames, behaviours, edge cases, error
+handling, constraints. Number them P1, P2, P3... in reading order, and tag any
+requirement that is implied rather than stated (an agent must infer it) as
+implicit. This ledger is mandatory and must appear in your report: every
+coverage claim below is keyed to these numbers, so a missed requirement is
+visible as a missing number instead of hiding inside prose. Then build the
+cross-walk table: one row per graded observable (every test, every rubric
+criterion) and one row per ledger entry. Verify BOTH directions:
 
-- AL-1 Everything graded is promised. For each test and criterion: point to the
-  instruction sentence that tells the agent this will matter. A graded behaviour the
-  instruction never mentions robs honest agents. Fail; name the test and the missing
-  sentence.
-- AL-2 Everything promised is graded. For each instruction requirement: point to the
-  test (or criterion) that checks it. An ungraded promise invites solutions that
-  skip it. Strict fail; name the requirement and state that no test or criterion
+- AL-1 Everything graded is promised. For each test and criterion: name the
+  ledger entry (P-number) that tells the agent this will matter. A graded
+  behaviour with no ledger entry robs honest agents. Fail; name the orphan
+  test or criterion and state that no requirement asks for it.
+- AL-2 Everything promised is graded. For each ledger entry: name the test (or
+  criterion) that checks it. An ungraded promise invites solutions that skip
+  it. Strict fail; name the P-number and state that no test or criterion
   covers it.
 - AL-3 Exact-shape agreement: output formats, error-object shapes, key names, exit
   codes, file paths, precedence orders. The classic bug: instruction demands
@@ -61,6 +69,19 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   "which graded input would come out differently if the solver broke exactly
   this rule?" - no such input means the rule is ungraded regardless of what the
   test is called. Fail; name the rule and the missing fixture.
+- AL-30 No penalty stacking. For every negative test AND every negative rubric
+  criterion, name the single concrete agent action that triggers it (hardcoded
+  the shipped answers; read /app/data at runtime; emitted nondeterministic
+  output...). Group the negatives by triggering action, ACROSS both layers,
+  and sum the absolute penalties in each group. One mistake must cost at most
+  one maximum-severity penalty: any single action whose combined penalty
+  exceeds 5 is stacked - the agent is punished twice or three times for one
+  decision, and the reward floor distorts for everyone. Example shape: the
+  same hardcoding act firing a -5 test, a -3 test and a -5 rubric criterion
+  is -13 for one decision. Fix: keep the strictest single penalty and retarget
+  or drop the rest, or carve the triggers into genuinely non-overlapping
+  conditions so no single action fires more than one. Fail; show the group,
+  its members, and the summed penalty.
 
 ## README & metadata truth
 
@@ -179,13 +200,15 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-F0b data dependency holds
 - [ ] AL-F0c work dependency holds, no shortcut found
 - [ ] AL-F0d no double scoring across tests and rubric
-- [ ] AL-1 every graded observable promised in the instruction
-- [ ] AL-2 every instruction promise graded
+- [ ] AL-0 numbered requirement ledger written first and included in the report
+- [ ] AL-1 every graded observable maps to a ledger entry
+- [ ] AL-2 every ledger entry maps to a test or criterion
 - [ ] AL-3 exact shapes agree across instruction, tests, solution
 - [ ] AL-4 no hidden graded behaviours beyond the instruction
 - [ ] AL-5 oracle would pass every test
 - [ ] AL-6 rubric consistent with solution and instruction
 - [ ] AL-29 every stated rule has a fixture that actually triggers it (precedence pairs traced)
+- [ ] AL-30 no penalty stacking: one action never fires more than one max-severity penalty across tests and rubric
 - [ ] AL-7 README structure per README-FORMAT
 - [ ] AL-8 README metadata == task.toml
 - [ ] AL-9 no unearned measured claims
@@ -211,8 +234,10 @@ their own machines, so all bundle files are trust surface.
 
 ## Severity guide
 
-fail: any foundational check, AL-1/2/3/4/5 contradictions and gaps, AL-29
-untriggered rules, open cheat vector, AL-8 disagreement, AL-9 unearned claims,
+fail: any foundational check, missing requirement ledger (AL-0), AL-1/2/3/4/5
+contradictions and gaps, AL-29
+untriggered rules, AL-30 penalty stacking, open cheat vector, AL-8 disagreement,
+AL-9 unearned claims,
 AL-17 network assumptions, any
 task-security finding (AL-21..AL-25), AL-28 category mismatch (including
 dominant-vs-side), misleading description, unrelated keywords/tags.
