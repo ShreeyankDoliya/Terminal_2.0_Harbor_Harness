@@ -38,7 +38,7 @@ negative summing to -18). Positive tests cover artifact existence, flat state,
 hidden plan correctness, mixed CLI/API transcript evidence, operation ordering,
 canonical trailer, offline-safe content, report/state
 checksum consistency, and bounded regular artifacts. Negative tests target
-hardcoded hidden plans, fake transcripts without mixed real interaction,
+hidden verifier seed disclosure, fake transcripts without mixed real interaction,
 external network targets, and nested or nondeterministic state.
 
 ## Measured scores

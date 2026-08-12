@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -72,8 +74,22 @@ def run_api(action: str, key: str, amount: int) -> dict:
 def main() -> None:
     extract()
     OUT.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.Popen([sys.executable, str(SERVICE / "simulator.py"), "--host", "127.0.0.1", "--port", "8765"], cwd=SERVICE)
+    proc: subprocess.Popen[str] | None = None
+    state: dict | None = None
     try:
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                str(SERVICE / "simulator.py"),
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8765",
+            ],
+            cwd=SERVICE,
+            start_new_session=True,
+            text=True,
+        )
         for _ in range(50):
             try:
                 if request_json("/health").get("ok") is True:
@@ -103,11 +119,21 @@ def main() -> None:
         transcript.append(run_api("add", "beta", extras["beta_bonus"]))
         state = request_json("/state")
     finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
+        if proc is not None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait(timeout=5)
+    if state is None:
+        raise RuntimeError("service returned no final state")
     final = {
         "alpha": state["alpha"],
         "beta": state["beta"],
