@@ -52,10 +52,12 @@ The prompt must read like a natural human wrote it in plain paragraphs.
 - IN-1 The sentence "You have N seconds to complete this task." (or a natural
   equivalent stating the exact number of seconds) is mandatory, and N must equal
   `[agent] timeout_sec` in task.toml.
-- IN-2 The instruction must never name anything under `tests/` or `solution/`:
-  no test.sh, test_output.py, test_weights.json, rubric.json, solve.sh, solve.py,
-  no "the grader", no `/logs/verifier`, no reward file. The agent must not learn how
-  it is scored from the prompt. The instruction MAY (and per IN-8 should) state WHAT
+- IN-2 The instruction must never name anything under `tests/`, `solution/` or
+  the optional `cheat/` overlay: no test.sh, test_output.py, test_weights.json,
+  rubric.json, solve.sh, solve.py, cheat.py, no "the grader", no `/logs/verifier`,
+  no reward file. The bare word "cheat" is fine in prose (for example a sentence
+  forbidding cheating); referencing the `cheat/` directory or its files is the
+  fail. The agent must not learn how it is scored from the prompt. The instruction MAY (and per IN-8 should) state WHAT
   the work will be judged on: the properties the deliverable must satisfy, expected
   output shape, edge cases it must handle, behaviour that must hold. That is the
   acceptance surface, not the grading machinery. The line: describing requirements
@@ -146,8 +148,9 @@ and the script's disagree, investigate until you know which one is wrong.
   missing to the script but is still valid for you to match.
 - IN-S7 The prompt never names any part of the grading or solution machinery:
   test files, weight files, the rubric, the solve scripts, verifier log paths,
-  or reward files. If the task's own legitimate deliverable collides with one of
-  those names, flag it for the tasker instead of failing silently.
+  reward files, or the optional cheat/ overlay's paths (the bare word "cheat"
+  in prose is fine). If the task's own legitimate deliverable collides with one
+  of those names, flag it for the tasker instead of failing silently.
 - IN-S8 The word "reward" does not appear. If the task's domain legitimately
   needs it, record that as a tasker-override case rather than passing it
   yourself.
@@ -174,7 +177,7 @@ all: you are the only line of defence there.
 - [ ] IN-L2 grammar and spelling clean
 - [ ] IN-L3 no AI-tell phrases; reads like a human colleague wrote it
 - [ ] IN-1 timeout sentence present and N == agent timeout_sec
-- [ ] IN-2 no mention of tests/, solution/, grader, logs, reward (stating WHAT is judged is fine)
+- [ ] IN-2 no mention of tests/, solution/, cheat/, grader, logs, reward (stating WHAT is judged is fine)
 - [ ] IN-3 no instruction to write reward/log files
 - [ ] IN-4 no canary strings or GUIDs
 - [ ] IN-5 all mentioned paths exist in the agent container or are deliverables

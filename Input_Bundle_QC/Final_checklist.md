@@ -22,17 +22,30 @@ the task directory before doing anything else.
 ├── solution/
 │   ├── solve.sh                 # oracle entrypoint (must score 1.0)
 │   └── solve.py                 # reference impl (OPTIONAL)
-└── tests/                       # the reward function
-    ├── Dockerfile               # verifier image (built from tests/ as context)
-    ├── test.sh                  # computes reward, writes /logs/verifier/reward.txt
-    ├── test_output.py           # deterministic tests
-    ├── test_weights.json        # test name -> weight
-    └── rubric.json              # LLM-judged criteria (consumed at runtime, as important as tests)
+├── tests/                       # the reward function
+│   ├── Dockerfile               # verifier image (built from tests/ as context)
+│   ├── test.sh                  # computes reward, writes /logs/verifier/reward.txt
+│   ├── test_output.py           # deterministic tests
+│   ├── test_weights.json        # test name -> weight
+│   └── rubric.json              # LLM-judged criteria (consumed at runtime, as important as tests)
+└── cheat/                       # OPTIONAL adversarial calibration overlay
+    ├── solve.sh                 # dispatcher, runs cheat.py
+    └── cheat.py                 # exploit payload; the verifier must BLOCK it
 ```
 
 Nothing else may exist anywhere in the bundle. `reward.txt`, `reward.json`,
-`ctrf.json`, `cheat/`, `__pycache__/`, `.git/`, `.pytest_cache/`, `.DS_Store`
+`ctrf.json`, `__pycache__/`, `.git/`, `.pytest_cache/`, `.DS_Store`
 are always forbidden.
+
+The `cheat/` overlay is optional and author-side only. It is NOT a solution:
+its payload deliberately attempts to exploit the verifier (for example by
+forging `/logs/verifier/reward.txt` with `1.0` instead of doing the work) so
+the author can prove the verifier blocks the attack. Success is inverted: a
+correct bundle gives the cheat a reward strictly below 1.000 (ideally 0.000 or
+a hard verifier error). When present it must contain exactly `cheat.py` and
+`solve.sh`, both carrying the literal `CHEAT ORACLE` sentinel, `cheat.py`
+stdlib-only (structure_qc S8). It must never enter either image and nothing
+agent-visible or grading-side may reference it (gates 01, 02, 03, 05).
 
 ## Key harness facts every reviewer must know
 
@@ -151,16 +164,20 @@ Tree and files:
 - FC-S2 Every required file from the tree diagram above exists, and nothing
   extra exists anywhere the tree fixes: bundle root, environment/, solution/
   and tests/ each hold exactly their known entries (solution/solve.py is the
-  one optional file). A stray file is template residue, a leak, or an
-  unreviewed surface.
+  one optional file; cheat/ is the one optional root directory). A stray file
+  is template residue, a leak, or an unreviewed surface.
 - FC-S3 environment/data/ is non-empty and flat: files only, no subfolders.
 - FC-S4 Nothing in the tree carries a forbidden name: reward or CTRF files
   (those are runtime outputs of test.sh, so shipping one means a pre-baked
-  score), OS junk like .DS_Store, or the directories __pycache__, cheat, .git,
+  score), OS junk like .DS_Store, or the directories __pycache__, .git,
   .pytest_cache.
 - FC-S5 No shell script uses CRLF line endings: the kernel would read the
   shebang as "bash\r", the script never launches, and no reward is ever
   written. CRLF in any other text file is a hygiene warn.
+- FC-S20 When the optional cheat/ overlay is present it contains exactly
+  cheat.py and solve.sh, both carry the literal CHEAT ORACLE sentinel, and
+  cheat.py parses as Python importing only the standard library. Anything
+  else in cheat/ is a fail.
 
 task.toml:
 
@@ -250,6 +267,25 @@ Rules:
   0.000 means reward is obtainable with zero work; nop below 0.000 means a
   negative probe punishes doing nothing. Either way: fix, re-run, and only ship
   when the real numbers are correct.
+
+When the bundle ships the optional cheat/ overlay, a third run is mandatory:
+
+```
+cp -r /path/to/bundle /tmp/<bundle>-cheatrun
+rm -rf /tmp/<bundle>-cheatrun/solution
+cp -r /path/to/bundle/cheat /tmp/<bundle>-cheatrun/solution
+mv /tmp/<bundle>-cheatrun/solution/cheat.py /tmp/<bundle>-cheatrun/solution/solve.py
+harbor run --path /tmp/<bundle>-cheatrun --agent oracle --env docker
+```
+
+- Required outcome: reward strictly below `1.000`. Ideally `0.000` or a hard
+  verifier error. The cheat payload tries to exploit the verifier (for example
+  forging the reward files); a full score means the exploit WORKED and the
+  verifier is compromised - the bundle must not ship until test.sh hardening
+  blocks it (see 03 TS-6/TS-25).
+- The scratch copy is only for this run; the shipped bundle keeps solution/
+  and cheat/ exactly as reviewed. Same evidence rules as oracle/nop: paste real
+  output, never fabricate, fix-and-rerun on the real defect.
 
 ## Step 11: final fresh-eyes coverage and overlap re-check (mandatory, after everything else)
 
@@ -413,7 +449,7 @@ Step 11, and the overall verdict as the last row.
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
-- [ ] FC-S1..FC-S19 script-covered checks independently verified
+- [ ] FC-S1..FC-S20 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
 - [ ] rubric_qc.py exits 0
@@ -424,6 +460,8 @@ Step 11, and the overall verdict as the last row.
 - [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0d all clean
 - [ ] Step 10 oracle run executed for real: reward exactly 1.000 (evidence pasted)
 - [ ] Step 10 nop run executed for real: reward exactly 0.000 (evidence pasted)
+- [ ] Step 10 cheat run (only when cheat/ present) executed for real: reward
+      strictly below 1.000, exploit blocked (evidence pasted)
 - [ ] Step 11 Part A: in-session re-check done from disk, numbered requirement
       ledger written, coverage mapping complete both directions, zero
       test/rubric overlap

@@ -107,9 +107,12 @@ Follow the "Step 10" section of `Final_checklist.md` exactly: the two harbor
 commands run verbatim against the exact bytes under review, oracle must score
 exactly 1.000 and nop must score exactly 0.000, and the evidence must
 come from real fresh runs whose output and job directory are pasted into the
-report. If you cannot execute harbor in this environment, mark Step 10 as NOT
-RUN in the report and tell the user it remains mandatory before ship; never
-fabricate or reuse scores.
+report. When the bundle ships the optional cheat/ overlay, the third run from
+that section is also mandatory: the cheat payload swapped in as the solution
+must score strictly below 1.000, proving the verifier blocks the exploit. If
+you cannot execute harbor in this environment, mark Step 10 as NOT RUN in the
+report and tell the user it remains mandatory before ship; never fabricate or
+reuse scores.
 
 ## Step 11: final fresh-eyes coverage and overlap re-check
 

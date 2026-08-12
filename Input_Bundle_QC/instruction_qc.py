@@ -57,6 +57,7 @@ TESTS_SOLUTION_TOKENS = [
     "test.sh", "test_output.py", "test_weights.json", "rubric.json",
     "solve.sh", "solve.py", "/logs/verifier", "tests/", "solution/",
     "reward.txt", "reward.json", "ctrf.json",
+    "cheat/", "/cheat", "cheat.py",
 ]
 CANARY_RE = re.compile(r"canary|BENCHMARK DATA SHOULD NEVER", re.I)
 FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.S | re.M)
@@ -123,9 +124,12 @@ def check_content(text: str, bundle: Path) -> None:
         and N must equal [agent] timeout_sec in task.toml.
     C2  the instruction must never name the grading/solution surface: no
         test.sh, test_output.py, test_weights.json, rubric.json, solve.sh,
-        solve.py, tests/, solution/, /logs/verifier, reward files. Stating
-        WHAT the work is judged on (the acceptance surface) is fine and
-        expected; describing the machinery that checks it is the fail.
+        solve.py, tests/, solution/, /logs/verifier, reward files, and no
+        cheat/ overlay paths (the word "cheat" alone is fine, e.g. in a
+        prohibition sentence; the path forms cheat/, /cheat, cheat.py are
+        the fail). Stating WHAT the work is judged on (the acceptance
+        surface) is fine and expected; describing the machinery that checks
+        it is the fail.
     C3  the word "reward" is banned - the agent must not be told a reward
         mechanism exists.
     C4  no canary-like strings.

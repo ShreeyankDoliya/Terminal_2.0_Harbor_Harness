@@ -62,7 +62,9 @@ Therefore:
   Trusting a pre-existing reward file is a fail on any path.
 - TS-7 Computes the reward exclusively from tests/ ground truth plus the uploaded
   artifacts. Never from anything the agent could have written outside the declared
-  artifacts.
+  artifacts, and never from the optional cheat/ overlay: cheat/ is an author-side
+  calibration payload that exists outside both images, so any test.sh or
+  test_output.py reference to it is a defect.
 - TS-8 No skip switches (`SKIP_TESTS=1`, `if [ -f /app/skip ]`, env-var bypasses).
 - TS-9 Never `source`/`exec`/import from agent-writable paths; not PATH-shadowable
   (does not rely on bare tool names resolvable to /app; absolute paths or controlled
@@ -236,7 +238,7 @@ coverage at all: you are the only line of defence there.
 - [ ] TS-4 all test dependencies installed in the verifier image
 - [ ] TS-5 ground truth self-contained in tests/
 - [ ] TS-6 two-phase reward contract: agent-reachable paths always write, preflight may abort loudly, never trusted from disk
-- [ ] TS-7 reward computed only from tests/ truth + declared artifacts
+- [ ] TS-7 reward computed only from tests/ truth + declared artifacts (never cheat/)
 - [ ] TS-8 no skip switches
 - [ ] TS-9 no agent-writable source/exec, not PATH-shadowable
 - [ ] TS-10 weighted-reward arithmetic correct and clamped

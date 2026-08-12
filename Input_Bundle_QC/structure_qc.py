@@ -3,8 +3,8 @@
 
 What this script enforces (each check ID maps to a rule in the MD gates):
 
-  S1-S7  bundle tree: naming, required files, no extras, flat non-empty data/,
-         forbidden files, CRLF line endings.
+  S1-S8  bundle tree: naming, required files, no extras, flat non-empty data/,
+         forbidden files, CRLF line endings, optional cheat/ overlay contract.
   T1-T15 task.toml: parses, exact key ORDER per the authoritative template,
          schema_version "1.1", absolute artifact paths, name matches directory,
          description/keywords/tags limits, difficulty and category enums,
@@ -22,6 +22,7 @@ Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
 
 from __future__ import annotations
 
+import ast
 import re
 import sys
 import tomllib
@@ -52,7 +53,7 @@ CATEGORIES = {
 }
 DIFFICULTIES = {"trivial", "easy", "medium", "hard", "expert"}
 FORBIDDEN_NAMES = {"reward.txt", "reward.json", "ctrf.json", ".DS_Store"}
-FORBIDDEN_DIRS = {"__pycache__", "cheat", ".git", ".pytest_cache"}
+FORBIDDEN_DIRS = {"__pycache__", ".git", ".pytest_cache"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 
 # Exact key order per the authoritative template.
@@ -94,15 +95,22 @@ def check_tree(bundle: Path) -> None:
         tests/{Dockerfile, test.sh, test_output.py, test_weights.json,
         rubric.json}. solution/solve.py is the only optional file.
     S3  nothing else exists: exact allowed sets at bundle root, environment/,
-        solution/ and tests/. Anything extra (notes, cheat/, scratch files)
-        is a fail because the whole tree ships to the harness.
+        solution/ and tests/. Anything extra (notes, scratch files) is a fail
+        because the whole tree ships to the harness. The one optional extra
+        at root is cheat/ (see S8).
     S4  environment/data/ is non-empty and FLAT (no subfolders); this is the
         corpus the agent works on, baked into the agent image at /app/data.
     S5  forbidden anywhere: reward.txt / reward.json / ctrf.json (these are
         runtime OUTPUTS of test.sh, never inputs), .DS_Store, __pycache__/,
-        cheat/, .git/, .pytest_cache/.
+        .git/, .pytest_cache/.
     S7  CRLF line endings: fail in .sh files (the shebang becomes "bash\\r"
         and the script never runs, so no reward is written), warn elsewhere.
+    S8  optional cheat/ overlay: an author-side calibration payload that tries
+        to exploit the verifier (for example forging /logs/verifier/reward
+        files) so the author can prove the verifier blocks it. Never enters
+        the agent or verifier image. When present it must contain exactly
+        cheat.py and solve.sh, both carrying the literal "CHEAT ORACLE"
+        sentinel, and cheat.py must parse as Python and import stdlib only.
     """
     if not NAME_RE.match(bundle.name):
         fail("S1", f"bundle dir name '{bundle.name}' violates ^[a-z0-9][a-z0-9-]{{2,63}}$")
@@ -122,8 +130,9 @@ def check_tree(bundle: Path) -> None:
     if len(FAILS) == s2_before:
         ok("S2", "all required files present")
 
-    # Allowed exact contents per directory.
-    allowed_root = {"instruction.md", "README.md", "task.toml", "environment", "solution", "tests"}
+    # Allowed exact contents per directory. cheat/ is the one optional extra
+    # at root; its own contract is enforced by S8 below.
+    allowed_root = {"instruction.md", "README.md", "task.toml", "environment", "solution", "tests", "cheat"}
     extras = {p.name for p in bundle.iterdir()} - allowed_root
     for e in sorted(extras):
         fail("S3", f"unexpected entry at bundle root: {e}")
@@ -172,6 +181,51 @@ def check_tree(bundle: Path) -> None:
             fail("S7", f"CRLF line endings in {p.relative_to(bundle)} (breaks bash)")
         else:
             warn("S7", f"CRLF line endings in {p.relative_to(bundle)} (hygiene; parsers tolerate it)")
+
+    check_cheat_overlay(bundle)
+
+
+def check_cheat_overlay(bundle: Path) -> None:
+    """S8: the optional cheat/ overlay contract (absent = silently fine)."""
+    cheat = bundle / "cheat"
+    if not cheat.exists():
+        return
+    if not cheat.is_dir():
+        fail("S8", "cheat exists but is not a directory")
+        return
+    s8_before = len(FAILS)
+    entries = sorted(p.name for p in cheat.iterdir())
+    if entries != ["cheat.py", "solve.sh"]:
+        fail("S8", f"cheat/ must contain exactly cheat.py and solve.sh, found: {entries}")
+    for name in ("cheat.py", "solve.sh"):
+        f = cheat / name
+        if not f.is_file():
+            continue
+        try:
+            text = f.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            fail("S8", f"cheat/{name} is not valid UTF-8")
+            continue
+        if "CHEAT ORACLE" not in text:
+            fail("S8", f"cheat/{name} is missing the CHEAT ORACLE sentinel")
+    py = cheat / "cheat.py"
+    if py.is_file():
+        try:
+            tree = ast.parse(py.read_text(encoding="utf-8"))
+        except SyntaxError as exc:
+            fail("S8", f"cheat/cheat.py does not parse as Python: {exc}")
+        else:
+            mods = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    mods.update(a.name.split(".")[0] for a in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                    mods.add(node.module.split(".")[0])
+            non_stdlib = sorted(mods - set(sys.stdlib_module_names))
+            if non_stdlib:
+                fail("S8", f"cheat/cheat.py imports non-stdlib modules: {non_stdlib}")
+    if len(FAILS) == s8_before:
+        ok("S8", "optional cheat/ overlay: exact contents, sentinels, stdlib-only")
 
 
 def check_toml(bundle: Path) -> dict | None:
