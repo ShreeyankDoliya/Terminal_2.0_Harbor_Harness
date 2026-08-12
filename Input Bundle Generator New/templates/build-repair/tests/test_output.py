@@ -40,6 +40,7 @@ _MAX_ARCHIVE_FILE_BYTES = 2 * 1024 * 1024
 _MAX_ARCHIVE_TOTAL_BYTES = 20 * 1024 * 1024
 _UNTRUSTED_UID = 65532
 _UNTRUSTED_GID = 65532
+_SETPRIV = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups"]
 
 _PACKAGE_RUNNER = r'''
 import importlib
@@ -246,23 +247,19 @@ def _root_only_tests_present() -> bool:
 
 
 def _untrusted_subprocess_kwargs() -> dict[str, Any]:
-    strict = _root_only_tests_present()
-    if os.name != "posix":
-        if strict:
-            raise RuntimeError("verifier isolation requires POSIX uid/gid dropping")
-        return {}
-    if os.geteuid() == 0:
-        return {
-            "user": _UNTRUSTED_UID,
-            "group": _UNTRUSTED_GID,
-            "extra_groups": (),
-            "umask": 0o077,
-        }
-    if strict:
+    if os.name != "posix" and _root_only_tests_present():
+        raise RuntimeError("verifier isolation requires POSIX uid/gid dropping")
+    if os.name == "posix" and os.geteuid() != 0 and _root_only_tests_present():
         raise RuntimeError(
             "verifier must run as root to isolate submitted code from /tests"
         )
     return {}
+
+
+def _untrusted_command(command: list[str]) -> list[str]:
+    if os.name == "posix" and os.geteuid() == 0:
+        return [*_SETPRIV, *command]
+    return command
 
 
 def run_package(action: str, payload: dict[str, Any]) -> Any:
@@ -282,9 +279,8 @@ def run_package(action: str, payload: dict[str, Any]) -> Any:
             "PYTHONHASHSEED": "0",
         },
     }
-    kwargs.update(_untrusted_subprocess_kwargs())
     result = subprocess.run(
-        [sys.executable, "-I", "-c", _PACKAGE_RUNNER, str(root), PACKAGE, action],
+        _untrusted_command([sys.executable, "-I", "-c", _PACKAGE_RUNNER, str(root), PACKAGE, action]),
         **kwargs,
     )
     assert result.returncode == 0, result.stderr or result.stdout
