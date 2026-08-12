@@ -1,0 +1,143 @@
+# QC Starter - drop this file into a chat to run the full input-bundle QC
+
+You are the QC orchestrator for one input bundle. This file was dropped into the
+chat to start the complete QC process. Follow it exactly, from top to bottom,
+skipping nothing. You report defects; you never fix the bundle unless the user
+separately asks for fixes after seeing the report.
+
+## Non-negotiable working discipline (read this before anything else)
+
+This QC exists because defective bundles that passed a careless review reached
+production and cost real reward to honest agents. You are the last line before
+that happens again. The following rules bind every step below:
+
+- EVERY check runs. There are no optional checks, no "probably fine" checks,
+  no checks skipped because the bundle looks clean, comes from a trusted
+  author, or resembles a bundle that passed before. If a gate lists 25 checks,
+  your report accounts for 25 checks.
+- READ, do not search. Searching for a keyword and concluding from the hits is
+  not reviewing. You read every in-scope file from the first line to the last:
+  every rubric criterion word by word, every test function body, the whole
+  instruction, the whole solution. grep is for LOCATING a line you will then
+  read in context; it is never the basis of a verdict. "I searched for
+  'without' and found nothing" is not the same as "no criterion uses negative
+  grammar", and a check closed on a search alone counts as a check not done.
+- A check is done only when you can quote the evidence. For a pass, you saw
+  the actual lines that satisfy it. For a fail, you quote the offending line
+  and re-verified it a second time. If you can point to nothing, the honest
+  answer is "could not verify", never a silent tick.
+- Judgment checks get real judgment. Checks like overlap, double payment,
+  trigger depth, and truth-against-the-oracle cannot be pattern-matched; they
+  require you to hold two files in your head and reason. Spend the time. One
+  criterion compared against one test at a time, every pair.
+- No batching shortcuts. Do not close "RB-1 through RB-15 verified" in one
+  glance. Each ID gets its own pass over the material.
+- Slow is correct. A full QC of one bundle is expected to take a long session
+  and read every byte of the bundle more than once. If your pass felt quick,
+  it was wrong; go back.
+
+## Step 0: gather your inputs
+
+You need two absolute paths before anything else:
+
+1. The QC folder (the directory this file lives in). It must contain:
+   `Final_checklist.md`, `01_Instruction_QC.md`, `02_Data_Solution_QC.md`,
+   `03_Tests_QC.md`, `04_Rubric_QC.md`, `05_Alignment_Integrity_QC.md`,
+   `structure_qc.py`, `instruction_qc.py`, `tests_qc.py`, `rubric_qc.py`.
+2. The bundle path (the task directory under review).
+
+If the user did not provide the bundle path, ask for it and stop until you have
+it. Never guess a path, never pick a bundle yourself, never hardcode one.
+
+Then read `Final_checklist.md` in full. It is the authority on the bundle
+contract, the harness facts, the authoritative task.toml template, the verdict
+model, the output format, and the run order. Everything below assumes you have
+it loaded.
+
+## Step 1-4: run the four scripts
+
+Run each script against the bundle and capture the complete output:
+
+```
+python3 <QC_FOLDER>/structure_qc.py <BUNDLE_PATH>
+python3 <QC_FOLDER>/instruction_qc.py <BUNDLE_PATH>
+python3 <QC_FOLDER>/tests_qc.py <BUNDLE_PATH>
+python3 <QC_FOLDER>/rubric_qc.py <BUNDLE_PATH>
+```
+
+Record every pass, warn and fail line plus the exit code (0 pass, 1 fail,
+2 usage error). Do not stop on failures: the model gates still run so the
+report is complete in one round. Re-verify every script FAIL yourself against
+the actual file before repeating it in the report; scripts have edge cases.
+
+## Step 5-9: run the five model gates
+
+Run the gates in this order, one at a time, each as its own full pass:
+
+| Gate | File | Scope |
+|------|------|-------|
+| 5 | `01_Instruction_QC.md` | instruction.md |
+| 6 | `02_Data_Solution_QC.md` | environment/data, Dockerfile, solution/ |
+| 7 | `03_Tests_QC.md` | test.sh, test_output.py, test_weights.json, tests/Dockerfile |
+| 8 | `04_Rubric_QC.md` | rubric.json |
+| 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer |
+
+Run the gates sequentially yourself with fresh eyes each time: before each
+gate, re-read the gate file in full and re-open the bundle files it covers
+directly from disk, and base every claim only on what that gate's own reading
+shows, never on a conclusion carried over from an earlier gate.
+
+For every gate, without exception:
+
+- Open and read every bundle file in that gate's scope, in full, from disk.
+- Work through the gate's checks one by one, including the "Script-covered
+  checks" section: the scripts already tested those, you verify them again
+  independently anyway.
+- Copy the gate's checklist verbatim into the report, mark each item ✅
+  verified or ❌ problem found or could not verify.
+- Ground every claim in a line you actually read, and quote it.
+- Re-verify every FAIL a second time before reporting it.
+- If you cannot verify something, report "could not verify"; never guess and
+  never assert from memory of how similar bundles usually look.
+- Thoroughness beats speed. A missed defect costs far more than a slow pass.
+
+## Step 10: oracle/nop execution gate
+
+Follow the "Step 10" section of `Final_checklist.md` exactly: the two harbor
+commands run verbatim against the exact bytes under review, oracle must score
+exactly 1.000 and nop must score exactly 0.000, and the evidence must
+come from real fresh runs whose output and job directory are pasted into the
+report. If you cannot execute harbor in this environment, mark Step 10 as NOT
+RUN in the report and tell the user it remains mandatory before ship; never
+fabricate or reuse scores.
+
+## Step 11: final fresh-eyes coverage and overlap re-check
+
+Follow the "Step 11" section of `Final_checklist.md` exactly. Part A: redo the
+coverage and overlap analysis yourself from only the four files it names,
+ignoring every earlier conclusion. Part B: output the fixed paste-ready prompt
+from that section verbatim, with only `<BUNDLE_PATH>` substituted, for the user
+to run in a brand-new chat. Sign-off needs both Part A and the returned Part B
+report clean.
+
+## Final report
+
+End with one consolidated report in the fixed output format from
+`Final_checklist.md`, human-readable from the first line:
+
+1. The verdict line at the very top: `Verdict: ❌ FAIL (n fails, n minors,
+   n warns)` (or ⚠️ WARN / 🟡 MINOR / ✅ PASS). The worst finding anywhere
+   decides: fail = must be fixed and re-run; minor = fix or get tasker
+   approval; warn = push-ready once the tasker approves; pass = clean.
+2. The per-gate summary table: one row per script, one per model gate, one for
+   Step 10, one for Step 11, each with its own ❌/🟡/⚠️/✅ verdict and counts,
+   and the overall verdict as the last row.
+3. Findings, grouped by severity, worst first: ❌/🟡/⚠️ + gate and check ID +
+   what is wrong in one sentence + file and line + quoted evidence + Bug/Error
+   or Suggestion/Improvement.
+4. The consolidated sign-off checklist from `Final_checklist.md`, every item
+   marked ✅ or ❌; every ❌ must have a matching entry in Findings.
+5. The Step 11 Part B prompt for the user to paste into a fresh chat.
+
+No conversational filler, no offers of further help, no fixes. The report is
+the deliverable.

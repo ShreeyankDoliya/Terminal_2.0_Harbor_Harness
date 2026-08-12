@@ -24,7 +24,8 @@ What this script enforces:
   E10     no negative grammar anywhere (not, without, fails to, cannot,
           instead of) - even negative criteria describe the bad behaviour
           as HAPPENING; the negative score does the punishing.
-  E11     no vague qualifiers (approximately, properly, correctly...) -
+  E11     no vague qualifiers (approximately, properly, correctly...) and
+          no threshold-free quantifiers (many, several, few, repeatedly) -
           a judge cannot decide them consistently.
   E12     no brackets, placeholders, em/en dashes, or tag prefixes inside
           criterion text.
@@ -81,6 +82,12 @@ NEGATIVE_TOKENS = [
 VAGUE = [
     "approximately", "around", "about", "roughly", "mostly", "typically",
     "often", "properly", "correctly", "clearly", "adequately",
+    # Threshold-free quantifiers: a judge has no way to decide how many is
+    # enough, so two judges reach different verdicts on the same transcript.
+    # Criteria must state counts ("at least five") instead.
+    # "some" is deliberately NOT scripted (too many legitimate uses); the MD
+    # gate judges it in context.
+    "many", "several", "few", "repeatedly",
 ]
 DASH_RE = re.compile("[\u2013\u2014]")
 PLACEHOLDER_RE = re.compile(r"\{\{.*?\}\}|<[A-Z_]+>|\bTODO\b|\bFIXME\b")

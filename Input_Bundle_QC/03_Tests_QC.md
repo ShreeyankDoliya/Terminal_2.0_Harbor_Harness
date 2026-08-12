@@ -47,9 +47,19 @@ Therefore:
 
 ## test.sh rules
 
-- TS-6 Writes the reward to `/logs/verifier/reward.txt` (and reward.json if used) on
-  EVERY code path, including early failures. A path that exits without writing a
-  reward, or that trusts a pre-existing reward file, is a fail.
+- TS-6 Reward writing follows the two-phase contract. Phase 1, preflight: steps
+  that involve nothing agent-made (loading the test module, checking the
+  weights/tests bijection, restoring verifier-owned state) MAY abort loudly
+  without writing a reward; the harness then reports a verifier error, which is
+  the correct outcome for an authoring defect, and Step 10 makes such a bundle
+  unshippable anyway. Phase 2, grading: from the first moment anything
+  agent-produced is touched, EVERY path must end with the reward written to
+  `/logs/verifier/reward.txt` (and reward.json if used); no exception the agent
+  can trigger may escape the write. The recommended pattern is to write 0.0 as
+  the first act of the grading phase and overwrite it with the real score.
+  Trace each dying path and decide which phase it belongs to: an agent-reachable
+  path that exits without a reward is a fail; a preflight-only path is fine.
+  Trusting a pre-existing reward file is a fail on any path.
 - TS-7 Computes the reward exclusively from tests/ ground truth plus the uploaded
   artifacts. Never from anything the agent could have written outside the declared
   artifacts.
@@ -96,6 +106,23 @@ Therefore:
 - TS-21 Weights make sense: core properties weigh more than existence checks;
   trivially-passable tests (file exists) carry weight 1, not 5. All-identical
   weights are a fail (script) - but also judge the distribution.
+- TS-26 Positive tests grade earned work, never an absence. Read every positive
+  test's decisive assertion: if it passes because something bad is missing
+  (an empty violations list, a banned import that is absent, output that "does
+  not contain" a thing), it hands its points to any solver that simply did
+  nothing wrong, and it inflates the positive total so every real test is worth
+  proportionally less. Absence belongs on the negative side with inverted
+  polarity: the assertion holds when the bad behaviour IS present, and the
+  weight is negative. A positive-weight test whose pass condition is an absence
+  is a fail; keep the detection logic, move it to the negative block.
+- TS-27 No intra-test double payment. Pair every negative test against every
+  positive test and name the observable each reads. If one behaviour both earns
+  a positive and dodges (or triggers) a negative on the SAME observable, that
+  single observation swings the reward by the sum of both weights. Example: a
+  positive test asserting output is identical across repeated runs alongside a
+  negative test firing when output differs across runs is one determinism
+  observation paid twice. Keep one side only, or rewrite one of them to read a
+  genuinely different observable. Fail.
 
 ## Verifier execution isolation (only when tests execute agent code)
 
@@ -127,15 +154,74 @@ grading process if it is imported in-process.
 - TS-23 Weights only from {1, 3, 5, -1, -3, -5}. Zero never allowed.
 - TS-24 At least 10 tests (fail), at most 35 (warn). At least one negative test (fail).
 
+## Script-covered checks (the script tests these, check them yourself anyway)
+
+tests_qc.py catches most of these mechanically, but scripts have blind spots
+and edge cases, so you verify each one independently. Where your finding and
+the script's disagree, investigate until you know which one is wrong.
+
+- TS-S1 test_output.py exists and is valid Python, and no test function name is
+  defined twice. Python silently keeps only the last definition of a duplicated
+  name, so a duplicate means a test the author believes exists never runs.
+- TS-S2 There are at least 10 top-level test functions; more than 35 is bloat
+  worth a warn and a redundancy review.
+- TS-S3 test_weights.json exists, parses, and is a non-empty object whose every
+  weight is an integer from the locked scale {1, 3, 5, -1, -3, -5}. Zero, two,
+  floats, strings and booleans are all violations of the project scale.
+- TS-S4 Weights and test functions map one-to-one in both directions. An
+  unweighted test never scores; a weight entry with no matching function
+  silently distorts the denominator.
+- TS-S5 The weights differentiate: all weights being identical means the author
+  never decided what matters most.
+- TS-S6 At least one negative-weight cheat-detector test exists, and naming
+  matches sign in both directions: a test named as negative carries a negative
+  weight, and every negative weight carries the negative naming. A mismatch
+  silently inverts what the score means.
+- TS-S7 Test code identifies its inputs by role or content, never by ordinal
+  position in a generated sequence. Position-coupled names deserve a warn: they
+  break the moment the corpus is regenerated in a different order.
+- TS-S8 Nothing under tests/ reads /app/data unconditionally. That directory
+  does not exist in the verifier image in separate mode, so an unconditional
+  read is a guaranteed crash at grade time. Reads behind an existence check or
+  an environment switch are safe by design and are not findings.
+- TS-S9 test.sh writes the reward under /logs/verifier. Which PATHS must write
+  it is TS-6's two-phase contract; here you confirm the write exists at all and
+  lands on the path the harness reads.
+- TS-S10 test.sh contains no skip switches, never sources or executes anything
+  from an agent-writable location, never lets an agent-writable directory
+  shadow PATH, and never consults a pre-existing reward file. Each of these is
+  a direct route for the agent into the grading shell or the score.
+- TS-S11 The weighted formula (positive weights as denominator, passed weights
+  summed, negatives subtracting, result clamped to [-1, 1]) is actually present
+  and arithmetically right. The script only pattern-hunts for it and warns when
+  unsure; the real verification per TS-10 is yours.
+- TS-S12 tests/Dockerfile exists, has a FROM line, and copies the whole tests/
+  tree into the image. The harness builds this image with tests/ as the build
+  context and does not upload tests/ at runtime, so an image that never copies
+  the tree greets the verifier with an empty /tests.
+- TS-S13 Every third-party import in test_output.py is installed by
+  tests/Dockerfile (mind pip-name aliases such as yaml coming from pyyaml). A
+  missing dependency crashes the verifier at import time. The mkdir for /app is
+  reference convention only; its absence is a warn, the harness creates
+  artifact parent directories itself.
+
+Everything else in this gate (semantic determinism, one property per test,
+negative-test polarity actually verified, instruction/test contradictions,
+weight distribution judgment, exactness and tolerances, absence-grading
+positive tests, double payment across positive/negative test pairs, verifier
+execution isolation, which dying paths are agent-reachable) has no script
+coverage at all: you are the only line of defence there.
+
 ## Checklist (copy verbatim into your report)
 
 - [ ] TS-0 tests_qc.py run, exit code and findings reported
+- [ ] TS-S1..TS-S13 script-covered checks independently verified
 - [ ] TS-1 no unconditional /app/data reads under tests/ (guarded reads are fine)
 - [ ] TS-2 tests/Dockerfile has COPY . /tests/
 - [ ] TS-3 tests/Dockerfile has RUN mkdir -p /app (warn if absent)
 - [ ] TS-4 all test dependencies installed in the verifier image
 - [ ] TS-5 ground truth self-contained in tests/
-- [ ] TS-6 reward written on every code path, never trusted from disk
+- [ ] TS-6 two-phase reward contract: agent-reachable paths always write, preflight may abort loudly, never trusted from disk
 - [ ] TS-7 reward computed only from tests/ truth + declared artifacts
 - [ ] TS-8 no skip switches
 - [ ] TS-9 no agent-writable source/exec, not PATH-shadowable
@@ -151,6 +237,8 @@ grading process if it is imported in-process.
 - [ ] TS-19 tolerances stated in instruction where used
 - [ ] TS-20 no obvious instruction/test contradiction (deep pass in Gate 05)
 - [ ] TS-21 weight distribution sensible
+- [ ] TS-26 no positive test grades an absence
+- [ ] TS-27 no positive/negative test pair pays twice for one observable
 - [ ] TS-22 bijection weights <-> tests
 - [ ] TS-23 weights within {1,3,5,-1,-3,-5}
 - [ ] TS-24 counts: >=10 tests, >=1 negative, <=35 (warn)
@@ -162,9 +250,12 @@ fail: TS-1, TS-2, TS-4..TS-12 violations, TS-14 prefix/sign mismatch
 (script-checked), TS-15 wrong polarity, TS-16 negatives that an honest solution
 could trip, TS-18/19 honest-agent-loses cases, TS-20 contradictions, TS-22/TS-23
 violations, TS-24 minimums (fewer than 10 tests, zero negatives), TS-25 any
-isolation miss.
+isolation miss, TS-26 absence-grading positive tests, TS-27 double payment
+across a positive/negative test pair.
 minor: TS-13 doubled asserts with same observable, mild TS-21 imbalance.
 warn: TS-3 missing mkdir, TS-17 ordinal coupling, TS-24 cap above 35, judgment calls.
 
-Report in the fixed output format from Final_checklist.md: completed checklist first,
-then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.
+Report in the fixed output format from Final_checklist.md: the verdict line first
+(❌ FAIL / 🟡 MINOR / ⚠️ WARN / ✅ PASS, with counts), then Findings grouped by
+severity with quoted evidence and Bug/Error vs Suggestion/Improvement, then the
+checklist above with every item marked ✅ or ❌, then stop.

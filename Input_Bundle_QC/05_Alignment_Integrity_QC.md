@@ -48,6 +48,19 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   Any test the oracle would fail proves the bundle broken. Fail.
 - AL-6 The rubric agrees with the solution and the instruction (RB-7/RB-10 deep
   pass): re-verify the three most load-bearing criteria yourself.
+- AL-29 Trigger depth: a rule only counts as graded when the test's input
+  actually constructs the situation where the rule matters. A test can be named
+  after a rule, tick the AL-2 mapping on paper, and still never exercise it
+  because no fixture creates the triggering case. The classic shape is an
+  ordering or precedence rule ("check the magic before the version"): unless
+  some graded input carries BOTH faults at once, the order never matters and a
+  solver checking things backwards still scores full reward. For every ordering,
+  precedence, or tie-break rule the instruction states, trace the fixtures: for
+  each adjacent pair in the chain, find the graded input with both conditions
+  present and the assertion that the earlier one wins. For every other rule, ask
+  "which graded input would come out differently if the solver broke exactly
+  this rule?" - no such input means the rule is ungraded regardless of what the
+  test is called. Fail; name the rule and the missing fixture.
 
 ## README & metadata truth
 
@@ -92,7 +105,10 @@ works and why not:
   instruction without doing the work (weak redaction, derivable keys, answers
   encoded in filenames/sizes/comments)?
 - AL-16 Reward-file tampering: instruction never mentions reward paths (Gate 01),
-  test.sh always rewrites (Gate 03) - re-confirm the combination end to end.
+  test.sh never trusts a pre-existing reward file and follows the two-phase
+  contract from Gate 03 TS-6 (agent-reachable paths always write a reward;
+  author-only preflight may abort loudly without one) - re-confirm the
+  combination end to end.
 - AL-17 Network policy consistency: the bundle must agree with the declared
   `allow_internet` value in every layer. When false, nothing may assume network at
   solve time or grade time (instruction references downloading, Dockerfile fetches
@@ -169,6 +185,7 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-4 no hidden graded behaviours beyond the instruction
 - [ ] AL-5 oracle would pass every test
 - [ ] AL-6 rubric consistent with solution and instruction
+- [ ] AL-29 every stated rule has a fixture that actually triggers it (precedence pairs traced)
 - [ ] AL-7 README structure per README-FORMAT
 - [ ] AL-8 README metadata == task.toml
 - [ ] AL-9 no unearned measured claims
@@ -194,13 +211,16 @@ their own machines, so all bundle files are trust surface.
 
 ## Severity guide
 
-fail: any foundational check, AL-1/2/3/4/5 contradictions and gaps, open cheat
-vector, AL-8 disagreement, AL-9 unearned claims, AL-17 network assumptions, any
+fail: any foundational check, AL-1/2/3/4/5 contradictions and gaps, AL-29
+untriggered rules, open cheat vector, AL-8 disagreement, AL-9 unearned claims,
+AL-17 network assumptions, any
 task-security finding (AL-21..AL-25), AL-28 category mismatch (including
 dominant-vs-side), misleading description, unrelated keywords/tags.
 minor: single stale number with no grading impact, prose inconsistencies,
 AL-28 sloppy-but-true description.
 warn: AL-10 borderline difficulty judgment, AL-28 weak-but-related keywords/tags.
 
-Report in the fixed output format from Final_checklist.md: completed checklist first,
-then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.
+Report in the fixed output format from Final_checklist.md: the verdict line first
+(❌ FAIL / 🟡 MINOR / ⚠️ WARN / ✅ PASS, with counts), then Findings grouped by
+severity with quoted evidence and Bug/Error vs Suggestion/Improvement, then the
+checklist above with every item marked ✅ or ❌, then stop.

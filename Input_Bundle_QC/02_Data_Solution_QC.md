@@ -80,6 +80,17 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - DS-20 Stack conformance: solution code must respect constraints the instruction
   imposes on the agent (stdlib-only, specific language, etc.). If the instruction
   binds the agent to constraints the oracle itself violates, flag it.
+- DS-21 The oracle obeys the instruction, independently of the tests. Passing
+  every test (DS-16) is NOT proof: tests undercover, and an oracle can score
+  1.0 while violating a stated rule no fixture happens to trigger. Walk the
+  oracle's logic against every rule the instruction states, including rules no
+  test exercises. Ordered logic deserves special care: when the instruction
+  states a precedence or tie-break chain ("check A before B before C"), read the
+  oracle's actual check order and compare it pairwise against the stated chain.
+  The oracle is the ground truth of the task; when it disagrees with the
+  instruction, every agent that obeys the prompt gets punished for the oracle's
+  bug. Any divergence between stated rule and oracle behaviour is a fail, even
+  when no current test would catch it.
 
 ## Checklist (copy verbatim into your report)
 
@@ -103,14 +114,17 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - [ ] DS-18 oracle never touches tests/
 - [ ] DS-19 solve.sh idempotent (warn only)
 - [ ] DS-20 oracle respects the constraints imposed on the agent
+- [ ] DS-21 oracle obeys every instruction rule, including rules no test triggers
 
 ## Severity guide
 
 fail: DS-2, DS-3, DS-4, DS-5, DS-8, DS-9, DS-11, DS-12, DS-13, DS-15, DS-16,
-DS-18, DS-20 violations; DS-10 when the instruction and image disagree on the
-data path (solvability break).
+DS-18, DS-20, DS-21 violations; DS-10 when the instruction and image disagree on
+the data path (solvability break).
 minor: small data inconsistencies with no grading impact, cosmetic Dockerfile issues.
 warn: DS-19, style choices, judgment calls you want the tasker to see.
 
-Report in the fixed output format from Final_checklist.md: completed checklist first,
-then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.
+Report in the fixed output format from Final_checklist.md: the verdict line first
+(❌ FAIL / 🟡 MINOR / ⚠️ WARN / ✅ PASS, with counts), then Findings grouped by
+severity with quoted evidence and Bug/Error vs Suggestion/Improvement, then the
+checklist above with every item marked ✅ or ❌, then stop.

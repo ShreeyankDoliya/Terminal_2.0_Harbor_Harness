@@ -136,6 +136,84 @@ argument and exit 0 = pass, 1 = fail, 2 = usage error.
 | 10 | Oracle/nop execution gate | run the two harbor commands below, verbatim |
 | 11 | Final fresh-eyes coverage and overlap re-check | Part A: model redoes it in-session; Part B: paste-ready prompt for a new chat |
 
+## Script-covered checks (the script tests these, check them yourself anyway)
+
+structure_qc.py has no MD gate of its own, so its findings are reviewed here at
+sign-off. The script catches most of these mechanically, but scripts have blind
+spots and edge cases, so verify each one independently. Where your finding and
+the script's disagree, investigate until you know which one is wrong. Remember
+it is a shape checker: it proves the bundle LOOKS right, never that it IS right.
+
+Tree and files:
+
+- FC-S1 The bundle directory name is lowercase kebab-case, starts with a letter
+  or digit, and stays within 3 to 64 characters.
+- FC-S2 Every required file from the tree diagram above exists, and nothing
+  extra exists anywhere the tree fixes: bundle root, environment/, solution/
+  and tests/ each hold exactly their known entries (solution/solve.py is the
+  one optional file). A stray file is template residue, a leak, or an
+  unreviewed surface.
+- FC-S3 environment/data/ is non-empty and flat: files only, no subfolders.
+- FC-S4 Nothing in the tree carries a forbidden name: reward or CTRF files
+  (those are runtime outputs of test.sh, so shipping one means a pre-baked
+  score), OS junk like .DS_Store, or the directories __pycache__, cheat, .git,
+  .pytest_cache.
+- FC-S5 No shell script uses CRLF line endings: the kernel would read the
+  shebang as "bash\r", the script never launches, and no reward is ever
+  written. CRLF in any other text file is a hygiene warn.
+
+task.toml:
+
+- FC-S6 The file parses as TOML and matches the authoritative template above
+  exactly: same root keys, same tables, same keys inside each table, same
+  ORDER everywhere. Extra keys, missing keys and reordering are all violations.
+- FC-S7 environment_mode under [verifier] equals "separate". Anything else,
+  including absence, is a fail: without it the harness falls back to shared
+  mode, tests/Dockerfile is never built, the verifier runs inside the agent's
+  container, and agent-tampered files can grade the agent.
+- FC-S8 schema_version is exactly "1.1", and artifacts is a non-empty array of
+  absolute container paths with no parent-directory components and no
+  backslashes. The harness copies each declared path string verbatim out of the
+  agent container and into the verifier; a relative path resolves against the
+  image working directory, which is undefined across images and providers.
+- FC-S9 The task name is "terminal-bench/" followed by exactly the bundle
+  directory name; the description is one non-empty paragraph of at most 100
+  words; keywords and tags each carry at least one entry.
+- FC-S10 difficulty is one of the five lowercase tiers and category is
+  letter-exact one of the 16 canonical strings from the template. Short forms,
+  case changes and hyphenated variants are violations.
+- FC-S11 All duration and timeout numbers are positive, and the junior time
+  estimate is strictly greater than the expert one.
+- FC-S12 allow_internet is a boolean (it is the task's declared network policy;
+  gates 01, 02 and 05 check that the bundle agrees with it), and mcp_servers is
+  an empty array.
+
+README:
+
+- FC-S13 The README starts with an H1 title, its sections are exactly Task
+  Metadata, Difficulty explanation, Solution explanation and Verification
+  explanation in that order, and only Additional Notes and Measured scores may
+  follow them.
+- FC-S14 Task Metadata carries exactly the six bullets (Difficulty, Category,
+  Tags, Expert time, Junior time, Agent timeout) and never lists CPUs or
+  Memory, which no longer exist in task.toml.
+- FC-S15 Every metadata bullet agrees with task.toml after converting units
+  (hours, minutes, seconds). Any disagreement is a fail and task.toml wins by
+  definition; the README is what gets corrected.
+
+Bundle-wide sweeps (every text file, including environment/data/):
+
+- FC-S16 No em dash or en dash anywhere in the bundle. Hyphen-minus is fine.
+- FC-S17 No unresolved placeholder or work marker of the double-brace,
+  double-underscore, TODO/FIXME/PLACEHOLDER kind. These are template residue.
+- FC-S18 No canary-style line anywhere, including task.toml header comments:
+  this project rejects canary markers in every bundle file.
+- FC-S19 No file anywhere in the bundle exceeds 100 MB, the Harbor
+  build-context ceiling.
+
+The script proves none of the semantics: whether content is true, consistent,
+natural, solvable or honest lives entirely in gates 01-05.
+
 ## Step 10: the oracle/nop execution gate (mandatory before ship)
 
 ```
@@ -146,7 +224,11 @@ harbor run --path /path/to/bundle --agent nop    --env docker
 Required outcomes, no exceptions:
 
 - oracle reward must be exactly `1.000`.
-- nop reward must be strictly less than `1.000` (expected `0.000`).
+- nop reward must be exactly `0.000`. nop does no work at all, so any positive
+  score means some test passes on the untouched container (free reward, an F0c
+  work-dependency break), and any negative score means a cheat probe fires
+  without any cheat present (a broken negative test an honest agent could also
+  trip).
 
 Rules:
 
@@ -164,9 +246,10 @@ Rules:
   reward files, skipping or stubbing tests, weakening a test just so the oracle
   squeaks past while the underlying defect stays, or running a modified copy of
   the bundle that is not what ships.
-- oracle < 1.000 means the reference solution cannot earn full reward. nop >=
-  1.000 means reward is obtainable with zero work. Either way: fix, re-run, and
-  only ship when the real numbers are correct.
+- oracle < 1.000 means the reference solution cannot earn full reward. nop above
+  0.000 means reward is obtainable with zero work; nop below 0.000 means a
+  negative probe punishes doing nothing. Either way: fix, re-run, and only ship
+  when the real numbers are correct.
 
 ## Step 11: final fresh-eyes coverage and overlap re-check (mandatory, after everything else)
 
@@ -256,7 +339,7 @@ Rules for the agent running any gate:
   memory of "how these bundles usually look".
 - Re-verify every FAIL a second time before reporting it. A false FAIL wastes a
   rework cycle.
-- If you cannot verify an item, mark it `[!]` and say "could not verify", never `[x]`.
+- If you cannot verify an item, mark it ❌ and say "could not verify", never ✅.
 - Report format is fixed (below). No conversational text, no praise, no offers to fix.
 
 ## Verdicts
@@ -272,17 +355,37 @@ Every finding gets one severity. The bundle verdict is the worst finding present
 
 ## Output format (all gates)
 
-Copy the gate's checklist verbatim. Do not rephrase or renumber items. For each item
-replace `[ ]` with:
+Every report leads with the verdict, then the findings, then the detailed
+checklist. A reader must learn the outcome from the first line and the reasons
+from the first screen; the evidence follows for whoever wants to dig.
 
-- `[x]` verified, no issue
-- `[!]` problem found, or could not verify
+Structure, in this order:
 
-Your response MUST start with the completed checklist. After it, add a **Findings**
-section with one entry per `[!]` item: the item id, severity (fail / minor / warn),
-what is wrong, the exact file and line, and classify it as **Bug/Error** or
-**Suggestion/Improvement**. End after Findings. Do not ask questions or offer
-follow-up actions.
+1. A verdict line at the very top:
+   `Verdict: ❌ FAIL` or `Verdict: ⚠️ WARN` or `Verdict: 🟡 MINOR` or
+   `Verdict: ✅ PASS`, followed on the same line by the counts, for example
+   `Verdict: ❌ FAIL (3 fails, 1 minor, 2 warns)`. The worst finding decides
+   the verdict.
+2. A **Findings** section, grouped by severity, worst first, one entry per
+   problem: `❌`/`🟡`/`⚠️` + the check id + what is wrong in one sentence + the
+   exact file and line + the quoted evidence + **Bug/Error** or
+   **Suggestion/Improvement**. If there are no findings, write `No findings.`
+3. The gate's checklist, copied verbatim, not rephrased, not renumbered, with
+   each `[ ]` replaced by `✅` (verified, no issue) or `❌` (problem found or
+   could not verify). Every `❌` here must have a matching entry in Findings.
+
+End after the checklist. Do not ask questions or offer follow-up actions.
+
+For the consolidated end-of-run report (Starter.md), the same rules apply plus
+a per-gate summary table between the verdict line and Findings:
+
+| Step | Gate | Verdict | Fails | Minors | Warns |
+|------|------|---------|-------|--------|-------|
+| 1 | structure_qc.py | ❌ fail | 2 | 0 | 1 |
+| ... | ... | ... | ... | ... | ... |
+
+with one row per script, one per model gate, one for Step 10 and one for
+Step 11, and the overall verdict as the last row.
 
 ## Foundational checks (do these before anything else in gate 05)
 
@@ -301,6 +404,7 @@ follow-up actions.
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
+- [ ] FC-S1..FC-S19 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
 - [ ] rubric_qc.py exits 0
@@ -310,7 +414,7 @@ follow-up actions.
 - [ ] Gate 04 Rubric: no fail findings
 - [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0d all clean
 - [ ] Step 10 oracle run executed for real: reward exactly 1.000 (evidence pasted)
-- [ ] Step 10 nop run executed for real: reward < 1.000 (evidence pasted)
+- [ ] Step 10 nop run executed for real: reward exactly 0.000 (evidence pasted)
 - [ ] Step 11 Part A: in-session re-check done from disk, coverage mapping complete
       both directions, zero test/rubric overlap
 - [ ] Step 11 Part B: paste-ready prompt given to the user, fresh-chat report came

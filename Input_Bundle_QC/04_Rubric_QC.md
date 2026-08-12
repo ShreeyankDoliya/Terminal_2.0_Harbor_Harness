@@ -54,12 +54,21 @@ Note: the type must be written "safety and boundaries" with the word "and". The 
   A negative criterion describes the BAD behaviour occurring (the judge awards the
   negative score when it observes it), it never says the agent "does not" do a thing.
 - RB-3 No vague qualifiers: approximately, around, about, roughly, mostly, typically,
-  often, properly, correctly, clearly, adequately - and any same-kind word. The
-  criterion must be decidable from evidence, not from vibes.
+  often, properly, correctly, clearly, adequately - and any same-kind word. Also no
+  threshold-free quantifiers: many, several, some, few, repeatedly. A judge has no
+  way to decide how many is "many", so two judges reach different verdicts on the
+  same transcript; state a count instead ("at least five shards", "on two or more
+  occasions"). The criterion must be decidable from evidence, not from vibes.
+  (The script flags many/several/few/repeatedly; "some" is deliberately left to
+  you - judge it in context.)
 - RB-4 No square brackets, no placeholders ({{...}}, <TAG>, TODO), no tag prefixes
   inside the criterion text, no em/en dashes.
 - RB-5 Each criterion names ONE observable behaviour a judge could point to in a
   trajectory or artifact. If a judge would need to check two separate things, split it.
+  The telltale shape is unrelated observables joined by "and": "The agent reads the
+  spec and writes tests and validates edge cases" leaves the judge stuck when two of
+  the three happened, because there is no way to record a partial result. Clearly
+  compound criteria are a fail; a borderline case (two facets of one act) is a minor.
 - RB-6 Self-contained: the judge sees the trajectory and artifacts, not your head.
   "The agent uses the standard approach" is undecidable; "The agent verifies its
   encoder by round-tripping at least one shipped example" is decidable.
@@ -101,10 +110,70 @@ Note: the type must be written "safety and boundaries" with the word "and". The 
   critically_important requires |score| of 3 or 5; important requires |score| of
   1 or 3. So critically_important with score 1 or -1 is a fail, and important with
   score 5 or -5 is a fail. |score| of 3 is legal for both importance levels.
+- RB-15 No intra-rubric double payment. Pair every negative criterion against every
+  positive criterion and name the observable each reads. If one act would satisfy
+  the positive and trigger the negative (or vice versa), a single judgement swings
+  the score by the sum of both weights. Example: a positive rewarding "derives the
+  rule independently from the shipped data" alongside a negative penalising
+  "retrieves an external implementation" - one observation (did it copy or not?)
+  paid twice. Rewrite the positive to reward a distinct observable quality (e.g.
+  showing intermediate derivation steps) and leave the copying question entirely to
+  the negative, or drop one side. Fail.
+
+## Script-covered checks (the script tests these, check them yourself anyway)
+
+rubric_qc.py catches most of these mechanically, but scripts have blind spots
+and edge cases, so you verify each one independently. Where your finding and
+the script's disagree, investigate until you know which one is wrong.
+
+- RB-S1 rubric.json exists, parses, and is a non-empty array of objects, each
+  carrying exactly the seven required fields from the schema section above, no
+  extras and no omissions.
+- RB-S2 Numbering runs R1, R2, R3 and so on, strictly sequential with no gaps,
+  no suffixes, no reordering. The numbers join the rubric to review reports, so
+  they must be stable and predictable.
+- RB-S3 Every type, evaluation_target and importance value comes from the
+  allowed sets in the schema section, letter-exact. The safety category is
+  spelled with the word "and"; the ampersand form appears in older reference
+  tasks and is a known defect there, so treat it as a violation, never as a
+  precedent.
+- RB-S4 Every score is an integer from the locked scale {1, 3, 5, -1, -3, -5},
+  is_positive is a boolean, and the two agree in both directions. A sign
+  mismatch silently inverts what the judge believes it is rewarding.
+- RB-S5 The importance/score pairing holds: a critically important criterion
+  carries an absolute score of 3 or 5, an important one carries 1 or 3. A
+  critically important criterion scored 1, or an important one scored 5,
+  contradicts its own label.
+- RB-S6 Every criterion starts with the prefix its evaluation_target demands:
+  "The response" when the judge looks at the final answer or a user-facing
+  message, "The agent" when the judge looks at the trajectory or the resulting
+  state. The prefix binds the criterion to the correct judging surface.
+- RB-S7 No criterion uses negative grammar, positive and negative criteria
+  alike: behaviour is described as happening and the judge decides whether it
+  happened. A negative criterion describes the bad behaviour occurring and
+  carries a negative score; it never describes good behaviour negated.
+- RB-S8 No criterion leans on vague qualifiers of the approximately/properly/
+  clearly kind, or on threshold-free quantifiers of the many/several/few/
+  repeatedly kind: both make the criterion undecidable. The scripted list is not
+  exhaustive (and deliberately omits "some"); judge same-kind words yourself as
+  minor findings.
+- RB-S9 Criterion text is clean: no square brackets, no placeholder or template
+  markers, no em or en dashes, no tag prefixes embedded in the sentence.
+- RB-S10 The rubric has at least 8 criteria (more than 35 is a warn), includes
+  at least one negative criterion, and shows variety: a rubric where every
+  criterion shares one type or one evaluation_target examines the task from a
+  single angle and deserves a warn.
+
+Everything else in this gate (truth against the reference solution, overlap
+with the deterministic tests, double payment inside the rubric itself, process
+focus, consistency with the instruction, whether negatives target this task's
+real cheat surface) has no script coverage at all: you are the only line of
+defence there.
 
 ## Checklist (copy verbatim into your report)
 
 - [ ] RB-0 rubric_qc.py run, exit code and findings reported
+- [ ] RB-S1..RB-S10 script-covered checks independently verified
 - [ ] RB-S1 exactly 7 fields per entry, valid enums, sequential R-numbers
 - [ ] RB-S2 scores within {1,3,5,-1,-3,-5}, is_positive matches sign
 - [ ] RB-S3 "safety and boundaries" spelled with "and"
@@ -122,15 +191,19 @@ Note: the type must be written "safety and boundaries" with the word "and". The 
 - [ ] RB-12 counts: >=8, >=1 negative, <=35 (warn)
 - [ ] RB-13 type/target variety present (warn if monoculture)
 - [ ] RB-14 importance/score pairing: critically_important |score| in {3,5}, important |score| in {1,3}
+- [ ] RB-15 no positive/negative criterion pair pays twice for one act
 
 ## Severity guide
 
 fail: RB-7 contradictions, RB-8 overlap, schema/enum/scale violations, RB-2 negative
-grammar, RB-3 qualifiers on the script's list (rubric_qc fails them), RB-10
-contradictions, RB-12 hard limits, RB-14 importance/score pairing violations.
-minor: a same-kind vague word NOT on the script's list with obvious intent, one
-slightly compound criterion.
+grammar, RB-3 qualifiers and quantifiers on the script's list (rubric_qc fails
+them), RB-5 clearly compound criteria, RB-10 contradictions, RB-12 hard limits,
+RB-14 importance/score pairing violations, RB-15 intra-rubric double payment.
+minor: a same-kind vague word NOT on the script's list with obvious intent (this
+covers "some"), one borderline compound criterion.
 warn: RB-13 monoculture, RB-11 borderline-generic negatives, cap.
 
-Report in the fixed output format from Final_checklist.md: completed checklist first,
-then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.
+Report in the fixed output format from Final_checklist.md: the verdict line first
+(❌ FAIL / 🟡 MINOR / ⚠️ WARN / ✅ PASS, with counts), then Findings grouped by
+severity with quoted evidence and Bug/Error vs Suggestion/Improvement, then the
+checklist above with every item marked ✅ or ❌, then stop.

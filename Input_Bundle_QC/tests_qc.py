@@ -262,7 +262,8 @@ def check_test_sh(bundle: Path) -> None:
         prepend agent-writable dirs to PATH - either would let the agent's
         files run inside the grading shell.
     B4  never trust a pre-existing reward file; the agent could have planted
-        one. Recompute on every code path.
+        one. Recompute from scratch whenever a reward is written (see 03
+        TS-6 for the two-phase contract on which paths must write one).
     B5  the weighted formula raw / positive_total should be present (warn
         if not found - verify manually, wording may differ).
     B6  the [-1, 1] clamp should be present (warn if not found).

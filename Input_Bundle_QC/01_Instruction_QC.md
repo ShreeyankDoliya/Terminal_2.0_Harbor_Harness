@@ -99,9 +99,55 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   to the task's actual subject matter: completely unrelated entries are a fail,
   weak-but-related entries are a warn.
 
+## Script-covered checks (the script tests these, check them yourself anyway)
+
+instruction_qc.py catches most of these mechanically, but scripts have blind
+spots and edge cases, so you verify each one independently. Where your finding
+and the script's disagree, investigate until you know which one is wrong.
+
+- IN-S1 Read the prose with all code blocks mentally set aside: it must contain
+  no headings, no bullet or numbered lists, no table rows, no HTML comments.
+  Anything of that kind living inside a properly fenced code block is fine.
+- IN-S2 No em dash or en dash anywhere in the file, prose or code. Hyphen-minus
+  is always acceptable.
+- IN-S3 The register stays everyday natural English throughout. High-register
+  words of the leverage/delve/meticulous/utilize kind are a fail; the scripted
+  list is deliberately not exhaustive, and the script deliberately skips
+  "crucial" and "robust" because they false-hit in technical prose, so judge
+  those and every same-kind word yourself, in context.
+- IN-S4 No AI-tell phrasing of the "it is important to note" or "in this task,
+  you will" kind. Ordinary polite workplace English such as "kindly" or "please
+  note that" is deliberately acceptable and must not be failed.
+- IN-S5 Any line that is really code (an assignment, a shell command, a JSON
+  fragment) must sit inside a fence. An unfenced code-looking line is a warn;
+  decide yourself whether it is genuinely code or just terse prose.
+- IN-S6 The sentence telling the agent how many seconds it has must be present,
+  and the number must equal the agent timeout in task.toml. Check the number by
+  eye as well: a formatted variant like a comma-separated thousand reads as
+  missing to the script but is still valid for you to match.
+- IN-S7 The prompt never names any part of the grading or solution machinery:
+  test files, weight files, the rubric, the solve scripts, verifier log paths,
+  or reward files. If the task's own legitimate deliverable collides with one of
+  those names, flag it for the tasker instead of failing silently.
+- IN-S8 The word "reward" does not appear. If the task's domain legitimately
+  needs it, record that as a tasker-override case rather than passing it
+  yourself.
+- IN-S9 No canary-style marker anywhere in the prompt: this project rejects
+  canary lines in every bundle file.
+- IN-S10 Every input file the prompt promises under /app/data/ actually exists
+  in environment/data/, and every artifact declared in task.toml is genuinely
+  requested somewhere in the prompt. A promised-but-missing input makes the task
+  unsolvable; a declared-but-never-requested deliverable makes the grader score
+  work the agent was never asked to do.
+
+Everything else in this gate (naturalness, grammar, leaks, acceptance surface,
+IN-12 network wording, IN-13 metadata truthfulness) has no script coverage at
+all: you are the only line of defence there.
+
 ## Checklist (copy verbatim into your report)
 
 - [ ] IN-0 instruction_qc.py run, exit code and findings reported
+- [ ] IN-S1..IN-S10 script-covered checks independently verified
 - [ ] IN-F1 no headings, bullets, tables, HTML comments outside code blocks
 - [ ] IN-F2 no em/en dashes anywhere in the file
 - [ ] IN-F3 code blocks properly fenced; unfenced code-looking lines flagged (warn)
@@ -133,5 +179,7 @@ IN-10 ambiguity with low stakes, IN-13 sloppy-but-true description.
 warn: unfenced code lines, style judgment calls, IN-13 weak-but-related
 keywords/tags.
 
-Report in the fixed output format from Final_checklist.md: completed checklist first,
-then Findings with severity + Bug/Error vs Suggestion/Improvement, then stop.
+Report in the fixed output format from Final_checklist.md: the verdict line first
+(❌ FAIL / 🟡 MINOR / ⚠️ WARN / ✅ PASS, with counts), then Findings grouped by
+severity with quoted evidence and Bug/Error vs Suggestion/Improvement, then the
+checklist above with every item marked ✅ or ❌, then stop.
