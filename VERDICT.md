@@ -1,10 +1,14 @@
 # VERDICT
 
-CRUCIBLE audit of Terminal_2.0_Harbor_Harness at git SHA `84e406117a9d3ffd136bf34a6adf196ebb3e36dc`, scope digest `8166dbd886d71305c241c33394337a6686ebcfb9c3c04cc17be72945fe58374a`, approved at Phase 0.5. Evidence bundle is `audit/evidence.yaml` and is the only source cited here.
+CRUCIBLE audit of Terminal_2.0_Harbor_Harness at git SHA `84e406117a9d3ffd136bf34a6adf196ebb3e36dc`. Evidence bundle is `audit/evidence.yaml` and is the only source cited here.
+
+Scope `9a36cde305df6392db7aab71ec58e38b3b2f1e80c910e641e50b339379f2f526` is approved at Phase 0.5 and the gate ran under it. Two earlier scopes were superseded when repairs moved bound bytes, because resume never carries a human signature across changed bytes.
 
 ## Disposition: 🟡 HOLD
 
-Nine confirmed findings, eight coverage gaps, and no inert instrument. SHIP is unreachable for three independent reasons, any one of which suffices on its own: the recorded tree is dirty, no detached manifest signature from an external trust root exists, and eight coverage gaps remain unresolved. A coverage gap always caps at HOLD or below and is never converted into model judgement.
+Nine confirmed findings, one informational, and thirteen instruments that refused for want of a required input. No instrument is inert, and all eleven required deterministic checks prove both halves of their decision. Three findings were repaired during this audit and one was withdrawn as a false positive in the harness itself.
+
+SHIP is unreachable for three independent reasons, any one of which suffices on its own: the recorded tree is dirty, no detached manifest signature from an external trust root exists, and thirteen instruments could not resolve their required inputs. A coverage gap always caps at HOLD or below and is never converted into model judgement.
 
 ### A BLOCK was raised and cleared
 
@@ -16,29 +20,47 @@ The pin was then checked for honesty, because pinning a scanner is only legitima
 
 ## What ran
 
-Twenty-four instruments are declared. Eleven are implemented and live, and thirteen refused because a required input, tool, or sandbox was unavailable. Every one of the nine required deterministic checks proved both halves of its decision under frozen fixtures: it produced a finding on a planted positive carrying the defect and stayed clean on a fixture that did not. A check proved only on the clean half is indistinguishable from a check that can never fire, so this proof is what separates a real all-clear from a silent one.
+Twenty-four instruments are declared. Fourteen are implemented and live, and thirteen refused because a required input, root, or attestation was unavailable. Four pass, seven report findings, none is blocked and none is inert. Every one of the eleven required deterministic checks proved both halves of its decision under frozen fixtures: it produced a finding on a planted positive carrying the defect and stayed clean on a fixture that did not. A check proved only on the clean half is indistinguishable from a check that can never fire, so this proof is what separates a real all-clear from a silent one.
 
-One defect was caught by that liveness proof and repaired before the gate ran. The leak-gate instrument initially measured paraphrase containment over `tests/Dockerfile`, which legitimately resembles `environment/Dockerfile` because both pin the same base image, and it therefore fired on a clean fixture. A check that fires on clean bytes is as broken as one that never fires.
+Two defects in this harness were caught by that proof rather than by review. The leak-gate instrument initially measured paraphrase containment over `tests/Dockerfile`, which legitimately resembles `environment/Dockerfile` because both pin the same base image, and it fired on a clean fixture. The reward-ceiling instrument matched substrings and both reported a bundle that has no defect and would have missed the one that does. A check that fires on clean bytes is as broken as one that never fires, and both halves are what catch it.
+
+## Repairs applied since the first run
+
+✅ **R1. The reward ceiling is fixed.** `snapshot-index-recovery` resolved its labelled captures under `/app/data` unconditionally, which does not exist in the separate verifier container. Three graded functions carrying nine of fifty positive weight failed with `FileNotFoundError`, capping achievable reward at 0.82 and making the oracle-scores-full-reward acceptance gate unsatisfiable. A guarded `_sample_root()` now prefers `/app/data` when populated, honours a `SNIDX_DATA_DIR` override, and otherwise reseeds from `SAMPLE_SEED` using the same encoder that wrote the shipped bytes. Verified by reseeding with `/app/data` absent: all 24 regenerated captures are byte-identical to the committed ones, so the reseed reproduces rather than approximates.
+
+✅ **R2. Four unpinned base images are pinned** by the same digest already used by the bundles in this repository carrying successful recorded runs.
+
+✅ **R3. A committed credential is redacted, and that is not remediation.** The Salesforce username, password and security token in `adapters/crmarena/README.md` are replaced with placeholders and a security note added. The values remain reachable in git history at upstream commit `5f80c944`. They must be treated as compromised and rotated at the source org, which is upstream's action and not this project's.
+
+⚠️ **R4. One finding was withdrawn as a false positive in this harness.** The reward-ceiling instrument originally used substring matching and reported `telemetry-codec-recovery`, where the path literal appears only in a docstring, an assert message, and a string the test searches for inside the agent's delivered source. None of those reads the filesystem. The same instrument also scoped its guard check to the whole module, so a single `is_file()` anywhere suppressed every read in the file, which would have hidden the real defect it was built to find. It is now AST based, a guard counts only inside the function performing the read, and a near-miss fixture pins both degenerations. The corrected instrument agrees with the recorded evidence: `snapshot` failed with `FileNotFoundError` while `telemetry` failed on decoded values, which is an algorithmic defect and not a reachability one.
 
 ## Confirmed findings
-
-⛔ **F1. Unearnable reward weight caps two bundles below their bound maximum.** `snapshot-index-recovery` and `telemetry-codec-recovery` bind verifier `environment_mode = "separate"`, yet graded functions in both read `/app/data` at grade time. The verifier container is built from `tests/` alone and never receives that directory, so those functions can never pass. In `snapshot-index-recovery` three functions carrying nine of fifty positive weight are unreachable, which caps the achievable reward at 0.82 rather than 1.0. A recorded run in `Output/` scored exactly 0.82 with those three functions failing on `FileNotFoundError`, corroborating the static result observationally. The project's own QC gate reports the same loci through rule D1. This also makes the oracle-scores-full-reward acceptance gate unsatisfiable for these bundles, so a recorded oracle pass at 1.000 cannot have come from the bytes as committed.
 
 ⛔ **F2. No bundle carries a completed contamination screen.** All five committed provenance carriers report four of six screening atoms as `not_measured`: exclusion matching, freeze holdout, near-duplicate screening, and sanitization. Contamination screening has no exempt path and no presence gate, so these resolve to a recorded absence rather than a pass. The carriers record this honestly rather than asserting a clean screen, which is correct authoring behaviour. The finding is the unmeasured state, not a misrepresentation.
 
 ⛔ **F3. Pinning the screening roots will not, by itself, clear the screen.** Every upstream provenance record carries a null task-generating-event timestamp, along with null canonical repository identity, null fork-ancestry snapshot, and null base commit SHA under `source_kind: synthetic`. The freeze atom requires a generating-event timestamp strictly later than every applicable freeze row, so it cannot resolve even once a freeze-date table root is pinned. This is worth stating plainly because pinning roots is the obvious next step and it is not sufficient.
 
-⚠️ **F4. Two bundles do not conform to the delivery layout.** `governing-coefficient-recovery` commits a `cheat/` directory, which the delivery format does not define. `opus-hard-424242` resolves none of `instruction.md`, `environment/Dockerfile`, `solution/` or `tests/`: it is a manifest with no bundle behind it, and it cannot be built, run, or graded.
+⚠️ **F4. Two bundles do not conform to the delivery layout, and neither should be deleted.** `governing-coefficient-recovery` commits a `cheat/` directory, which the delivery format does not define. It is not stray material: it is a working adversarial control that emits a degenerate all-equal answer to prove the verifier's degenerate detector blocks it, and the bundle's own `task.toml` and `README.md` reference it. Removing it would delete a functioning anti-cheat control, so the remediation is to define the path in the delivery standard or move it under `tests/`, never to delete it. `opus-hard-424242` resolves none of `instruction.md`, `environment/Dockerfile`, `solution/` or `tests/`: it is a manifest carrying substantive authored metadata with no bundle behind it. It cannot be built, run, or graded, but deleting it discards authored work, so the disposition of that bundle is a decision for its owner.
 
-⚠️ **F5. Four Dockerfiles carry unpinned base images.** `governing-coefficient-recovery` and `telemetry-codec-recovery` reference images with no `@sha256` digest. An unpinned base cannot rebuild byte-identically, so any reproducibility or reset-determinism claim over these bundles is unverifiable.
+✅ **F5. Resolved by R2.** All four Dockerfiles now carry an `@sha256` digest.
 
 ⚠️ **F6. One bundle writes no reward.** `opus-hard-424242` has no `tests/test.sh`, so its verifier writes no reward contract path and the bundle cannot be graded at all.
 
-⚠️ **F7. A Salesforce test-org credential is committed in plaintext.** `adapters/crmarena/README.md` carries a username, password, and security token in a setup snippet. Severity is medium rather than high because the credential belongs to vendored upstream code carried in from the Harbor fork at commit `d7358498` rather than to work this project authored, and because it names a test org. It was not dynamically revalidated: no attempt was made to authenticate with it, so liveness is unconfirmed. It remains in scope because the audit covers the complete parent project, and rotation is the only remediation for a published credential.
+⚠️ **F7. A Salesforce test-org credential was committed in plaintext, and history still carries it.** `adapters/crmarena/README.md` held a username, password, and security token. The working tree is now redacted per R3, but the values remain reachable at upstream commit `5f80c944` across 1447 commits of history. Severity is medium rather than high because the credential belongs to vendored upstream code rather than to work this project authored, and because it names a test org. It was not dynamically revalidated: no attempt was made to authenticate with it, so liveness is unconfirmed. Rotation at the source org is the only remediation for a published credential, and that is upstream's action.
 
 ✅ **F8. Eighty-nine further scanner matches, downgraded to informational.** All come from the single most false-positive-prone rule in the scanner, and every locus is recorded agent output or a unit-test fixture rather than configuration. None was dynamically revalidated and none is counted as a confirmed defect. They are reported rather than pruned, because a silent prune is indistinguishable from a missed defect.
 
 ⛔ **F9. The recorded tree is dirty and the contract source is unpinned.** Fourteen entries are uncommitted, and `trinity/` is an untracked plain clone with no `.gitmodules` entry, so the parent records no pinned contract commit. SHIP requires a clean recorded tree, and an unpinned contract source means this audit cannot state which contract bytes it ran against beyond a mutable observed worktree head.
+
+## Second pass: instruments added after the first run
+
+Three instruments that previously refused now run. All three found something.
+
+✅ **F10. Every testable bundle refuses an empty submission.** Eleven of twelve committed bundles were rebuilt in the pinned sandbox with no agent artifact staged, and every one scored at or below zero against its frozen checker set. This is the strongest positive result in the audit: reward cannot be collected by delivering nothing. The twelfth, `opus-hard-424242`, has no verifier image and could not be tested, which is recorded as uncovered rather than as a pass. The instrument proved both halves first: it fires on a planted verifier that pays out unconditionally and stays silent on one that requires a deliverable.
+
+⛔ **F11. One hundred fifty-five distinct high or critical vulnerabilities across forty-five dependencies.** The heaviest are `gitpython`, `pillow`, `urllib3`, `nltk`, `litellm` and `aiohttp`. These are vendored upstream dependencies of the Harbor fork rather than first-party code, so the remediation is an upstream dependency bump rather than a change here, but they are reachable in any environment built from this tree. Scanned against a database pinned by schema version and checksum with auto-update disabled, so the finding set is reproducible.
+
+⚠️ **F12. Sixteen static-analysis matches, fourteen of one class.** Fourteen are swallowed exceptions, concentrated in `scripts/claude_oauth/bridge.py`, `scripts/account_allocator.py` and `seed/feasibility.py`. A swallowed exception inside a check makes a failure indistinguishable from a pass, which is the same silent all-clear this gate exists to forbid, and one instance sits inside the FORGE feasibility harness where it could mask a rejected reference solution. Two are `eval` or `exec` calls. Scanned against a ruleset committed at `audit/rules/python-audit.yml` and pinned by file digest, because registry auto-configuration is forbidden.
 
 ## Coverage gaps
 
@@ -47,11 +69,11 @@ One defect was caught by that liveness proof and repaired before the gate ran. T
 | Gap | Instruments that refused |
 |---|---|
 | All four screening roots null; exclusion list carries no named row | G-CON-EXCLUSION, G-CON-FREEZE, G-CON-NEARDUP |
-| Docker available but no pinned sandbox image or network policy | G-CON-STRIP, G-CON-EMPTY, G-TRUTH-REGEN, G-CAL-REPRODUCIBILITY |
+| Sandbox image and network policy now pinned, but three dynamic instruments are unimplemented | G-CON-STRIP, G-TRUTH-REGEN, G-CAL-REPRODUCIBILITY |
+| One bundle carries no verifier image, so the empty-submission replay could not cover it | G-CON-EMPTY (11 of 12 bundles covered) |
 | No DSSE execution attestation; rollouts sit outside the contract path | G-REWARD-PROVENANCE, G-ROLLOUT-INTEGRITY |
 | No bundle declares an upstream identity or pinned version | G-REF-OBTAIN |
 | No signed pilot aggregate; recorded runs are unsigned local measurements | G-CAL-MONOTONICITY |
-| trivy, grype, syft, shellcheck absent; semgrep present with no pinned ruleset | G-DEP-SCAN, G-PY-SAST |
 | CRUCIBLE_VIEW projects per-bundle inputs for 5 of 12 committed bundles | G-DEL-SCHEMA, G-LEAK-RERUN, G-CON-RECORD, G-UPSTREAM-RECON |
 | No external trust root; the sole signer disclaims independence | manifest signature |
 

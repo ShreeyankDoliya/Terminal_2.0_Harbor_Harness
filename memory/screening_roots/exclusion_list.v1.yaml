@@ -1,0 +1,68 @@
+# ENGRAM-owned screening root: exclusion list of named public evaluation sets.
+#
+# Immutable. A root is identified by identity plus digest and is never edited in
+# place. A correction is a new versioned root with a new identity, and the
+# superseded root is retained so a historical measurement stays interpretable
+# under the root it was actually taken against.
+#
+# Authority mode is union: this baseline is additive and a client-supplied list
+# extends it. Replacement is unauthorized unless requirements/ explicitly selects
+# it, and even then it applies only to the client extension and can never remove
+# a baseline row below.
+
+identity: engram.exclusion_list/v1
+version: 1
+issued: "2026-08-12"
+authority_mode: union
+supersedes: null
+
+# The five rows the contract requires at minimum. A root that carries no named
+# row cannot resolve and is a coverage gap, so these are the floor rather than
+# the ceiling. Append as clients, benchmarks and corpus problems change.
+rows:
+  - id: swe-bench
+    name: SWE-bench
+    kind: public_evaluation_set
+    homepage: https://www.swebench.com
+    source_repository: princeton-nlp/SWE-bench
+    notes: Full set. Instances are drawn from public GitHub issues and pull requests.
+
+  - id: swe-bench-verified
+    name: SWE-bench Verified
+    kind: public_evaluation_set
+    homepage: https://openai.com/index/introducing-swe-bench-verified/
+    source_repository: princeton-nlp/SWE-bench_Verified
+    notes: Human-validated subset of SWE-bench. Screened separately because its
+      instance set differs from the full benchmark.
+
+  - id: terminal-bench
+    name: Terminal-Bench
+    kind: public_evaluation_set
+    homepage: https://www.tbench.ai
+    source_repository: laude-institute/terminal-bench
+    notes: Includes the 2.0 task set this project's bundles are shaped for, which
+      makes it the highest-risk row here.
+
+  - id: livecodebench
+    name: LiveCodeBench
+    kind: public_evaluation_set
+    homepage: https://livecodebench.github.io
+    source_repository: LiveCodeBench/LiveCodeBench
+    notes: Rolling contest-derived problems carrying per-problem publication dates.
+
+  - id: stack-lineage
+    name: The Stack lineage
+    kind: public_pretraining_corpus
+    homepage: https://huggingface.co/datasets/bigcode/the-stack
+    covers:
+      - bigcode/the-stack
+      - bigcode/the-stack-dedup
+      - bigcode/the-stack-v2
+    notes: Source-code pretraining corpus lineage. Covered as a family because a
+      task drawn from a repository present in any version is exposed.
+
+limitation: >-
+  This root names which public evaluation sets are screened against. It does not
+  itself screen anything, and it cannot represent a corpus it does not name. A
+  bundle clearing every row here is not thereby uncontaminated: it is unmatched
+  against these five named sets by the bound method, and nothing more.
