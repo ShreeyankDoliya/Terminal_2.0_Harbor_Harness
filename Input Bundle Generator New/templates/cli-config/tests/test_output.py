@@ -26,6 +26,7 @@ FORMAT_TAG = "{{FORMAT_TAG}}"
 TRAILER = "harbor:{{ARCHETYPE}}:{{FORMAT_TAG}}:{{SEED_HEX}}"
 _UNTRUSTED_UID = 65532
 _UNTRUSTED_GID = 65532
+_SETPRIV = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups"]
 
 
 def expected_config() -> dict[str, Any]:
@@ -59,11 +60,15 @@ def untrusted_kwargs() -> dict[str, Any]:
         if root_only_tests_present():
             raise RuntimeError("POSIX uid isolation is required")
         return {}
-    if os.geteuid() == 0:
-        return {"user": _UNTRUSTED_UID, "group": _UNTRUSTED_GID, "extra_groups": (), "umask": 0o077}
-    if root_only_tests_present():
+    if os.geteuid() != 0 and root_only_tests_present():
         raise RuntimeError("verifier must run as root to isolate /tests")
     return {}
+
+
+def untrusted_command(command: list[str]) -> list[str]:
+    if os.name == "posix" and os.geteuid() == 0:
+        return [*_SETPRIV, *command]
+    return command
 
 
 def tool_root() -> Path:
@@ -105,8 +110,7 @@ def run_repaired_cli(*args: str) -> subprocess.CompletedProcess[str]:
         "timeout": 20,
         "env": {"PATH": "/usr/local/bin:/usr/bin:/bin", "PYTHONHASHSEED": "0", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"},
     }
-    kwargs.update(untrusted_kwargs())
-    return subprocess.run([sys.executable, "-I", str(path), *args], **kwargs)
+    return subprocess.run(untrusted_command([sys.executable, "-I", str(path), *args]), **kwargs)
 
 
 def source_text() -> str:
