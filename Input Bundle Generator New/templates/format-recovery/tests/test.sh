@@ -1,7 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
-mkdir -p /logs/verifier
+LOGS_ROOT="${LOGS_ROOT:-/logs/verifier}"
+TEST_ROOT="${TEST_ROOT:-/tests}"
+mkdir -p "$LOGS_ROOT"
+rm -f "$LOGS_ROOT/reward.json" "$LOGS_ROOT/reward.txt" "$LOGS_ROOT/ctrf.json"
+chown root:root "$LOGS_ROOT" 2>/dev/null || true
+chmod 700 "$LOGS_ROOT" 2>/dev/null || true
+chmod -R go-rwx "$TEST_ROOT" 2>/dev/null || true
 
 python3 - <<'PY'
 import importlib.util
@@ -11,12 +17,13 @@ import sys
 import traceback
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("test_output", "/tests/test_output.py")
+test_root = os.environ.get("TEST_ROOT", "/tests")
+spec = importlib.util.spec_from_file_location("test_output", os.path.join(test_root, "test_output.py"))
 test_output = importlib.util.module_from_spec(spec)
 sys.modules["test_output"] = test_output
 spec.loader.exec_module(test_output)
 
-with open("/tests/test_weights.json") as fh:
+with open(os.path.join(test_root, "test_weights.json")) as fh:
     weights = json.load(fh)
 
 declared = {n for n in dir(test_output) if n.startswith("test_")}
@@ -55,7 +62,7 @@ reward = raw / positive_total if positive_total > 0 else 0.0
 reward = max(-1.0, min(1.0, reward))
 print(f"[grade] raw={raw:+g}  positive_total={positive_total:g}  reward={reward:+.6f}")
 
-vdir = "/logs/verifier"
+vdir = os.environ.get("LOGS_ROOT", "/logs/verifier")
 os.makedirs(vdir, exist_ok=True)
 with open(os.path.join(vdir, "reward.json"), "w") as fh:
     json.dump({"reward": reward}, fh)

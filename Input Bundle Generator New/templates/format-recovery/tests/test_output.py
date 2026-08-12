@@ -655,6 +655,7 @@ def eval_corpus() -> list[tuple[Path, dict]]:
 
 _UNTRUSTED_UID = 65532
 _UNTRUSTED_GID = 65532
+_SETPRIV = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups"]
 
 
 def _root_only_tests_present() -> bool:
@@ -666,23 +667,19 @@ def _root_only_tests_present() -> bool:
 
 
 def _untrusted_subprocess_kwargs() -> dict[str, Any]:
-    strict = _root_only_tests_present()
-    if os.name != "posix":
-        if strict:
-            raise RuntimeError("verifier isolation requires POSIX uid/gid dropping")
-        return {}
-    if os.geteuid() == 0:
-        return {
-            "user": _UNTRUSTED_UID,
-            "group": _UNTRUSTED_GID,
-            "extra_groups": (),
-            "umask": 0o077,
-        }
-    if strict:
+    if os.name != "posix" and _root_only_tests_present():
+        raise RuntimeError("verifier isolation requires POSIX uid/gid dropping")
+    if os.name == "posix" and os.geteuid() != 0 and _root_only_tests_present():
         raise RuntimeError(
             "verifier must run as root to isolate submitted code from /tests"
         )
     return {}
+
+
+def _untrusted_command(command: list[str]) -> list[str]:
+    if os.name == "posix" and os.geteuid() == 0:
+        return [*_SETPRIV, *command]
+    return command
 
 
 def _run_agent(command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -698,8 +695,7 @@ def _run_agent(command: list[str]) -> subprocess.CompletedProcess[str]:
             "PYTHONHASHSEED": "0",
         },
     }
-    kwargs.update(_untrusted_subprocess_kwargs())
-    return subprocess.run(command, **kwargs)
+    return subprocess.run(_untrusted_command(command), **kwargs)
 
 
 def run_decoder(cap: Path) -> dict | None:
