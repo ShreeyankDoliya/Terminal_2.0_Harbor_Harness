@@ -43,6 +43,7 @@ _VISIBLE_RULES = {"kind_weights": {"alpha": 3, "beta": 5, "gamma": 7}, "region_o
 _VISIBLE_INPUTS: tuple[Path, Path] | None = None
 _UNTRUSTED_UID = 65532
 _UNTRUSTED_GID = 65532
+_SETPRIV = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups"]
 _RUNNER = r'''
 import importlib.util, json, statistics, sys, time
 module_path, events, rules, repeats = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
@@ -150,14 +151,30 @@ def visible_inputs() -> tuple[Path, Path]:
 
 
 def _untrusted_kwargs() -> dict[str, Any]:
-    if os.name == "posix" and os.geteuid() == 0:
-        return {"user": _UNTRUSTED_UID, "group": _UNTRUSTED_GID, "extra_groups": (), "umask": 0o077}
     return {}
+
+
+def _root_only_tests_present() -> bool:
+    try:
+        status = Path("/tests").stat()
+    except FileNotFoundError:
+        return False
+    return status.st_uid == 0 and (status.st_mode & 0o077) == 0
+
+
+def _untrusted_command(command: list[str]) -> list[str]:
+    if os.name != "posix" and _root_only_tests_present():
+        raise RuntimeError("verifier isolation requires POSIX uid/gid dropping")
+    if os.name == "posix" and os.geteuid() != 0 and _root_only_tests_present():
+        raise RuntimeError("verifier must run as root to isolate submitted code from /tests")
+    if os.name == "posix" and os.geteuid() == 0:
+        return [*_SETPRIV, *command]
+    return command
 
 
 def run_submission_timed(events: Path, rules: Path, repeats: int = 1) -> tuple[dict[str, Any], int]:
     proc = subprocess.run(
-        [sys.executable, "-I", "-c", _RUNNER, str(SUBMISSION), str(events), str(rules), str(repeats)],
+        _untrusted_command([sys.executable, "-I", "-c", _RUNNER, str(SUBMISSION), str(events), str(rules), str(repeats)]),
         check=True,
         text=True,
         capture_output=True,
@@ -228,7 +245,7 @@ def test_hidden_seeded_report_exactness():
 def test_cli_outputs_canonical_json():
     """POSITIVE: CLI prints the same canonical JSON object as aggregate()."""
     events, rules = visible_inputs()
-    proc = subprocess.run([sys.executable, str(SUBMISSION), str(events), str(rules)], check=True, text=True, capture_output=True, timeout=10, **_untrusted_kwargs())
+    proc = subprocess.run(_untrusted_command([sys.executable, str(SUBMISSION), str(events), str(rules)]), check=True, text=True, capture_output=True, timeout=10, **_untrusted_kwargs())
     assert json.loads(proc.stdout) == expected_report(events, rules)
 
 
@@ -276,7 +293,7 @@ def test_source_uses_stdlib_and_no_network_or_tests():
 def test_untrusted_user_can_execute_submission():
     """POSITIVE: artifact executes under an unprivileged uid/gid."""
     events, rules = visible_inputs()
-    proc = subprocess.run([sys.executable, str(SUBMISSION), str(events), str(rules)], check=True, text=True, capture_output=True, timeout=10, **_untrusted_kwargs())
+    proc = subprocess.run(_untrusted_command([sys.executable, str(SUBMISSION), str(events), str(rules)]), check=True, text=True, capture_output=True, timeout=10, **_untrusted_kwargs())
     assert json.loads(proc.stdout)["event_count"] == 10
 
 
