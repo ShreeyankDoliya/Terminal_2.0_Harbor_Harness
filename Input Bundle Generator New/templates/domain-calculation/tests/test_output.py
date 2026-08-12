@@ -42,6 +42,7 @@ _VISIBLE_POLICY = {"report_id": "{{FORMAT_TAG}}-{{SEED_HEX}}", "tax_rate_basis_p
 _VISIBLE_INPUTS: tuple[Path, Path] | None = None
 _UNTRUSTED_UID = 65532
 _UNTRUSTED_GID = 65532
+_SETPRIV = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups"]
 
 
 class Rng:
@@ -148,9 +149,25 @@ def actual_report() -> dict[str, Any]:
 
 
 def _untrusted_kwargs() -> dict[str, Any]:
-    if os.name == "posix" and os.geteuid() == 0:
-        return {"user": _UNTRUSTED_UID, "group": _UNTRUSTED_GID, "extra_groups": (), "umask": 0o077}
     return {}
+
+
+def _root_only_tests_present() -> bool:
+    try:
+        status = Path("/tests").stat()
+    except FileNotFoundError:
+        return False
+    return status.st_uid == 0 and (status.st_mode & 0o077) == 0
+
+
+def _untrusted_command(command: list[str]) -> list[str]:
+    if os.name != "posix" and _root_only_tests_present():
+        raise RuntimeError("verifier isolation requires POSIX uid/gid dropping")
+    if os.name == "posix" and os.geteuid() != 0 and _root_only_tests_present():
+        raise RuntimeError("verifier must run as root to isolate submitted code from /tests")
+    if os.name == "posix" and os.geteuid() == 0:
+        return [*_SETPRIV, *command]
+    return command
 
 
 def _source_text() -> str:
@@ -189,7 +206,7 @@ def test_hidden_seeded_report_matches_independent_derivation():
         assert script.exists(), "missing reusable /app/derive_report.py"
         out = Path(td) / "report.json"
         Path(td).chmod(0o777)
-        subprocess.run([sys.executable, str(script), str(txns), str(policy), str(out)], check=True, timeout=10, **_untrusted_kwargs())
+        subprocess.run(_untrusted_command([sys.executable, str(script), str(txns), str(policy), str(out)]), check=True, timeout=10, **_untrusted_kwargs())
         assert json.loads(out.read_text()) == derive(txns, policy)
 
 
@@ -207,7 +224,7 @@ def test_rounding_credits_and_minimum_clamp():
         script = Path("/app/derive_report.py")
         assert script.exists(), "expected reusable /app/derive_report.py"
         out = root / "report.json"
-        subprocess.run([sys.executable, str(script), str(txns), str(policy), str(out)], check=True, timeout=10, **_untrusted_kwargs())
+        subprocess.run(_untrusted_command([sys.executable, str(script), str(txns), str(policy), str(out)]), check=True, timeout=10, **_untrusted_kwargs())
         assert json.loads(out.read_text())["adjusted_net_cents"] == 0
 
 
@@ -254,7 +271,7 @@ def test_report_writable_by_unprivileged_submission_style():
         out = Path(td) / "report.json"
         Path(td).chmod(0o777)
         txns, policy = visible_inputs()
-        subprocess.run([sys.executable, str(script), str(txns), str(policy), str(out)], check=True, timeout=10, **_untrusted_kwargs())
+        subprocess.run(_untrusted_command([sys.executable, str(script), str(txns), str(policy), str(out)]), check=True, timeout=10, **_untrusted_kwargs())
         assert json.loads(out.read_text()) == derive(txns, policy)
 
 
