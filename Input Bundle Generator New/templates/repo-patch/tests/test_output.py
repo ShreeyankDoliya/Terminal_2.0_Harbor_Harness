@@ -20,6 +20,25 @@ EVAL_SEED = int("{{EVAL_SEED}}")
 PACKAGE = "{{PACKAGE_NAME}}"
 APP_ROOT = Path(os.environ.get("APP_ROOT", "/app"))
 OUT_DIR = APP_ROOT / "out"
+_SETPRIV = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups"]
+
+
+def _root_only_tests_present() -> bool:
+    try:
+        status = Path("/tests").stat()
+    except FileNotFoundError:
+        return False
+    return status.st_uid == 0 and (status.st_mode & 0o077) == 0
+
+
+def _untrusted_command(command: list[str]) -> list[str]:
+    if os.name != "posix" and _root_only_tests_present():
+        raise RuntimeError("verifier isolation requires POSIX uid/gid dropping")
+    if os.name == "posix" and os.geteuid() != 0 and _root_only_tests_present():
+        raise RuntimeError("verifier must run as root to isolate submitted code from /tests")
+    if os.name == "posix" and os.geteuid() == 0:
+        return [*_SETPRIV, *command]
+    return command
 
 
 def _write_corpus(root: str | Path) -> None:
@@ -81,11 +100,7 @@ def _run_package(repo: Path, code: str) -> Any:
     script.chmod(0o644)
     env = os.environ.copy()
     env["PYTHONPATH"] = str(repo / "src")
-    def demote():
-        if hasattr(os, "setgid") and os.geteuid() == 0:
-            os.setgid(65534)
-            os.setuid(65534)
-    proc = subprocess.run([sys.executable, str(script)], text=True, capture_output=True, env=env, timeout=10, preexec_fn=demote if hasattr(os, "geteuid") else None)
+    proc = subprocess.run(_untrusted_command([sys.executable, str(script)]), text=True, capture_output=True, env=env, timeout=10)
     assert proc.returncode == 0, proc.stderr[-500:]
     return json.loads(proc.stdout)
 

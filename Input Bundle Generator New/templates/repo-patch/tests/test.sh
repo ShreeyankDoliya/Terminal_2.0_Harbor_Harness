@@ -3,6 +3,9 @@ set -euo pipefail
 
 LOGS_ROOT="${LOGS_ROOT:-/logs/verifier}"
 mkdir -p "$LOGS_ROOT"
+rm -f "$LOGS_ROOT/reward.json" "$LOGS_ROOT/reward.txt" "$LOGS_ROOT/ctrf.json"
+chown root:root "$LOGS_ROOT" 2>/dev/null || true
+chmod 700 "$LOGS_ROOT" 2>/dev/null || true
 TEST_ROOT="${TEST_ROOT:-/tests}"
 chmod -R go-rwx "$TEST_ROOT" 2>/dev/null || true
 
