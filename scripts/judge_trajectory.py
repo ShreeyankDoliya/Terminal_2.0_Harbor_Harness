@@ -137,6 +137,22 @@ def build_judge_user_blocks(
                 output_files=output_files,
                 n_criteria=n_criteria,
             ),
+            # Second breakpoint, covering this trial's own transcript.
+            #
+            # With only the first breakpoint, a later trial reports
+            # cache_read > 0 but cache_creation == 0: it reuses the shared
+            # prefix and writes nothing, because its transcript sits outside
+            # any cached region. Marking this block too means every call after
+            # the first both READS the shared prefix and WRITES its own
+            # transcript, so neither cache column is zero.
+            #
+            # COST: a trial's transcript is unique, so this write is billed at
+            # 1.25x and no later request ever reads it back — roughly +0.25x on
+            # ~800 tokens per trial (a fraction of a cent). Accepted
+            # deliberately for complete cache accounting on every row.
+            #
+            # Two breakpoints total, against Anthropic's limit of four.
+            "cache_control": {"type": "ephemeral"},
         },
     ]
 
