@@ -23,6 +23,40 @@ TARGET_TOOL_NAME = "pytest"
 PYTEST_VER_RE = re.compile(r"pytest==([0-9]+(?:\.[0-9]+)*)")
 
 
+
+RESERVED_DIRS = {"trajectory", "logs", ".sources"}
+
+
+def _discover_trials(job_dir, matches):
+    """Find trial dirs in BOTH layouts a bundle can be in.
+
+    reshape_trajectories.py relocates <job>/<task>__<hash>/ into
+    <job>/trajectory/Run <N>/ after the first finalize pass, so any re-run of
+    finalize must search both or it silently grades nothing.
+    """
+    found = []
+    seen = set()
+
+    def _add(p):
+        if not p.is_dir() or not matches(p):
+            return
+        resolved = p.resolve()
+        if resolved in seen:
+            return
+        seen.add(resolved)
+        found.append(p)
+
+    for p in sorted(job_dir.iterdir()):
+        if p.name not in RESERVED_DIRS:
+            _add(p)
+
+    trajectory = job_dir / "trajectory"
+    if trajectory.is_dir():
+        for p in sorted(trajectory.iterdir()):
+            _add(p)
+
+    return found
+
 def _pytest_version_from_task(task_path: Path) -> str | None:
     dockerfile = task_path / "tests" / "Dockerfile"
     if not dockerfile.is_file():
@@ -127,7 +161,7 @@ def main(argv: list[str]) -> int:
         print(f"[normalize_ctrf] not a directory: {root}", file=sys.stderr)
         return 2
 
-    trial_dirs = [p for p in sorted(root.iterdir()) if p.is_dir() and (p / "verifier" / "ctrf.json").is_file()]
+    trial_dirs = _discover_trials(root, lambda p: (p / "verifier" / "ctrf.json").is_file())
     if not trial_dirs:
         if not args.quiet:
             print(f"[normalize_ctrf] no trial dirs with verifier/ctrf.json under {root}")

@@ -81,6 +81,40 @@ VERDICT_RE = re.compile(
 )
 
 
+
+RESERVED_DIRS = {"trajectory", "logs", ".sources"}
+
+
+def _discover_trials(job_dir, matches):
+    """Find trial dirs in BOTH layouts a bundle can be in.
+
+    reshape_trajectories.py relocates <job>/<task>__<hash>/ into
+    <job>/trajectory/Run <N>/ after the first finalize pass, so any re-run of
+    finalize must search both or it silently grades nothing.
+    """
+    found = []
+    seen = set()
+
+    def _add(p):
+        if not p.is_dir() or not matches(p):
+            return
+        resolved = p.resolve()
+        if resolved in seen:
+            return
+        seen.add(resolved)
+        found.append(p)
+
+    for p in sorted(job_dir.iterdir()):
+        if p.name not in RESERVED_DIRS:
+            _add(p)
+
+    trajectory = job_dir / "trajectory"
+    if trajectory.is_dir():
+        for p in sorted(trajectory.iterdir()):
+            _add(p)
+
+    return found
+
 def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
     steps = trajectory.get("steps", [])
     last_agent_idx = -1
@@ -378,12 +412,52 @@ def judge_one_trial(
     return out_path
 
 
+def _is_task_dir(path: Path) -> bool:
+    return (path / "tests" / "rubric.json").is_file()
+
+
+def _relocated_task_dir(recorded: Path) -> Path | None:
+    """Search for a task bundle that was moved or renamed after the run.
+
+    config.json pins an absolute task.path at launch time. Reorganising
+    Tasks_INPUT afterwards (e.g. wrapping each bundle in <name>-bundles/
+    <name>-input/) leaves every finished trial pointing at a dead path, so the
+    judge cannot find rubric.json. Recover by scanning ancestors for a
+    directory whose name starts with the original basename and which carries
+    tests/rubric.json.
+    """
+    basename = recorded.name
+    for root in list(recorded.parents)[:3]:
+        if not root.is_dir():
+            continue
+        candidates = [
+            p
+            for p in root.rglob("*")
+            if p.is_dir() and p.name.startswith(basename) and _is_task_dir(p)
+        ]
+        if candidates:
+            return min(candidates, key=lambda p: (len(p.name), len(str(p))))
+    return None
+
+
 def _find_task_dir(trial_dir: Path) -> Path:
     cfg = json.loads((trial_dir / "config.json").read_text())
     task_path = cfg.get("task", {}).get("path")
     if not task_path:
         raise RuntimeError(f"trial {trial_dir.name}: config.json has no task.path")
-    return Path(task_path).resolve()
+
+    recorded = Path(task_path).resolve()
+    if _is_task_dir(recorded):
+        return recorded
+
+    relocated = _relocated_task_dir(recorded)
+    if relocated is None:
+        raise RuntimeError(
+            f"trial {trial_dir.name}: task dir {recorded} has no tests/rubric.json "
+            f"and no relocated bundle named {recorded.name}* was found nearby"
+        )
+    print(f"[judge_trajectory] {trial_dir.name}: task dir relocated -> {relocated}")
+    return relocated
 
 
 def _load_run_model_label(trial_dir: Path, fallback: str) -> str:
@@ -432,11 +506,10 @@ def main() -> int:
         logger.error("not a directory: %s", jobs_dir)
         return 2
 
-    candidates = sorted(
-        p for p in jobs_dir.iterdir()
-        if p.is_dir()
-        and (p / "agent/trajectory.json").exists()
-        and (p / "verifier/ctrf.json").exists()
+    candidates = _discover_trials(
+        jobs_dir,
+        lambda p: (p / "agent/trajectory.json").exists()
+        and (p / "verifier/ctrf.json").exists(),
     )
 
     # A trial killed mid-run (auth 401, timeout) still leaves a ctrf.json --

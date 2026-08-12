@@ -19,6 +19,40 @@ from pathlib import Path
 
 logger = logging.getLogger("rescale_rewards")
 
+RESERVED_DIRS = {"trajectory", "logs", ".sources"}
+
+
+def _discover_trials(job_dir, matches):
+    """Find trial dirs in BOTH layouts a bundle can be in.
+
+    reshape_trajectories.py relocates <job>/<task>__<hash>/ into
+    <job>/trajectory/Run <N>/ after the first finalize pass, so any re-run of
+    finalize must search both or it silently grades nothing.
+    """
+    found = []
+    seen = set()
+
+    def _add(p):
+        if not p.is_dir() or not matches(p):
+            return
+        resolved = p.resolve()
+        if resolved in seen:
+            return
+        seen.add(resolved)
+        found.append(p)
+
+    for p in sorted(job_dir.iterdir()):
+        if p.name not in RESERVED_DIRS:
+            _add(p)
+
+    trajectory = job_dir / "trajectory"
+    if trajectory.is_dir():
+        for p in sorted(trajectory.iterdir()):
+            _add(p)
+
+    return found
+
+
 
 def _rescale_value(raw: float) -> float:
     scaled = raw * 100.0
@@ -89,7 +123,7 @@ def main() -> int:
         logger.error("not a directory: %s", jobs_dir)
         return 2
 
-    trial_dirs = sorted(p for p in jobs_dir.iterdir() if p.is_dir() and (p / "verifier").is_dir())
+    trial_dirs = _discover_trials(jobs_dir, lambda p: (p / "verifier").is_dir())
     if not trial_dirs:
         logger.warning("no trial subdirs with verifier/ found under %s", jobs_dir)
         return 0
