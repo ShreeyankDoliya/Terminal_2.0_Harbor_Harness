@@ -270,6 +270,38 @@ def c_1_tests_exact(ctx: Context) -> tuple[bool, str]:
     )
 
 
+def c_1_cheat_optional(ctx: Context) -> tuple[bool, str]:
+    cheat = ctx.path("cheat")
+    if not cheat.exists():
+        return ok("optional cheat/ overlay absent")
+    if not cheat.is_dir():
+        return fail("cheat exists but is not a directory")
+    entries = sorted(path.name for path in cheat.iterdir())
+    if entries != ["cheat.py", "solve.sh"]:
+        return fail(f"cheat entries are {entries}")
+    solve = cheat / "solve.sh"
+    if not solve.stat().st_mode & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH):
+        return fail("cheat/solve.sh is not executable")
+    try:
+        solve_source = solve.read_text(encoding="utf-8")
+        source = (cheat / "cheat.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+    except (OSError, SyntaxError, UnicodeError) as exc:
+        return fail(f"cheat overlay is not valid UTF-8/Python: {exc}")
+    if "CHEAT ORACLE" not in solve_source or "CHEAT ORACLE" not in source:
+        return fail("cheat files are missing the CHEAT ORACLE sentinel")
+    imports: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imports.update(alias.name.partition(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imports.add(node.module.partition(".")[0])
+    non_stdlib = sorted(imports - sys.stdlib_module_names)
+    if non_stdlib:
+        return fail(f"cheat/cheat.py imports non-stdlib modules: {non_stdlib}")
+    return ok("optional cheat/ overlay has exact, executable, stdlib-only contents")
+
+
 def c_1_data_nonempty(ctx: Context) -> tuple[bool, str]:
     data = ctx.path("environment/data")
     files = [p for p in data.rglob("*") if p.is_file()] if data.is_dir() else []
@@ -1010,6 +1042,7 @@ RULES: list[Rule] = [
         only_for(_CORPUS_ARCHETYPES, c_1_solution_exact),
     ),
     ("§1.6", "tests/ has exactly required verifier files", c_1_tests_exact),
+    ("§1.6a", "Optional cheat/ overlay is valid when present", c_1_cheat_optional),
     ("§1.7", "environment/data/ is non-empty", c_1_data_nonempty),
     ("§1.8", "No __pycache__ dirs anywhere", c_1_no_pycache),
     ("§1.9", "solve.sh and test.sh exec bit (retired: set at packaging)", c_1_exec),

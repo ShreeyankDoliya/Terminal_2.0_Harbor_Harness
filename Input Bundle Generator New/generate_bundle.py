@@ -104,6 +104,7 @@ class ArchetypeManifest(TypedDict):
     source_archives: NotRequired[list[SourceArchive]]
     post_generate: NotRequired[list[str]]
     allow_internet: NotRequired[bool]
+    supports_cheat: NotRequired[bool]
 
 
 # ---------------------------------------------------------------------------
@@ -1394,6 +1395,9 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
     allow_internet = data.get("allow_internet")
     if allow_internet is not None and not isinstance(allow_internet, bool):
         _die(f"{manifest}: allow_internet must be a boolean")
+    supports_cheat = data.get("supports_cheat")
+    if supports_cheat is not None and not isinstance(supports_cheat, bool):
+        _die(f"{manifest}: supports_cheat must be a boolean")
     result: ArchetypeManifest = {
         "name": name,
         "summary": summary,
@@ -1407,6 +1411,8 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         result["post_generate"] = post_generate
     if allow_internet is not None:
         result["allow_internet"] = allow_internet
+    if supports_cheat is not None:
+        result["supports_cheat"] = supports_cheat
     return result
 
 
@@ -1546,6 +1552,11 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
         args.archetype = _select_archetype(args.category, args.seed, args.archetype)
     args.archetype_auto = requested_archetype in (_ARCHETYPE_AUTO, _ARCHETYPE_RANDOM)
     manifest = _load_archetype_manifest(args.archetype)
+    if args.with_cheat and not manifest.get("supports_cheat", False):
+        _die(
+            f"archetype '{args.archetype}' does not support --with-cheat; "
+            "choose another archetype or omit the flag"
+        )
 
     # 3. Every other identifying arg is auto-generated if missing.
     #    Order matters: --format-tag, --format-ext, --name, --title,
@@ -1710,6 +1721,8 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
         register_output(archive_output)
     for src in _walk_templates(template_dir):
         rel = src.relative_to(template_dir)
+        if rel.parts[0] == "cheat" and not args.with_cheat:
+            continue
         if any(rel == source or source in rel.parents for source in archive_sources):
             continue
         rel_out = _rewrite_path(rel, subs)
@@ -1740,6 +1753,8 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
 
     _ensure_exec(target / "solution" / "solve.sh")
     _ensure_exec(target / "tests" / "test.sh")
+    if args.with_cheat:
+        _ensure_exec(target / "cheat" / "solve.sh")
 
     return target
 
@@ -1883,6 +1898,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "must stay consistent with the instruction, Dockerfile and solution.",
     )
     p.add_argument(
+        "--with-cheat",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Include the selected archetype's optional cheat/ calibration "
+        "overlay (default: false).",
+    )
+    p.add_argument(
         "--archetype",
         default=_ARCHETYPE_AUTO,
         help="Task archetype to scaffold (selects templates/<archetype>/).  "
@@ -1909,6 +1931,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[generate_bundle] category: {args.category}")
     suffix = " (auto)" if getattr(args, "archetype_auto", False) else ""
     print(f"[generate_bundle] archetype: {args.archetype}{suffix}")
+    print(f"[generate_bundle] cheat:     {'included' if args.with_cheat else 'not included'}")
     print(f"[generate_bundle] name:     {args.name}")
     print(f"[generate_bundle] tag:      {args.format_tag}  ext: {args.format_ext}")
     print(f"[generate_bundle] magic:    {args.magic!r}  version: {args.version}")
