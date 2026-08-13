@@ -1,7 +1,7 @@
 name = "service-interaction"
 summary = "Drive a deterministic local service simulator through real CLI/API interactions and emit final state plus report artifacts."
 artifacts = ["/app/out/final_state.json", "/app/out/report.json"]
-allow_internet = false
+allow_internet = true
 supports_cheat = true
 default_description = "Operate a deterministic local service simulator offline through its CLI and HTTP API, then emit final state and a truthful interaction report."
 default_keywords = ["python", "service", "api", "cli", "stdlib"]

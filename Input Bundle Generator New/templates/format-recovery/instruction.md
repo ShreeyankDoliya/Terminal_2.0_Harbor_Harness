@@ -1,14 +1,14 @@
-Recover the codec for {{FORMAT_TAG}}, a proprietary {{CONTAINER_NOUN}}
-container the {{PRODUCER_SYSTEM}} writes. The team that built it is gone,
-and the one surviving specification, `/app/data/{{FORMAT_TAG}}-v1.0-DRAFT.md`,
-had three of its packed-layout chapters (§4, §5 and §6) redacted before
-release. We hold thousands of these files and no way to read or write them.
+Implement the codec for {{FORMAT_TAG}}, a proprietary {{CONTAINER_NOUN}}
+container the {{PRODUCER_SYSTEM}} writes. The complete written specification is
+at `/app/data/{{FORMAT_TAG}}-container-format.md`. It documents everything you
+need: the 16-byte header (§1-§2), the three record modes — raw (§3), delta (§4)
+and dictionary (§5) — the running-value and dictionary state semantics (§6), the
+rejection rules (§7), the CRC trailer (§8), and worked byte-level examples (§9).
 
-Everything you have to work with is in `/app/data/`. The 24
-`sample_NNN.{{FORMAT_EXT}}` captures exercise the documented raw-mode rules. The
-ten `field_NNN.{{FORMAT_EXT}}` files exercise the redacted chapters; seven are
-clean and three are damaged. Worked delta and dictionary examples appear in §9
-of the draft specification. No decoded answer files are shipped.
+That specification is the only input; no sample or field captures and no decoded
+answer files are shipped. Your decoder and encoder are graded against captures
+the verifier holds back, so implement the format from the specification itself
+rather than by generalizing from any example set.
 
 Write two programs. `/app/decode.py`, invoked as
 `python3 /app/decode.py <input.{{FORMAT_EXT}}>`, should print one JSON object to

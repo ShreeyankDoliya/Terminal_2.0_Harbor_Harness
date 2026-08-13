@@ -44,7 +44,7 @@ external network targets, and nested or nondeterministic state.
 ## Measured scores
 
 oracle: 1.000
-nop: -0.152
+nop: 0.000
 state-only estimate: ~0.35
 cli-only estimate: ~0.55
 Opus 4.8 target: <0.60

@@ -122,17 +122,20 @@ frontier-bench canonical shape (see `reference/frontier-bench/docs/task-template
   via two Dockerfiles was never removed and still stands independently — see
   the table above and `CHEAT_VECTORS.md` §5.
 
-**Environment policy change.** `[environment].allow_internet` is
-requirement-driven per task. Each `archetype.toml` declares an `allow_internet`
-value (default `false` when unset); `templates/task.toml` carries the
-`{{ALLOW_INTERNET}}` placeholder, and `generate_bundle.py` resolves it from the
-manifest, with an explicit `--allow-internet` / `--no-allow-internet` flag
-overriding the declaration. Every archetype shipped today is stdlib-only and its
-`instruction.md` forbids network access, so all declare `false`. The downstream
-QC gate (`structure_qc.py` T14) accepts either boolean; a task that genuinely
-needs network sets its manifest to `true`, and gates 01/02/05 (IN-12, DS-12,
-AL-17) then require the instruction, Dockerfile and solution to agree with that
-declared value. (Earlier this field was blanket-hardcoded `false`.)
+**Environment policy change.** `[environment].allow_internet` is now
+**forced to `true`** for every generated bundle. Harbor maps
+`allow_internet = false` to `network_mode = "no-network"`, which Docker Desktop
+on macOS rejects at trial construction (`network_mode='no-network' is not
+supported by EnvironmentType.DOCKER`), yielding a zero-trial run. To guarantee
+generated tasks always start, `generate_bundle.py` substitutes a literal `true`
+into the `{{ALLOW_INTERNET}}` placeholder carried by `templates/task.toml`. Each
+`archetype.toml` still declares an `allow_internet` value and the
+`--allow-internet` / `--no-allow-internet` flag is still accepted, but both are
+ignored — the emitted value is always `true`. The downstream QC gate
+(`structure_qc.py` T14) accepts either boolean, and gates 01/02/05 (IN-12,
+DS-12, AL-17) require the instruction, Dockerfile and solution to stay
+consistent with the emitted value. (Earlier this field was blanket-hardcoded
+`false`; it is now blanket-hardcoded `true`.)
 
 **Rationale.** The upstream `docs/task-template.toml` in
 `reference/frontier-bench/docs/` carries only Harbor-native fields. The guide-

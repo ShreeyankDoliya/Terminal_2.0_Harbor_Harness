@@ -1,8 +1,7 @@
 name = "format-recovery"
-summary = "Reverse-engineer a partially-redacted binary container spec, then write a decoder and a byte-exact encoder."
+summary = "Implement a decoder and a byte-exact encoder for a seeded binary container format from its complete written specification."
 artifacts = ["/app/decode.py", "/app/encode.py"]
-allow_internet = false
+allow_internet = true
 supports_cheat = true
-default_description = "Recover a seeded binary container grammar from visible captures, then implement a decoder and byte-exact encoder that pass hidden corpus checks."
+default_description = "Implement a decoder and byte-exact encoder for a seeded binary container format from its complete written specification; validated against a hidden capture corpus."
 default_keywords = ["python", "binary-format", "decoder", "encoder", "stdlib"]
-post_generate = ["tests/test_output.py", "environment"]

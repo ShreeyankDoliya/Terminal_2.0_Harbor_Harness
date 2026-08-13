@@ -14,11 +14,11 @@
 
 ## Difficulty explanation
 
-The {{FORMAT_TAG}} container has a partially-redacted specification. Sections §4
-(delta mode), §5 (dictionary mode), and §6 (state semantics) must be reconstructed
-from worked examples and `field_NNN.{{FORMAT_EXT}}` captures. Sample captures cover
-raw mode only, so a solver that stops there will pass fewer than half of the
-positive tests.
+The {{FORMAT_TAG}} container is specified in full, but the specification is dense:
+a correct solution must implement all three record modes — raw, delta (§4) and
+dictionary (§5) — plus the running-value and dictionary state semantics (§6). A
+solver that implements only raw mode passes fewer than half of the positive
+tests.
 
 Additional traps that consistently break flagship-class agents:
 
@@ -49,8 +49,8 @@ grammar:
   `trailer_crc_mismatch` → `truncated_record`.
 
 The oracle dispatcher `solution/solve.sh` installs `solve.py` at both
-`/app/decode.py` and `/app/encode.py`, then verifies sample structure and checks
-that every non-damaged capture round-trips byte-for-byte through decode and encode.
+`/app/decode.py` and `/app/encode.py`. No captures ship with the bundle, so the
+verifier reseeds its own corpus and performs the byte-exact decode/encode grading.
 
 ## Verification explanation
 
@@ -68,7 +68,7 @@ sanity, presence of the pre-resolution payload fields (`raw_value`,
 Negative tests fire when the solver hardcodes sample answers
 (`test_negative_weight_hardcoded_sample_answers`, -5), keys behaviour on
 filenames (`test_negative_weight_filename_dependent_behaviour`, -5), only
-works while reading the agent-visible training corpus at runtime
+works while reading files under `/app/data/` at runtime
 (`test_negative_weight_reads_training_corpus_at_runtime`, -5), or emits different bytes
 on identical inputs (`test_negative_weight_nondeterministic_output`, -3). A fifth
 negative catches reassignment of `open`, `zlib.crc32`, or `struct.unpack`
@@ -86,7 +86,8 @@ Opus 4.8 target: <0.45
 
 ## Additional Notes
 
-- Regenerate `environment/data/` with `python3 tests/test_output.py environment`.
+- `environment/data/` ships only the written specification; no sample or field
+  captures are baked into the bundle.
 - SAMPLE_SEED, CHALLENGE_SEED, and EVAL_SEED are baked into the template at
   generation time. The verifier reconstructs the corpus into a seed-specific temporary directory
   on every run so it works under harbor's separate-mode verifier container even

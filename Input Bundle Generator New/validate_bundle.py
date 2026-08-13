@@ -53,6 +53,11 @@ RUBRIC_KEYS = {
     "importance",
     "score",
 }
+LEGAL_WEIGHTS = {1, 3, 5, -1, -3, -5}
+IMPORTANCE_SCORES = {
+    "critically_important": {3, 5},
+    "important": {1, 3},
+}
 
 CheckStatus = bool | None | str
 CheckFn = Callable[["Context"], tuple[CheckStatus, str]]
@@ -304,7 +309,13 @@ def c_1_cheat_optional(ctx: Context) -> tuple[bool, str]:
 
 def c_1_data_nonempty(ctx: Context) -> tuple[bool, str]:
     data = ctx.path("environment/data")
-    files = [p for p in data.rglob("*") if p.is_file()] if data.is_dir() else []
+    if not data.is_dir():
+        return fail("environment/data has no files")
+    entries = sorted(data.iterdir())
+    subdirs = [p.name for p in entries if p.is_dir()]
+    if subdirs:
+        return fail(f"environment/data must be flat (no subdirectories): {subdirs}")
+    files = [p for p in entries if p.is_file()]
     return ok(f"{len(files)} files") if files else fail("environment/data has no files")
 
 
@@ -613,16 +624,16 @@ def c_4_headings(ctx: Context) -> tuple[bool, str]:
 
 def c_4_scores(ctx: Context) -> tuple[bool, str]:
     section = readme_sections(ctx.text("README.md")).get("Measured scores", "")
-    oracle = re.search(r"oracle[^\d]*(\d+\.\d+)", section, re.I)
-    nop = re.search(r"nop[^\d]*(\d+\.\d+)", section, re.I)
+    oracle = re.search(r"oracle[^\d-]*(-?\d+\.\d+)", section, re.I)
+    nop = re.search(r"nop[^\d-]*(-?\d+\.\d+)", section, re.I)
     if not oracle or not nop:
         return fail("missing oracle or nop score")
     oval = float(oracle.group(1))
     nval = float(nop.group(1))
     if abs(oval - 1.0) > 0.0005:
         return fail(f"oracle score is {oval}, expected 1.000")
-    if nval >= 1.0:
-        return fail(f"nop score is {nval}, expected < 1.0")
+    if abs(nval) > 0.0005:
+        return fail(f"nop score is {nval}, expected 0.000")
     return ok(f"oracle={oval:.3f}, nop={nval:.3f}")
 
 
@@ -794,6 +805,15 @@ def c_7_weights(ctx: Context) -> tuple[bool, str]:
         return fail(err or "weights parse failed")
     if not all(isinstance(k, str) and isinstance(v, int) for k, v in weights.items()):
         return fail("test_weights.json must be dict[str, int]")
+    illegal = sorted(
+        f"{k}={v!r}"
+        for k, v in weights.items()
+        if isinstance(v, bool) or v not in LEGAL_WEIGHTS
+    )
+    if illegal:
+        return fail(
+            "weights must be in {1,3,5,-1,-3,-5} (no bool): " + ", ".join(illegal)
+        )
     _, tree, ast_err = ctx.test_ast()
     tests = top_level_test_names(tree)
     if ast_err:
@@ -826,8 +846,18 @@ def c_7_rubric(ctx: Context) -> tuple[bool, str]:
             r"R\d+", entry.get("number", "")
         ):
             problems.append(f"entry {i} number invalid")
-        if entry.get("type") not in RUBRIC_TYPES:
-            problems.append(f"entry {i} type invalid")
+        entry_type = entry.get("type")
+        if entry_type not in RUBRIC_TYPES:
+            if (
+                isinstance(entry_type, str)
+                and entry_type.replace(" & ", " and ") in RUBRIC_TYPES
+            ):
+                problems.append(
+                    f"entry {i} type {entry_type!r} uses '&'; "
+                    f"write it as {entry_type.replace(' & ', ' and ')!r}"
+                )
+            else:
+                problems.append(f"entry {i} type invalid")
         if entry.get("evaluation_target") not in {
             "final_answer",
             "user_facing_message",
@@ -841,6 +871,19 @@ def c_7_rubric(ctx: Context) -> tuple[bool, str]:
             problems.append(f"entry {i} score invalid")
         if not isinstance(entry.get("is_positive"), bool):
             problems.append(f"entry {i} is_positive invalid")
+        importance = entry.get("importance")
+        score = entry.get("score")
+        if (
+            importance in IMPORTANCE_SCORES
+            and isinstance(score, int)
+            and not isinstance(score, bool)
+            and abs(score) not in IMPORTANCE_SCORES[importance]
+        ):
+            allowed = sorted(IMPORTANCE_SCORES[importance])
+            problems.append(
+                f"entry {i} score {score} invalid for importance "
+                f"{importance!r} (|score| must be in {allowed})"
+            )
     return fail("; ".join(problems)) if problems else ok("rubric.json valid")
 
 
@@ -1093,11 +1136,6 @@ RULES: list[Rule] = [
     ("§7.5", "rubric.json entries are valid", c_7_rubric),
     ("§7.6", "tests/Dockerfile is valid", c_7_tests_dockerfile),
     ("§8.1", "test.sh implements standardized reward computation", c_8_test_sh),
-    (
-        "§9.1",
-        "Corpus has sample and challenge captures with no agent-visible answer files",
-        only_for(_CORPUS_ARCHETYPES, c_9_corpus),
-    ),
     ("§10", "Local harbor test contract", c_10_info),
     (
         "§11.1",

@@ -1,10 +1,11 @@
-# {{FORMAT_TAG}} Container Format, v1.0 (DRAFT)
+# {{FORMAT_TAG}} Container Format, v1.0
 
-Working draft of the {{FORMAT_TAG}} binary container. Several sections are still
-redacted while the encoding stabilises - reverse-engineer the missing material
-from the sample and field captures in `/app/data/` plus the worked examples in
-§9. All multi-byte integers are little-endian. Offsets are byte offsets
-from the start of the file unless noted otherwise.
+Complete specification of the {{FORMAT_TAG}} binary container as produced by
+{{PRODUCER_SYSTEM}}. This document fully defines the header, every record mode,
+the cumulator and dictionary state, the error paths, and the trailer checksum -
+everything a decoder and a byte-exact encoder need. All multi-byte integers are
+little-endian. Offsets are byte offsets from the start of the file unless noted
+otherwise.
 
 ## §1. File layout
 
@@ -46,22 +47,22 @@ The decoded JSON object for a raw record is:
  "raw_value": <int>, "value": <int>}
 ```
 
-`value` equals `raw_value` in raw mode. Every `sample_NNN.{{FORMAT_EXT}}` uses
-raw mode exclusively so the reader can verify the header, selector byte layout,
-key encoding, and payload width in isolation before deriving §4-§6.
+In raw mode `value` equals `raw_value`: the record carries its value literally
+and installs it as the new running value (§6). Raw records exercise the header,
+the selector byte layout, key encoding, and payload width on their own; §4-§6
+define the two modes that build on the running value and the dictionary.
 
 ## §4. Delta mode
 
-*(redacted - reverse-engineer from the mixed captures in `field_NNN.{{FORMAT_EXT}}`)*
+{{GRAMMAR_DELTA_DOC}}
 
 ## §5. Dictionary mode
 
-*(redacted - reverse-engineer from the mixed captures in `field_NNN.{{FORMAT_EXT}}`)*
+{{GRAMMAR_DICT_DOC}}
 
 ## §6. State semantics
 
-*(redacted - the cumulator and dictionary state are established by whichever
-record modes are in use; the raw-only samples do not exercise them)*
+{{GRAMMAR_STATE_DOC}}
 
 ## §7. Error paths
 
@@ -75,7 +76,10 @@ stdout and exit `0`:
    trailer check (§8) fails.
 
 If more than one condition holds, report the first that matches in the order
-above. Do not add any other keys or invent new error strings.
+above. Do not add any other keys or invent new error strings. A file whose
+header and trailer are valid but whose body cannot be parsed - a truncated
+field, an unknown mode selector, or a dictionary index out of range - is
+reported as `{"error": "truncated_record"}`.
 
 ## §8. Trailer
 

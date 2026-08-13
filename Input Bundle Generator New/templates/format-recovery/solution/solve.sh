@@ -5,6 +5,7 @@
 # AND /app/encode.py IS the "solution". After install, verify that every sample
 # decodes structurally and every non-damaged capture round-trips byte-identically.
 set -euo pipefail
+shopt -s nullglob  # no sample/field captures ship post-reshape; the verifier reseeds its own corpus
 
 install -m 0644 /solution/solve.py /app/decode.py
 install -m 0644 /solution/solve.py /app/encode.py

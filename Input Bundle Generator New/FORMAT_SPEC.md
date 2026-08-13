@@ -48,9 +48,9 @@ and contains exactly these entries:
 No other files at the bundle root or under `solution/`, `tests/`, or `cheat/`.
 The optional `cheat/` directory is permitted only with the exact two files shown;
 both files contain the `CHEAT ORACLE` sentinel, and `cheat.py` imports only the
-Python standard library. `environment/`
-may contain additional subdirectories inside `data/`; nothing else at
-`environment/` root beyond `Dockerfile` and `data/`.
+Python standard library. `environment/data/` is flat — files only, with no
+subdirectories; nothing else at `environment/` root beyond `Dockerfile` and
+`data/`.
 
 ## §2. `instruction.md` (agent-visible)
 
@@ -104,15 +104,15 @@ frontier-bench canonical template at
     frontier-bench `checks/check-instruction-suffix.sh`.
 - **`[environment]` table:**
   - `build_timeout_sec` — float, image build bound.
-  - `allow_internet` — bool, requirement-driven per task. Each archetype
-    declares its network requirement in `archetype.toml` (`allow_internet`,
-    default `false` when unset); the generator substitutes that value into
-    `{{ALLOW_INTERNET}}`. An explicit `--allow-internet` / `--no-allow-internet`
-    flag overrides the declaration. Every archetype shipped today is stdlib-only
-    and its `instruction.md` forbids network access, so all declare `false`. The
-    downstream QC gate (`structure_qc.py` T14) accepts either boolean; when a task
-    declares `true`, gates 01/02/05 (IN-12, DS-12, AL-17) additionally require the
-    instruction, Dockerfile and solution to be consistent with that value.
+  - `allow_internet` — bool, **always emitted as `true`**. Harbor maps
+    `allow_internet = false` to `network_mode = "no-network"`, which Docker
+    Desktop on macOS rejects at trial construction, so the generator substitutes
+    a literal `true` into `{{ALLOW_INTERNET}}`. Each `archetype.toml` still
+    declares an `allow_internet` value and the `--allow-internet` /
+    `--no-allow-internet` flag is still accepted, but both are ignored. The
+    downstream QC gate (`structure_qc.py` T14) accepts either boolean; gates
+    01/02/05 (IN-12, DS-12, AL-17) require the instruction, Dockerfile and
+    solution to be consistent with the emitted `true` value.
   - `mcp_servers` — list, empty.
 
 **Verifier isolation, declared *and* structural.** `[verifier]` carries
@@ -218,8 +218,10 @@ Rules:
     so `python3 tests/test_output.py environment` regenerates the
     sample+challenge tiers into `environment/data/`.
 - **`test_weights.json`** is a JSON object mapping each `test_*` function
-  name to a signed integer weight. Positive weights use `1`, `3`, `5`.
-  Negative weights use `-3`, `-5` (never `-1` — noise). At least ONE
+  name to a signed integer weight. The legal weight set is
+  `{1, 3, 5, -1, -3, -5}`. Positive weights use `1`, `3`, `5`; negative
+  weights use `-3` or `-5` by convention (`-1` is permitted but discouraged
+  as noise). At least ONE
   negative weight test that closes the hardcoding cheat must exist:
   `test_negative_weight_hardcoded_sample_answers`.
 - **`rubric.json`** is a JSON array of objects with EXACTLY these keys:
@@ -293,54 +295,26 @@ reward = max(-1.0, min(1.0, reward))
 `dir(test_output)` `test_*` symbols before running anything. A mismatch is
 a `SystemExit`, not a silently-degraded run.
 
-## §9. Two-tier corpus policy
+## §9. Corpus policy
 
-- **Sample tier** (`environment/data/sample_*.<ext>`): agent-visible capture
-  bytes with zero decoded answer files. Worked examples in the format draft
-  teach the output shape and selected generated rules. If this tier reveals the
-  full format, the challenge and eval tiers are trivial - this is a task-design
-  bug.
-- **Challenge tier** (`environment/data/field_*.<ext>` or similar naming;
-  no answer keys): agent-visible; provides additional evidence for the
-  advanced parts of the format the sample tier does not show. Includes
-  a few damaged files to test error paths.
-- **Eval tier** (regenerated at grade time from `EVAL_SEED` inside the
-  verifier image): never seen by the agent; probes edge cases (frame count
-  = 1, edge of int32, one-past-a-stride, etc.).
+Generated bundles ship **no agent-visible capture corpus** and **no decoded
+answer files**. `environment/data/` contains only the written specification
+(and any other flat, non-answer reference files the task needs). The agent
+implements the format from that specification alone.
 
-`SAMPLE_SEED` and `CHALLENGE_SEED` are byte-reproducible from public files
-(the agent could rebuild `environment/data/` from `test_output.py` if it
-had it — which it does not, because `test_output.py` is in the verifier
-overlay only). `EVAL_SEED` lives ONLY in the verifier image and never
-appears in the agent build context.
+The verifier owns the capture corpus. `test_output.py` reseeds a
+sample / challenge / eval corpus from `SAMPLE_SEED`, `CHALLENGE_SEED`, and
+`EVAL_SEED` into a seed-specific temporary directory at grade time, so the
+bytes are byte-reproducible without ever being shipped in the agent build
+context. The eval tier probes edge cases (record count = 1, edge of int32,
+one-past-a-stride, etc.); `EVAL_SEED` lives ONLY in the verifier image and is
+never seen by the agent.
 
-### §9.3 Redacted values MUST NOT be standard primitives
-
-Redacting a section of the format spec hides the *text*, not the
-*difficulty*. If the hidden element is a well-known algorithm or a textbook
-constant, a strong model recovers it by **recognition** in minutes rather
-than by derivation, and the two-tier corpus buys nothing.
-
-At least one redacted element MUST be non-standard. Acceptable choices:
-
-- a custom CRC polynomial (not a named CRC-16/32/64 variant),
-- a modified PRNG shift triple or a non-canonical seeding rule,
-- a conditional accumulator reset (e.g. delta chains that restart on a flag),
-- a field ordering that differs from the obvious declaration order.
-
-Disallowed as the SOLE hidden element, because each is recoverable by
-recognition alone:
-
-- standard CRC-16/32/64 variants,
-- canonical xorshift / LCG / Mersenne constants,
-- LEB128 and zig-zag varints,
-- count-prefixed or length-prefixed string tables,
-- fixed-width little-endian integer fields.
-
-Measured evidence for this rule: two shipped bundles whose redacted
-elements were all drawn from the disallowed list declared 8 h and 4 h
-expert estimates and were solved in **4m08s** and **2m56s**, both scoring
-100% on the first attempt with zero retries.
+Because the full format is written out, difficulty comes from the breadth and
+interaction of the specified rules (multi-mode records, cross-record state, a
+dictionary, seed-varying header/CRC semantics, signed-boundary payloads), not
+from hiding text. A partial reader that implements only the easy modes still
+fails the hidden-corpus tests for the modes it skipped.
 
 ## §10. Local test contract
 
@@ -348,10 +322,11 @@ Two `harbor run` invocations MUST hold:
 
 - `harbor run --path <bundle> --agent oracle --env docker` → reward `1.000`.
 - `harbor run --path <bundle> --agent nop    --env docker` → reward
-  strictly less than `1.000` (typically `0.000`, but any value that fires
-  at least one negative-weight cheat test is acceptable).
+  `0.000`. No negative-weight cheat test may fire on the empty container, so
+  the nop reward must net exactly zero.
 
-If oracle < 1.000 or nop ≥ 1.000, the bundle is broken and MUST NOT ship.
+If oracle ≠ 1.000 or nop ≠ 0.000 (each within a ±0.0005 tolerance), the
+bundle is broken and MUST NOT ship.
 
 ## §11. Cheat vectors (see `CHEAT_VECTORS.md`)
 
@@ -463,13 +438,14 @@ the reference runs `governing-coefficient-recovery-20260807-122208`
 - **Byte-perfect encoder round-trip.** Encoders must preserve every field and
   apply the selected CRC coverage exactly; normalising generated state produces
   mismatching bytes.
-- **Three redacted spec sections.** `§4` (delta mode), `§5` (dictionary mode),
-  and `§6` (state semantics) of the shipped `{{FORMAT_TAG}}-v1.0-DRAFT.md`
-  are marked `*(redacted)*`. Labelled `sample_NNN.<ext>` captures use raw mode
-  exclusively; unlabelled `field_NNN.<ext>` captures and the hidden
-  EVAL_SEED-derived corpus exercise the redacted material.
-- **25 tests total** (21 positive summing to 63, four negative summing to
-  -18). Theoretical reward range is approximately `[-0.29, 1.00]`.
+- **Complete but dense multi-mode spec.** The shipped
+  `{{FORMAT_TAG}}-container-format.md` documents every section in full — `§4`
+  (delta mode), `§5` (dictionary mode), and `§6` (state semantics) included —
+  with worked byte-level examples. No capture corpus ships; the hidden
+  EVAL_SEED-derived corpus exercises the delta, dictionary, and state material
+  a raw-only solver never reaches.
+- **25 tests total** (20 positive summing to 60, five negative summing to
+  -23). Theoretical reward range is approximately `[-0.38, 1.00]`.
 
 **Calibration targets:**
 

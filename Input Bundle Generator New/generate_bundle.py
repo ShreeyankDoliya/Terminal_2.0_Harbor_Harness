@@ -891,16 +891,6 @@ def _derive_seed(root: int, tag: str) -> int:
     return int.from_bytes(digest, "big") & ((1 << 63) - 1)
 
 
-def _derive_guid(root: int) -> str:
-    """Derive a stable UUID-shaped harbor-canary GUID from the root seed."""
-    digest = hashlib.blake2b(
-        f"{root}:harbor-canary".encode("utf-8"), digest_size=16
-    ).hexdigest()
-    return (
-        f"{digest[:8]}-{digest[8:12]}-{digest[12:16]}-{digest[16:20]}-{digest[20:32]}"
-    )
-
-
 # ---------------------------------------------------------------------------
 # Substitution table.  Built once per invocation from the fully-resolved
 # arguments (either user-supplied or auto-generated).
@@ -1053,7 +1043,7 @@ def _grammar_selector_doc(grammar: ContainerGrammar) -> str:
     reserved = [str(b) for b in range(8) if b not in used]
     return "\n".join(
         [
-            f"- bits `{mode_bits[0]}` and `{mode_bits[1]}` carry the payload **mode** number (`{mode_ids['raw']}` = raw, other documented values are redacted). The lower listed bit contributes value 1 and the higher listed bit contributes value 2.",
+            f"- bits `{mode_bits[0]}` and `{mode_bits[1]}` carry the payload **mode** number (`{mode_ids['raw']}` = raw, `{mode_ids['delta']}` = delta, `{mode_ids['dict']}` = dictionary). The lower listed bit contributes value 1 and the higher listed bit contributes value 2.",
             f"- bit `{selector['wide_bit']}` carries the `WIDE_VALUE` flag (raw mode only): `1` = 32-bit payload, `0` = 16-bit.",
             f"- bit `{selector['long_key_bit']}` carries the `LONG_KEY` flag: `1` = varint-length UTF-8 key, `0` = 1-byte key.",
             f"- bits `{', '.join(reserved)}` must be `0`.",
@@ -1123,6 +1113,95 @@ def _grammar_empty_hex(grammar: ContainerGrammar, magic: bytes, version: int) ->
     return (prefix + struct.pack("<I", zlib.crc32(crc_payload) & 0xFFFFFFFF)).hex(" ")
 
 
+def _grammar_delta_doc(grammar: ContainerGrammar) -> str:
+    mode_ids = grammar["selector"]["mode_ids"]
+    if grammar["delta_encoding"] == "zigzag_uvarint":
+        encoding = (
+            "The signed delta is zig-zag mapped (`n >= 0` becomes `2n`, `n < 0` becomes "
+            "`2|n| - 1`) and then written as an unsigned LEB128 varint: 7 data bits per "
+            "byte, least-significant group first, high bit set on every byte except the "
+            "last. For example a delta of `-3` maps to zig-zag `5`, a single byte `05`."
+        )
+    else:
+        encoding = (
+            "The signed delta is written as signed LEB128: 7 data bits per byte, "
+            "least-significant group first, high bit set on every byte except the last, "
+            "and the payload is sign-extended from the final byte. For example a delta of "
+            "`-3` is the single byte `7d`."
+        )
+    return "\n".join(
+        [
+            f"A record whose selector mode number is `{mode_ids['delta']}` is a **delta** "
+            "record. Its payload is one signed integer delta.",
+            "",
+            encoding,
+            "",
+            "The delta updates the running value described in \u00a76 (`running = running + "
+            "delta`); the new running value is the record's resolved `value`. The raw "
+            "delta, before it is applied, is reported as `delta_raw`.",
+        ]
+    )
+
+
+def _grammar_dict_doc(grammar: ContainerGrammar) -> str:
+    mode_ids = grammar["selector"]["mode_ids"]
+    if grammar["dict_direction"] == "forward":
+        index_rule = "the actual entry is `payload_index` counted from the front"
+    else:
+        index_rule = (
+            "the actual entry is `(dictionary_length - 1) - payload_index`, i.e. counted "
+            "from the back"
+        )
+    if grammar["dict_source"] == "resolved_values":
+        source_rule = "the resolved value of every preceding record"
+    else:
+        source_rule = (
+            "the pre-resolution payload of every preceding record (`raw_value` for raw, "
+            "`delta_raw` for delta, `dict_index` for dictionary records)"
+        )
+    return "\n".join(
+        [
+            f"A record whose selector mode number is `{mode_ids['dict']}` is a "
+            "**dictionary** record. Its payload is one unsigned byte, the *payload "
+            "index*.",
+            "",
+            f"The dictionary grows as records are resolved: {source_rule} is appended to "
+            "it (see \u00a76). When a dictionary record is read, "
+            f"{index_rule} of the dictionary built so far. The entry found there becomes "
+            "both the record's resolved `value` and the new running value; a payload "
+            "index outside the current dictionary is a `truncated_record` error. The "
+            "payload index exactly as written is reported as `dict_index`.",
+        ]
+    )
+
+
+def _grammar_state_doc(grammar: ContainerGrammar) -> str:
+    if grammar["dict_source"] == "resolved_values":
+        appended = "the record's resolved value"
+    else:
+        appended = (
+            "the record's pre-resolution payload (`raw_value` for raw, `delta_raw` for "
+            "delta, `dict_index` for dictionary records)"
+        )
+    return "\n".join(
+        [
+            "Records are resolved left to right against a single running value and a "
+            "dictionary that grows by one entry per record. The running value starts at "
+            "the header `base_value`.",
+            "",
+            "- **raw** replaces the running value with the record's signed payload;",
+            "- **delta** adds its signed delta to the running value (\u00a74);",
+            "- **dictionary** replaces the running value with the selected dictionary "
+            "entry (\u00a75).",
+            "",
+            f"Immediately after each record is resolved, {appended} is appended to the "
+            "dictionary, so the Nth record (counting from zero) is read against a "
+            "dictionary holding exactly N entries. The running value left behind by a "
+            "record is that record's resolved `value`.",
+        ]
+    )
+
+
 def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
     ext_bare = args.format_ext.lstrip(".")
     cat = _CATEGORIES[args.category]
@@ -1161,9 +1240,11 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         ),
         "{{GRAMMAR_SELECTOR_DOC}}": _grammar_selector_doc(grammar),
         "{{GRAMMAR_CRC_DOC}}": _grammar_crc_doc(grammar),
+        "{{GRAMMAR_DELTA_DOC}}": _grammar_delta_doc(grammar),
+        "{{GRAMMAR_DICT_DOC}}": _grammar_dict_doc(grammar),
+        "{{GRAMMAR_STATE_DOC}}": _grammar_state_doc(grammar),
         "{{GRAMMAR_WORKED_EXAMPLES}}": _grammar_worked_examples(grammar),
         "{{GRAMMAR_EMPTY_HEX}}": _grammar_empty_hex(grammar, args.magic, args.version),
-        "{{HARBOR_CANARY_GUID}}": _derive_guid(args.seed),
         "{{CONTAINER_NOUN}}": args.container_noun,
         "{{PRODUCER_SYSTEM}}": args.producer_system,
         "{{ARCHETYPE}}": args.archetype,
@@ -1182,7 +1263,7 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{AGENT_TIMEOUT_HR}}": f"{args.agent_timeout_sec / 3600:g}",
         "{{BUILD_TIMEOUT_SEC}}": _format_number(args.build_timeout_sec),
         "{{DOCKER_IMAGE}}": args.docker_image,
-        "{{ALLOW_INTERNET}}": "true" if args.allow_internet else "false",
+        "{{ALLOW_INTERNET}}": "true",  # forced: generated bundles are always online
         "{{MCP_SERVERS}}": args.mcp_servers_toml,
     }
 
@@ -1638,12 +1719,14 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
         args.agent_timeout_sec = 7200.0
     if args.build_timeout_sec is None:
         args.build_timeout_sec = 900.0
-    # allow_internet is requirement-driven: each archetype.toml declares whether
-    # its task needs network access.  An explicit --allow-internet/--no-allow-internet
-    # flag overrides that declaration; otherwise the manifest value wins and the
-    # default is offline (False) for tasks that make no declaration.
-    if args.allow_internet is None:
-        args.allow_internet = bool(manifest.get("allow_internet", False))
+    # allow_internet is FORCED ON for every generated bundle.  Harbor maps
+    # allow_internet=false to network_mode="no-network", which Docker Desktop on
+    # macOS rejects at trial construction ("network_mode='no-network' is not
+    # supported by EnvironmentType.DOCKER").  Generated tasks are therefore always
+    # online (allow_internet=true); the archetype.toml declaration and the
+    # --allow-internet/--no-allow-internet flag are still accepted for backward
+    # compatibility but are ignored.
+    args.allow_internet = True
 
     return args
 
@@ -1891,11 +1974,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--allow-internet",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="Override [environment].allow_internet for this task, ignoring the "
-        "archetype's declared requirement.  Default: the value declared in the "
-        "archetype's archetype.toml (offline/false when unset).  Downstream QC "
-        "(structure_qc.py T14) accepts either boolean, but the declared value "
-        "must stay consistent with the instruction, Dockerfile and solution.",
+        help="DEPRECATED / no-op.  Generated bundles always set "
+        "[environment].allow_internet = true, because allow_internet=false maps to "
+        "network_mode='no-network', which Docker Desktop on macOS rejects at trial "
+        "construction.  This flag is still accepted for backward compatibility but "
+        "is ignored; the emitted value is always true.",
     )
     p.add_argument(
         "--with-cheat",
