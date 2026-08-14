@@ -1,6 +1,8 @@
 name = "cli-config"
 summary = "Repair and configure a local stdlib-only CLI, then emit deterministic flat configuration and report artifacts."
-artifacts = ["/app/out/config.json", "/app/out/report.json", "/app/out/tool.zip"]
+artifacts = ["/app/out/config.json", "/app/out/report.json", "/app/out/tool.zip", "/app/out/profile_dev.json", "/app/out/profile_prod.json", "/app/out/validation_report.json", "/app/out/summary.json"]
+min_inputs = 6
+min_outputs = 6
 allow_internet = true
 supports_cheat = true
 default_description = "Repair a local Python CLI, configure it offline for deterministic operation, and emit flat JSON configuration plus a truthful command report."

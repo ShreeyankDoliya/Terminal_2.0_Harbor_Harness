@@ -15,10 +15,13 @@
 
 ## Difficulty explanation
 
-The task is an offline service-interaction exercise. The agent receives a small
-Python HTTP simulator and client CLI that must be run locally. The final state is
-not present as an answer file; it is obtained by executing a generated operation
-plan through a mix of CLI and direct API calls.
+The task is an offline service-interaction exercise. The agent receives a flat
+`/app/data` directory with `service.zip` plus six sidecar files:
+`api_contract.md`, `sample_requests.jsonl`, `expected_schema.json`,
+`seed_config.json`, `scenarios.jsonl`, and `auth_policy.json`. The archive holds
+a small Python HTTP simulator and client CLI that must be run locally. The final
+state is not present as an answer file; it is obtained by executing a generated
+operation plan through a mix of CLI and direct API calls.
 
 The hidden verifier re-derives the expected seeded state from `{{EVAL_SEED}}` and
 checks the transcript, so static JSON fabrication or single-channel interaction
@@ -28,18 +31,22 @@ earns only partial credit.
 
 The oracle extracts the simulator, starts it on `127.0.0.1`, waits for `/health`,
 applies seed-derived operations through both `client.py` and direct `urllib`
-requests, snapshots `/state`, and writes deterministic flat final-state and
-report artifacts with a canonical trailer.
+requests, snapshots `/state`, and writes seven deterministic artifacts in this
+stable order: `/app/out/final_state.json`, `/app/out/report.json`,
+`/app/out/scenario_alpha.json`, `/app/out/scenario_beta.json`,
+`/app/out/scenario_mode.json`, `/app/out/transcript_summary.json`, and
+`/app/out/summary.json`.
 
 ## Verification explanation
 
-`tests/test_output.py` declares 13 tests (9 positive summing to 33, four
-negative summing to -18). Positive tests cover artifact existence, flat state,
+`tests/test_output.py` declares 18 tests (14 positive summing to 48, four
+negative summing to -18). Positive tests cover all seven artifacts, flat state,
 hidden plan correctness, mixed CLI/API transcript evidence, operation ordering,
-canonical trailer, offline-safe content, report/state
-checksum consistency, and bounded regular artifacts. Negative tests target
-hidden verifier seed disclosure, fake transcripts without mixed real interaction,
-external network targets, and nested or nondeterministic state.
+canonical trailer, offline-safe content, report/state checksum consistency,
+bounded regular artifacts, per-scenario values, transcript summary, and delivered
+summary metadata. Negative tests target hidden verifier seed disclosure, fake
+transcripts without mixed real interaction, external network targets, and nested
+or nondeterministic state.
 
 ## Measured scores
 
@@ -47,6 +54,7 @@ oracle: 1.000
 nop: 0.000
 state-only estimate: ~0.35
 cli-only estimate: ~0.55
+single-artifact estimate: <0.25
 Opus 4.8 target: <0.60
 
 ## Additional Notes

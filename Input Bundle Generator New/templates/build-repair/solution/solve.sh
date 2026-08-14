@@ -8,9 +8,7 @@ PYTHONPATH=/app/project/src python3 -m unittest discover -s /app/project/tests -
 
 python3 - <<'PY'
 import importlib.util
-import json
 import sys
-import tempfile
 from pathlib import Path
 
 project = Path("/app/project")
@@ -24,14 +22,18 @@ summary = pkg.summarize(entries)
 if summary["count"] != 2 or summary["items"][0]["bucket"] != "ok":
     raise SystemExit("oracle API smoke check failed")
 out = Path("/app/out")
-out.mkdir(parents=True, exist_ok=True)
-(out / "selftest.json").write_text(json.dumps({
-    "ok": True,
-    "package": "{{PACKAGE_NAME}}",
-    "version": pkg.__version__,
-    "tests_run": 6,
-    "archive": "/app/out/package.zip",
-}, indent=2, sort_keys=True) + "\n")
+required = [
+    "package.zip",
+    "selftest.json",
+    "build_report.json",
+    "module_core.json",
+    "module_metrics.json",
+    "dependency_resolution.json",
+    "summary.json",
+]
+missing = [name for name in required if not (out / name).is_file()]
+if missing:
+    raise SystemExit(f"missing oracle artifacts: {missing}")
 PY
 
-echo "[oracle] repaired {{PACKAGE_NAME}} and wrote /app/out/package.zip + /app/out/selftest.json"
+echo "[oracle] repaired {{PACKAGE_NAME}} and wrote seven artifacts under /app/out"

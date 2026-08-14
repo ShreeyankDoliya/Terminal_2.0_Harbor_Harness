@@ -1,0 +1,1 @@
+{"max_relative_median":0.70,"max_missing_values":0,"min_scenarios":5,"min_artifacts":10,"max_latency_warning_ms":220,"required_fields":["label","event_count","account_totals","region_totals","kind_totals","flag_counts","top_accounts","checksum"]}

@@ -1061,6 +1061,42 @@ def c_1_archetype_contract(ctx: Context) -> tuple[bool, str]:
     return ok(f"archetype {ctx.archetype!r} matches its trusted manifest")
 
 
+def c_1_min_counts(ctx: Context) -> tuple[bool, str]:
+    if not ARCHETYPE_RE.fullmatch(ctx.archetype):
+        return fail(f"invalid archetype name: {ctx.archetype!r}")
+    templates = (Path(__file__).resolve().parent / "templates").resolve()
+    archetype_dir = (templates / ctx.archetype).resolve()
+    if not archetype_dir.is_relative_to(templates):
+        return fail("archetype directory escapes templates/")
+    manifest_path = archetype_dir / "archetype.toml"
+    try:
+        manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        return fail(f"unknown or invalid archetype {ctx.archetype!r}: {exc}")
+    min_inputs = manifest.get("min_inputs", 6)
+    min_outputs = manifest.get("min_outputs", 6)
+    if min_inputs < 6 or min_outputs < 6:
+        return fail(
+            "archetype min_inputs/min_outputs must be >= 6 "
+            f"(got {min_inputs}/{min_outputs})"
+        )
+    data_dir = ctx.path("environment/data")
+    inputs = [p for p in data_dir.iterdir() if p.is_file()] if data_dir.is_dir() else []
+    n = len(inputs)
+    if n < min_inputs:
+        return fail(
+            f"environment/data has {n} files, archetype requires >= {min_inputs}"
+        )
+    data = toml_data(ctx)
+    artifacts = data.get("artifacts", []) if data is not None else []
+    m = len(artifacts) if isinstance(artifacts, list) else 0
+    if m < min_outputs:
+        return fail(
+            f"task.toml declares {m} artifacts, archetype requires >= {min_outputs}"
+        )
+    return ok(f"inputs {n} >= {min_inputs}, outputs {m} >= {min_outputs}")
+
+
 def only_for(
     archetypes: set[str], check: Callable[[Context], tuple[Any, str]]
 ) -> Callable[[Context], tuple[Any, str]]:
@@ -1092,6 +1128,11 @@ RULES: list[Rule] = [
     ("§1.10", "No CRLF line endings in text files", c_1_no_crlf),
     ("§1.11", "No unresolved template markers in text files", c_1_no_residual_markers),
     ("§1.12", "README archetype matches its trusted manifest", c_1_archetype_contract),
+    (
+        "§1.13",
+        "environment/data and task.toml artifacts meet the archetype minimum counts",
+        c_1_min_counts,
+    ),
     ("§2.1", "instruction.md exists", c_2_exists),
     ("§2.2", "instruction.md size is < 6000 chars", c_2_size),
     ("§2.3", "instruction.md contains an absolute path in backticks", c_2_abs_paths),

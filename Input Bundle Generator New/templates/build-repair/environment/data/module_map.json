@@ -1,0 +1,7 @@
+{
+  "{{PACKAGE_NAME}}.__init__": "export the public API and version",
+  "{{PACKAGE_NAME}}.core": "load manifests, score entries, and summarize batches",
+  "{{PACKAGE_NAME}}.metrics": "classify scores into stable buckets",
+  "{{PACKAGE_NAME}}.reports": "render deterministic human-readable summaries",
+  "tests.test_smoke": "retain visible smoke coverage for import and scoring behavior"
+}

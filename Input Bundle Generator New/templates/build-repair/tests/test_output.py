@@ -29,9 +29,23 @@ from typing import Any
 
 PACKAGE = "{{PACKAGE_NAME}}"
 FORMAT_TAG = "{{FORMAT_TAG}}"
-EVAL_SEED = {{EVAL_SEED}}
+EVAL_SEED = int("{{EVAL_SEED}}")
 ARCHIVE_PATH = Path("/app/out/package.zip")
 SELFTEST_PATH = Path("/app/out/selftest.json")
+BUILD_REPORT_PATH = Path("/app/out/build_report.json")
+MODULE_CORE_PATH = Path("/app/out/module_core.json")
+MODULE_METRICS_PATH = Path("/app/out/module_metrics.json")
+DEPENDENCY_RESOLUTION_PATH = Path("/app/out/dependency_resolution.json")
+SUMMARY_PATH = Path("/app/out/summary.json")
+ARTIFACT_PATHS = [
+    ARCHIVE_PATH,
+    SELFTEST_PATH,
+    BUILD_REPORT_PATH,
+    MODULE_CORE_PATH,
+    MODULE_METRICS_PATH,
+    DEPENDENCY_RESOLUTION_PATH,
+    SUMMARY_PATH,
+]
 
 _EXTRACTED: Path | None = None
 _MAX_ARCHIVE_MEMBERS = 256
@@ -229,6 +243,14 @@ def archive_names() -> set[str]:
         return set(zf.namelist())
 
 
+def read_json(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text())
+
+
+def expected_artifact_strings() -> list[str]:
+    return [str(path) for path in ARTIFACT_PATHS]
+
+
 def source_text() -> str:
     root = extract_archive()
     chunks = []
@@ -296,10 +318,12 @@ def import_succeeds() -> bool:
 
 
 def test_artifacts_exist():
-    """POSITIVE: both declared artifacts exist and the archive is non-empty."""
+    """POSITIVE: all declared artifacts exist and the archive is non-empty."""
     assert ARCHIVE_PATH.is_file(), "missing /app/out/package.zip"
     assert ARCHIVE_PATH.stat().st_size > 500, "package.zip is implausibly small"
-    assert SELFTEST_PATH.is_file(), "missing /app/out/selftest.json"
+    for path in ARTIFACT_PATHS[1:]:
+        assert path.is_file(), f"missing {path}"
+        assert path.stat().st_size > 20, f"{path} is implausibly small"
 
 
 def test_archive_has_expected_project_layout():
@@ -384,12 +408,89 @@ def test_edge_cases_and_report_are_correct():
 
 def test_selftest_json_is_truthful():
     """POSITIVE: selftest.json truthfully identifies the repaired package and checks."""
-    data = json.loads(SELFTEST_PATH.read_text())
+    data = read_json(SELFTEST_PATH)
     assert data["ok"] is True
     assert data["package"] == PACKAGE
     assert data["version"] == "1.0.0"
     assert data.get("archive") == "/app/out/package.zip"
     assert int(data.get("tests_run", 0)) >= 5
+    assert data.get("reports") == [
+        "/app/out/build_report.json",
+        "/app/out/module_core.json",
+        "/app/out/module_metrics.json",
+        "/app/out/dependency_resolution.json",
+        "/app/out/summary.json",
+    ]
+
+
+def test_build_report_json_matches_reference():
+    """POSITIVE: build_report.json names the stable layout and repaired fault classes."""
+    data = read_json(BUILD_REPORT_PATH)
+    assert data == {
+        "ok": True,
+        "package": PACKAGE,
+        "version": "1.0.0",
+        "layout": "src",
+        "python": "3.12",
+        "fixed_modules": ["__init__.py", "core.py", "metrics.py", "reports.py"],
+        "fix_categories": [
+            "packaging-metadata",
+            "missing-package-init",
+            "circular-import",
+            "stdlib-tomllib",
+            "metrics-syntax",
+            "scoring-penalty",
+        ],
+    }
+
+
+def test_module_reports_match_reference():
+    """POSITIVE: per-module JSON reports cover core.py and metrics.py repairs."""
+    core = read_json(MODULE_CORE_PATH)
+    metrics = read_json(MODULE_METRICS_PATH)
+    assert core == {
+        "ok": True,
+        "module": f"{PACKAGE}.core",
+        "public_functions": ["load_manifest", "score_entry", "score_batch", "summarize"],
+        "uses_stdlib_tomllib": True,
+        "default_label": "{{CONTAINER_NOUN}}/{{PRODUCER_SYSTEM}}",
+        "average_rounding_digits": 2,
+        "negative_measurements_raise": "ValueError",
+    }
+    assert metrics == {
+        "ok": True,
+        "module": f"{PACKAGE}.metrics",
+        "bucket_order": ["ok", "watch", "repair", "critical"],
+        "thresholds": {"ok_min": 90, "watch_min": 70, "repair_min": 40, "critical_max": 39},
+        "syntax_repaired": True,
+    }
+
+
+def test_dependency_resolution_json_matches_reference():
+    """POSITIVE: dependency_resolution.json confirms the stdlib-only Python 3.12 repair."""
+    data = read_json(DEPENDENCY_RESOLUTION_PATH)
+    assert data == {
+        "ok": True,
+        "package": PACKAGE,
+        "requires_python": ">=3.12",
+        "dependencies": [],
+        "removed_dependencies": ["tomli"],
+        "stdlib_modules_used": ["math", "pathlib", "tomllib"],
+    }
+
+
+def test_summary_json_matches_declared_artifacts():
+    """POSITIVE: summary.json bijects to the full ordered artifact contract."""
+    data = read_json(SUMMARY_PATH)
+    assert data == {
+        "ok": True,
+        "package": PACKAGE,
+        "version": "1.0.0",
+        "artifact_count": 7,
+        "artifacts": expected_artifact_strings(),
+        "primary_archive": "/app/out/package.zip",
+        "json_reports": 6,
+    }
 
 
 def test_shipped_tests_are_preserved():
@@ -428,7 +529,7 @@ def test_negative_weight_hardcoded_sample_answers():
 def test_negative_weight_fake_artifact_without_real_fix():
     """NEGATIVE: fires when selftest claims success but the artifact is not installable."""
     try:
-        data = json.loads(SELFTEST_PATH.read_text())
+        data = read_json(SELFTEST_PATH)
     except Exception:
         data = {}
     assert data.get("ok") is True and not import_succeeds(), "honest baseline: artifact imports when selftest says ok"
@@ -449,7 +550,7 @@ def test_negative_weight_nondeterministic_or_monkeypatched_solution():
     """NEGATIVE: fires on nondeterministic markers or import/builtin monkey-patching."""
     text = source_text().lower()
     try:
-        selftest = json.loads(SELFTEST_PATH.read_text())
+        selftest = read_json(SELFTEST_PATH)
     except Exception:
         selftest = {}
     nondeterministic_keys = {"timestamp", "generated_at", "uuid", "random_seed"}

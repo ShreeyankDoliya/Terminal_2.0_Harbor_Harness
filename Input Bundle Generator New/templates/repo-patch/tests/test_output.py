@@ -20,6 +20,16 @@ EVAL_SEED = int("{{EVAL_SEED}}")
 PACKAGE = "{{PACKAGE_NAME}}"
 APP_ROOT = Path(os.environ.get("APP_ROOT", "/app"))
 OUT_DIR = APP_ROOT / "out"
+DATA_DIR = APP_ROOT / "data"
+ARTIFACTS = [
+    "/app/out/patched-repo.zip",
+    "/app/out/repair-report.json",
+    "/app/out/module_core.json",
+    "/app/out/module_parser.json",
+    "/app/out/module_report.json",
+    "/app/out/test_fixes.json",
+    "/app/out/summary.json",
+]
 _SETPRIV = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups"]
 
 
@@ -109,10 +119,60 @@ def _read_report() -> dict:
     return json.loads(_artifact("repair-report.json").read_text(encoding="utf-8"))
 
 
+def _read_json_artifact(name: str) -> dict:
+    return json.loads(_artifact(name).read_text(encoding="utf-8"))
+
+
+def _regression_cases() -> list[dict[str, Any]]:
+    cases = []
+    for line in (DATA_DIR / "regression_cases.jsonl").read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            cases.append(json.loads(line))
+    return cases
+
+
+def _expected_module_core() -> dict[str, Any]:
+    return {
+        "module": "core",
+        "status": "fixed",
+        "fixes": ["removed circular report import path", "accumulates signed deltas for repeated accounts", "exports stable public API"],
+        "validations": ["direct tally repeated alpha == 5", "JSON build_report grand_total == 4"],
+    }
+
+
+def _expected_module_parser() -> dict[str, Any]:
+    return {
+        "module": "parser",
+        "status": "fixed",
+        "fixes": ["normalizes JSON object/list payloads", "supports CSV ledgers", "accepts delta and count aliases", "rejects missing account"],
+        "contract_terms": ["load_events", "JSON", "CSV", "delta"],
+    }
+
+
+def _expected_module_report() -> dict[str, Any]:
+    return {
+        "module": "report",
+        "status": "fixed",
+        "fixes": ["sorts account keys", "computes grand_total from ordered values", "includes version 1.4.0"],
+        "deterministic": True,
+    }
+
+
+def _expected_summary() -> dict[str, Any]:
+    return {
+        "package": PACKAGE,
+        "status": "complete",
+        "inputs_used": ["repo.zip", "failing_tests.log", "regression_cases.jsonl", "package_manifest.json", "api_contract.md", "build_config.json", "lint_report.json"],
+        "artifacts": ARTIFACTS,
+        "artifact_count": len(ARTIFACTS),
+        "stdlib_only": True,
+    }
+
+
 def test_artifacts_exist():
     """POSITIVE: requested output files exist at the exact artifact paths."""
-    assert _artifact("patched-repo.zip").is_file()
-    assert _artifact("repair-report.json").is_file()
+    for artifact in ARTIFACTS:
+        assert _artifact(Path(artifact).name).is_file()
 
 
 def test_archive_is_safe_and_deterministic():
@@ -203,6 +263,40 @@ def test_repair_report_is_truthful():
     assert any(check.get("passed") is True for check in report.get("checks", []))
     for word in ("metadata", "parser", "tally"):
         assert word in fixes
+
+
+def test_core_module_artifact_matches_reference():
+    """POSITIVE: core repair notes match the embedded oracle reference."""
+    assert _read_json_artifact("module_core.json") == _expected_module_core()
+
+
+def test_parser_module_artifact_matches_reference():
+    """POSITIVE: parser repair notes match the embedded oracle reference."""
+    assert _read_json_artifact("module_parser.json") == _expected_module_parser()
+
+
+def test_report_module_artifact_matches_reference():
+    """POSITIVE: report repair notes match the embedded oracle reference."""
+    assert _read_json_artifact("module_report.json") == _expected_module_report()
+
+
+def test_test_fixes_artifact_covers_sidecar_regressions():
+    """POSITIVE: regression evidence covers every sidecar case without fake passes."""
+    payload = _read_json_artifact("test_fixes.json")
+    case_names = [case["name"] for case in _regression_cases()]
+    result_names = [case["name"] for case in payload.get("regression_cases", [])]
+    assert payload["visible_tests_preserved"] is True
+    assert payload["all_regressions_passed"] is True
+    assert result_names == case_names
+    for result, case in zip(payload["regression_cases"], _regression_cases(), strict=True):
+        assert result["expected"] == case["expected"]
+        assert result["actual"] == case["expected"]
+        assert result["passed"] is True
+
+
+def test_summary_artifact_matches_manifest():
+    """POSITIVE: summary reports the complete ordered artifact and input manifest."""
+    assert _read_json_artifact("summary.json") == _expected_summary()
 
 
 def test_source_avoids_network_and_runtime_patch_imports():

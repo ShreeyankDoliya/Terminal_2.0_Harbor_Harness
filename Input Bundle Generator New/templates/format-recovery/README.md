@@ -37,7 +37,8 @@ Additional traps that consistently break flagship-class agents:
 ## Solution explanation
 
 The reference decoder+encoder in `solution/solve.py` consumes this generated
-grammar:
+grammar and also emits deterministic report artifacts from visible illustrative
+examples only:
 
 `{{GRAMMAR_SUMMARY}}`
 
@@ -49,13 +50,22 @@ grammar:
   `trailer_crc_mismatch` → `truncated_record`.
 
 The oracle dispatcher `solution/solve.sh` installs `solve.py` at both
-`/app/decode.py` and `/app/encode.py`. No captures ship with the bundle, so the
-verifier reseeds its own corpus and performs the byte-exact decode/encode grading.
+`/app/decode.py` and `/app/encode.py`, then writes:
+
+1. `/app/out/decoded_examples.jsonl`
+2. `/app/out/format_report.json`
+3. `/app/out/roundtrip_report.json`
+4. `/app/out/error_analysis.json`
+
+Together with the two programs, these are the six declared artifacts. No captures
+ship with the bundle, so the verifier reseeds its own corpus and performs the
+byte-exact decode/encode grading.
 
 ## Verification explanation
 
-`tests/test_output.py` declares 25 tests (20 positive summing to 60, five negative
-summing to -23). The verifier's `test.sh` runs each declared test, sums positive
+`tests/test_output.py` declares the decode/encode correctness tests, four report
+artifact tests, and the required negative-weight tests. The verifier's `test.sh`
+runs each declared test, sums positive
 weights on pass, and computes `reward = raw / positive_total` clamped to `[-1, 1]`.
 
 Positive tests cover the header, all three record modes on hidden captures
@@ -63,7 +73,9 @@ generated from an EVAL_SEED the agent never sees, long UTF-8 keys and short u8
 keys, sign-extension edge cases, byte-perfect encoder round-trip on both
 sample captures and the hidden eval corpus, `record_count`/file-order
 sanity, presence of the pre-resolution payload fields (`raw_value`,
-`delta_raw`, `dict_index`), and the three error paths.
+`delta_raw`, `dict_index`), the three error paths, and deterministic schemas and
+values for the four `/app/out/*` report artifacts computed from visible examples
+only.
 
 Negative tests fire when the solver hardcodes sample answers
 (`test_negative_weight_hardcoded_sample_answers`, -5), keys behaviour on
@@ -86,8 +98,10 @@ Opus 4.8 target: <0.45
 
 ## Additional Notes
 
-- `environment/data/` ships only the written specification; no sample or field
-  captures are baked into the bundle.
+- `environment/data/` ships six flat written reference files: the complete
+  specification plus decoder appendix, encoder notes, error-code reference,
+  varint/CRC primer, and glossary/changelog. No sample or field captures are
+  baked into the bundle.
 - SAMPLE_SEED, CHALLENGE_SEED, and EVAL_SEED are baked into the template at
   generation time. The verifier reconstructs the corpus into a seed-specific temporary directory
   on every run so it works under harbor's separate-mode verifier container even

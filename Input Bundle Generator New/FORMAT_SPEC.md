@@ -52,6 +52,15 @@ Python standard library. `environment/data/` is flat — files only, with no
 subdirectories; nothing else at `environment/` root beyond `Dockerfile` and
 `data/`.
 
+Every archetype must ship at least `min_inputs` flat files directly under
+`environment/data/` and declare at least `min_outputs` paths in
+`task.toml.artifacts`. The global floor is 6 inputs / 6 outputs; the
+data-science archetypes (`data-pipeline`, `domain-calculation`, and
+`performance`) use the 10 inputs / 10 outputs tier. A `source_archives` `.zip`
+is counted as one input file and is never expanded for this count. The
+per-archetype minimums are top-level `min_inputs` / `min_outputs` keys in
+`templates/<archetype>/archetype.toml`.
+
 ## §2. `instruction.md` (agent-visible)
 
 - **Audience**: the agent, and only the agent.
@@ -80,7 +89,8 @@ frontier-bench canonical template at
 - **Root:**
   - `schema_version = "1.1"`.
   - `artifacts` — list of absolute paths the verifier will upload from the
-    agent container.
+    agent container; its length must meet the archetype's `min_outputs`
+    minimum.
 - **`[task]` table:**
   - `name = "terminal-bench/<slug>"`.
   - `description` — one-sentence description of the task.

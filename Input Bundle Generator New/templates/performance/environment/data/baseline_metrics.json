@@ -1,0 +1,1 @@
+{"baseline_name":"quadratic_group_scans","median_ms_by_scenario":{"visible":1.84,"peak":2.77,"steady":2.21,"burst":2.34,"latency":2.48},"operation_model":{"passes_per_group":"accounts + regions + kinds + flags","row_scans_per_scenario":32},"reference_relative_target":0.70}

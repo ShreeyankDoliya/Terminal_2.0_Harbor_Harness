@@ -1,6 +1,8 @@
 name = "domain-calculation"
 summary = "Derive an exact substantive domain report from flat CSV/JSON records."
-artifacts = ["/app/report.json", "/app/derive_report.py"]
+artifacts = ["/app/out/derive_report.py", "/app/out/summary.json", "/app/out/policy_audit.json", "/app/out/data_quality.json", "/app/out/region_North.json", "/app/out/region_South.json", "/app/out/region_West.json", "/app/out/region_East.json", "/app/out/segment_commercial.json", "/app/out/segment_public.json"]
+min_inputs = 10
+min_outputs = 10
 allow_internet = true
 supports_cheat = true
 default_description = "Compute an exact reconciled domain report from flat CSV and JSON inputs, and provide a reusable deterministic derivation script."

@@ -18,9 +18,12 @@
 The bundle is a CLI configuration-repair task. The agent receives a stdlib-only
 Python command in `/app/data/tool.zip` with independent defects in subcommand
 dispatch, schema loading, value normalization, flat-key validation, and JSON
-serialization. A successful solver must repair the tool and drive it locally to
-produce `/app/out/config.json`, `/app/out/report.json`, and a deterministic
-`/app/out/tool.zip` containing the repaired CLI used to produce them.
+serialization. Six flat JSON sidecars provide an external schema summary,
+defaults, environment overrides, two sample profile configs, and validation
+rules. A successful solver must repair the tool and drive it locally to produce
+`/app/out/config.json`, `/app/out/report.json`, a deterministic
+`/app/out/tool.zip`, normalized dev/prod profile artifacts,
+`/app/out/validation_report.json`, and `/app/out/summary.json`.
 
 The hidden checker derives the expected policy from `{{EVAL_SEED}}`, so a solver
 that only preserves the visible defaults or hand-writes plausible artifacts does
@@ -32,16 +35,19 @@ The oracle rewrites the local CLI to support `init`, `set`, `validate`, and
 `export-report` commands with deterministic JSON output. It then runs those
 commands to create a flat profile containing the generated tag, local producer,
 seed-derived limits, retry policy, checksum mode, and canonical trailer.
+It also normalizes the dev and prod sidecar samples using the same seeded policy
+and writes deterministic validation and summary artifacts.
 
 ## Verification explanation
 
-`tests/test_output.py` declares 14 tests (10 positive summing to 34, four
+`tests/test_output.py` declares 18 tests (14 positive summing to 48, four
 negative summing to -16). Positive tests cover artifact existence, flat data,
 seeded policy correctness, truthful command reporting, deterministic files,
 regular permissions, offline-safe content, actual CLI repair evidence,
-round-trip validation, and the canonical trailer. Negative tests target
-hardcoded hidden policy constants, nested or dynamic configuration shapes, fake
-transcripts, and network or secret material.
+round-trip validation, the canonical trailer, normalized profile artifacts,
+validation reporting, summary consistency, and exact artifact coverage. Negative
+tests target hardcoded hidden policy constants, nested or dynamic configuration
+shapes, fake transcripts, and network or secret material.
 
 ## Measured scores
 
@@ -55,3 +61,5 @@ Opus 4.8 target: <0.55
 
 - The verifier re-derives hidden values from `{{EVAL_SEED}}` and never reads an
   answer file from the agent-visible data.
+- Rendered bundles contain seven flat input files in `environment/data`:
+  `tool.zip` plus six JSON sidecars, with no input subdirectories.

@@ -15,11 +15,30 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 SOURCE_ARCHIVE = Path("/app/data/service.zip")
+DATA = Path("/app/data")
 SERVICE = Path("/app/service")
 OUT = Path("/app/out")
 BASE = "http://127.0.0.1:8765"
 TRAILER = "harbor:{{ARCHETYPE}}:{{FORMAT_TAG}}:{{SEED_HEX}}"
 EVAL_SEED = {{EVAL_SEED}}
+ARTIFACTS = [
+    "/app/out/final_state.json",
+    "/app/out/report.json",
+    "/app/out/scenario_alpha.json",
+    "/app/out/scenario_beta.json",
+    "/app/out/scenario_mode.json",
+    "/app/out/transcript_summary.json",
+    "/app/out/summary.json",
+]
+SIDE_INPUTS = [
+    "api_contract.md",
+    "sample_requests.jsonl",
+    "expected_schema.json",
+    "seed_config.json",
+    "scenarios.jsonl",
+    "auth_policy.json",
+    "service.zip",
+]
 
 
 def extract() -> None:
@@ -69,6 +88,25 @@ def run_api(action: str, key: str, amount: int) -> dict:
     body = {"action": action, "key": key, "amount": amount}
     response = request_json("/apply", body)
     return {"channel": "api", "action": action, "key": key, "amount": amount, "returncode": 0, "response": response}
+
+
+def write_json(path: Path, payload: dict) -> None:
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def source_channels(transcript: list[dict], key: str) -> list[str]:
+    return sorted({row["channel"] for row in transcript if row.get("key") == key})
+
+
+def scenario_payload(name: str, key: str, value: int, transcript: list[dict]) -> dict:
+    return {
+        "key": key,
+        "name": name,
+        "operation_count": sum(1 for row in transcript if row.get("key") == key),
+        "source_channels": source_channels(transcript, key),
+        "trailer": TRAILER,
+        "value": value,
+    }
 
 
 def main() -> None:
@@ -144,10 +182,37 @@ def main() -> None:
         "trailer": TRAILER,
     }
     state_path = OUT / "final_state.json"
-    state_path.write_text(json.dumps(final, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_json(state_path, final)
     digest = hashlib.sha256(state_path.read_bytes()).hexdigest()
     report = {"ok": True, "base_url": BASE, "state_sha256": digest, "interactions": transcript, "trailer": TRAILER}
-    (OUT / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_json(OUT / "report.json", report)
+
+    scenarios = {
+        "scenario_alpha.json": scenario_payload("alpha", "alpha", int(state["alpha"]), transcript),
+        "scenario_beta.json": scenario_payload("beta", "beta", int(state["beta"]), transcript),
+        "scenario_mode.json": scenario_payload("mode", "mode_code", int(state["mode_code"]), transcript),
+    }
+    for filename, payload in scenarios.items():
+        write_json(OUT / filename, payload)
+
+    transcript_summary = {
+        "all_returncodes_zero": all(row.get("returncode") == 0 for row in transcript),
+        "channels": sorted({row["channel"] for row in transcript}),
+        "operation_count": len(transcript),
+        "signature": [f'{row["channel"]}:{row["action"]}:{row["key"]}' for row in transcript],
+        "trailer": TRAILER,
+    }
+    write_json(OUT / "transcript_summary.json", transcript_summary)
+
+    summary = {
+        "artifact_count": len(ARTIFACTS),
+        "artifacts": ARTIFACTS,
+        "inputs": SIDE_INPUTS,
+        "scenario_files": sorted(scenarios),
+        "state_sha256": digest,
+        "trailer": TRAILER,
+    }
+    write_json(OUT / "summary.json", summary)
 
 
 if __name__ == "__main__":

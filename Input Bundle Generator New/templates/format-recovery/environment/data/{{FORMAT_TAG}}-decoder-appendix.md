@@ -1,0 +1,19 @@
+# {{FORMAT_TAG}} decoder appendix
+
+This appendix restates the decoder-facing invariants from the container format
+specification without adding any corpus answers.
+
+- Decode the 16-byte header before reading records. The magic is
+  `{{MAGIC_HEX}}`; the supported version is `{{VERSION_NUM}}`.
+- The generated header field order is part of this bundle's grammar and must be
+  followed exactly as listed in the main format specification.
+- Record selectors carry both mode bits and flags. The generated selector layout
+  is summarized by `{{GRAMMAR_SUMMARY}}`.
+- `value` is the resolved signed integer after applying raw, delta, or
+  dictionary semantics. Retain the pre-resolution payload (`raw_value`,
+  `delta_raw`, or `dict_index`) so encoding can be byte-exact.
+- Rejection precedence is fixed: bad magic first, then unsupported version, then
+  trailer CRC mismatch, then malformed/truncated record data.
+
+This file is reference material only. It does not contain sample, field, or eval
+capture answers.

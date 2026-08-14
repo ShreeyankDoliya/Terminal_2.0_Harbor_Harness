@@ -1,0 +1,5 @@
+sku,warehouse,region,on_hand,reorder_point
+SKU-RED,W-N1,north,42,10
+SKU-BLUE,W-E1,east,31,8
+SKU-GREEN,W-C1,central,28,12
+SKU-YELLOW,W-S1,south,16,6

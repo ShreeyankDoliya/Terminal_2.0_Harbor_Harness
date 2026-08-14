@@ -1,0 +1,7 @@
+{
+  "service": "{{FORMAT_TAG}}",
+  "producer": "{{PRODUCER_SYSTEM}}",
+  "container": "{{CONTAINER_NOUN}}",
+  "mode_code": {{VERSION_NUM}},
+  "localhost_port": 8765
+}

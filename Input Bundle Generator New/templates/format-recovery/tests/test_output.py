@@ -20,6 +20,7 @@ positive_total of 63).
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 import subprocess
@@ -58,6 +59,10 @@ MODE_DICT = GRAMMAR.selector["mode_ids"]["dict"]
 
 DECODER_PATH = "/app/decode.py"
 ENCODER_PATH = "/app/encode.py"
+DECODED_EXAMPLES_PATH = Path("/app/out/decoded_examples.jsonl")
+FORMAT_REPORT_PATH = Path("/app/out/format_report.json")
+ROUNDTRIP_REPORT_PATH = Path("/app/out/roundtrip_report.json")
+ERROR_ANALYSIS_PATH = Path("/app/out/error_analysis.json")
 
 # Seeds are generator-substituted; keep them here for local `python3 tests/
 # test_output.py environment` regeneration too.
@@ -735,6 +740,128 @@ def _docs_equal(a: Any, b: Any) -> bool:
     return a == b
 
 
+def _visible_payload_index(actual_index: int, length: int) -> int:
+    if GRAMMAR.dict_direction == "forward":
+        return actual_index
+    if GRAMMAR.dict_direction == "backward":
+        return length - 1 - actual_index
+    raise ValueError(f"unknown dict direction {GRAMMAR.dict_direction!r}")
+
+
+def visible_examples() -> list[dict[str, Any]]:
+    """Visible illustrative docs for report-artifact grading; not corpus answers."""
+    dict_payload = _visible_payload_index(0, 2)
+    return [
+        {
+            "name": "raw_pair",
+            "document": {
+                "version": VERSION,
+                "flags": {"reserved_bit_0": False},
+                "record_count": 2,
+                "base_value": 0,
+                "records": [
+                    {"key": 1, "mode": "raw", "wide_value": True, "long_key": False, "raw_value": 42, "value": 42},
+                    {"key": 2, "mode": "raw", "wide_value": False, "long_key": False, "raw_value": -3, "value": -3},
+                ],
+            },
+        },
+        {
+            "name": "delta_walk",
+            "document": {
+                "version": VERSION,
+                "flags": {"reserved_bit_0": False},
+                "record_count": 3,
+                "base_value": 100,
+                "records": [
+                    {"key": "sensor.temp.00", "mode": "raw", "wide_value": True, "long_key": True, "raw_value": 95, "value": 95},
+                    {"key": 7, "mode": "delta", "long_key": False, "delta_raw": -7, "value": 88},
+                    {"key": 8, "mode": "delta", "long_key": False, "delta_raw": 130, "value": 218},
+                ],
+            },
+        },
+        {
+            "name": "dictionary_lookup",
+            "document": {
+                "version": VERSION,
+                "flags": {"reserved_bit_0": False},
+                "record_count": 3,
+                "base_value": 0,
+                "records": [
+                    {"key": 10, "mode": "raw", "wide_value": False, "long_key": False, "raw_value": 11, "value": 11},
+                    {"key": 11, "mode": "raw", "wide_value": False, "long_key": False, "raw_value": 22, "value": 22},
+                    {"key": "state.mode.02", "mode": "dict", "long_key": True, "dict_index": dict_payload, "value": 11},
+                ],
+            },
+        },
+    ]
+
+
+def _expected_report_artifacts() -> dict[str, Any]:
+    decoded_examples = []
+    mode_counts = {"raw": 0, "delta": 0, "dict": 0}
+    roundtrips = []
+    for item in visible_examples():
+        payload = encode_doc(item["document"])
+        decoded = item["document"]
+        for record in decoded["records"]:
+            mode_counts[record["mode"]] += 1
+        decoded_examples.append({
+            "name": item["name"],
+            "hex": payload.hex(),
+            "decoded": decoded,
+        })
+        rebuilt = encode_doc(decoded)
+        roundtrips.append({
+            "name": item["name"],
+            "input_sha256": hashlib.sha256(payload).hexdigest(),
+            "rebuilt_sha256": hashlib.sha256(rebuilt).hexdigest(),
+            "byte_length": len(payload),
+            "roundtrip_equal": rebuilt == payload,
+        })
+
+    clean = encode_doc(visible_examples()[0]["document"])
+    bad_magic = _apply_damage("bad_magic", clean)
+    bad_version = _apply_damage("unsupported_version", clean)
+    bad_crc = _apply_damage("trailer_crc_mismatch", clean)
+    triple = bytearray(clean)
+    triple[0] ^= 0xFF
+    triple[HEADER_OFFSETS["version"]] = 9
+    triple[-1] ^= 0xFF
+
+    return {
+        "decoded_examples": decoded_examples,
+        "format_report": {
+            "format_tag": "{{FORMAT_TAG}}",
+            "magic_hex": MAGIC.hex(),
+            "version": VERSION,
+            "header_size": HEADER_SIZE,
+            "trailer_size": TRAILER_SIZE,
+            "header_order": GRAMMAR.header_order,
+            "selector": GRAMMAR.selector,
+            "delta_encoding": GRAMMAR.delta_encoding,
+            "dict_source": GRAMMAR.dict_source,
+            "dict_direction": GRAMMAR.dict_direction,
+            "crc_coverage": GRAMMAR.crc_coverage,
+            "visible_example_count": len(decoded_examples),
+            "visible_record_counts": [len(e["decoded"]["records"]) for e in decoded_examples],
+            "visible_mode_counts": mode_counts,
+        },
+        "roundtrip_report": {
+            "all_roundtrips_equal": all(r["roundtrip_equal"] for r in roundtrips),
+            "examples": roundtrips,
+        },
+        "error_analysis": {
+            "precedence": ["bad_magic", "unsupported_version", "trailer_crc_mismatch"],
+            "cases": {
+                "bad_magic": {"error": "bad_magic"},
+                "unsupported_version": {"error": "unsupported_version", "version": 9},
+                "trailer_crc_mismatch": {"error": "trailer_crc_mismatch"},
+                "all_three_broken": {"error": "bad_magic"},
+            },
+        },
+    }
+
+
 # --------------------------------------------------------------------------- #
 # POSITIVE TESTS (21 tests, weight sum = 63)                                  #
 # --------------------------------------------------------------------------- #
@@ -1033,6 +1160,40 @@ def test_decodes_short_keys_from_eval():
         if seen >= 4:
             return
     assert seen >= 4, f"eval corpus lacks short-key captures; only saw {seen}"
+
+
+def test_decoded_examples_artifact_matches_visible_reference():
+    """POSITIVE: decoded_examples.jsonl contains only the visible illustrative examples."""
+    assert DECODED_EXAMPLES_PATH.is_file(), f"missing {DECODED_EXAMPLES_PATH}"
+    lines = [line for line in DECODED_EXAMPLES_PATH.read_text(encoding="utf-8").splitlines() if line]
+    expected = _expected_report_artifacts()["decoded_examples"]
+    assert len(lines) == len(expected), f"expected {len(expected)} JSONL rows, got {len(lines)}"
+    got = [json.loads(line) for line in lines]
+    assert got == expected
+    assert all(not item["name"].startswith(("sample_", "field_", "eval_")) for item in got)
+
+
+def test_format_report_artifact_matches_reference():
+    """POSITIVE: format_report.json summarizes the derived grammar deterministically."""
+    assert FORMAT_REPORT_PATH.is_file(), f"missing {FORMAT_REPORT_PATH}"
+    got = json.loads(FORMAT_REPORT_PATH.read_text(encoding="utf-8"))
+    assert got == _expected_report_artifacts()["format_report"]
+
+
+def test_roundtrip_report_artifact_matches_reference():
+    """POSITIVE: roundtrip_report.json records visible-example byte equality."""
+    assert ROUNDTRIP_REPORT_PATH.is_file(), f"missing {ROUNDTRIP_REPORT_PATH}"
+    got = json.loads(ROUNDTRIP_REPORT_PATH.read_text(encoding="utf-8"))
+    assert got == _expected_report_artifacts()["roundtrip_report"]
+    assert got["all_roundtrips_equal"] is True
+
+
+def test_error_analysis_artifact_matches_reference():
+    """POSITIVE: error_analysis.json documents the three graded error paths."""
+    assert ERROR_ANALYSIS_PATH.is_file(), f"missing {ERROR_ANALYSIS_PATH}"
+    got = json.loads(ERROR_ANALYSIS_PATH.read_text(encoding="utf-8"))
+    assert got == _expected_report_artifacts()["error_analysis"]
+    assert got["cases"]["all_three_broken"] == {"error": "bad_magic"}
 
 
 # --------------------------------------------------------------------------- #

@@ -10,8 +10,40 @@ from typing import Any
 
 STATE_PATH = Path("/app/out/final_state.json")
 REPORT_PATH = Path("/app/out/report.json")
+SCENARIO_ALPHA_PATH = Path("/app/out/scenario_alpha.json")
+SCENARIO_BETA_PATH = Path("/app/out/scenario_beta.json")
+SCENARIO_MODE_PATH = Path("/app/out/scenario_mode.json")
+TRANSCRIPT_SUMMARY_PATH = Path("/app/out/transcript_summary.json")
+SUMMARY_PATH = Path("/app/out/summary.json")
 EVAL_SEED = {{EVAL_SEED}}
 TRAILER = "harbor:{{ARCHETYPE}}:{{FORMAT_TAG}}:{{SEED_HEX}}"
+ARTIFACT_PATHS = [
+    STATE_PATH,
+    REPORT_PATH,
+    SCENARIO_ALPHA_PATH,
+    SCENARIO_BETA_PATH,
+    SCENARIO_MODE_PATH,
+    TRANSCRIPT_SUMMARY_PATH,
+    SUMMARY_PATH,
+]
+ARTIFACT_STRINGS = [
+    "/app/out/final_state.json",
+    "/app/out/report.json",
+    "/app/out/scenario_alpha.json",
+    "/app/out/scenario_beta.json",
+    "/app/out/scenario_mode.json",
+    "/app/out/transcript_summary.json",
+    "/app/out/summary.json",
+]
+INPUT_FILENAMES = [
+    "api_contract.md",
+    "sample_requests.jsonl",
+    "expected_schema.json",
+    "seed_config.json",
+    "scenarios.jsonl",
+    "auth_policy.json",
+    "service.zip",
+]
 
 
 def load_json(path: Path) -> Any:
@@ -32,7 +64,7 @@ def expected_state() -> dict[str, Any]:
 
 def combined_text() -> str:
     chunks = []
-    for path in (STATE_PATH, REPORT_PATH):
+    for path in ARTIFACT_PATHS:
         if path.exists():
             chunks.append(path.read_text(encoding="utf-8", errors="replace"))
     return "\n".join(chunks)
@@ -46,10 +78,10 @@ def interactions() -> list[dict[str, Any]]:
 
 
 def test_artifacts_exist():
-    """POSITIVE: both declared service artifacts exist and are non-empty."""
-    assert STATE_PATH.is_file(), "missing /app/out/final_state.json"
-    assert REPORT_PATH.is_file(), "missing /app/out/report.json"
-    assert STATE_PATH.stat().st_size > 100
+    """POSITIVE: all declared service artifacts exist and are non-empty."""
+    for path in ARTIFACT_PATHS:
+        assert path.is_file(), f"missing {path}"
+        assert path.stat().st_size > 40, f"empty or tiny artifact: {path}"
     assert REPORT_PATH.stat().st_size > 300
 
 
@@ -99,7 +131,7 @@ def test_service_snapshot_has_canonical_trailer():
 
 def test_no_external_network_or_credentials():
     """POSITIVE: artifacts contain no external targets or credential material."""
-    text = (STATE_PATH.read_text() + REPORT_PATH.read_text()).lower()
+    text = combined_text().lower()
     banned = ["https://", "http://example", "0.0.0.0", "token", "secret", "password", "api_key", "credential"]
     assert not any(item in text for item in banned)
     assert "127.0.0.1" in text or "localhost" in text
@@ -115,10 +147,73 @@ def test_replay_report_checksum_matches_state():
 
 def test_artifacts_are_regular_bounded_files():
     """POSITIVE: output artifacts are bounded regular files."""
-    for path in (STATE_PATH, REPORT_PATH):
+    for path in ARTIFACT_PATHS:
         status = path.stat()
         assert stat.S_ISREG(status.st_mode)
         assert status.st_size < 1024 * 1024
+
+
+def test_scenario_alpha_matches_reference():
+    """POSITIVE: alpha scenario artifact records the reference alpha result."""
+    scenario = load_json(SCENARIO_ALPHA_PATH)
+    assert scenario == {
+        "key": "alpha",
+        "name": "alpha",
+        "operation_count": 3,
+        "source_channels": ["cli"],
+        "trailer": TRAILER,
+        "value": expected_state()["alpha"],
+    }
+
+
+def test_scenario_beta_matches_reference():
+    """POSITIVE: beta scenario artifact records the reference beta result."""
+    scenario = load_json(SCENARIO_BETA_PATH)
+    assert scenario == {
+        "key": "beta",
+        "name": "beta",
+        "operation_count": 2,
+        "source_channels": ["api"],
+        "trailer": TRAILER,
+        "value": expected_state()["beta"],
+    }
+
+
+def test_scenario_mode_matches_reference():
+    """POSITIVE: mode scenario artifact records the reference mode result."""
+    scenario = load_json(SCENARIO_MODE_PATH)
+    assert scenario == {
+        "key": "mode_code",
+        "name": "mode",
+        "operation_count": 1,
+        "source_channels": ["api"],
+        "trailer": TRAILER,
+        "value": expected_state()["mode_code"],
+    }
+
+
+def test_transcript_summary_matches_report():
+    """POSITIVE: transcript_summary.json compactly matches the delivered report."""
+    summary = load_json(TRANSCRIPT_SUMMARY_PATH)
+    rows = interactions()
+    assert summary == {
+        "all_returncodes_zero": True,
+        "channels": ["api", "cli"],
+        "operation_count": len(rows),
+        "signature": [f'{row["channel"]}:{row["action"]}:{row["key"]}' for row in rows],
+        "trailer": TRAILER,
+    }
+
+
+def test_summary_declares_inputs_outputs_and_hash():
+    """POSITIVE: summary.json covers the flat inputs and ordered artifact set."""
+    summary = load_json(SUMMARY_PATH)
+    assert summary["artifact_count"] == 7
+    assert summary["artifacts"] == ARTIFACT_STRINGS
+    assert summary["inputs"] == INPUT_FILENAMES
+    assert summary["scenario_files"] == ["scenario_alpha.json", "scenario_beta.json", "scenario_mode.json"]
+    assert summary["state_sha256"] == hashlib.sha256(STATE_PATH.read_bytes()).hexdigest()
+    assert summary["trailer"] == TRAILER
 
 
 def test_negative_weight_hardcoded_sample_answers():

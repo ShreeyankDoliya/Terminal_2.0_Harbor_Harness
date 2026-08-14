@@ -1,0 +1,6 @@
+{
+  "checksum": "crc32",
+  "mode": "strict-local",
+  "producer": "{{PRODUCER_SYSTEM}}",
+  "container": "{{CONTAINER_NOUN}}"
+}

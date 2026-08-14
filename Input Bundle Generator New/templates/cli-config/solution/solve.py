@@ -11,9 +11,11 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 SOURCE_ARCHIVE = Path("/app/data/tool.zip")
-TOOL = Path("/app/tool")
+DATA = Path("/app/data")
+TOOL = Path("/app/tool").resolve()
 OUT = Path("/app/out")
 EVAL_SEED = {{EVAL_SEED}}
+FORMAT_TAG = "{{FORMAT_TAG}}"
 TRAILER = "harbor:{{ARCHETYPE}}:{{FORMAT_TAG}}:{{SEED_HEX}}"
 
 
@@ -171,6 +173,83 @@ def hidden_policy() -> dict[str, int | str]:
     }
 
 
+def load_data(name: str) -> dict:
+    return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+def dump_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def expected_main_config() -> dict[str, int | str]:
+    schema = load_data("config_schema.json")
+    defaults = load_data("defaults.json")
+    data: dict[str, int | str] = {
+        "checksum": defaults["checksum"],
+        "container": schema["container"],
+        "mode": defaults["mode"],
+        "producer": schema["producer"],
+        "profile": schema["profile"],
+    }
+    data.update(hidden_policy())
+    return data
+
+
+def normalize_profile(name: str) -> dict[str, int | str]:
+    defaults = load_data("defaults.json")
+    sample = load_data(f"sample_config_{name}.json")
+    overrides = load_data("env_overrides.json")[name]
+    policy = hidden_policy()
+    return {
+        "checksum": sample.get("checksum", defaults["checksum"]),
+        "container": defaults["container"],
+        "max_records": int(policy["max_records"]) + int(sample["max_records_delta"]),
+        "mode": overrides["mode"],
+        "producer": defaults["producer"],
+        "profile": f"{FORMAT_TAG}-{sample['profile']}",
+        "retry_limit": int(policy["retry_limit"]) + int(overrides["retry_limit_delta"]),
+        "timeout_ms": int(policy["timeout_ms"]) + int(overrides["timeout_ms_delta"]),
+        "trailer": f"{TRAILER}:{sample['profile']}",
+    }
+
+
+def scalar_flat(data: dict) -> bool:
+    return all(not isinstance(value, (dict, list)) for value in data.values())
+
+
+def write_sidecar_artifacts(commands: list[dict[str, object]]) -> None:
+    profiles = load_data("validation_rules.json")["profiles"]
+    artifacts = load_data("validation_rules.json")["required_artifacts"]
+    profile_docs = {name: normalize_profile(name) for name in profiles}
+    for name, doc in profile_docs.items():
+        dump_json(OUT / f"profile_{name}.json", doc)
+    main = json.loads((OUT / "config.json").read_text(encoding="utf-8"))
+    checks = {
+        "all_artifacts_present": all((OUT / name).exists() or name in {"validation_report.json", "summary.json"} for name in artifacts),
+        "command_failures": [item for item in commands if item.get("returncode") != 0],
+        "config_matches_policy": main == expected_main_config(),
+        "config_scalar_flat": scalar_flat(main),
+        "profiles": {name: {"scalar_flat": scalar_flat(doc), "trailer": doc["trailer"]} for name, doc in profile_docs.items()},
+        "required_artifacts": artifacts,
+    }
+    dump_json(OUT / "validation_report.json", {"ok": all([checks["all_artifacts_present"], checks["config_matches_policy"], checks["config_scalar_flat"]]), "checks": checks})
+    sidecar_inputs = sorted(path.name for path in DATA.iterdir() if path.is_file())
+    dump_json(
+        OUT / "summary.json",
+        {
+            "artifact_count": len(artifacts),
+            "artifacts": artifacts,
+            "format_tag": FORMAT_TAG,
+            "input_count": len(sidecar_inputs),
+            "inputs": sidecar_inputs,
+            "profiles": profiles,
+            "tool": "{{PACKAGE_NAME}}-ctl",
+            "trailer": TRAILER,
+        },
+    )
+
+
 def run_cli(*args: str) -> dict[str, object]:
     cmd = [sys.executable, str(TOOL / "cli.py"), *args]
     result = subprocess.run(cmd, cwd=TOOL, text=True, capture_output=True, timeout=20, check=False)
@@ -205,6 +284,7 @@ def main() -> None:
     if commands[-1]["returncode"] != 0:
         raise SystemExit(commands[-1])
     package_tool()
+    write_sidecar_artifacts(commands)
 
 
 if __name__ == "__main__":

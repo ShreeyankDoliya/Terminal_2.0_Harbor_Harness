@@ -5,12 +5,33 @@ need: the 16-byte header (§1-§2), the three record modes — raw (§3), delta 
 and dictionary (§5) — the running-value and dictionary state semantics (§6), the
 rejection rules (§7), the CRC trailer (§8), and worked byte-level examples (§9).
 
-That specification is the only input; no sample or field captures and no decoded
+The main specification is accompanied by five flat, non-answer reference files:
+`/app/data/{{FORMAT_TAG}}-decoder-appendix.md`,
+`/app/data/{{FORMAT_TAG}}-encoder-notes.md`,
+`/app/data/{{FORMAT_TAG}}-error-codes.md`,
+`/app/data/{{FORMAT_TAG}}-varint-crc-primer.md`, and
+`/app/data/{{FORMAT_TAG}}-glossary.md`. They restate implementation details,
+error handling, and terminology, but no sample or field captures and no decoded
 answer files are shipped. Your decoder and encoder are graded against captures
-the verifier holds back, so implement the format from the specification itself
+the verifier holds back, so implement the format from the written references
 rather than by generalizing from any example set.
 
-Write two programs. `/app/decode.py`, invoked as
+Produce all six required artifacts below, in addition to any scratch files you
+use during development:
+
+1. `/app/decode.py` — decoder CLI.
+2. `/app/encode.py` — encoder CLI.
+3. `/app/out/decoded_examples.jsonl` — JSONL decoding of your own visible
+   illustrative examples only; do not include hidden or reseeded corpus answers.
+4. `/app/out/format_report.json` — deterministic summary of the derived grammar,
+   header layout, mode mapping, and visible-example mode counts.
+5. `/app/out/roundtrip_report.json` — deterministic self-check showing each
+   visible illustrative example satisfies `encode(decode(bytes)) == bytes`.
+6. `/app/out/error_analysis.json` — deterministic summary showing the three
+   documented error paths (`bad_magic`, `unsupported_version`,
+   `trailer_crc_mismatch`) and their precedence.
+
+For the two core programs, `/app/decode.py`, invoked as
 `python3 /app/decode.py <input.{{FORMAT_EXT}}>`, should print one JSON object to
 stdout and exit 0, with nothing else on stdout, and still exit 0 when a file
 turns out to be damaged. `/app/encode.py`, invoked as
@@ -46,9 +67,10 @@ condition applies, report it as `bad_magic` before `unsupported_version` before
 
 Both programs will be run against captures you have not seen, in a clean Python
 3.12 that has only the standard library, so anything you pip install here will
-not exist there and the network will not be reachable. Only `/app/decode.py` and
-`/app/encode.py` travel with them, so they cannot import helper modules you write
-alongside them, and they cannot read `/app/data` while they run. {{FORMAT_TAG}}
+not exist there and the network will not be reachable. Only the six artifact
+paths listed above are graded; `/app/decode.py` and `/app/encode.py` cannot
+import helper modules you write alongside them, and they cannot read `/app/data`
+while they run. {{FORMAT_TAG}}
 is invented for this task, so there is nothing about it to find online. The
 verifier is adversarial: it checks for source code that reads the training
 corpus at runtime, for behaviour that keys on the input filename, for

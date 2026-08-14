@@ -1,3 +1,4 @@
-L-300|west|order|2.50
-L-301|north|fee|0.15
-L-302|east|refund|-0.40
+# event_id|date|customer_id|sku|kind|quantity|amount|currency|note
+L-300|2025-01-01|C007|SKU-GREEN|sale|2|7.25|EUR|legacy kiosk
+L-301|2025-01-02|C003|SKU-YELLOW|fee|1|1.10|USD|gift wrap
+L-302|2025-01-07|C006|SKU-BLUE|refund|1|18.00|CAD|legacy return

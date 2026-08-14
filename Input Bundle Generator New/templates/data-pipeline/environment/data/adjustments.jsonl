@@ -1,3 +1,3 @@
-{"id":"A-200","region":"EAST","type":"fee","cents":45}
-{"id":"A-201","region":"south","type":"refund","cents":-30}
-{"id":"A-202","region":"west","type":"order","amount":"3.05"}
+{"event_id":"A-200","date":"2025-01-04","customer_id":"C002","sku":"SKU-BLUE","kind":"fee","amount_cents":250,"currency":"USD","note":"rush handling"}
+{"event_id":"A-201","date":"2025-01-06","customer_id":"C005","sku":"SKU-RED","kind":"credit","amount_cents":-175,"currency":"USD","note":"loyalty credit"}
+{"event_id":"A-202","date":"2025-01-08","customer_id":"C007","sku":"SKU-GREEN","kind":"fee","amount_cents":300,"currency":"EUR","note":"manual surcharge"}

@@ -20,6 +20,12 @@ from typing import Any
 CONFIG_PATH = Path("/app/out/config.json")
 REPORT_PATH = Path("/app/out/report.json")
 TOOL_ARCHIVE = Path("/app/out/tool.zip")
+PROFILE_DEV_PATH = Path("/app/out/profile_dev.json")
+PROFILE_PROD_PATH = Path("/app/out/profile_prod.json")
+VALIDATION_REPORT_PATH = Path("/app/out/validation_report.json")
+SUMMARY_PATH = Path("/app/out/summary.json")
+ARTIFACT_PATHS = [CONFIG_PATH, REPORT_PATH, TOOL_ARCHIVE, PROFILE_DEV_PATH, PROFILE_PROD_PATH, VALIDATION_REPORT_PATH, SUMMARY_PATH]
+ARTIFACT_NAMES = ["config.json", "report.json", "tool.zip", "profile_dev.json", "profile_prod.json", "validation_report.json", "summary.json"]
 _TOOL_ROOT: Path | None = None
 EVAL_SEED = {{EVAL_SEED}}
 FORMAT_TAG = "{{FORMAT_TAG}}"
@@ -40,6 +46,24 @@ def expected_config() -> dict[str, Any]:
         "retry_limit": 2 + (EVAL_SEED % 5),
         "timeout_ms": 1000 + (EVAL_SEED % 7000),
         "trailer": TRAILER,
+    }
+
+
+def expected_profile(name: str) -> dict[str, Any]:
+    deltas = {
+        "dev": {"max_records": -10, "retry_limit": 1, "timeout_ms": -125},
+        "prod": {"max_records": 25, "retry_limit": 0, "timeout_ms": 250},
+    }[name]
+    return {
+        "checksum": "crc32",
+        "container": "{{CONTAINER_NOUN}}",
+        "max_records": 50 + (EVAL_SEED % 451) + deltas["max_records"],
+        "mode": "strict-local",
+        "producer": "{{PRODUCER_SYSTEM}}",
+        "profile": f"{FORMAT_TAG}-{name}",
+        "retry_limit": 2 + (EVAL_SEED % 5) + deltas["retry_limit"],
+        "timeout_ms": 1000 + (EVAL_SEED % 7000) + deltas["timeout_ms"],
+        "trailer": f"{TRAILER}:{name}",
     }
 
 
@@ -126,9 +150,9 @@ def source_text() -> str:
 
 def test_artifacts_exist():
     """POSITIVE: all declared artifacts exist and are non-empty."""
-    assert CONFIG_PATH.is_file(), "missing /app/out/config.json"
-    assert REPORT_PATH.is_file(), "missing /app/out/report.json"
-    assert TOOL_ARCHIVE.is_file(), "missing /app/out/tool.zip"
+    for path in ARTIFACT_PATHS:
+        assert path.is_file(), f"missing {path}"
+        assert path.stat().st_size > 0, f"empty {path}"
     assert CONFIG_PATH.stat().st_size > 100
     assert REPORT_PATH.stat().st_size > 200
 
@@ -171,7 +195,7 @@ def test_report_is_deterministic_and_truthful():
 
 def test_outputs_are_world_readable_regular_files():
     """POSITIVE: artifacts are regular files readable by the verifier."""
-    for path in (CONFIG_PATH, REPORT_PATH):
+    for path in ARTIFACT_PATHS:
         status = path.stat()
         assert stat.S_ISREG(status.st_mode)
         assert status.st_mode & stat.S_IRUSR
@@ -180,7 +204,7 @@ def test_outputs_are_world_readable_regular_files():
 
 def test_no_external_network_endpoints_or_secrets():
     """POSITIVE: outputs contain no endpoint URLs, credentials, or secret material."""
-    text = (CONFIG_PATH.read_text() + REPORT_PATH.read_text()).lower()
+    text = "".join(path.read_text(errors="ignore") for path in ARTIFACT_PATHS).lower()
     banned = ["http://", "https://", "token", "secret", "password", "api_key", "apikey", "credential"]
     assert not any(token in text for token in banned)
 
@@ -206,6 +230,47 @@ def test_canonical_trailer_present():
     text = CONFIG_PATH.read_text(encoding="utf-8")
     assert load_json(CONFIG_PATH)["trailer"] == TRAILER
     assert text.count(TRAILER) == 1
+
+
+def test_profile_dev_matches_embedded_reference():
+    """POSITIVE: dev profile artifact is normalized from sidecars and hidden policy."""
+    data = load_json(PROFILE_DEV_PATH)
+    assert data == expected_profile("dev")
+    assert all(not isinstance(value, (dict, list)) for value in data.values())
+
+
+def test_profile_prod_matches_embedded_reference():
+    """POSITIVE: prod profile artifact is normalized from sidecars and hidden policy."""
+    data = load_json(PROFILE_PROD_PATH)
+    assert data == expected_profile("prod")
+    assert all(not isinstance(value, (dict, list)) for value in data.values())
+
+
+def test_validation_report_covers_all_artifacts_and_profiles():
+    """POSITIVE: validation_report.json records deterministic coverage of profiles and artifacts."""
+    report = load_json(VALIDATION_REPORT_PATH)
+    checks = report["checks"]
+    assert report["ok"] is True
+    assert checks["all_artifacts_present"] is True
+    assert checks["config_matches_policy"] is True
+    assert checks["config_scalar_flat"] is True
+    assert checks["command_failures"] == []
+    assert checks["required_artifacts"] == ARTIFACT_NAMES
+    assert set(checks["profiles"]) == {"dev", "prod"}
+    assert checks["profiles"]["dev"]["trailer"] == f"{TRAILER}:dev"
+    assert checks["profiles"]["prod"]["trailer"] == f"{TRAILER}:prod"
+
+
+def test_summary_lists_inputs_profiles_and_artifacts():
+    """POSITIVE: summary.json has exact artifact order and flat input inventory."""
+    summary = load_json(SUMMARY_PATH)
+    assert summary["artifact_count"] == 7
+    assert summary["artifacts"] == ARTIFACT_NAMES
+    assert summary["profiles"] == ["dev", "prod"]
+    assert summary["format_tag"] == FORMAT_TAG
+    assert summary["trailer"] == TRAILER
+    assert summary["input_count"] >= 6
+    assert set(summary["inputs"]) >= {"tool.zip", "config_schema.json", "defaults.json", "env_overrides.json", "sample_config_dev.json", "sample_config_prod.json", "validation_rules.json"}
 
 
 def test_negative_weight_hardcoded_sample_answers():

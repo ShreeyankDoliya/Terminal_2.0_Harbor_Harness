@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import struct
 import sys
 import zlib
@@ -296,7 +297,137 @@ def encode(doc: dict[str, Any]) -> bytes:
     return bytes(out)
 
 
+def _visible_payload_index(actual_index: int, length: int) -> int:
+    if GRAMMAR.dict_direction == "forward":
+        return actual_index
+    if GRAMMAR.dict_direction == "backward":
+        return length - 1 - actual_index
+    raise ValueError("unknown dictionary direction")
+
+
+def visible_examples() -> list[dict[str, Any]]:
+    """Small illustrative examples used only for /app/out report artifacts."""
+    dict_payload = _visible_payload_index(0, 2)
+    return [
+        {
+            "name": "raw_pair",
+            "document": {
+                "version": VERSION,
+                "flags": {"reserved_bit_0": False},
+                "record_count": 2,
+                "base_value": 0,
+                "records": [
+                    {"key": 1, "mode": "raw", "wide_value": True, "long_key": False, "raw_value": 42, "value": 42},
+                    {"key": 2, "mode": "raw", "wide_value": False, "long_key": False, "raw_value": -3, "value": -3},
+                ],
+            },
+        },
+        {
+            "name": "delta_walk",
+            "document": {
+                "version": VERSION,
+                "flags": {"reserved_bit_0": False},
+                "record_count": 3,
+                "base_value": 100,
+                "records": [
+                    {"key": "sensor.temp.00", "mode": "raw", "wide_value": True, "long_key": True, "raw_value": 95, "value": 95},
+                    {"key": 7, "mode": "delta", "long_key": False, "delta_raw": -7, "value": 88},
+                    {"key": 8, "mode": "delta", "long_key": False, "delta_raw": 130, "value": 218},
+                ],
+            },
+        },
+        {
+            "name": "dictionary_lookup",
+            "document": {
+                "version": VERSION,
+                "flags": {"reserved_bit_0": False},
+                "record_count": 3,
+                "base_value": 0,
+                "records": [
+                    {"key": 10, "mode": "raw", "wide_value": False, "long_key": False, "raw_value": 11, "value": 11},
+                    {"key": 11, "mode": "raw", "wide_value": False, "long_key": False, "raw_value": 22, "value": 22},
+                    {"key": "state.mode.02", "mode": "dict", "long_key": True, "dict_index": dict_payload, "value": 11},
+                ],
+            },
+        },
+    ]
+
+
+def report_artifacts() -> dict[str, Any]:
+    examples = []
+    mode_counts = {"raw": 0, "delta": 0, "dict": 0}
+    roundtrips = []
+    for item in visible_examples():
+        payload = encode(item["document"])
+        decoded = decode(payload)
+        for record in decoded.get("records", []):
+            mode = record.get("mode")
+            if mode in mode_counts:
+                mode_counts[mode] += 1
+        examples.append({
+            "name": item["name"],
+            "hex": payload.hex(),
+            "decoded": decoded,
+        })
+        rebuilt = encode(decoded)
+        roundtrips.append({
+            "name": item["name"],
+            "input_sha256": hashlib.sha256(payload).hexdigest(),
+            "rebuilt_sha256": hashlib.sha256(rebuilt).hexdigest(),
+            "byte_length": len(payload),
+            "roundtrip_equal": rebuilt == payload,
+        })
+
+    clean = encode(visible_examples()[0]["document"])
+    bad_magic = bytearray(clean)
+    bad_magic[0] ^= 0xFF
+    bad_version = bytearray(clean)
+    bad_version[HEADER_OFFSETS["version"]] = 9
+    bad_crc = bytearray(clean)
+    bad_crc[-1] ^= 0xFF
+    triple = bytearray(clean)
+    triple[0] ^= 0xFF
+    triple[HEADER_OFFSETS["version"]] = 9
+    triple[-1] ^= 0xFF
+
+    return {
+        "decoded_examples": examples,
+        "format_report": {
+            "format_tag": "{{FORMAT_TAG}}",
+            "magic_hex": MAGIC.hex(),
+            "version": VERSION,
+            "header_size": HEADER_SIZE,
+            "trailer_size": TRAILER_SIZE,
+            "header_order": GRAMMAR.header_order,
+            "selector": GRAMMAR.selector,
+            "delta_encoding": GRAMMAR.delta_encoding,
+            "dict_source": GRAMMAR.dict_source,
+            "dict_direction": GRAMMAR.dict_direction,
+            "crc_coverage": GRAMMAR.crc_coverage,
+            "visible_example_count": len(examples),
+            "visible_record_counts": [len(e["decoded"]["records"]) for e in examples],
+            "visible_mode_counts": mode_counts,
+        },
+        "roundtrip_report": {
+            "all_roundtrips_equal": all(r["roundtrip_equal"] for r in roundtrips),
+            "examples": roundtrips,
+        },
+        "error_analysis": {
+            "precedence": ["bad_magic", "unsupported_version", "trailer_crc_mismatch"],
+            "cases": {
+                "bad_magic": decode(bytes(bad_magic)),
+                "unsupported_version": decode(bytes(bad_version)),
+                "trailer_crc_mismatch": decode(bytes(bad_crc)),
+                "all_three_broken": decode(bytes(triple)),
+            },
+        },
+    }
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[1] == "--reports-json":
+        sys.stdout.write(json.dumps(report_artifacts(), sort_keys=True, separators=(",", ":")) + "\n")
+        return 0
     if len(argv) == 2:
         with open(argv[1], "rb") as handle:
             result = decode(handle.read())
@@ -308,7 +439,7 @@ def main(argv: list[str]) -> int:
         with open(argv[2], "wb") as handle:
             handle.write(encode(document))
         return 0
-    sys.stderr.write(f"usage: {argv[0]} <capture> OR {argv[0]} <document.json> <output>\n")
+    sys.stderr.write(f"usage: {argv[0]} <capture> OR {argv[0]} <document.json> <output> OR {argv[0]} --reports-json\n")
     return 2
 
 

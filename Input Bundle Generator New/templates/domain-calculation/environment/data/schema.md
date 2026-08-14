@@ -1,0 +1,3 @@
+# Domain calculation input contract
+
+All inputs are flat files in `/app/data`. `transactions.csv` references `customers.csv` by `customer_id` and `regions.csv` by `site`. Amounts are integer cents in the transaction currency. `fx_rates.csv` converts amounts to USD cents with half-up basis-point rounding. Region tax rules apply to converted tax basis cents. Department multipliers come from `rate_table.csv`, customer discount basis points from `discount_rules.json`, site adjustments from `regions.csv`, and clamps/alert thresholds from `thresholds.json`. JSON artifacts must be serialized deterministically with sorted keys.

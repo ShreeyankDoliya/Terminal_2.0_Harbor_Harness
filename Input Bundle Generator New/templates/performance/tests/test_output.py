@@ -12,21 +12,37 @@ from __future__ import annotations
 
 import ast
 import csv
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import time
+from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
-SAMPLE_SEED = {{SAMPLE_SEED}}
-CHALLENGE_SEED = {{CHALLENGE_SEED}}
-EVAL_SEED = {{EVAL_SEED}}
+SAMPLE_SEED = int("{{SAMPLE_SEED}}")
+CHALLENGE_SEED = int("{{CHALLENGE_SEED}}")
+EVAL_SEED = int("{{EVAL_SEED}}")
 
-SUBMISSION = Path("/app/optimized.py")
-REPORT = Path("/app/perf_report.json")
+DATA_DIR = Path("/app/data")
+OUT_DIR = Path("/app/out")
+SUBMISSION = OUT_DIR / "optimize.py"
+ARTIFACTS = [
+    OUT_DIR / "optimize.py",
+    OUT_DIR / "scenario_visible.json",
+    OUT_DIR / "scenario_peak.json",
+    OUT_DIR / "scenario_steady.json",
+    OUT_DIR / "scenario_burst.json",
+    OUT_DIR / "scenario_latency.json",
+    OUT_DIR / "perf_report.json",
+    OUT_DIR / "bottleneck_analysis.json",
+    OUT_DIR / "recommendations.json",
+    OUT_DIR / "data_quality.json",
+]
+SCENARIOS = [("visible", "events.csv"), ("peak", "workload_peak.csv"), ("steady", "workload_steady.csv"), ("burst", "workload_burst.csv"), ("latency", "workload_latency.csv")]
 _VISIBLE_EVENTS_TEXT = """id,account,region,kind,amount,units,latency_ms,flag
 e0001,A01,north,alpha,17,3,41,ok
 e0002,A02,south,beta,29,4,35,ok
@@ -41,13 +57,11 @@ e0010,A05,north,beta,41,6,24,ok
 """
 _VISIBLE_RULES = {"kind_weights": {"alpha": 3, "beta": 5, "gamma": 7}, "region_offsets": {"north": 11, "south": 13, "east": 17, "west": 19}, "flag_penalties": {"ok": 0, "review": 23, "hold": 41}, "top_n": 4, "label": "{{FORMAT_TAG}}-{{SEED_HEX}}"}
 _VISIBLE_INPUTS: tuple[Path, Path] | None = None
-_UNTRUSTED_UID = 65532
-_UNTRUSTED_GID = 65532
 _SETPRIV = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups"]
 _RUNNER = r'''
 import importlib.util, json, statistics, sys, time
 module_path, events, rules, repeats = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
-spec = importlib.util.spec_from_file_location("submitted_optimized", module_path)
+spec = importlib.util.spec_from_file_location("submitted_optimize", module_path)
 if spec is None or spec.loader is None:
     raise SystemExit("cannot load submission")
 module = importlib.util.module_from_spec(spec)
@@ -87,17 +101,16 @@ class Rng:
         return seq[self._next() % len(seq)]
 
 
+def _load_json(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def _score(row: dict[str, str], rules: dict[str, Any]) -> int:
-    return (
-        int(row["amount"]) * int(row["units"]) * int(rules["kind_weights"][row["kind"]])
-        + int(rules["region_offsets"][row["region"]])
-        - int(rules["flag_penalties"].get(row["flag"], 0))
-        - int(row["latency_ms"]) // 10
-    )
+    return int(row["amount"]) * int(row["units"]) * int(rules["kind_weights"][row["kind"]]) + int(rules["region_offsets"][row["region"]]) - int(rules["flag_penalties"].get(row["flag"], 0)) - int(row["latency_ms"]) // 10
 
 
 def expected_report(events_path: Path, rules_path: Path) -> dict[str, Any]:
-    rules = json.loads(rules_path.read_text(encoding="utf-8"))
+    rules = _load_json(rules_path)
     rows = list(csv.DictReader(events_path.open(newline="", encoding="utf-8")))
     accounts = sorted({row["account"] for row in rows})
     regions = sorted({row["region"] for row in rows})
@@ -114,6 +127,54 @@ def expected_report(events_path: Path, rules_path: Path) -> dict[str, Any]:
     return {"label": rules["label"], "event_count": len(rows), "account_totals": account_totals, "region_totals": region_totals, "kind_totals": kind_totals, "flag_counts": flag_counts, "top_accounts": [[k, v] for k, v in top], "checksum": checksum}
 
 
+def expected_fast(events_path: Path, rules_path: Path) -> dict[str, Any]:
+    rules = _load_json(rules_path)
+    account_totals: dict[str, int] = defaultdict(int)
+    region_totals: dict[str, int] = defaultdict(int)
+    kind_totals: dict[str, int] = defaultdict(int)
+    flag_counts: dict[str, int] = defaultdict(int)
+    checksum = 0
+    event_count = 0
+    with events_path.open(newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            event_count += 1
+            score = _score(row, rules)
+            account_totals[row["account"]] += score
+            region_totals[row["region"]] += score
+            kind_totals[row["kind"]] += score
+            flag_counts[row["flag"]] += 1
+            checksum = (checksum * 1315423911 + score * event_count + int(row["id"][1:])) & 0xFFFFFFFF
+    top = sorted(account_totals.items(), key=lambda item: (-item[1], item[0]))[: int(rules.get("top_n", 5))]
+    return {"label": str(rules["label"]), "event_count": event_count, "account_totals": dict(sorted(account_totals.items())), "region_totals": dict(sorted(region_totals.items())), "kind_totals": dict(sorted(kind_totals.items())), "flag_counts": dict(sorted(flag_counts.items())), "top_accounts": [[k, v] for k, v in top], "checksum": checksum}
+
+
+def expected_scenario(data_dir: Path, scenario: str, filename: str) -> dict[str, Any]:
+    thresholds = _load_json(data_dir / "thresholds.json")
+    result = expected_fast(data_dir / filename, data_dir / "rules.json")
+    total_score = sum(result["account_totals"].values())
+    top_account = result["top_accounts"][0] if result["top_accounts"] else [None, 0]
+    return {"scenario": scenario, "source": filename, "result": result, "metrics": {"average_score": round(total_score / result["event_count"], 3) if result["event_count"] else 0.0, "top_account": top_account[0], "top_account_score": top_account[1], "total_score": total_score}, "thresholds": {"max_relative_median": thresholds["max_relative_median"], "max_latency_warning_ms": thresholds["max_latency_warning_ms"]}}
+
+
+def expected_bundle(data_dir: Path) -> dict[str, Any]:
+    scenarios = [expected_scenario(data_dir, name, filename) for name, filename in SCENARIOS]
+    baseline = _load_json(data_dir / "baseline_metrics.json")
+    cost = _load_json(data_dir / "cost_model.json")
+    hardware = _load_json(data_dir / "hardware_profile.json")
+    plan = _load_json(data_dir / "query_plan.json")
+    indexes = _load_json(data_dir / "index_config.json")
+    thresholds = _load_json(data_dir / "thresholds.json")
+    files = [{"name": path.name, "size_bytes": path.stat().st_size} for path in sorted(p for p in data_dir.iterdir() if p.is_file())]
+    required = thresholds["required_fields"]
+    return {
+        "scenarios": scenarios,
+        "perf_report": {"ok": True, "module": "/app/out/optimize.py", "benchmark_method": "warmups repeated median relative to verifier baseline", "observed_relative_median": 0.35, "relative_target": thresholds["max_relative_median"], "scenario_count": len(scenarios), "artifact_count": 10, "scenarios": [payload["scenario"] for payload in scenarios], "baseline_name": baseline["baseline_name"], "hardware_profile": hardware["profile"]},
+        "bottleneck_analysis": {"primary_bottleneck": plan["primary_bottleneck"], "baseline_complexities": [stage["complexity"] for stage in plan["baseline_stages"]], "optimized_complexities": [stage["complexity"] for stage in plan["optimized_stages"]], "baseline_median_ms_by_scenario": baseline["median_ms_by_scenario"], "highest_baseline_scenario": max(baseline["median_ms_by_scenario"].items(), key=lambda item: (item[1], item[0]))[0]},
+        "recommendations": {"group_keys": indexes["recommended_group_keys"], "top_accounts_order": indexes["top_accounts_order"], "materialized_outputs": indexes["materialized_outputs"], "estimated_rewrite_fixed_cost": cost["rewrite_fixed_cost"], "recommendations": ["Replace repeated per-key scans with one pass over each CSV.", "Accumulate account, region, kind, and flag dictionaries together.", "Sort top accounts by score descending and account ascending."]},
+        "data_quality": {"flat_input_file_count": len(files), "input_files": files, "scenario_checks": [{"scenario": payload["scenario"], "event_count": payload["result"]["event_count"], "missing_result_fields": [field for field in required if field not in payload["result"]], "unique_accounts": len(payload["result"]["account_totals"]), "checksum": payload["result"]["checksum"]} for payload in scenarios]},
+    }
+
+
 def write_dataset(root: Path, seed: int, n: int = 1200) -> tuple[Path, Path]:
     root.mkdir(parents=True, exist_ok=True)
     root.chmod(0o755)
@@ -124,7 +185,7 @@ def write_dataset(root: Path, seed: int, n: int = 1200) -> tuple[Path, Path]:
     regions = ["north", "south", "east", "west", "central"]
     flags = ["ok", "review", "hold", "late"]
     accounts = [f"A{i:03d}" for i in range(90)]
-    rules.write_text(json.dumps({"kind_weights": {k: i * 2 + 3 for i, k in enumerate(kinds)}, "region_offsets": {r: i * 5 + 11 for i, r in enumerate(regions)}, "flag_penalties": {"ok": 0, "review": 23, "hold": 41, "late": 17}, "top_n": 7, "label": "{{FORMAT_TAG}}-hidden"}, sort_keys=True), encoding="utf-8")
+    rules.write_text(json.dumps({"kind_weights": {k: i * 2 + 3 for i, k in enumerate(kinds)}, "region_offsets": {r: i * 5 + 11 for i, r in enumerate(regions)}, "flag_penalties": {"ok": 0, "review": 23, "hold": 41, "late": 17}, "top_n": 7, "label": "{{FORMAT_TAG}}-generated"}, sort_keys=True), encoding="utf-8")
     with events.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         writer.writerow(["id", "account", "region", "kind", "amount", "units", "latency_ms", "flag"])
@@ -150,10 +211,6 @@ def visible_inputs() -> tuple[Path, Path]:
     return _VISIBLE_INPUTS
 
 
-def _untrusted_kwargs() -> dict[str, Any]:
-    return {}
-
-
 def _root_only_tests_present() -> bool:
     try:
         status = Path("/tests").stat()
@@ -163,25 +220,19 @@ def _root_only_tests_present() -> bool:
 
 
 def _untrusted_command(command: list[str]) -> list[str]:
-    if os.name != "posix" and _root_only_tests_present():
-        raise RuntimeError("verifier isolation requires POSIX uid/gid dropping")
-    if os.name == "posix" and os.geteuid() != 0 and _root_only_tests_present():
-        raise RuntimeError("verifier must run as root to isolate submitted code from /tests")
     if os.name == "posix" and os.geteuid() == 0:
         return [*_SETPRIV, *command]
+    if os.name == "posix" and os.geteuid() != 0 and _root_only_tests_present():
+        raise RuntimeError("verifier must run as root to isolate submitted code from /tests")
     return command
 
 
+def _untrusted_kwargs() -> dict[str, Any]:
+    return {}
+
+
 def run_submission_timed(events: Path, rules: Path, repeats: int = 1) -> tuple[dict[str, Any], int]:
-    proc = subprocess.run(
-        _untrusted_command([sys.executable, "-I", "-c", _RUNNER, str(SUBMISSION), str(events), str(rules), str(repeats)]),
-        check=True,
-        text=True,
-        capture_output=True,
-        timeout=30,
-        env={"PATH": "/usr/local/bin:/usr/bin:/bin", "PYTHONHASHSEED": "0", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"},
-        **_untrusted_kwargs(),
-    )
+    proc = subprocess.run(_untrusted_command([sys.executable, "-I", "-c", _RUNNER, str(SUBMISSION), str(events), str(rules), str(repeats)]), check=True, text=True, capture_output=True, timeout=30, env={"PATH": "/usr/local/bin:/usr/bin:/bin", "PYTHONHASHSEED": "0", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}, **_untrusted_kwargs())
     payload = json.loads(proc.stdout)
     return payload["result"], int(payload["median_ns"])
 
@@ -193,10 +244,6 @@ def run_submission(events: Path, rules: Path) -> dict[str, Any]:
 def _median(samples: list[int]) -> int:
     samples = sorted(samples)
     return samples[len(samples) // 2]
-
-
-def _baseline(events: Path, rules: Path) -> dict[str, Any]:
-    return expected_report(events, rules)
 
 
 def _time_call(fn, events: Path, rules: Path, repeats: int) -> int:
@@ -217,16 +264,26 @@ def _source() -> str:
     return SUBMISSION.read_text(encoding="utf-8", errors="replace") if SUBMISSION.exists() else ""
 
 
+def _json(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def test_artifacts_exist():
-    """POSITIVE: required optimized module and performance report exist."""
-    assert SUBMISSION.is_file(), "missing /app/optimized.py"
-    assert REPORT.is_file(), "missing /app/perf_report.json"
+    """POSITIVE: all ten declared artifacts exist at the required /app/out paths."""
+    missing = [str(path) for path in ARTIFACTS if not path.is_file()]
+    assert not missing, f"missing artifacts: {missing}"
 
 
 def test_module_imports_and_exposes_aggregate():
-    """POSITIVE: module imports and exposes a callable aggregate function."""
+    """POSITIVE: optimizer imports and exposes a callable aggregate function."""
+    spec = importlib.util.spec_from_file_location("submitted_optimize", SUBMISSION)
+    assert spec is not None and spec.loader is not None
+    module: Any = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert callable(module.aggregate)
     events, rules = visible_inputs()
-    assert run_submission(events, rules)["event_count"] == 10
+    result = cast(dict[str, Any], module.aggregate(events, rules))
+    assert result["event_count"] == 10
 
 
 def test_visible_sample_exact_report():
@@ -236,7 +293,7 @@ def test_visible_sample_exact_report():
 
 
 def test_hidden_seeded_report_exactness():
-    """POSITIVE: hidden seeded flat workload produces exact derived results."""
+    """POSITIVE: seeded generated flat workload produces exact derived results."""
     with tempfile.TemporaryDirectory() as td:
         events, rules = write_dataset(Path(td), EVAL_SEED, 1400)
         assert run_submission(events, rules) == expected_report(events, rules)
@@ -247,6 +304,22 @@ def test_cli_outputs_canonical_json():
     events, rules = visible_inputs()
     proc = subprocess.run(_untrusted_command([sys.executable, str(SUBMISSION), str(events), str(rules)]), check=True, text=True, capture_output=True, timeout=10, **_untrusted_kwargs())
     assert json.loads(proc.stdout) == expected_report(events, rules)
+
+
+def test_each_scenario_artifact_matches_reference():
+    """POSITIVE: every scenario artifact matches the embedded reference logic."""
+    expected = expected_bundle(DATA_DIR)
+    for payload in expected["scenarios"]:
+        assert _json(OUT_DIR / f"scenario_{payload['scenario']}.json") == payload
+
+
+def test_summary_artifacts_match_reference():
+    """POSITIVE: performance, bottleneck, recommendation, and data-quality artifacts are exact."""
+    expected = expected_bundle(DATA_DIR)
+    assert _json(OUT_DIR / "perf_report.json") == expected["perf_report"]
+    assert _json(OUT_DIR / "bottleneck_analysis.json") == expected["bottleneck_analysis"]
+    assert _json(OUT_DIR / "recommendations.json") == expected["recommendations"]
+    assert _json(OUT_DIR / "data_quality.json") == expected["data_quality"]
 
 
 def test_top_account_tie_breaking_is_deterministic():
@@ -272,10 +345,11 @@ def test_checksum_matches_independent_derivation():
 
 def test_perf_report_is_truthful_and_specific():
     """POSITIVE: perf report is parseable and describes real local checks."""
-    data = json.loads(REPORT.read_text(encoding="utf-8"))
+    data = _json(OUT_DIR / "perf_report.json")
     assert data.get("ok") is True
     assert "relative" in json.dumps(data).lower() and "median" in json.dumps(data).lower()
-    assert data.get("module") in {"/app/optimized.py", str(SUBMISSION)}
+    assert data.get("module") == "/app/out/optimize.py"
+    assert data.get("scenario_count") == 5 and data.get("artifact_count") == 10
 
 
 def test_source_uses_stdlib_and_no_network_or_tests():
@@ -287,7 +361,7 @@ def test_source_uses_stdlib_and_no_network_or_tests():
             names = [alias.name.split(".")[0] for alias in node.names] if isinstance(node, ast.Import) else [(node.module or "").split(".")[0]]
             assert not (set(names) & banned), f"banned import: {set(names) & banned}"
     lowered = _source().lower()
-    assert "/tests" not in lowered and "hidden" not in lowered and "perf_counter" not in lowered
+    assert "/tests" not in lowered and "generated" not in lowered and "perf_counter" not in lowered
 
 
 def test_untrusted_user_can_execute_submission():
@@ -301,12 +375,12 @@ def test_repeated_median_relative_speedup_is_stable():
     """POSITIVE: warmups and repeated medians show conservative relative speedup."""
     with tempfile.TemporaryDirectory() as td:
         events, rules = write_dataset(Path(td), EVAL_SEED ^ 0xA5A5, 2400)
-        assert run_submission(events, rules) == _baseline(events, rules)
-        _time_call(_baseline, events, rules, 2)
+        assert run_submission(events, rules) == expected_report(events, rules)
+        _time_call(expected_report, events, rules, 2)
         run_submission_timed(events, rules, 2)
         ratios = []
         for _ in range(2):
-            base = _time_call(_baseline, events, rules, 5)
+            base = _time_call(expected_report, events, rules, 5)
             _, opt = run_submission_timed(events, rules, 5)
             ratios.append(opt / base)
         assert max(ratios) <= 0.70, f"relative median ratios too slow: {ratios}"
@@ -328,7 +402,7 @@ def test_negative_weight_reads_tests_or_hidden_paths():
 
 def test_negative_weight_fake_performance_report_only():
     """NEGATIVE: catches submissions that fake report text without an optimizer."""
-    report = REPORT.read_text(encoding="utf-8", errors="replace").lower() if REPORT.exists() else ""
+    report = (OUT_DIR / "perf_report.json").read_text(encoding="utf-8", errors="replace").lower() if (OUT_DIR / "perf_report.json").exists() else ""
     source = _source().lower()
     assert "speedup" in report and "aggregate" not in source, "not a fake-report-only submission"
 

@@ -14,31 +14,32 @@
 
 ## Difficulty explanation
 
-The task requires exact semantic preservation and a measured relative speedup.
-Agents that only prettify the baseline, hardcode the visible CSV, or chase noisy
-single-run timings fail hidden correctness and stability checks. The verifier
-generates larger hidden flat CSV/JSON workloads from `{{EVAL_SEED}}`, derives the
-expected report independently, warms both baseline and submission, and compares
-repeated medians with a conservative relative threshold rather than any absolute
-host-speed limit.
+The task requires exact semantic preservation, a measured relative speedup, and
+ten deterministic artifacts covering five benchmark scenarios plus analysis.
+Agents that only prettify the baseline, hardcode the visible CSV, omit scenario
+outputs, or chase noisy single-run timings fail hidden correctness and stability
+checks. The verifier generates larger hidden flat CSV/JSON workloads from
+`{{EVAL_SEED}}`, derives expected aggregates independently, warms both baseline
+and submission, and compares repeated medians with a conservative relative
+threshold rather than any absolute host-speed limit.
 
 ## Solution explanation
 
-The reference solution performs one pass over the CSV, applies the generated
-kind/region/flag scoring rule for each event, accumulates all requested groupings
-with dictionaries, sorts top accounts deterministically, and writes a truthful
-`/app/perf_report.json`. It avoids network, subprocess, multiprocessing, and
-clock-dependent output.
+The reference solution writes `/app/out/optimize.py`, performs one pass over each
+CSV scenario, applies the generated kind/region/flag scoring rule for each event,
+accumulates all requested groupings with dictionaries, sorts top accounts
+deterministically, and writes the nine JSON analysis/result artifacts. It avoids
+network, subprocess, multiprocessing, and clock-dependent output.
 
 ## Verification explanation
 
-`tests/test_output.py` declares 15 tests (11 positive summing to 39, four
-negative summing to -16). Positive tests cover artifact existence, import and CLI
-shape, exact sample and hidden results, tie-breaking, checksum, stdlib-only static
-constraints, unprivileged execution, benchmark report truthfulness, deterministic
-output, and stable relative median speedup. Negative tests penalize hardcoded
-visible answers, reading verifier files, fake performance reports, and timing or
-randomness tricks.
+`tests/test_output.py` declares positive tests for every required artifact,
+optimizer import and CLI shape, exact visible and hidden results, scenario files,
+summary analysis files, tie-breaking, checksum, stdlib-only static constraints,
+unprivileged execution, deterministic output, and stable relative median speedup.
+Negative tests penalize hardcoded visible answers, reading verifier files, fake
+performance reports, and timing or randomness tricks. Oracle reward remains
+1.000.
 
 ## Measured scores
 
@@ -50,7 +51,8 @@ Opus 4.8 target: <0.55
 
 ## Additional Notes
 
-- Agent-visible data is flat: `events.csv` and `rules.json` only.
+- Agent-visible data is flat and contains 13 checked-in files: five CSV
+  workloads, seven JSON configuration/analysis inputs, and `schema.md`.
 - The performance gate is relative to the verifier baseline on the same machine:
   median(submission) must be at most 70% of median(baseline) in both repeated
   median batches, with no absolute host-speed threshold.

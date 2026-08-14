@@ -10,6 +10,25 @@ shopt -s nullglob  # no sample/field captures ship post-reshape; the verifier re
 install -m 0644 /solution/solve.py /app/decode.py
 install -m 0644 /solution/solve.py /app/encode.py
 
+mkdir -p /app/out
+python3 /app/decode.py --reports-json > /tmp/{{FORMAT_TAG}}-reports.json
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+reports = json.loads(Path("/tmp/{{FORMAT_TAG}}-reports.json").read_text())
+out = Path("/app/out")
+with (out / "decoded_examples.jsonl").open("w", encoding="utf-8") as handle:
+    for item in reports["decoded_examples"]:
+        handle.write(json.dumps(item, sort_keys=True, separators=(",", ":")) + "\n")
+for name in ("format_report", "roundtrip_report", "error_analysis"):
+    (out / f"{name}.json").write_text(
+        json.dumps(reports[name], sort_keys=True, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+PY
+echo "[oracle] Phase 0 OK - report artifacts written under /app/out"
+
 # Phase 1 - every sample decodes to a structurally valid document.
 sample_count=0
 for capture in /app/data/sample_*.{{FORMAT_EXT}}; do

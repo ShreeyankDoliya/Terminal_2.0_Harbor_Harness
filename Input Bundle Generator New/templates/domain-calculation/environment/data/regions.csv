@@ -1,0 +1,6 @@
+site,region_name,site_adjustment_cents
+N1,North,250
+S2,South,-175
+W3,West,125
+E4,East,0
+C5,Central,50
