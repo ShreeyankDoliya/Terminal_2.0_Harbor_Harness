@@ -35,10 +35,27 @@ visible as a missing number instead of hiding inside prose. Then build the
 cross-walk table: one row per graded observable (every test, every rubric
 criterion) and one row per ledger entry. Verify BOTH directions:
 
-- AL-1 Everything graded is promised. For each test and criterion: name the
-  ledger entry (P-number) that tells the agent this will matter. A graded
-  behaviour with no ledger entry robs honest agents. Fail; name the orphan
-  test or criterion and state that no requirement asks for it.
+- AL-1 Everything graded is promised. The rule differs by layer, because tests
+  and rubric criteria relate to the instruction differently. Do not apply one
+  rule to both.
+  TESTS, strict: for every test name the ledger entry (P-number) that tells the
+  agent this will matter. A test asserting a property no requirement states is
+  an oracle expectation, and the honest agent loses reward for reading the
+  instruction correctly. Fail; name the orphan test and state that no
+  requirement asks for it.
+  RUBRIC, split by kind (RB-16 covers this inside gate 04; redo it here). An
+  OUTCOME criterion, which asserts something about what was produced, is a
+  specification item and carries the same strict burden as a test: name its
+  P-number or fail it. A CONDUCT criterion, which judges how the agent worked
+  (derivation method, verification habits, honest reporting, restraint, safety),
+  needs no P-number that states it, and demanding one would force the author to
+  write the method into the instruction, which gate 01 fails under IN-15. Judge
+  it with the defensible-alternative test: if a competent practitioner doing the
+  job well could reasonably have worked the other way, the criterion is a hidden
+  requirement and fails; if the only alternative is careless, dishonest, or lazy
+  work, it is legitimate. Then name the requirement the conduct SERVES, not one
+  that states it. A conduct criterion serving no requirement at all is
+  off-topic. Fail; quote the criterion and say which of the two ways it broke.
 - AL-2 Everything promised is graded. For each ledger entry: name the test (or
   criterion) that checks it. An ungraded promise invites solutions that skip
   it. Strict fail; name the P-number and state that no test or criterion
@@ -88,9 +105,13 @@ criterion) and one row per ledger entry. Verify BOTH directions:
 - AL-7 README follows README-FORMAT: H1 title, then exactly "## Task Metadata",
   "## Difficulty explanation", "## Solution explanation", "## Verification
   explanation" in order; optional "## Additional Notes" and "## Measured scores"
-  only. Metadata bullets: Difficulty, Category, Tags, Expert time, Junior time,
-  Agent timeout. A "## Measured scores" section is legitimate ONLY when its
-  numbers come from the real Step 10 oracle/nop runs (see AL-9).
+  only. Metadata must carry these six bullets: Difficulty, Category, Tags,
+  Expert time, Junior time, Agent timeout. Extra informational bullets are
+  allowed, and generated bundles add several (Archetype, Generator seed, Package
+  name, Format tag); nothing cross-checks those against task.toml, so judge only
+  that they are truthful. CPUs and Memory are forbidden. A "## Measured scores"
+  section is legitimate ONLY when its numbers come from the real Step 10
+  oracle/nop runs (see AL-9).
 - AL-8 README metadata agrees with task.toml. Disagreement = fail (task.toml wins;
   the README is the wrong one).
 - AL-9 No unearned claims: every number or claim presented as measured (scores,
@@ -214,7 +235,9 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-F0c work dependency holds, no shortcut found
 - [ ] AL-F0d no double scoring across tests and rubric
 - [ ] AL-0 numbered requirement ledger written first and included in the report
-- [ ] AL-1 every graded observable maps to a ledger entry
+- [ ] AL-1 every test and every outcome criterion maps to a ledger entry, and
+      every conduct criterion passes the defensible-alternative test and serves
+      a ledger entry
 - [ ] AL-2 every ledger entry maps to a test or criterion
 - [ ] AL-3 exact shapes agree across instruction, tests, solution
 - [ ] AL-4 no hidden graded behaviours beyond the instruction

@@ -211,9 +211,12 @@ README:
   Metadata, Difficulty explanation, Solution explanation and Verification
   explanation in that order, and only Additional Notes and Measured scores may
   follow them.
-- FC-S14 Task Metadata carries exactly the six bullets (Difficulty, Category,
-  Tags, Expert time, Junior time, Agent timeout) and never lists CPUs or
-  Memory, which no longer exist in task.toml.
+- FC-S14 Task Metadata carries the six required bullets (Difficulty, Category,
+  Tags, Expert time, Junior time, Agent timeout). Extra informational bullets
+  are allowed and generated bundles add several (Archetype, Generator seed,
+  Package name, Format tag); nothing cross-checks them against task.toml, so
+  judge only that they are truthful. CPUs and Memory are forbidden, because
+  those fields no longer exist in task.toml.
 - FC-S15 Every metadata bullet agrees with task.toml after converting units
   (hours, minutes, seconds). Any disagreement is a fail and task.toml wins by
   definition; the README is what gets corrected.
@@ -301,9 +304,19 @@ conclusion already reached in this session, and redo:
    requirement the instruction places on the agent, numbered P1, P2, P3... in
    reading order (implicit requirements tagged as such). Then: every ledger entry
    must be checked by at least one test or rubric criterion (name its checker by
-   P-number). And no test or criterion may verify anything outside the ledger
-   (list each test and criterion, name the P-number it enforces).
-   Any requirement with no checker, or any checker with no requirement, is a fail.
+   P-number). Then go the other way, and mind the layer split. Every test must
+   enforce a ledger entry: list each test and name its P-number, because a test
+   asserting something no requirement states is an oracle expectation the honest
+   agent cannot reach. Every rubric criterion that asserts something about what
+   was produced carries the same burden: name its P-number. A rubric criterion
+   that judges how the agent worked (method, verification, honesty, restraint,
+   safety) does NOT need a P-number stating it, since requiring one would force
+   the method into the instruction, which IN-15 forbids; instead confirm that a
+   competent practitioner had no defensible alternative way of working, and name
+   the ledger entry the conduct serves.
+   Any requirement with no checker is a fail. Any test or outcome criterion with
+   no requirement is a fail. Any conduct criterion that mandates one defensible
+   approach among several, or serves no requirement at all, is a fail.
 2. No overlap. The tests and the rubric must stay distinct. Name the observable each
    test and each criterion reads; if a test and a criterion read the same observable,
    that is overlap and a fail, regardless of wording (same rule as RB-8/F0d).
@@ -341,10 +354,26 @@ error handling, constraints), numbered P1, P2, P3... in reading order. Tag
 requirements that are implied rather than stated as implicit. For each ledger
 entry, name the test function or rubric criterion (by exact name / R-number)
 that checks it. A requirement with no checker is a FAIL.
-Then go the other way: for every test function and every rubric criterion, name
-the ledger entry (P-number) that asks for the behaviour it checks, and quote the
-instruction sentence behind it. A test or criterion that maps to no ledger entry
-is a FAIL.
+Then go the other way. Tests and rubric criteria follow different rules here, so
+do not apply one rule to both.
+For every test function, name the ledger entry (P-number) that asks for the
+behaviour it checks and quote the instruction sentence behind it. A test that
+maps to no ledger entry is a FAIL, because it asserts something the agent was
+never told and could not have known.
+For rubric criteria, first classify each one. If the criterion asserts something
+about what was produced (the artifact's content, format, a value in it, a fact
+in the final answer), it is an OUTCOME criterion and carries the same burden as
+a test: name its P-number and quote the sentence, or FAIL it. If the criterion
+judges how the agent worked (derivation method, verification habits, honest
+reporting, restraint, safe behaviour), it is a CONDUCT criterion and needs NO
+instruction sentence stating it, because requiring one would force the author to
+write the solution method into the prompt, which is itself a defect. Judge a
+conduct criterion this way instead: could a competent practitioner, doing this
+job well, reasonably have worked the other way? If yes, it is a hidden
+requirement punishing a legitimate choice and is a FAIL. If the only alternative
+is careless, dishonest, or lazy work, it is legitimate. Then name the ledger
+entry the conduct SERVES rather than one that states it; a conduct criterion
+serving no requirement at all is off-topic and is a FAIL.
 
 CHECK 2 - NO OVERLAP BETWEEN TESTS AND RUBRIC.
 For every test function, state the observable it reads (the concrete fact about the

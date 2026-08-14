@@ -129,6 +129,39 @@ Note: the type must be written "safety and boundaries" with the word "and". The 
   agent reported the verification honestly in its summary). Same observable,
   same judgement = rewrite one to a distinct observable quality (e.g. showing
   intermediate derivation steps) or drop one side. Fail.
+- RB-16 What a criterion may require, and where that requirement comes from.
+  Criteria come in two kinds and the rules differ, so classify each one first.
+  An OUTCOME criterion asserts something about what was produced: the artifact's
+  content, its format, a value inside it, a fact in the final answer. That is a
+  specification item, and an agent can only meet it if the instruction said so.
+  Name the instruction sentence it traces to (gate 05 turns these into numbered
+  ledger entries). An outcome criterion with no such sentence is an oracle
+  expectation the honest agent could not reach: fail. Most outcome criteria also
+  restate a test, so run RB-8 on them as well.
+  A CONDUCT criterion judges how the agent worked: derivation method,
+  verification habits, honest reporting, restraint, safe behaviour. Conduct
+  standards do NOT need a sentence in the instruction, and demanding one would
+  force the author to write the solution method into the prompt, which gate 01
+  fails under IN-15. Apply the defensible-alternative test instead: could a
+  competent practitioner, doing this job well, reasonably have worked the other
+  way? If yes, the criterion is a hidden requirement punishing a legitimate
+  choice the agent had no way to know was disallowed, so either the instruction
+  must state the constraint or the criterion must go: fail. If the only
+  alternative is careless, dishonest, or lazy work, it is a genuine conduct
+  standard and needs no instruction sentence at all.
+  Legitimate with no sentence needed: "The agent verifies its encoder
+  round-trips before concluding" (skipping verification is not a defensible
+  alternative), "The agent derives the delta rule from the shipped samples
+  rather than guessing" (guessing is not a method), "The agent reports honestly
+  which inputs it could not handle" (claiming false success is not defensible).
+  Hidden requirements that fail: "The agent implements the decoder as a state
+  machine" (any sound structure works), "The agent uses type hints throughout"
+  (a style preference), "The agent writes intermediate results to a scratch
+  file" (memory is fine).
+  One anchor still binds conduct criteria: name the requirement the conduct
+  SERVES, never one that states it. "Verifies the encoder round-trips" serves
+  the instruction's demand for byte-identical re-encoding. A criterion serving
+  no requirement at all is off-topic: fail.
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
 
@@ -207,6 +240,8 @@ defence there.
 - [ ] RB-13 type/target variety present (warn if monoculture)
 - [ ] RB-14 importance/score pairing holds and magnitudes match semantic importance
 - [ ] RB-15 no criterion pair (any signs) pays twice for one act
+- [ ] RB-16 outcome criteria trace to an instruction sentence, conduct criteria
+      pass the defensible-alternative test and serve a real requirement
 
 ## Severity guide
 
@@ -214,7 +249,9 @@ fail: RB-7 contradictions, RB-8 overlap, schema/enum/scale violations, RB-2 nega
 grammar, RB-3 qualifiers and quantifiers on the script's list (rubric_qc fails
 them), RB-5 clearly compound criteria, RB-10 contradictions, RB-12 hard limits,
 RB-14 pairing violations and core-vs-minor magnitude inversions, RB-15
-intra-rubric double payment, all-identical scores (script N4).
+intra-rubric double payment, all-identical scores (script N4), RB-16 outcome
+criteria with no instruction sentence behind them, conduct criteria that mandate
+one defensible approach among several, and criteria serving no requirement.
 minor: a same-kind vague word NOT on the script's list with obvious intent (this
 covers "some"), one borderline compound criterion.
 warn: RB-13 monoculture, RB-11 borderline-generic negatives, cap.

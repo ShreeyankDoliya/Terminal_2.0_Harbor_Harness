@@ -380,8 +380,10 @@ def check_readme(bundle: Path, cfg: dict | None) -> None:
         explanation, Solution explanation, Verification explanation.
     R3  the only extra sections allowed after them: "Additional Notes" and
         "Measured scores" (the latter only with real Step 10 run numbers).
-    R4  Task Metadata carries exactly these bullets: Difficulty, Category,
-        Tags, Expert time, Junior time, Agent timeout. CPUs/Memory are
+    R4  Task Metadata carries these six required bullets: Difficulty, Category,
+        Tags, Expert time, Junior time, Agent timeout. Extra informational
+        bullets are allowed (generated bundles add Archetype, Generator seed,
+        Package name, Format tag) and are not cross-checked. CPUs/Memory are
         forbidden (those fields no longer exist in task.toml).
     R5  every bullet value must agree with task.toml; on any disagreement
         task.toml wins and the README is wrong (fail). Time bullets are
