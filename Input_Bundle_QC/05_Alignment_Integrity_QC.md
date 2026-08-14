@@ -24,42 +24,40 @@ contradiction is yours.
 
 ## The alignment cross-walk (core of this gate)
 
-Start by writing the requirement ledger, before judging anything. Parse
-instruction.md into a numbered list of every requirement it places on the
-agent: deliverables, output formats, filenames, behaviours, edge cases, error
-handling, constraints. Number them P1, P2, P3... in reading order, and tag any
-requirement that is implied rather than stated (an agent must infer it) as
-implicit. This ledger is mandatory and must appear in your report: every
-coverage claim below is keyed to these numbers, so a missed requirement is
-visible as a missing number instead of hiding inside prose. Then build the
-cross-walk table: one row per graded observable (every test, every rubric
-criterion) and one row per ledger entry. Verify BOTH directions:
+Build a table with one row per graded observable (every test, every rubric
+criterion) and one row per instruction promise. Then verify BOTH directions:
 
 - AL-1 Everything graded is promised. The rule differs by layer, because tests
   and rubric criteria relate to the instruction differently. Do not apply one
   rule to both.
-  TESTS, strict: for every test name the ledger entry (P-number) that tells the
-  agent this will matter. A test asserting a property no requirement states is
-  an oracle expectation, and the honest agent loses reward for reading the
-  instruction correctly. Fail; name the orphan test and state that no
-  requirement asks for it.
+  TESTS, strict: for each test, point to the instruction sentence that tells the
+  agent this will matter. A test asserting a property the instruction never
+  mentions is an oracle expectation, and the honest agent loses reward for
+  reading the instruction correctly. Fail; name the test and the missing
+  sentence.
   RUBRIC, split by kind (RB-16 covers this inside gate 04; redo it here). An
   OUTCOME criterion, which asserts something about what was produced, is a
-  specification item and carries the same strict burden as a test: name its
-  P-number or fail it. A CONDUCT criterion, which judges how the agent worked
-  (derivation method, verification habits, honest reporting, restraint, safety),
-  needs no P-number that states it, and demanding one would force the author to
-  write the method into the instruction, which gate 01 fails under IN-15. Judge
-  it with the defensible-alternative test: if a competent practitioner doing the
-  job well could reasonably have worked the other way, the criterion is a hidden
-  requirement and fails; if the only alternative is careless, dishonest, or lazy
-  work, it is legitimate. Then name the requirement the conduct SERVES, not one
-  that states it. A conduct criterion serving no requirement at all is
-  off-topic. Fail; quote the criterion and say which of the two ways it broke.
-- AL-2 Everything promised is graded. For each ledger entry: name the test (or
-  criterion) that checks it. An ungraded promise invites solutions that skip
-  it. Strict fail; name the P-number and state that no test or criterion
-  covers it.
+  specification item and carries the same burden as a test: point to its
+  instruction sentence or fail it. A CONDUCT criterion, which judges how the
+  agent worked (derivation method, verification habits, honest reporting,
+  restraint, safety), needs no instruction sentence that states it, and demanding
+  one would force the author to write the method into the instruction, which gate
+  01 fails under IN-15. Judge it in two steps, remembering that grading targets
+  the end state and the agent may reach it by any competent route. Step 1: would
+  every competent route to a correct end state satisfy this criterion? If yes it
+  is legitimate, because it constrains nothing. If no, step 2: does the approach
+  it requires make a correct end state more likely, or is it just a preference?
+  A preference, where two solutions differing only on this point are equally
+  good, must be removed; an odds-raising approach earns its place. A negative
+  criterion penalising an approach is always a fail. A preference scored 5 is a
+  fail and scored 1 or 3 is a minor; an odds-raising approach scored 5 is a
+  minor. Then name the requirement the conduct SERVES, not one that states it. A
+  conduct criterion serving no requirement at all is off-topic and fails. Quote
+  the criterion and say which step it broke.
+- AL-2 Everything promised is graded. For each instruction requirement: point to
+  the test (or criterion) that checks it. An ungraded promise invites solutions
+  that skip it. Strict fail; name the requirement and state that no test or
+  criterion covers it.
 - AL-3 Exact-shape agreement: output formats, error-object shapes, key names, exit
   codes, file paths, precedence orders. The classic bug: instruction demands
   {"error": "x", "version": N} while the test asserts the object equals
@@ -234,11 +232,10 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-F0b data dependency holds
 - [ ] AL-F0c work dependency holds, no shortcut found
 - [ ] AL-F0d no double scoring across tests and rubric
-- [ ] AL-0 numbered requirement ledger written first and included in the report
-- [ ] AL-1 every test and every outcome criterion maps to a ledger entry, and
-      every conduct criterion passes the defensible-alternative test and serves
-      a ledger entry
-- [ ] AL-2 every ledger entry maps to a test or criterion
+- [ ] AL-1 every test and every outcome criterion promised in the instruction;
+      every conduct criterion holds for any competent route or earns its
+      narrowing, and serves a real requirement
+- [ ] AL-2 every instruction promise graded
 - [ ] AL-3 exact shapes agree across instruction, tests, solution
 - [ ] AL-4 no hidden graded behaviours beyond the instruction
 - [ ] AL-5 oracle would pass every test
@@ -271,7 +268,7 @@ their own machines, so all bundle files are trust surface.
 
 ## Severity guide
 
-fail: any foundational check, missing requirement ledger (AL-0), AL-1/2/3/4/5
+fail: any foundational check, AL-1/2/3/4/5
 contradictions and gaps, AL-29
 untriggered rules, AL-30 penalty stacking, open cheat vector, AL-8 disagreement,
 AL-9 unearned claims,

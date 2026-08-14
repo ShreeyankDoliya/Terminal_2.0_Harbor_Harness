@@ -103,25 +103,34 @@ For every gate, without exception:
 
 ## Step 10: oracle/nop execution gate
 
-Follow the "Step 10" section of `Final_checklist.md` exactly: the two harbor
-commands run verbatim against the exact bytes under review, oracle must score
-exactly 1.000 and nop must score exactly 0.000, and the evidence must
-come from real fresh runs whose output and job directory are pasted into the
-report. When the bundle ships the optional cheat/ overlay, the third run from
-that section is also mandatory: the cheat payload swapped in as the solution
-must score strictly below 1.000, proving the verifier blocks the exploit. If
-you cannot execute harbor in this environment, mark Step 10 as NOT RUN in the
-report and tell the user it remains mandatory before ship; never fabricate or
-reuse scores.
+Follow the "Step 10" section of `Final_checklist.md` exactly. Start with the
+preflight it specifies (`harbor --version`, `docker ps`, and listing the bundle
+path) and paste that output. Never install or start anything: if harbor is
+missing, Docker is not running, or WSL is not set up, do not fix it, because
+provisioning the machine is not part of reviewing a bundle. Then run the two
+harbor commands against the exact bytes under review. Oracle must score exactly
+1.000 and nop must score exactly 0.000, read from the trial directory's
+`result.json` or `verifier/reward.txt` rather than guessed from console output.
+A trial that errored produced no score at all and does not count. When the
+bundle ships the optional cheat/ overlay, the third run from that section is
+also mandatory: the cheat payload swapped in as the solution must score strictly
+below 1.000, proving the verifier blocks the exploit. Quote every path, since
+project paths contain spaces, and on Windows use the PowerShell forms given in
+that section.
+
+When the preflight fails, mark Step 10 NOT RUN, name the preflight command that
+failed, quote its exact error, and state what the machine is missing. NOT RUN is
+not a pass: the gate is still owed and the bundle cannot ship until someone with
+harbor and Docker available runs it for real. Carry on and complete every other
+gate normally. Never fabricate, estimate, or reuse scores, and never skip the
+runs because the bundle reads correctly.
 
 ## Step 11: final fresh-eyes coverage and overlap re-check
 
-Follow the "Step 11" section of `Final_checklist.md` exactly. Part A: redo the
-coverage and overlap analysis yourself from only the four files it names,
-ignoring every earlier conclusion. Part B: output the fixed paste-ready prompt
-from that section verbatim, with only `<BUNDLE_PATH>` substituted, for the user
-to run in a brand-new chat. Sign-off needs both Part A and the returned Part B
-report clean.
+Follow the "Step 11" section of `Final_checklist.md` exactly. Redo the coverage
+and overlap analysis yourself from only the four files it names, reading them
+again from disk and ignoring every earlier conclusion reached in this session.
+Sign-off needs this report clean.
 
 ## Final report
 
@@ -140,7 +149,6 @@ End with one consolidated report in the fixed output format from
    or Suggestion/Improvement.
 4. The consolidated sign-off checklist from `Final_checklist.md`, every item
    marked ✅ or ❌; every ❌ must have a matching entry in Findings.
-5. The Step 11 Part B prompt for the user to paste into a fresh chat.
 
 No conversational filler, no offers of further help, no fixes. The report is
 the deliverable.

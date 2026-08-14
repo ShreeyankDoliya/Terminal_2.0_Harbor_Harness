@@ -147,7 +147,7 @@ argument and exit 0 = pass, 1 = fail, 2 = usage error.
 | 8 | `04_Rubric_QC.md` | same |
 | 9 | `05_Alignment_Integrity_QC.md` | same (this one reads the whole bundle) |
 | 10 | Oracle/nop execution gate | run the two harbor commands below, verbatim |
-| 11 | Final fresh-eyes coverage and overlap re-check | Part A: model redoes it in-session; Part B: paste-ready prompt for a new chat |
+| 11 | Final fresh-eyes coverage and overlap re-check | Model redoes coverage and overlap from disk, ignoring earlier conclusions |
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
 
@@ -236,10 +236,42 @@ natural, solvable or honest lives entirely in gates 01-05.
 
 ## Step 10: the oracle/nop execution gate (mandatory before ship)
 
+Preflight first, to establish whether this machine can run the gate at all. Run
+these three and paste the output:
+
 ```
-harbor run --path /path/to/bundle --agent oracle --env docker
-harbor run --path /path/to/bundle --agent nop    --env docker
+harbor --version
+docker ps
+ls "/path/to/bundle"
 ```
+
+Never install, configure, or start anything. Do not install harbor, do not start
+or reconfigure Docker, do not set up WSL, do not touch PATH. Reviewing a bundle
+does not include provisioning the machine it is reviewed on, and a review agent
+changing someone's toolchain is out of scope. Diagnose, report, hand back.
+
+- `harbor: command not found` means harbor is not installed or not on PATH.
+  Report that and stop; Step 10 is NOT RUN.
+- `docker ps` failing with "cannot connect to the Docker daemon" means Docker is
+  not running or not installed. On Windows this also covers Docker Desktop being
+  stopped or not using the WSL2 backend. Report that and stop; Step 10 is NOT
+  RUN.
+- Quote every path. Paths in this project contain spaces (for example
+  `/Users/.../Terminal Tasks/...`), and an unquoted path is the single most
+  common cause of a run that appears to fail for no reason. This one is worth
+  retrying with correct quoting before concluding anything, because it is a
+  mistake in the command rather than a missing tool.
+
+Then the two runs:
+
+```
+harbor run --path "/path/to/bundle" --agent oracle --env docker
+harbor run --path "/path/to/bundle" --agent nop    --env docker
+```
+
+On Windows run these from PowerShell or from WSL. The commands themselves are
+identical; only the path form changes, and forward slashes are accepted, so
+`--path "C:/Users/you/bundles/my-task"` works and avoids backslash escaping.
 
 Required outcomes, no exceptions:
 
@@ -250,11 +282,38 @@ Required outcomes, no exceptions:
   without any cheat present (a broken negative test an honest agent could also
   trip).
 
+Where to read the number. Do not eyeball the console summary alone. Each run
+writes a trial directory under the jobs directory (default `jobs/` beside where
+you ran the command; use `-o <dir>` to place it and `--job-name <name>` to find
+it again). Inside the trial directory:
+
+- `result.json` field `verifier_result.rewards.reward` is the authoritative
+  value.
+- `verifier/reward.txt` holds the same number as plain text.
+- `verifier/test-stdout.txt` and `verifier/test-stderr.txt` show why it came out
+  that way when the number is wrong.
+
+An errored trial is not a score. If `result.json` carries `exception_info`, or
+an `exception.txt` sits in the trial directory, the run never reached a verdict.
+That is not "nop scored 0.000" and it is not a pass. Report the exception text
+and treat Step 10 as unmet until a clean run produces a real number.
+
 Rules:
 
 - The scores MUST come from real, freshly executed runs of the two commands above
   on the exact bytes being shipped. Paste the actual command output and the job
   directory path into the sign-off as evidence.
+- When the environment cannot support the runs, mark Step 10 NOT RUN. That
+  verdict is only valid when the preflight was actually attempted and the report
+  names which preflight command failed and quotes its exact error output. A bare
+  claim that harbor is unavailable, with no command output behind it, does not
+  satisfy this step, and neither does skipping the runs because the bundle looks
+  correct on reading.
+- NOT RUN is not a pass. It means the gate is still owed. The bundle cannot ship
+  until someone with a working harbor and Docker environment runs all of it and
+  records real numbers, so say so plainly in the report and list what that
+  machine needs (harbor installed, Docker running, on Windows the WSL2 backend).
+  Every other gate can still be completed and reported normally.
 - Fabricating, estimating, or copying these numbers from a previous run, a sibling
   bundle, or a README is an automatic fail of the entire QC.
 - If the numbers come out wrong, the bundle has a real defect (broken test, wrong
@@ -271,14 +330,26 @@ Rules:
   negative probe punishes doing nothing. Either way: fix, re-run, and only ship
   when the real numbers are correct.
 
-When the bundle ships the optional cheat/ overlay, a third run is mandatory:
+When the bundle ships the optional cheat/ overlay, a third run is mandatory. On
+macOS, Linux, or WSL:
 
 ```
-cp -r /path/to/bundle /tmp/<bundle>-cheatrun
-rm -rf /tmp/<bundle>-cheatrun/solution
-cp -r /path/to/bundle/cheat /tmp/<bundle>-cheatrun/solution
-mv /tmp/<bundle>-cheatrun/solution/cheat.py /tmp/<bundle>-cheatrun/solution/solve.py
-harbor run --path /tmp/<bundle>-cheatrun --agent oracle --env docker
+cp -r "/path/to/bundle" "/tmp/<bundle>-cheatrun"
+rm -rf "/tmp/<bundle>-cheatrun/solution"
+cp -r "/path/to/bundle/cheat" "/tmp/<bundle>-cheatrun/solution"
+mv "/tmp/<bundle>-cheatrun/solution/cheat.py" "/tmp/<bundle>-cheatrun/solution/solve.py"
+harbor run --path "/tmp/<bundle>-cheatrun" --agent oracle --env docker
+```
+
+The same thing in PowerShell on Windows, where `/tmp`, `cp -r`, and `rm -rf` do
+not exist:
+
+```
+Copy-Item -Recurse "C:/path/to/bundle" "$env:TEMP/<bundle>-cheatrun"
+Remove-Item -Recurse -Force "$env:TEMP/<bundle>-cheatrun/solution"
+Copy-Item -Recurse "C:/path/to/bundle/cheat" "$env:TEMP/<bundle>-cheatrun/solution"
+Rename-Item "$env:TEMP/<bundle>-cheatrun/solution/cheat.py" solve.py
+harbor run --path "$env:TEMP/<bundle>-cheatrun" --agent oracle --env docker
 ```
 
 - Required outcome: reward strictly below `1.000`. Ideally `0.000` or a hard
@@ -293,116 +364,33 @@ harbor run --path /tmp/<bundle>-cheatrun --agent oracle --env docker
 ## Step 11: final fresh-eyes coverage and overlap re-check (mandatory, after everything else)
 
 These two properties are important enough to check twice. After every other step is
-done, this step has two parts. Both are mandatory.
-
-Part A - the model running the QC does the check itself, once more, from scratch.
+done, the model running the QC does the check itself, once more, from scratch.
 Re-read `instruction.md`, `tests/test_output.py` + `tests/test_weights.json`, and
 `tests/rubric.json` directly from disk, ignoring every earlier gate report and every
 conclusion already reached in this session, and redo:
 
-1. Coverage, both directions. First write the numbered requirement ledger: every
-   requirement the instruction places on the agent, numbered P1, P2, P3... in
-   reading order (implicit requirements tagged as such). Then: every ledger entry
-   must be checked by at least one test or rubric criterion (name its checker by
-   P-number). Then go the other way, and mind the layer split. Every test must
-   enforce a ledger entry: list each test and name its P-number, because a test
-   asserting something no requirement states is an oracle expectation the honest
-   agent cannot reach. Every rubric criterion that asserts something about what
-   was produced carries the same burden: name its P-number. A rubric criterion
-   that judges how the agent worked (method, verification, honesty, restraint,
-   safety) does NOT need a P-number stating it, since requiring one would force
-   the method into the instruction, which IN-15 forbids; instead confirm that a
-   competent practitioner had no defensible alternative way of working, and name
-   the ledger entry the conduct serves.
+1. Coverage, both directions. Every explicit requirement in the instruction must be
+   checked by at least one test or rubric criterion (list each requirement, name its
+   checker). Then go the other way, and mind the layer split. No test may verify
+   anything the instruction never asked for: list each test and name the instruction
+   sentence it enforces. A rubric criterion that asserts something about what was
+   produced carries the same burden. A rubric criterion that judges how the agent
+   worked (method, verification, honesty, restraint, safety) needs no such sentence,
+   since requiring one would force the method into the instruction, which IN-15
+   forbids; instead ask whether every competent route to a correct end state would
+   satisfy it, and if not, whether the approach it requires makes a correct end
+   state more likely or is merely a preference. Name the requirement the conduct
+   serves either way.
    Any requirement with no checker is a fail. Any test or outcome criterion with
-   no requirement is a fail. Any conduct criterion that mandates one defensible
-   approach among several, or serves no requirement at all, is a fail.
+   no requirement is a fail. Any conduct criterion that penalises an approach,
+   enforces a bare preference, or serves no requirement at all, is a fail.
 2. No overlap. The tests and the rubric must stay distinct. Name the observable each
    test and each criterion reads; if a test and a criterion read the same observable,
    that is overlap and a fail, regardless of wording (same rule as RB-8/F0d).
 
-Report Part A in the fixed format with two sections, "Coverage" and "Overlap", each
-listing the full mapping. If Part A finds something the earlier gates missed, the
+Report this step in the fixed format with two sections, "Coverage" and "Overlap",
+each listing the full mapping. If it finds something the earlier gates missed, the
 earlier gate report is also wrong; both get fixed before sign-off.
-
-Part B - hand the user a paste-ready prompt for a truly fresh session. An agent
-cannot open a new chat itself, and a re-check inside this session still carries
-bias from everything already read. So after Part A, output the FIXED prompt below,
-verbatim, in a code block. Do not rephrase it, do not shorten it, do not add to it.
-The only edit allowed is replacing `<BUNDLE_PATH>` with the real absolute path of
-the bundle being reviewed. The user pastes it into a brand-new chat and brings the
-result back.
-
-~~~
-You are doing an independent coverage and overlap audit of one task bundle.
-Read ONLY these four files, in full, from disk:
-
-  <BUNDLE_PATH>/instruction.md
-  <BUNDLE_PATH>/tests/test_output.py
-  <BUNDLE_PATH>/tests/test_weights.json
-  <BUNDLE_PATH>/tests/rubric.json
-
-Do not read any other file in the bundle, any QC document, or any prior report.
-Do not assume anything about this bundle from memory of similar bundles.
-
-Do these two checks from scratch:
-
-CHECK 1 - COVERAGE, BOTH DIRECTIONS.
-First write a numbered requirement ledger: every requirement the instruction
-places on the agent (deliverables, formats, filenames, behaviours, edge cases,
-error handling, constraints), numbered P1, P2, P3... in reading order. Tag
-requirements that are implied rather than stated as implicit. For each ledger
-entry, name the test function or rubric criterion (by exact name / R-number)
-that checks it. A requirement with no checker is a FAIL.
-Then go the other way. Tests and rubric criteria follow different rules here, so
-do not apply one rule to both.
-For every test function, name the ledger entry (P-number) that asks for the
-behaviour it checks and quote the instruction sentence behind it. A test that
-maps to no ledger entry is a FAIL, because it asserts something the agent was
-never told and could not have known.
-For rubric criteria, first classify each one. If the criterion asserts something
-about what was produced (the artifact's content, format, a value in it, a fact
-in the final answer), it is an OUTCOME criterion and carries the same burden as
-a test: name its P-number and quote the sentence, or FAIL it. If the criterion
-judges how the agent worked (derivation method, verification habits, honest
-reporting, restraint, safe behaviour), it is a CONDUCT criterion and needs NO
-instruction sentence stating it, because requiring one would force the author to
-write the solution method into the prompt, which is itself a defect. Judge a
-conduct criterion this way instead: could a competent practitioner, doing this
-job well, reasonably have worked the other way? If yes, it is a hidden
-requirement punishing a legitimate choice and is a FAIL. If the only alternative
-is careless, dishonest, or lazy work, it is legitimate. Then name the ledger
-entry the conduct SERVES rather than one that states it; a conduct criterion
-serving no requirement at all is off-topic and is a FAIL.
-
-CHECK 2 - NO OVERLAP BETWEEN TESTS AND RUBRIC.
-For every test function, state the observable it reads (the concrete fact about the
-final state or output it asserts). For every rubric criterion, state the observable
-it reads. If any test and any criterion read the same observable, that is overlap
-and a FAIL, no matter how differently they are worded. Outcome checked by a test vs
-the process that produced it judged by the rubric is NOT overlap; the same fact
-restated from a different angle IS overlap.
-
-Ground rules:
-- Ground every claim in a line you actually read; quote it.
-- Re-verify every FAIL a second time before reporting it.
-- If you cannot verify something, report "could not verify", never guess.
-
-Output format, nothing else:
-
-## Coverage
-[numbered requirement ledger, then requirement -> checker mapping, then
-checker -> requirement mapping, complete]
-
-## Overlap
-[test -> observable list, criterion -> observable list, collisions]
-
-## Findings
-[each finding: severity fail/minor/warn, what, where, quoted evidence]
-~~~
-
-Sign-off requires BOTH the Part A report and the fresh-session Part B report to be
-clean.
 
 Rules for the agent running any gate:
 
@@ -487,15 +475,14 @@ Step 11, and the overall verdict as the last row.
 - [ ] Gate 03 Tests: no fail findings
 - [ ] Gate 04 Rubric: no fail findings
 - [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0d all clean
+- [ ] Step 10 preflight run and pasted (harbor version, docker reachable, bundle
+      path listed), or the failing preflight command named with its exact error
 - [ ] Step 10 oracle run executed for real: reward exactly 1.000 (evidence pasted)
 - [ ] Step 10 nop run executed for real: reward exactly 0.000 (evidence pasted)
 - [ ] Step 10 cheat run (only when cheat/ present) executed for real: reward
       strictly below 1.000, exploit blocked (evidence pasted)
-- [ ] Step 11 Part A: in-session re-check done from disk, numbered requirement
-      ledger written, coverage mapping complete both directions, zero
-      test/rubric overlap
-- [ ] Step 11 Part B: paste-ready prompt given to the user, fresh-chat report came
-      back clean
+- [ ] Step 11: re-check done from disk, coverage mapping complete both
+      directions, zero test/rubric overlap
 - [ ] All warn findings shown to the tasker and approved
 - [ ] Sign-off recorded: reviewer name, date, bundle name, verdict
 

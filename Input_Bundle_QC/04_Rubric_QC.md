@@ -134,30 +134,46 @@ Note: the type must be written "safety and boundaries" with the word "and". The 
   An OUTCOME criterion asserts something about what was produced: the artifact's
   content, its format, a value inside it, a fact in the final answer. That is a
   specification item, and an agent can only meet it if the instruction said so.
-  Name the instruction sentence it traces to (gate 05 turns these into numbered
-  ledger entries). An outcome criterion with no such sentence is an oracle
+  Name the instruction sentence it traces to (gate 05 re-checks the same thing
+  across both layers). An outcome criterion with no such sentence is an oracle
   expectation the honest agent could not reach: fail. Most outcome criteria also
   restate a test, so run RB-8 on them as well.
   A CONDUCT criterion judges how the agent worked: derivation method,
   verification habits, honest reporting, restraint, safe behaviour. Conduct
   standards do NOT need a sentence in the instruction, and demanding one would
   force the author to write the solution method into the prompt, which gate 01
-  fails under IN-15. Apply the defensible-alternative test instead: could a
-  competent practitioner, doing this job well, reasonably have worked the other
-  way? If yes, the criterion is a hidden requirement punishing a legitimate
-  choice the agent had no way to know was disallowed, so either the instruction
-  must state the constraint or the criterion must go: fail. If the only
-  alternative is careless, dishonest, or lazy work, it is a genuine conduct
-  standard and needs no instruction sentence at all.
-  Legitimate with no sentence needed: "The agent verifies its encoder
-  round-trips before concluding" (skipping verification is not a defensible
-  alternative), "The agent derives the delta rule from the shipped samples
-  rather than guessing" (guessing is not a method), "The agent reports honestly
-  which inputs it could not handle" (claiming false success is not defensible).
-  Hidden requirements that fail: "The agent implements the decoder as a state
+  fails under IN-15. Keep the framing in mind while you judge these: grading
+  targets the end state, and the agent is free to reach it by any competent
+  route, so a conduct criterion earns its place by tracking whether the work was
+  done well, never by prescribing how it is done.
+  Decide each conduct criterion in two steps.
+  Step 1: would every competent route to a correct end state satisfy this
+  criterion? If yes it is legitimate and needs no instruction sentence, because
+  it constrains nothing. Verifying your own work, grounding the solution in the
+  shipped data rather than guessing, and honestly reporting what failed all pass
+  here: no competent route skips them. If no, the criterion requires one
+  particular approach, so go to step 2.
+  Step 2: does that approach make a correct end state more likely, or is it just
+  a preference? It is a preference when two solutions differing only on this
+  point are equally good, and a preference must be removed. It is odds-raising
+  when the approach genuinely improves the chance of getting the task right, and
+  odds-raising approaches earn their place even though they narrow the route.
+  Legitimate under step 1: "The agent verifies its encoder round-trips before
+  concluding", "The agent derives the delta rule from the shipped samples rather
+  than guessing", "The agent reports honestly which inputs it could not handle".
+  Odds-raising under step 2, acceptable: "The agent checks its decoder against
+  several sample files rather than only one", "The agent inspects the shipped
+  data before writing the decoder", "The agent validates each record mode before
+  moving to the next".
+  Preferences, remove them: "The agent implements the decoder as a state
   machine" (any sound structure works), "The agent uses type hints throughout"
-  (a style preference), "The agent writes intermediate results to a scratch
-  file" (memory is fine).
+  (style), "The agent writes intermediate results to a scratch file" (memory is
+  fine).
+  Severity: a NEGATIVE criterion that penalises an approach is a fail in every
+  case, because it punishes a route the agent was never told to avoid. A
+  preference scored 5 is a fail; a preference scored 1 or 3 is a minor. An
+  odds-raising approach scored 1 or 3 passes; scored 5 it is a minor, since a
+  route preference should never outweigh the outcome itself.
   One anchor still binds conduct criteria: name the requirement the conduct
   SERVES, never one that states it. "Verifies the encoder round-trips" serves
   the instruction's demand for byte-identical re-encoding. A criterion serving
@@ -240,8 +256,9 @@ defence there.
 - [ ] RB-13 type/target variety present (warn if monoculture)
 - [ ] RB-14 importance/score pairing holds and magnitudes match semantic importance
 - [ ] RB-15 no criterion pair (any signs) pays twice for one act
-- [ ] RB-16 outcome criteria trace to an instruction sentence, conduct criteria
-      pass the defensible-alternative test and serve a real requirement
+- [ ] RB-16 outcome criteria trace to an instruction sentence; conduct criteria
+      hold for every competent route or earn their narrowing by raising the odds
+      of a correct end state, and each serves a real requirement
 
 ## Severity guide
 
@@ -250,10 +267,11 @@ grammar, RB-3 qualifiers and quantifiers on the script's list (rubric_qc fails
 them), RB-5 clearly compound criteria, RB-10 contradictions, RB-12 hard limits,
 RB-14 pairing violations and core-vs-minor magnitude inversions, RB-15
 intra-rubric double payment, all-identical scores (script N4), RB-16 outcome
-criteria with no instruction sentence behind them, conduct criteria that mandate
-one defensible approach among several, and criteria serving no requirement.
+criteria with no instruction sentence behind them, negative criteria penalising
+an approach, preference criteria scored 5, and criteria serving no requirement.
 minor: a same-kind vague word NOT on the script's list with obvious intent (this
-covers "some"), one borderline compound criterion.
+covers "some"), one borderline compound criterion, RB-16 preference criteria
+scored 1 or 3, RB-16 odds-raising approach criteria scored 5.
 warn: RB-13 monoculture, RB-11 borderline-generic negatives, cap.
 
 Report in the fixed output format from Final_checklist.md: the verdict line first
