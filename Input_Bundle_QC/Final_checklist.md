@@ -372,8 +372,10 @@ conclusion already reached in this session, and redo:
 1. Coverage, both directions. Every explicit requirement in the instruction must be
    checked by at least one test or rubric criterion (list each requirement, name its
    checker). Then go the other way, and mind the layer split. No test may verify
-   anything the instruction never asked for: list each test and name the instruction
-   sentence it enforces. A rubric criterion that asserts something about what was
+   anything the contract never asked for, where the contract is the instruction
+   together with any specification, schema or rules file it points the agent to in
+   the container: list each test and name the sentence it enforces and the file
+   that sentence lives in. A rubric criterion that asserts something about what was
    produced carries the same burden. A rubric criterion that judges how the agent
    worked (method, verification, honesty, restraint, safety) needs no such sentence,
    since requiring one would force the method into the instruction, which IN-15

@@ -57,9 +57,11 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   rubric.json, solve.sh, solve.py, cheat.py, no "the grader", no `/logs/verifier`,
   no reward file. The bare word "cheat" is fine in prose (for example a sentence
   forbidding cheating); referencing the `cheat/` directory or its files is the
-  fail. The agent must not learn how it is scored from the prompt. The instruction MAY (and per IN-8 should) state WHAT
-  the work will be judged on: the properties the deliverable must satisfy, expected
-  output shape, edge cases it must handle, behaviour that must hold. That is the
+  fail. The agent must not learn how it is scored from the prompt. The instruction
+  MAY state WHAT the work will be judged on: the properties the deliverable must
+  satisfy, expected output shape, edge cases it must handle, behaviour that must
+  hold. It is equally free to point at a spec file that carries those details
+  instead, and IN-8 treats that as complete. That is the
   acceptance surface, not the grading machinery. The line: describing requirements
   of the deliverable is fine; describing the mechanism that checks them (test names,
   weights, negative checks, judge prompts, reward files) is a fail.

@@ -11,9 +11,12 @@ solve it.
 ## Mindset
 
 The data folder is the world the agent lives in. It must be necessary (task
-unsolvable without it), sufficient (everything the instruction references is there),
-and clean (nothing leaks the answer). The Dockerfile decides solvability: a single
-missing binary makes an otherwise perfect task score zero for every honest agent.
+unsolvable without it, DS-2), referentially complete and truthful (everything the
+instruction points at is really there and the claims about it are true, DS-3),
+enough to actually solve the task (DS-22, the one that matters and the one DS-3
+does NOT give you), and clean (nothing leaks the answer, DS-4). The Dockerfile
+decides solvability too: a single missing binary makes an otherwise perfect task
+score zero for every honest agent.
 The solution is the proof the task is solvable; treat it as evidence, not decoration.
 
 ## environment/data/ rules

@@ -133,11 +133,15 @@ Note: the type must be written "safety and boundaries" with the word "and". The 
   Criteria come in two kinds and the rules differ, so classify each one first.
   An OUTCOME criterion asserts something about what was produced: the artifact's
   content, its format, a value inside it, a fact in the final answer. That is a
-  specification item, and an agent can only meet it if the instruction said so.
-  Name the instruction sentence it traces to (gate 05 re-checks the same thing
-  across both layers). An outcome criterion with no such sentence is an oracle
-  expectation the honest agent could not reach: fail. Most outcome criteria also
-  restate a test, so run RB-8 on them as well.
+  specification item, and an agent can only meet it if the contract said so. The
+  contract is the instruction TOGETHER WITH any specification, schema or rules
+  file the instruction points it to in the container, because the prompt is
+  allowed to delegate the detail rather than restate it (gate 01 IN-8). Name the
+  sentence it traces to and the file that sentence lives in (gate 05 re-checks
+  the same thing across both layers). An outcome criterion resting on something
+  that appears in no file the agent can read is an oracle expectation the honest
+  agent could not reach: fail. Most outcome criteria also restate a test, so run
+  RB-8 on them as well.
   A CONDUCT criterion judges how the agent worked: derivation method,
   verification habits, honest reporting, restraint, safe behaviour. Conduct
   standards do NOT need a sentence in the instruction, and demanding one would
@@ -256,9 +260,10 @@ defence there.
 - [ ] RB-13 type/target variety present (warn if monoculture)
 - [ ] RB-14 importance/score pairing holds and magnitudes match semantic importance
 - [ ] RB-15 no criterion pair (any signs) pays twice for one act
-- [ ] RB-16 outcome criteria trace to an instruction sentence; conduct criteria
-      hold for every competent route or earn their narrowing by raising the odds
-      of a correct end state, and each serves a real requirement
+- [ ] RB-16 outcome criteria trace to the contract (instruction plus any spec
+      file it points to); conduct criteria hold for every competent route or earn
+      their narrowing by raising the odds of a correct end state, and each serves
+      a real requirement
 
 ## Severity guide
 
@@ -267,7 +272,8 @@ grammar, RB-3 qualifiers and quantifiers on the script's list (rubric_qc fails
 them), RB-5 clearly compound criteria, RB-10 contradictions, RB-12 hard limits,
 RB-14 pairing violations and core-vs-minor magnitude inversions, RB-15
 intra-rubric double payment, all-identical scores (script N4), RB-16 outcome
-criteria with no instruction sentence behind them, negative criteria penalising
+criteria resting on something in no file the agent can read, negative criteria
+penalising
 an approach, preference criteria scored 5, and criteria serving no requirement.
 minor: a same-kind vague word NOT on the script's list with obvious intent (this
 covers "some"), one borderline compound criterion, RB-16 preference criteria

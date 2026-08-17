@@ -51,8 +51,9 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   correctly. Fail; name the test, the expectation, and the files you searched.
   RUBRIC, split by kind (RB-16 covers this inside gate 04; redo it here). An
   OUTCOME criterion, which asserts something about what was produced, is a
-  specification item and carries the same burden as a test: point to its
-  instruction sentence or fail it. A CONDUCT criterion, which judges how the
+  specification item and carries the same burden as a test: point to where the
+  agent could have learned it, in the instruction or in a spec file the
+  instruction points to, or fail it. A CONDUCT criterion, which judges how the
   agent worked (derivation method, verification habits, honest reporting,
   restraint, safety), needs no instruction sentence that states it, and demanding
   one would force the author to write the method into the instruction, which gate

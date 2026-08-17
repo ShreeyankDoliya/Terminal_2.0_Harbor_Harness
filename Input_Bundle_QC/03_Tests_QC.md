@@ -16,11 +16,14 @@ and uncheatably.
 
 ## Mindset
 
-The tests ARE the task. An agent that satisfies the instruction but fails the tests
-was robbed; an agent that games the tests without doing the work stole reward. Both
-are QC failures of the same root kind: the tests and the instruction describe
-different tasks. Read every test asking "what observable does this read, and does the
-instruction promise exactly that observable?"
+The tests ARE the task. An agent that satisfies the contract but fails the tests was
+robbed; an agent that games the tests without doing the work stole reward. Both are
+QC failures of the same root kind: the tests and the contract describe different
+tasks. The contract is the instruction together with any specification, schema or
+rules file the instruction points the agent to in the container, since the prompt is
+free to delegate the detail rather than restate it (TS-20). Read every test asking
+"what observable does this read, and could the agent have learned from the contract
+that this observable would matter?"
 
 ## The two-container rule (memorize this)
 
@@ -147,6 +150,12 @@ Therefore:
   those add distinct signal. Same observable, same logic = keep one side, or
   rewrite one to read a different observable. Fail.
 
+## test_weights.json rules (script-checked, re-verify)
+
+- TS-22 Exact bijection with top-level `test_*` functions in test_output.py.
+- TS-23 Weights only from {1, 3, 5, -1, -3, -5}. Zero never allowed.
+- TS-24 At least 10 tests (fail), at most 35 (warn). At least one negative test (fail).
+
 ## Verifier execution isolation (only when tests execute agent code)
 
 Grading runs as root in the verifier container, and most bundles execute the
@@ -170,12 +179,6 @@ grading process if it is imported in-process.
     the answer is yes and nothing in test.sh mitigates it (e.g. killing the
     process group, writing the reward last so nothing runs after it), fail and
     describe the attack step by step.
-
-## test_weights.json rules (script-checked, re-verify)
-
-- TS-22 Exact bijection with top-level `test_*` functions in test_output.py.
-- TS-23 Weights only from {1, 3, 5, -1, -3, -5}. Zero never allowed.
-- TS-24 At least 10 tests (fail), at most 35 (warn). At least one negative test (fail).
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
 
