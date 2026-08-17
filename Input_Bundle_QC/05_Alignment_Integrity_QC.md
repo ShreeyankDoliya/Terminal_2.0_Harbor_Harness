@@ -313,7 +313,8 @@ AL-17 network assumptions, any
 task-security finding (AL-21..AL-25), AL-28 category mismatch (including
 dominant-vs-side), misleading description, unrelated keywords/tags, AL-31 cheat
 overlay that solves the task or is referenced by any agent-visible or
-grading-side file.
+grading-side file, AL-11 solution discussion reaching instruction.md or
+environment/data/.
 minor: single stale number with no grading impact, prose inconsistencies,
 AL-28 sloppy-but-true description.
 warn: AL-10 borderline difficulty judgment, AL-28 weak-but-related keywords/tags.

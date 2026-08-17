@@ -274,11 +274,14 @@ RB-14 pairing violations and core-vs-minor magnitude inversions, RB-15
 intra-rubric double payment, all-identical scores (script N4), RB-16 outcome
 criteria resting on something in no file the agent can read, negative criteria
 penalising
-an approach, preference criteria scored 5, and criteria serving no requirement.
+an approach, preference criteria scored 5, criteria serving no requirement, and
+RB-6 undecidable criteria the judge cannot rule on from the trajectory and
+artifacts alone.
 minor: a same-kind vague word NOT on the script's list with obvious intent (this
 covers "some"), one borderline compound criterion, RB-16 preference criteria
 scored 1 or 3, RB-16 odds-raising approach criteria scored 5.
-warn: RB-13 monoculture, RB-11 borderline-generic negatives, cap.
+warn: RB-13 monoculture, RB-11 borderline-generic negatives, RB-9 a rubric that
+adds no process value beyond the tests, cap.
 
 Report in the fixed output format from Final_checklist.md: the verdict line first
 (❌ FAIL / 🟡 MINOR / ⚠️ WARN / ✅ PASS, with counts), then Findings grouped by
