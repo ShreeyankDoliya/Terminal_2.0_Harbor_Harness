@@ -56,10 +56,13 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   When it is false, the task must be solvable without network: anything the agent
   needs must be baked in at build time, and any runtime download (pip install
   inside the task flow, curl to the internet described in the instruction) is a
-  fail. When it is true, network use is legitimate; instead verify that the
-  instruction, Dockerfile and solution are consistent about what the network is
-  needed for, and that solvability does not hinge on an endpoint likely to change
-  or disappear.
+  fail. When it is true, be lenient and raise nothing about network access on its
+  own: the task does not have to ask for the network, explain what it would be
+  used for, or mention it at all, since the agent may decide to use it for its
+  own reasons. Only two things are findings here. First, a contradiction, meaning
+  some layer denies network use while the policy allows it. Second, fragility,
+  meaning the ORACLE itself depends on an outside endpoint that could change or
+  disappear, which makes the bundle's own solvability unstable.
 - DS-13 No secrets, no host paths, no `--privileged` assumptions, nothing that only
   works on the author's machine.
 

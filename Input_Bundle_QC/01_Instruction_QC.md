@@ -89,8 +89,12 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   absence is never reported or judged. Leave it alone either way.
 - IN-12 Network wording matches the declared policy: read `allow_internet` from
   task.toml. When false, the instruction must not ask the agent to download,
-  fetch or browse anything. When true, the instruction must not claim the
-  machine is offline. A mismatch either way is a fail.
+  fetch or browse anything, and that mismatch is a fail. When true, be lenient:
+  the instruction does not need to mention the network at all, and an instruction
+  that never refers to it is completely fine. The agent may choose to go online
+  for its own reasons even when the task never suggests it. The only fail here is
+  a direct contradiction, meaning the instruction states or implies the machine
+  is offline or forbids network use while the declared policy allows it.
 - IN-13 Metadata truthfulness: decide for yourself what kind of work DOMINATES
   the instruction, then compare against task.toml. `[metadata] category` must
   name that dominant kind of work: a mismatch is a fail, and it is still a fail
@@ -187,7 +191,8 @@ all: you are the only line of defence there.
 - [ ] IN-9 no answer or algorithm leak
 - [ ] IN-10 examples clearly examples, not mistakable for requirements
 - [ ] IN-11 online-lookup sentence: no check performed (tasker decision)
-- [ ] IN-12 network wording matches the declared allow_internet value
+- [ ] IN-12 network wording matches the declared allow_internet value (when true,
+      only a direct contradiction counts; silence about the network is fine)
 - [ ] IN-13 category names the dominant work; description honest; keywords/tags related
 - [ ] IN-14 no internal contradictions, constraints jointly satisfiable
 - [ ] IN-15 describes the end state, never a recipe that is the solution
