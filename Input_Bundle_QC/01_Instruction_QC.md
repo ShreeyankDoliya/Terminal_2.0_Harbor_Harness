@@ -66,19 +66,55 @@ The prompt must read like a natural human wrote it in plain paragraphs.
 - IN-3 The instruction must never tell the agent to write a reward file or touch
   `/logs/`.
 - IN-4 No canary strings, no "benchmark" self-references, no GUIDs.
-- IN-5 Every file path the instruction mentions must exist in the agent container:
-  either under `environment/data/` (as `/app/data/...`) or be a deliverable the agent
-  creates. A path that exists nowhere is a fail.
-- IN-6 Every deliverable in task.toml `artifacts` must be unambiguously requested by
-  the instruction (name and location), and the instruction must not request
-  deliverables that are missing from `artifacts`.
+- IN-5 The prompt owes nothing about the inputs, but a path it does name must
+  exist. The prompt may leave the input files, their locations, their formats,
+  their field and parameter names and every other input detail completely
+  undescribed. An agent that has to open the container and look around to find
+  what it is working with is doing ordinary work, not suffering a defect. Never
+  raise a finding because the prompt did not mention an input, a path, or a
+  detail of one. The single fail here is a wrong pointer: if the prompt does
+  send the agent somewhere, that place must exist in the agent container, either
+  under `environment/data/` (as `/app/data/...`) or as something the agent
+  itself creates. A path that exists nowhere misleads the agent and is a fail.
+- IN-6 The agent must be able to work out where each deliverable goes. The
+  harness collects artifacts by copying from the exact absolute paths declared
+  in `task.toml`, so an agent that writes perfect content in the wrong place
+  scores nothing at all. The prompt must therefore either state the exact path,
+  or describe it naturally enough that an intelligent reader lands on exactly
+  one path and that path is the declared one. "Write the decoder to
+  `/app/decode.py`" and "leave the finished decoder as `decode.py` in `/app`"
+  are both fine. Wording that leaves two plausible landing places, or none, is a
+  fail. In the other direction, the prompt must not ask for a deliverable that
+  `task.toml` never declares, because nothing would collect it.
 - IN-7 Every tool, binary, language or library the instruction tells the agent to use
   must be installed by `environment/Dockerfile` (deep check happens in Gate 02, but
-  flag obvious misses here).
-- IN-8 The instruction must fully specify the acceptance surface: output format,
-  exact filenames, exact error behaviour if any, edge cases the tests will grade.
-  Vague wording that a reasonable agent could satisfy while still failing the tests
-  is a fail.
+  flag obvious misses here). This applies only to tools the prompt actually names;
+  naming none is fine.
+- IN-8 Everything that grades the agent must be satisfiable by an agent holding
+  only the prompt and the container. That means both layers, with one carve-out.
+  Every expectation a test asserts, and every expectation an OUTCOME rubric
+  criterion demands (one that asserts something about what was produced), has to
+  be knowable from something the agent can reach: the prompt, a specification or
+  schema file shipped in `environment/data/`, or the shipped data read together
+  with the prompt. Treat an unknowable outcome criterion exactly as seriously as
+  an unknowable test; moving an expectation from one layer to the other does not
+  make it fair.
+  The carve-out is CONDUCT criteria, which judge how the agent worked rather than
+  what it produced. Gate 04 RB-16 deliberately exempts them: a conduct criterion
+  needs no sentence anywhere, because requiring one would force the working
+  method into the prompt, which IN-15 forbids. Do not raise anything here about a
+  criterion like "The agent verifies its encoder round-trips before concluding".
+  It is judged by RB-16's two-step test, not by this one.
+  What the prompt does NOT owe is restating any of it. A prompt
+  that describes the job in a few natural paragraphs and points at a contract
+  living elsewhere is complete. Silence about anything nothing grades is equally
+  correct: the prompt is a job description, not a specification document, and
+  missing detail that no test and no criterion checks is not a gap. Do not ask
+  for more than the graded surface.
+  The fail here is narrow: a test or an outcome criterion demands something (a
+  key name, an exact string, an error shape, a precedence order, a numeric
+  tolerance) that the agent could not have learned from any file it can see. Name
+  the test or criterion, name the expectation, and say where you looked for it.
 - IN-9 The instruction must not leak the answer or reference implementation: no
   worked example that IS the solution, no constants that the agent is supposed to
   discover, no spelled-out algorithm when discovering the algorithm is the task.
@@ -88,9 +124,12 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   withheld from the instruction AND unsupported by anything in environment/data/
   is a solvability defect, not difficulty; gate 02 DS-22 and the foundational
   check F0e own that judgement, so note it here and let gate 02 rule on it.
-- IN-10 Examples must be labelled as examples. Per the project rule "examples are not
-  requirements unless stated" - if a concrete example value could be mistaken for a
-  required value, flag it.
+- IN-10 Retired. This number used to require that any example in the prompt be
+  explicitly marked as an example rather than a requirement, so an agent could
+  not mistake sample values for the specification. The tasker removed it: worked
+  examples are normal in a job description and readers handle them, so there is
+  now no check at all on how examples are labelled or introduced. Report nothing
+  under this number and do not reinstate it.
 - IN-11 The "do not look up solutions online" sentence has NO check: its presence or
   absence is never reported or judged. Leave it alone either way.
 - IN-12 Network wording matches the declared policy: read `allow_internet` from
@@ -166,11 +205,14 @@ and the script's disagree, investigate until you know which one is wrong.
   yourself.
 - IN-S9 No canary-style marker anywhere in the prompt: this project rejects
   canary lines in every bundle file.
-- IN-S10 Every input file the prompt promises under /app/data/ actually exists
-  in environment/data/, and every artifact declared in task.toml is genuinely
-  requested somewhere in the prompt. A promised-but-missing input makes the task
-  unsolvable; a declared-but-never-requested deliverable makes the grader score
-  work the agent was never asked to do.
+- IN-S10 Any input path the prompt does promise under /app/data/ actually exists
+  in environment/data/, and every artifact declared in task.toml has exactly one
+  landing place the prompt makes inferable. The prompt is never required to
+  mention an input at all, so absence is not a finding here; a promised-but-
+  missing input is, because it sends the agent nowhere. On the output side the
+  script only looks for the literal path string and will warn when it finds just
+  the filename, so judge natural phrasing yourself: one unambiguous destination
+  passes, two plausible destinations or none is a fail.
 
 Everything else in this gate (naturalness, grammar, leaks, acceptance surface,
 IN-12 network wording, IN-13 metadata truthfulness) has no script coverage at
@@ -190,13 +232,14 @@ all: you are the only line of defence there.
 - [ ] IN-2 no mention of tests/, solution/, cheat/, grader, logs, reward (stating WHAT is judged is fine)
 - [ ] IN-3 no instruction to write reward/log files
 - [ ] IN-4 no canary strings or GUIDs
-- [ ] IN-5 all mentioned paths exist in the agent container or are deliverables
-- [ ] IN-6 artifacts and requested deliverables match both ways
+- [ ] IN-5 no finding for unmentioned inputs; any path the prompt does name exists
+- [ ] IN-6 exactly one landing place inferable for each declared artifact, both ways
 - [ ] IN-7 no tool named that the image does not install (obvious misses)
-- [ ] IN-8 acceptance surface fully specified, no gradeable ambiguity
+- [ ] IN-8 everything the tests assert AND everything an outcome rubric criterion
+      demands is knowable from prompt, shipped spec or data (conduct criteria are
+      exempt, see RB-16)
 - [ ] IN-9 no answer or algorithm leak (withholding is fine; gate 02 DS-22 rules
       on anything you suspect is unreachable)
-- [ ] IN-10 examples clearly examples, not mistakable for requirements
 - [ ] IN-11 online-lookup sentence: no check performed (tasker decision)
 - [ ] IN-12 network wording matches the declared allow_internet value (when true,
       only a direct contradiction counts; silence about the network is fine)
@@ -212,7 +255,7 @@ mismatch (including dominant-vs-side), misleading description, unrelated
 keywords/tags, IN-14 contradictions or impossible constraint sets, IN-15
 solution-recipe instructions.
 minor: single awkward sentence, one isolated grammar slip, one borderline word,
-IN-10 ambiguity with low stakes, IN-13 sloppy-but-true description.
+IN-13 sloppy-but-true description.
 warn: unfenced code lines, style judgment calls, IN-13 weak-but-related
 keywords/tags.
 

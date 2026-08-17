@@ -33,6 +33,15 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   output, expected-output examples that the tests grade against - all fail.
   (Known real case: cache-adversary-synthesis shipped example_1.solution.json - that
   was a confirmed leak.)
+  What is NOT a leak: a document describing the format, schema, protocol or rules
+  the agent must work to. Contract material tells the agent what shape the answer
+  takes; it does not hand over the answer, and a prompt is allowed to point at such
+  a file instead of restating it (IN-8). So do not report one merely for existing.
+  Read it before deciding, because the line is about content and not about the file
+  being called a specification: a worked example carrying the graded values, a table
+  of expected outputs, a walkthrough that computes a graded result, or prose stating
+  the answer to a case anything grades is a leak whatever the document is titled.
+  Confirm the answer genuinely is not recoverable by reading it, then move on.
 - DS-5 No template residue: a partial spec with "(redacted)" sections, generic
   sample_NNN/field_NNN corpora, or any file that reads as boilerplate from another
   task is a fail. The known-bad inherited pattern is a `<TAG>-v1.0-DRAFT.md` spec

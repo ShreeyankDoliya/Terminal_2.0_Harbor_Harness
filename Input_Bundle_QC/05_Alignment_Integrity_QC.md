@@ -41,11 +41,14 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
 - AL-1 Everything graded is promised. The rule differs by layer, because tests
   and rubric criteria relate to the instruction differently. Do not apply one
   rule to both.
-  TESTS, strict: for each test, point to the instruction sentence that tells the
-  agent this will matter. A test asserting a property the instruction never
-  mentions is an oracle expectation, and the honest agent loses reward for
-  reading the instruction correctly. Fail; name the test and the missing
-  sentence.
+  TESTS, strict: for each test, point to where the agent could have learned this
+  would matter. The contract is the instruction TOGETHER WITH any specification,
+  schema or rules file the instruction points it to in the container; the prompt
+  is allowed to delegate rather than restate (gate 01 IN-8), so a detail living
+  only in a shipped spec is properly promised. What fails is a test asserting a
+  property that appears in no file the agent can read, which is an oracle
+  expectation that costs the honest agent reward for reading the contract
+  correctly. Fail; name the test, the expectation, and the files you searched.
   RUBRIC, split by kind (RB-16 covers this inside gate 04; redo it here). An
   OUTCOME criterion, which asserts something about what was produced, is a
   specification item and carries the same burden as a test: point to its
@@ -72,12 +75,25 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
 - AL-3 Exact-shape agreement: output formats, error-object shapes, key names, exit
   codes, file paths, precedence orders. The classic bug: instruction demands
   {"error": "x", "version": N} while the test asserts the object equals
-  {"error": "x"}. Compare every literal shape in the instruction against every
-  assertion in the tests, byte by byte. Any mismatch where following the instruction
-  fails a test is an automatic fail.
-- AL-4 Hidden behaviours: anything the tests or solution handle that the instruction
-  forbids or omits (extra error strings when the instruction says "do not invent new
-  error strings", undocumented edge cases with graded weight). Fail.
+  {"error": "x"}. Compare every literal shape the agent can see against every
+  shape anything grades, byte by byte. "Can see" means the instruction and any
+  specification or schema file shipped in environment/data/ that it points to;
+  read that spec as part of the contract, because for most bundles the exact
+  shapes live there rather than in the prompt. "Anything grades" means the tests
+  AND any rubric criterion that names a shape, since a criterion demanding one
+  format while the contract states another traps the agent exactly as a test
+  would. Any mismatch where following the contract loses reward is an automatic
+  fail, and a shape that contradicts between the instruction and its own spec
+  file is the same fail.
+- AL-4 Hidden behaviours: a behaviour of the DELIVERABLE that the tests, an
+  outcome rubric criterion, or the solution handles while the contract forbids or
+  omits it, where the contract is the instruction plus the spec files it points
+  to (extra error strings when the contract says "do not invent new error
+  strings", undocumented edge cases carrying graded weight in either layer).
+  Fail. Conduct criteria are NOT hidden behaviours and never belong in this
+  finding: RB-16 exempts them from needing a sentence anywhere, so a criterion
+  about verification habits or honest reporting being absent from the contract is
+  correct by design, not a defect.
 - AL-5 The oracle passes its own tests: trace solve.sh output through every test.
   Any test the oracle would fail proves the bundle broken. Fail.
 - AL-6 The rubric agrees with the solution and the instruction (RB-7/RB-10 deep
@@ -250,12 +266,13 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-F0d no double scoring across tests and rubric
 - [ ] AL-F0e solvable from instruction.md + data/ alone: no information the agent
       needs is unreachable (hard is fine, only impossible fails)
-- [ ] AL-1 every test and every outcome criterion promised in the instruction;
-      every conduct criterion holds for any competent route or earns its
-      narrowing, and serves a real requirement
+- [ ] AL-1 every test and every outcome criterion promised by the contract (the
+      instruction plus any spec file it points to); every conduct criterion holds
+      for any competent route or earns its narrowing, and serves a real requirement
 - [ ] AL-2 every instruction promise graded
-- [ ] AL-3 exact shapes agree across instruction, tests, solution
-- [ ] AL-4 no hidden graded behaviours beyond the instruction
+- [ ] AL-3 exact shapes agree across the contract, tests, solution (read the
+      shipped spec, not just the prompt)
+- [ ] AL-4 no hidden graded behaviours beyond the contract
 - [ ] AL-5 oracle would pass every test
 - [ ] AL-6 rubric consistent with solution and instruction
 - [ ] AL-29 every stated rule has a fixture that actually triggers it (precedence pairs traced)

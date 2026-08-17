@@ -101,10 +101,17 @@ Therefore:
   types.
 - TS-19 Tolerances, when legitimate (floats), must be stated in the instruction. A
   hidden tolerance, or a missing one that makes honest float output fail, is a fail.
-- TS-20 Every graded behaviour must be described in the instruction, and every
-  instruction promise must be graded by some test (the full cross-walk happens in
-  Gate 05; flag obvious mismatches you see now, especially error-object shapes and
-  extra undocumented error cases).
+- TS-20 Every graded behaviour must be learnable by the agent, and every promise
+  made to the agent must be graded by something. Learnable means stated in the
+  instruction OR in a specification, schema or rules file the instruction points
+  it to in the container; the prompt may delegate the detail rather than restate
+  it, so check the shipped spec before calling anything undocumented. On the
+  coverage direction, do not demand that a test cover every promise: a promise
+  may legitimately be graded by a rubric criterion instead, which is common for
+  things no assertion can decide. Flag a promise nothing grades at all, never one
+  the rubric handles. (The full cross-walk happens in Gate 05; flag obvious
+  mismatches you see now, especially error-object shapes and extra undocumented
+  error cases.)
 - TS-21 Weights map to importance semantically. The scale means something:
   5 = a core outcome, the deliverable's primary behaviour; 3 = an important
   sub-goal or key edge case; 1 = a minor detail or existence check. Negatives:
@@ -251,7 +258,9 @@ coverage at all: you are the only line of defence there.
 - [ ] TS-17 no ordinal coupling to data files (warn)
 - [ ] TS-18 exact comparisons where exactness promised (bool/int trap checked)
 - [ ] TS-19 tolerances stated in instruction where used
-- [ ] TS-20 no obvious instruction/test contradiction (deep pass in Gate 05)
+- [ ] TS-20 no obvious contract/test contradiction, checking the shipped spec as
+      well as the prompt; a promise the rubric grades is covered (deep pass in
+      Gate 05)
 - [ ] TS-21 weights map to importance semantically, ordering matches the instruction
 - [ ] TS-26 no positive test grades an absence
 - [ ] TS-27 no test pair (any signs) pays twice for one observable

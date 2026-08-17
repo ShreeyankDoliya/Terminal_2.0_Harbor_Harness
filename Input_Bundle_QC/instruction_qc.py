@@ -9,8 +9,11 @@ allowed and are exempt from all formatting rules, so the scan runs in two passes
 Pass 1 (P1-P8) strips fenced code blocks and inline backtick spans, then checks
 the prose residue for the banned formatting above.
 Pass 2 (C1-C6) checks the FULL text (code included) for content rules: the
-mandatory timeout sentence, no mention of the grading surface, no canary, every
-mentioned data path exists, every declared artifact is requested.
+mandatory timeout sentence, no mention of the grading surface, no canary, any
+data path it chooses to mention actually exists, and every declared artifact is
+reachable. The prompt owes no description of its inputs; it does owe a
+destination for each deliverable, because the harness copies from exactly the
+paths task.toml declares.
 
 Usage: python3 instruction_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -133,11 +136,18 @@ def check_content(text: str, bundle: Path) -> None:
     C3  the word "reward" is banned - the agent must not be told a reward
         mechanism exists.
     C4  no canary-like strings.
-    C5  every /app/data/<file> path the instruction mentions must exist in
-        environment/data/ - a path that exists nowhere breaks solvability.
-    C6  every artifact declared in task.toml must be explicitly requested by
-        the instruction; the agent cannot deliver a file it was never asked
-        to create, and the verifier would find nothing to grade.
+    C5  the instruction owes NOTHING about its inputs - it may name no file,
+        no path and no format at all. But a pointer it does give must be
+        real: every /app/data/<name> it mentions must exist in
+        environment/data/, as a file or a directory. Glob patterns are
+        skipped because they describe a set, not one entry.
+    C6  every artifact declared in task.toml must be reachable from the
+        instruction, because the harness copies deliverables from those exact
+        paths and perfect content in the wrong place scores nothing. The full
+        path appearing verbatim passes silently. Only the bare filename
+        appearing warns, since natural phrasing can still point at exactly
+        one location and only a reviewer can judge that. Neither form
+        appearing anywhere is the fail.
     """
     m = re.search(r"[Yy]ou have (\d+) seconds", text)
     if not m:
@@ -170,7 +180,8 @@ def check_content(text: str, bundle: Path) -> None:
 
     # Paths mentioned must exist in data/ or be plausible deliverables.
     data = bundle / "environment" / "data"
-    data_files = {p.name for p in data.iterdir() if p.is_file()} if data.is_dir() else set()
+    # Directories count: prompts may point at a folder rather than name files.
+    data_entries = {p.name for p in data.iterdir()} if data.is_dir() else set()
     artifacts: list[str] = []
     toml_p = bundle / "task.toml"
     if toml_p.is_file():
@@ -178,15 +189,27 @@ def check_content(text: str, bundle: Path) -> None:
             artifacts = tomllib.loads(toml_p.read_text(encoding="utf-8", errors="replace")).get("artifacts", [])
         except tomllib.TOMLDecodeError:
             pass
-    for m in re.finditer(r"/app/data/([A-Za-z0-9._-]+)", text):
+    for m in re.finditer(r"/app/data/([A-Za-z0-9._*?\[\]-]+)", text):
         # Strip sentence-final punctuation the regex may have swallowed.
         fname = m.group(1).rstrip(".")
-        if fname and fname not in data_files:
+        # Glob patterns describe a set, not one entry; the model gate judges those.
+        if not fname or any(ch in fname for ch in "*?["):
+            continue
+        if fname not in data_entries:
             fail("C5", f"instruction references /app/data/{fname} which is not in environment/data/")
     for art in artifacts:
         if not isinstance(art, str):
             continue  # structure_qc T4 fails non-string artifact entries
-        if art not in text:
+        if art in text:
+            continue
+        # The prompt may name the destination naturally ("leave decode.py in /app")
+        # instead of pasting the absolute path. The filename alone is not proof the
+        # agent can infer the one correct directory, so warn and let the gate judge.
+        base = art.rsplit("/", 1)[-1]
+        if base and re.search(rf"\b{re.escape(base)}\b", text):
+            warn("C6", f"declared artifact {art!r} is referred to as {base!r} but the full "
+                 f"path never appears; confirm the wording points at exactly one location")
+        else:
             fail("C6", f"declared artifact {art!r} never requested by the instruction")
 
     # Online-lookup sentence: tasker decision - no check of any kind. The sentence
