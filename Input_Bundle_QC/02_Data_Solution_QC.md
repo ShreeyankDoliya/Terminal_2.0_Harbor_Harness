@@ -1,7 +1,11 @@
 # Gate 02 - Data, Environment & Solution QC
 
-You review `environment/` (Dockerfile + data/) and `solution/` of one input bundle.
-If you were not given the bundle path, ask for it and stop.
+The files under review are `environment/` (Dockerfile + data/) and `solution/` of one
+input bundle. To judge them you also open, read-only, `instruction.md` (DS-3, DS-11,
+DS-20, DS-21, DS-22), `task.toml` (DS-12, DS-15) and `tests/test_output.py` with
+`tests/test_weights.json` (DS-16). Your findings are still about the data, the
+environment and the solution; defects inside those other files belong to their own
+gates. If you were not given the bundle path, ask for it and stop.
 
 There is no script for this gate alone; `structure_qc.py` already verified the tree,
 flat data folder, and dash sweep. Your job is semantic: is the data right for THIS
@@ -54,7 +58,11 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   reasonable, damaged files are damaged on purpose (and the instruction says so).
 - DS-7 No em/en dashes in text data files (script-checked bundle-wide; re-verify any
   file the script skipped as binary if it is actually text).
-- DS-8 No canary strings in any data file (agent-visible surface).
+- DS-8 No canary strings in any data file (agent-visible surface). The script's
+  sweep matches the word "canary" case-insensitively, so a task whose own subject
+  matter uses the term (canary releases, canary deployments) trips it. Read the
+  hit: a benchmark canary marker is a fail, ordinary domain vocabulary in the
+  task's own data is a verified false positive.
 
 ## environment/Dockerfile rules
 

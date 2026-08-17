@@ -87,7 +87,12 @@ def is_text(p: Path) -> bool:
 
 
 def check_tree(bundle: Path) -> None:
-    """S1-S7: the bundle tree contract.
+    """S1-S5, S7 and S8: the bundle tree contract.
+
+    S6 is deliberately unused. It was the POSIX exec-bit check on solve.sh and
+    test.sh, retired because Windows and NTFS cannot store the bit, so it failed
+    every Windows author. The number is left free rather than recycled, which is
+    why this script's output jumps from S5 straight to S7.
 
     S1  directory name matches ^[a-z0-9][a-z0-9-]{2,63}$ (lowercase kebab).
     S2  every required file exists: instruction.md, README.md, task.toml,
@@ -488,9 +493,16 @@ def check_bundle_text(bundle: Path) -> None:
         including environment/data/ - plain hyphen-minus is always fine.
     X2  unresolved generator placeholders ({{NAME}}, __NAME__, <TAG>) and
         author markers (TODO/FIXME/XXX/PLACEHOLDER) mean the bundle is
-        unfinished - fail.
+        unfinished - fail. Known false positive, adjudicated by the reviewer
+        and NOT to be silenced here: a task that ships a real source tree to
+        be debugged or patched carries genuine TODO/FIXME comments. Narrowing
+        the pattern would let real residue through, so the MD gates (F0a,
+        FC-S17) tell the reviewer to read the hit in context instead.
     X3  canary lines are not used in this project and are rejected ANYWHERE
-        in the bundle (tasker decision), including task.toml comments.
+        in the bundle (tasker decision), including task.toml comments. Same
+        arrangement: a task about canary releases trips this legitimately,
+        and FC-S18/DS-8 route that to the reviewer rather than weakening the
+        match.
     X4  no file may exceed 100 MB (Harbor build-context ceiling).
     """
     for p in sorted(bundle.rglob("*")):

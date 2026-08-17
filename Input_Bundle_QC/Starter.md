@@ -74,13 +74,19 @@ the actual file before repeating it in the report; scripts have edge cases.
 
 Run the gates in this order, one at a time, each as its own full pass:
 
-| Gate | File | Scope |
-|------|------|-------|
-| 5 | `01_Instruction_QC.md` | instruction.md |
-| 6 | `02_Data_Solution_QC.md` | environment/data, Dockerfile, solution/, plus instruction.md for the DS-22 solvability judgement |
-| 7 | `03_Tests_QC.md` | test.sh, test_output.py, test_weights.json, tests/Dockerfile |
-| 8 | `04_Rubric_QC.md` | rubric.json |
-| 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer |
+Each gate names one or two files it judges, and several more it reads as evidence for
+its cross-checks. Both columns are in scope: the "also reads" files are not optional,
+because the gate's highest-severity checks depend on them. Findings still belong to the
+gate's own subject; a defect you notice inside an evidence file is reported by whichever
+gate owns that file.
+
+| Gate | File | Judges | Also reads (evidence) |
+|------|------|--------|-----------------------|
+| 5 | `01_Instruction_QC.md` | instruction.md | task.toml, environment/Dockerfile, environment/data/, tests/test_output.py, tests/test_weights.json, tests/rubric.json |
+| 6 | `02_Data_Solution_QC.md` | environment/Dockerfile, environment/data/, solution/ | instruction.md, task.toml, tests/test_output.py, tests/test_weights.json |
+| 7 | `03_Tests_QC.md` | tests/Dockerfile, test.sh, test_output.py, test_weights.json | instruction.md and any spec file it points at under environment/data/, task.toml |
+| 8 | `04_Rubric_QC.md` | tests/rubric.json | solution/, tests/test_output.py, tests/test_weights.json, instruction.md and any spec file it points at under environment/data/ |
+| 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer | everything |
 
 Run the gates sequentially yourself with fresh eyes each time: before each
 gate, re-read the gate file in full and re-open the bundle files it covers
@@ -118,19 +124,23 @@ below 1.000, proving the verifier blocks the exploit. Quote every path, since
 project paths contain spaces, and on Windows use the PowerShell forms given in
 that section.
 
-When the preflight fails, mark Step 10 NOT RUN, name the preflight command that
-failed, quote its exact error, and state what the machine is missing. NOT RUN is
-not a pass: the gate is still owed and the bundle cannot ship until someone with
-harbor and Docker available runs it for real. Carry on and complete every other
-gate normally. Never fabricate, estimate, or reuse scores, and never skip the
-runs because the bundle reads correctly.
+When the preflight fails, mark Step 10 `⏸️ NOT RUN`, name the preflight command
+that failed, quote its exact error, and state what the machine is missing. NOT RUN
+is neither a pass nor a fail: nothing about the bundle was found wrong, so it
+raises no finding and does not move the overall verdict, but the gate is still owed
+and the bundle cannot ship until someone with harbor and Docker available runs it
+for real. Say that plainly in the report. Carry on and complete every other gate
+normally. Never fabricate, estimate, or reuse scores, and never skip the runs
+because the bundle reads correctly.
 
 ## Step 11: final fresh-eyes coverage and overlap re-check
 
 Follow the "Step 11" section of `Final_checklist.md` exactly. Redo the coverage
-and overlap analysis yourself from only the four files it names, reading them
-again from disk and ignoring every earlier conclusion reached in this session.
-Sign-off needs this report clean.
+and overlap analysis yourself from only the files it names: the instruction, any
+specification file the instruction points the agent at under environment/data/,
+test_output.py with test_weights.json, and rubric.json. Read them again from disk
+and ignore every earlier conclusion reached in this session. Sign-off needs this
+report clean.
 
 ## Final report
 
@@ -143,7 +153,9 @@ End with one consolidated report in the fixed output format from
    approval; warn = push-ready once the tasker approves; pass = clean.
 2. The per-gate summary table: one row per script, one per model gate, one for
    Step 10, one for Step 11, each with its own ❌/🟡/⚠️/✅ verdict and counts,
-   and the overall verdict as the last row.
+   and the overall verdict as the last row. Step 10 is the only row that may read
+   `⏸️ not run` with zero counts; that state never changes the overall verdict, so
+   say under the table that the bundle is not cleared to ship until it is run.
 3. Findings, grouped by severity, worst first: ❌/🟡/⚠️ + gate and check ID +
    what is wrong in one sentence + file and line + quoted evidence + Bug/Error
    or Suggestion/Improvement.

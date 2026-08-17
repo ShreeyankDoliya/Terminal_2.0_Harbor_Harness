@@ -1,8 +1,13 @@
 # Gate 03 - Tests QC (`tests/`)
 
-You review the reward function of one input bundle: `tests/Dockerfile`, `test.sh`,
-`test_output.py`, `test_weights.json`. (rubric.json has its own gate, 04.) If you
-were not given the bundle path, ask for it and stop.
+The files under review are the reward function of one input bundle:
+`tests/Dockerfile`, `test.sh`, `test_output.py`, `test_weights.json`. (rubric.json has
+its own gate, 04.) To judge them you also open, read-only, `instruction.md` together
+with any specification, schema or rules file it points the agent at under
+`environment/data/` (TS-18, TS-19, TS-20, TS-21), and `task.toml` for the declared
+artifacts (TS-7). Your findings are still about the tests; defects inside those other
+files belong to their own gates. If you were not given the bundle path, ask for it and
+stop.
 
 Run the deterministic script first and include its verdict in your report:
 

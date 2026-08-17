@@ -1,8 +1,13 @@
 # Gate 04 - Rubric QC (`tests/rubric.json`)
 
-You review the LLM-judged scoring channel of one input bundle. The rubric IS consumed
-at runtime and is as important as the deterministic tests. If you were not given the
-bundle path, ask for it and stop.
+The file under review is `tests/rubric.json`, the LLM-judged scoring channel of one
+input bundle. The rubric IS consumed at runtime and is as important as the
+deterministic tests. To judge it you also open, read-only, `solution/solve.sh` and
+`solution/solve.py` (RB-7), `tests/test_output.py` with `tests/test_weights.json`
+(RB-8), and `instruction.md` together with any specification, schema or rules file it
+points the agent at under `environment/data/` (RB-10, RB-11, RB-16). Your findings are
+still about the rubric; defects inside those other files belong to their own gates. If
+you were not given the bundle path, ask for it and stop.
 
 Run the deterministic script first and include its verdict in your report:
 
@@ -242,9 +247,6 @@ defence there.
 
 - [ ] RB-0 rubric_qc.py run, exit code and findings reported
 - [ ] RB-S1..RB-S11 script-covered checks independently verified
-- [ ] RB-S1 exactly 7 fields per entry, valid enums, sequential R-numbers
-- [ ] RB-S2 scores within {1,3,5,-1,-3,-5}, is_positive matches sign
-- [ ] RB-S3 "safety and boundaries" spelled with "and"
 - [ ] RB-1 prefix matches evaluation_target for every criterion
 - [ ] RB-2 positive grammar everywhere, no banned tokens
 - [ ] RB-3 no vague qualifiers

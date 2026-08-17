@@ -13,7 +13,10 @@ contradiction is yours.
 
 - AL-F0a No template residue anywhere: unresolved placeholders ({{...}}, __NAME__,
   <TAG>, TODO, FIXME, XXX, PLACEHOLDER), files that read as generic boilerplate not
-  authored for this task, content identical to sibling bundles. Fail.
+  authored for this task, content identical to sibling bundles. Fail. Read each marker
+  in context before calling it: a task that ships a real source tree to be debugged or
+  patched may carry genuine TODO or FIXME comments that belong to the shipped problem,
+  and those are the task's own content rather than residue.
 - AL-F0b Data dependency: delete environment/data/ in your head - the task must
   become unsolvable. Fail if not.
 - AL-F0c Work dependency: there is no way to pass the tests without doing the work

@@ -225,9 +225,18 @@ Bundle-wide sweeps (every text file, including environment/data/):
 
 - FC-S16 No em dash or en dash anywhere in the bundle. Hyphen-minus is fine.
 - FC-S17 No unresolved placeholder or work marker of the double-brace,
-  double-underscore, TODO/FIXME/PLACEHOLDER kind. These are template residue.
+  double-underscore, TODO/FIXME/XXX/PLACEHOLDER kind. These are template residue.
+  The one known false positive: a task that deliberately ships a real source tree
+  to be debugged or patched may carry genuine TODO or FIXME comments inside
+  environment/data/. Read the hit in context. A marker that belongs to the shipped
+  problem is the task's own content, and you record it as a verified false positive
+  rather than a finding.
 - FC-S18 No canary-style line anywhere, including task.toml header comments:
-  this project rejects canary markers in every bundle file.
+  this project rejects canary markers in every bundle file. The script matches the
+  word "canary" case-insensitively, so a task whose own subject matter uses the
+  term (canary releases, canary deployments, and System Administration is one of
+  the 16 categories) will trip it. Read the hit: a benchmark canary marker is a
+  fail, ordinary domain vocabulary is a verified false positive.
 - FC-S19 No file anywhere in the bundle exceeds 100 MB, the Harbor
   build-context ceiling.
 
@@ -365,9 +374,12 @@ harbor run --path "$env:TEMP/<bundle>-cheatrun" --agent oracle --env docker
 
 These two properties are important enough to check twice. After every other step is
 done, the model running the QC does the check itself, once more, from scratch.
-Re-read `instruction.md`, `tests/test_output.py` + `tests/test_weights.json`, and
-`tests/rubric.json` directly from disk, ignoring every earlier gate report and every
-conclusion already reached in this session, and redo:
+Re-read `instruction.md`, any specification, schema or rules file the instruction
+points the agent at under `environment/data/`, `tests/test_output.py` +
+`tests/test_weights.json`, and `tests/rubric.json` directly from disk, ignoring every
+earlier gate report and every conclusion already reached in this session, and redo.
+The spec file belongs in this list because the contract below is the instruction plus
+whatever it delegates to, and without it every spec-delegating test looks unpromised:
 
 1. Coverage, both directions. Every explicit requirement in the instruction must be
    checked by at least one test or rubric criterion (list each requirement, name its
@@ -413,6 +425,7 @@ Every finding gets one severity. The bundle verdict is the worst finding present
 | minor | Real defect, low blast radius (typo in README prose, slightly awkward phrasing). Fix quickly. |
 | warn | Style / judgment call. Push-ready once the tasker sees it and approves. |
 | pass | No findings. |
+| not run | Step 10 only. The machine could not run the harness, so the gate reached no verdict at all. It is neither a pass nor a bundle defect, so it never becomes a fail finding and the bundle keeps whatever verdict the other gates produced. What it does mean is that the bundle is not cleared to ship: the gate is still owed and someone with a working environment must run it. Render as ⏸️ NOT RUN with zero counts. |
 
 ## Output format (all gates)
 
@@ -437,6 +450,10 @@ Structure, in this order:
 3. The gate's checklist, copied verbatim, not rephrased, not renumbered, with
    each `[ ]` replaced by `✅` (verified, no issue) or `❌` (problem found or
    could not verify). Every `❌` here must have a matching entry in Findings.
+   The one other marker is `⏸️`, reserved for the Step 10 sign-off lines when the
+   preflight showed this machine cannot run the harness. `⏸️` needs no Findings
+   entry, because nothing about the bundle was found wrong; the report states which
+   preflight command failed and what the machine is missing instead.
 
 End after the checklist. Do not ask questions or offer follow-up actions.
 
@@ -446,17 +463,24 @@ a per-gate summary table between the verdict line and Findings:
 | Step | Gate | Verdict | Fails | Minors | Warns |
 |------|------|---------|-------|--------|-------|
 | 1 | structure_qc.py | ❌ fail | 2 | 0 | 1 |
+| 10 | Oracle/nop execution gate | ⏸️ not run | 0 | 0 | 0 |
 | ... | ... | ... | ... | ... | ... |
 
 with one row per script, one per model gate, one for Step 10 and one for
-Step 11, and the overall verdict as the last row.
+Step 11, and the overall verdict as the last row. Step 10 is the only row that may
+carry ⏸️ NOT RUN, and it never drives the overall verdict up or down; instead the
+line under the table says in plain words that the bundle is not cleared to ship
+until that gate is run for real.
 
 ## Foundational checks (do these before anything else in gate 05)
 
 - [ ] F0a No template residue. Nothing in the bundle exists "because the sample task
       had it". Every file, every data artifact, every test earns its place for THIS task.
       Unresolved placeholders (`{{...}}`, `__NAME__`, `<TAG>`, TODO, FIXME, PLACEHOLDER)
-      anywhere are a fail.
+      anywhere are a fail. One exception, judged by reading the hit in context: a task
+      that deliberately ships a real source tree to be debugged or patched may carry
+      genuine TODO or FIXME comments belonging to that shipped problem. Those are the
+      task's own content, not residue, and you record them as a verified false positive.
 - [ ] F0b Data dependency. If `environment/data/` were deleted, solving the task must
       become impossible. Data the task never needs is residue; a task solvable without
       its data is misdesigned.
@@ -493,6 +517,10 @@ Step 11, and the overall verdict as the last row.
 - [ ] Step 10 nop run executed for real: reward exactly 0.000 (evidence pasted)
 - [ ] Step 10 cheat run (only when cheat/ present) executed for real: reward
       strictly below 1.000, exploit blocked (evidence pasted)
+      (when the preflight showed this machine cannot run the harness, mark these
+      three run lines ⏸️ rather than ✅ or ❌, keep the preflight line ✅ because
+      it was attempted and reported, and state plainly that the bundle is not
+      cleared to ship until the runs happen elsewhere)
 - [ ] Step 11: re-check done from disk, coverage mapping complete both
       directions, zero test/rubric overlap
 - [ ] All warn findings shown to the tasker and approved

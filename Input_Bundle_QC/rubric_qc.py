@@ -18,6 +18,9 @@ What this script enforces:
   E5      importance: critically_important or important.
   E6      score is an integer from {1, 3, 5, -1, -3, -5} (locked scale).
   E7      is_positive is a boolean and matches the score's sign.
+  E8      criterion text is present and non-empty. Nothing else about an
+          entry can be judged once it is missing, so E9-E12 are skipped
+          for that entry.
   E9      phrasing prefix follows the target: "The response ..." for
           final_answer/user_facing_message, "The agent ..." for
           trajectory/state_change.
