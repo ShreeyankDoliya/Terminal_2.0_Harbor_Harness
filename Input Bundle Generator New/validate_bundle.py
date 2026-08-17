@@ -603,13 +603,15 @@ def readme_sections(text: str) -> dict[str, str]:
 
 
 def c_4_headings(ctx: Context) -> tuple[bool, str]:
+    # Required sections, in order. "## Measured scores" and "## Additional Notes"
+    # are the only optional sections allowed after these, and are validated
+    # separately; a generated bundle that has never been run must be allowed to
+    # omit Measured scores rather than ship an unearned measurement (QC section 8).
     expected = [
         "## Task Metadata",
         "## Difficulty explanation",
         "## Solution explanation",
         "## Verification explanation",
-        "## Measured scores",
-        "## Additional Notes",
     ]
     found = re.findall(r"^##\s+.+$", ctx.text("README.md"), re.M)
     pos = -1
@@ -622,12 +624,23 @@ def c_4_headings(ctx: Context) -> tuple[bool, str]:
     return ok("README headings in order")
 
 
-def c_4_scores(ctx: Context) -> tuple[bool, str]:
-    section = readme_sections(ctx.text("README.md")).get("Measured scores", "")
+def c_4_scores(ctx: Context) -> tuple[CheckStatus, str]:
+    # QC section 8: "## Measured scores" is legitimate only when its numbers come
+    # from real runs of the shipped bundle. A generator that emits oracle 1.000 /
+    # nop 0.000 before anything has run is making an unearned measured claim, which
+    # itself fails QC. So the section is optional here, and a numeric-free
+    # placeholder is accepted; only when the section states actual numbers do we
+    # hold them to the oracle 1.000 / nop 0.000 contract that a real run must meet.
+    sections = readme_sections(ctx.text("README.md"))
+    if "Measured scores" not in sections:
+        return info("no Measured scores section (added after a real run)")
+    section = sections["Measured scores"]
     oracle = re.search(r"oracle[^\d-]*(-?\d+\.\d+)", section, re.I)
     nop = re.search(r"nop[^\d-]*(-?\d+\.\d+)", section, re.I)
+    if not oracle and not nop:
+        return info("Measured scores present as a non-numeric placeholder")
     if not oracle or not nop:
-        return fail("missing oracle or nop score")
+        return fail("Measured scores gives one of oracle/nop as a number but not the other")
     oval = float(oracle.group(1))
     nval = float(nop.group(1))
     if abs(oval - 1.0) > 0.0005:
@@ -1097,6 +1110,194 @@ def c_1_min_counts(ctx: Context) -> tuple[bool, str]:
     return ok(f"inputs {n} >= {min_inputs}, outputs {m} >= {min_outputs}")
 
 
+_SEED_TOKEN_RE = re.compile(
+    r"\b(?:EVAL_SEED|CHALLENGE_SEED|SAMPLE_SEED|ROOT_SEED|SECRET_KEY|API_KEY)\b"
+)
+# A hidden-corpus filename smells like the reseeded eval/challenge captures the
+# verifier owns.  The solver must never read those; it must decode from the
+# agent-visible spec only.
+_HIDDEN_CORPUS_RE = re.compile(
+    r"(?:sample_|field_|eval_|challenge_)[A-Za-z0-9_]*\.[A-Za-z0-9]+"
+)
+
+
+def _visible_corpus_text(ctx: Context) -> str:
+    """Concatenate every agent-visible text file (instruction + data corpus).
+
+    The solvability audit treats a literal in solve.py as legitimate only when
+    its provenance is visible here.  environment/data/ is the agent-visible
+    corpus; instruction.md and task.toml are the rest of what the agent holds.
+    """
+    parts: list[str] = []
+    for rel in ("instruction.md", "task.toml"):
+        try:
+            parts.append(ctx.path(rel).read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            pass
+    data_dir = ctx.path("environment/data")
+    if data_dir.is_dir():
+        for entry in sorted(data_dir.rglob("*")):
+            if entry.is_file():
+                try:
+                    parts.append(entry.read_text(encoding="utf-8", errors="ignore"))
+                except OSError:
+                    pass
+    return "\n".join(parts)
+
+
+def _declared_output_paths(ctx: Context) -> set[str]:
+    data = toml_data(ctx)
+    artifacts = data.get("artifacts", []) if data is not None else []
+    return {a for a in artifacts if isinstance(a, str)} if isinstance(
+        artifacts, list
+    ) else set()
+
+
+def _literal_has_visible_provenance(value: str, visible: str) -> bool:
+    """True when the exact literal text appears in the agent-visible corpus.
+
+    Seed-varying constants (e.g. the format-recovery grammar dict) are legal
+    precisely because the generator writes them into the shipped spec, so their
+    text is present in `visible`.  A constant absent from every visible file is
+    the trap signature: a value the solver must reproduce with nothing to derive
+    it from.
+    """
+    token = value.strip()
+    if not token:
+        return True
+    if token in visible:
+        return True
+    # Hex-ish / numeric constants: also accept the bare digits appearing in the
+    # spec tables (the spec documents mode ids and offsets as plain integers).
+    compact = token.lower().removeprefix("0x")
+    return bool(compact) and compact in visible.lower()
+
+
+def _looks_like_encoded_secret(text: str) -> bool:
+    """True only for strings that resemble an embedded key, not code or paths.
+
+    The trap signature is a high-entropy blob the agent could never derive: a
+    long run of hex, or base64/base32 with mixed case and digits.  Ordinary
+    long identifiers (`negative_measurements_raise`) and container paths
+    (`/app/out/dependency_resolution.json`) are not secrets even though they are
+    long, so anything carrying a path separator, dot, or space is excluded and a
+    bare snake_case or lowercase word is not treated as opaque.
+    """
+    if "/" in text or "." in text or any(c.isspace() for c in text):
+        return False
+    if re.fullmatch(r"[0-9a-fA-F]{32,}", text):
+        return True
+    if not re.fullmatch(r"[A-Za-z0-9+/=_-]{24,}", text):
+        return False
+    has_lower = any(c.islower() for c in text)
+    has_upper = any(c.isupper() for c in text)
+    has_digit = any(c.isdigit() for c in text)
+    return has_lower and has_upper and has_digit
+
+
+def audit_solution_source(ctx: Context) -> tuple[CheckStatus, str]:
+    """Static solvability audit of solution/solve.py (§6.3).
+
+    Proves, without executing anything, that the reference solver depends only
+    on agent-visible provenance.  It fails when the solver would need something
+    the agent can never see: a file outside /app/data and the declared outputs,
+    an environment secret/seed, the network, the verifier's hidden corpus, or a
+    large opaque constant that appears in no agent-visible file.  This is the
+    static half of the honest-solvability guarantee; run_semantic is the
+    dynamic half.
+    """
+    solve_py = ctx.path("solution/solve.py")
+    if not solve_py.is_file():
+        return info("no solution/solve.py to audit")
+    try:
+        source = solve_py.read_text(encoding="utf-8")
+    except OSError as exc:
+        return fail(f"cannot read solution/solve.py: {exc}")
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        return fail(f"solution/solve.py does not parse: {exc}")
+
+    findings: list[str] = []
+
+    # A network import is deliberately NOT a finding here.  Some archetypes drive
+    # a localhost service over urllib, and network use is a policy matter owned by
+    # allow_internet plus the shipped negative cheat tests, not a solvability
+    # defect: reaching the network never substitutes for information the task
+    # withheld.  Solvability turns only on hidden provenance, audited below.
+
+    # 1. Environment secrets / seeds are verifier-only; a solver that reads them
+    #    is not solving from agent-visible provenance.  Reading an ordinary
+    #    process env var for an I/O directory (INPUT_DIR, OUT_DIR, APP_ROOT) is
+    #    benign; only a read that pulls in a verifier seed or secret is a defect,
+    #    which _SEED_TOKEN_RE catches whether or not os.environ is involved.
+    if _SEED_TOKEN_RE.search(source):
+        findings.append("references a verifier seed or secret token")
+
+    # 2. The agent's whole container is /app (plus scratch under /tmp), so any
+    #    /app/... or /tmp/... path is agent-visible working space.  The defect is
+    #    a read that escapes into verifier-only roots (the reseeded eval corpus,
+    #    the hidden tests/solution overlays, or the reward log), never a
+    #    reference to the agent's own data, output, or extraction directories.
+    #    A hidden-corpus-shaped name is only a defect when it is NOT a shipped
+    #    file: a name present under environment/data/ is agent-visible by
+    #    definition, so sample_requests.jsonl shipped as an input is not hidden.
+    verifier_only_roots = (
+        "/tests",
+        "/solution",
+        "/cheat",
+        "/logs",
+    )
+    shipped_data_names = {
+        entry.name
+        for entry in ctx.path("environment/data").rglob("*")
+        if entry.is_file()
+    } if ctx.path("environment/data").is_dir() else set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            text = node.value
+            if text.startswith(verifier_only_roots):
+                findings.append(f"references verifier-only path '{text}'")
+            elif _HIDDEN_CORPUS_RE.search(text) and (
+                PurePosixPath(text).name not in shipped_data_names
+            ):
+                findings.append(f"references a hidden-corpus filename '{text}'")
+
+    # 4. Large opaque constants with no visible provenance are the trap
+    #    signature (an embedded key / seed-derived magic the agent cannot see).
+    visible = _visible_corpus_text(ctx)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, bytes) and len(node.value) >= 8:
+                literal = node.value.hex()
+                if not _literal_has_visible_provenance(literal, visible):
+                    findings.append(
+                        f"embeds an opaque {len(node.value)}-byte constant "
+                        "with no agent-visible provenance"
+                    )
+            elif isinstance(node.value, str) and len(node.value) >= 24:
+                stripped = node.value.strip()
+                looks_opaque = _looks_like_encoded_secret(stripped)
+                if looks_opaque and not _literal_has_visible_provenance(
+                    stripped, visible
+                ):
+                    findings.append(
+                        "embeds an opaque long string literal with no "
+                        "agent-visible provenance"
+                    )
+
+    if findings:
+        unique = sorted(set(findings))
+        return fail(
+            "solution/solve.py is not solvable from agent-visible files: "
+            + "; ".join(unique)
+        )
+    return ok(
+        "solution/solve.py reads only /app/data and declared outputs; no "
+        "secrets, seeds, network, hidden corpus, or opaque constants"
+    )
+
+
 def only_for(
     archetypes: set[str], check: Callable[[Context], tuple[Any, str]]
 ) -> Callable[[Context], tuple[Any, str]]:
@@ -1162,6 +1363,11 @@ RULES: list[Rule] = [
         only_for(_CORPUS_ARCHETYPES, c_6_solve_sh),
     ),
     ("§6.2", "solve.py exists", only_for(_CORPUS_ARCHETYPES, c_6_solve_py)),
+    (
+        "§6.3",
+        "solve.py is solvable from agent-visible files only (static audit)",
+        audit_solution_source,
+    ),
     ("§7.1", "test_output.py parses via ast", c_7_ast),
     (
         "§7.2",
@@ -1281,6 +1487,25 @@ def _docker_run(args: list[str], *, capture: bool = False) -> str:
     return result.stdout.strip() if capture else ""
 
 
+_SCRUBBED_ENV_KEYS = (
+    "EVAL_SEED",
+    "CHALLENGE_SEED",
+    "SAMPLE_SEED",
+    "ROOT_SEED",
+    "SEED",
+    "SECRET_KEY",
+    "API_KEY",
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+)
+
+
+def _scrub_env_file(temp: Path) -> Path:
+    path = temp / "scrub.env"
+    path.write_text("".join(f"{key}=\n" for key in _SCRUBBED_ENV_KEYS), encoding="utf-8")
+    return path
+
+
 def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
     if shutil.which("docker") is None:
         print("SEMANTIC: FAIL - docker executable is unavailable", file=sys.stderr)
@@ -1338,7 +1563,24 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
                     str(bundle / "tests"),
                 ]
             )
-            _docker_run(["create", "--name", agent, env_image, "sleep", "infinity"])
+            # Solvability sandbox (load-bearing): build from the agent-visible
+            # env image (never the tests image), cut the network, and scrub every
+            # verifier seed/secret. Reward 1.0 here proves the answer is derivable
+            # from agent-visible files (the §9 invariant); do not relax these.
+            _docker_run(
+                [
+                    "create",
+                    "--name",
+                    agent,
+                    "--network",
+                    "none",
+                    "--env-file",
+                    str(_scrub_env_file(temp)),
+                    env_image,
+                    "sleep",
+                    "infinity",
+                ]
+            )
             _docker_run(["start", agent])
             _docker_run(["cp", f"{bundle / 'solution'}/.", f"{agent}:/solution"])
 
@@ -1391,18 +1633,36 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
                 check=False,
             )
 
+    floor_ok = pre_reward < 1.0
+    solvable = post_reward == 1.0
     report = {
         "bundle": bundle.name,
         "nop_reward": pre_reward,
+        "solvable_reward": post_reward,
         "oracle_reward": post_reward,
         "post_reward": post_reward,
-        "passed": pre_reward < 1.0 and post_reward == 1.0,
+        "floor_ok": floor_ok,
+        "solvable": solvable,
+        "passed": floor_ok and solvable,
     }
     rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if report_path is not None:
         report_path.expanduser().resolve().write_text(rendered, encoding="utf-8")
     print("SEMANTIC RESULTS")
     print(rendered, end="")
+    if not floor_ok:
+        print(
+            "SEMANTIC: FAIL - nop/empty container already reached reward 1.0 "
+            "(the grader has no floor)",
+            file=sys.stderr,
+        )
+    if not solvable:
+        print(
+            "SEMANTIC: FAIL - solve.sh could not reach reward 1.0 using only "
+            "agent-visible files (network disabled, verifier seeds scrubbed); "
+            "the task depends on information the agent never receives",
+            file=sys.stderr,
+        )
     return bool(report["passed"])
 
 

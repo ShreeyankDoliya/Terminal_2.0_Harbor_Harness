@@ -19,8 +19,6 @@ DATA = Path("/app/data")
 SERVICE = Path("/app/service")
 OUT = Path("/app/out")
 BASE = "http://127.0.0.1:8765"
-TRAILER = "harbor:{{ARCHETYPE}}:{{FORMAT_TAG}}:{{SEED_HEX}}"
-EVAL_SEED = {{EVAL_SEED}}
 ARTIFACTS = [
     "/app/out/final_state.json",
     "/app/out/report.json",
@@ -71,10 +69,19 @@ def request_json(path: str, payload: dict | None = None) -> dict:
         return json.loads(response.read().decode())
 
 
+def seed_config() -> dict:
+    return json.loads((DATA / "seed_config.json").read_text(encoding="utf-8"))
+
+
+def trailer() -> str:
+    return str(seed_config()["trailer"])
+
+
 def hidden_amounts() -> dict[str, int]:
+    config = seed_config()
     return {
-        "alpha_bonus": EVAL_SEED % 7,
-        "beta_bonus": EVAL_SEED % 11,
+        "alpha_bonus": int(config["alpha_bonus"]),
+        "beta_bonus": int(config["beta_bonus"]),
     }
 
 
@@ -104,7 +111,7 @@ def scenario_payload(name: str, key: str, value: int, transcript: list[dict]) ->
         "name": name,
         "operation_count": sum(1 for row in transcript if row.get("key") == key),
         "source_channels": source_channels(transcript, key),
-        "trailer": TRAILER,
+        "trailer": trailer(),
         "value": value,
     }
 
@@ -179,12 +186,12 @@ def main() -> None:
         "mode_code": state["mode_code"],
         "producer": "{{PRODUCER_SYSTEM}}",
         "service": "{{FORMAT_TAG}}",
-        "trailer": TRAILER,
+        "trailer": trailer(),
     }
     state_path = OUT / "final_state.json"
     write_json(state_path, final)
     digest = hashlib.sha256(state_path.read_bytes()).hexdigest()
-    report = {"ok": True, "base_url": BASE, "state_sha256": digest, "interactions": transcript, "trailer": TRAILER}
+    report = {"ok": True, "base_url": BASE, "state_sha256": digest, "interactions": transcript, "trailer": trailer()}
     write_json(OUT / "report.json", report)
 
     scenarios = {
@@ -200,7 +207,7 @@ def main() -> None:
         "channels": sorted({row["channel"] for row in transcript}),
         "operation_count": len(transcript),
         "signature": [f'{row["channel"]}:{row["action"]}:{row["key"]}' for row in transcript],
-        "trailer": TRAILER,
+        "trailer": trailer(),
     }
     write_json(OUT / "transcript_summary.json", transcript_summary)
 
@@ -210,7 +217,7 @@ def main() -> None:
         "inputs": SIDE_INPUTS,
         "scenario_files": sorted(scenarios),
         "state_sha256": digest,
-        "trailer": TRAILER,
+        "trailer": trailer(),
     }
     write_json(OUT / "summary.json", summary)
 

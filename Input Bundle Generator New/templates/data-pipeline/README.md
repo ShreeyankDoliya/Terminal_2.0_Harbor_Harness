@@ -40,12 +40,12 @@ records, network/dependency cheats, and nondeterministic output.
 
 ## Measured scores
 
-oracle: 1.000
-nop: 0.000
-visible-output-only estimate: ~0.22
-partial-aggregate estimate: ~0.40
+Not yet measured. Fill this in after running the bundle as shipped; do not
+present target or estimated figures as measurements. The calibration targets the
+author is aiming for are oracle at full reward, nop at zero, a visible-output-only
+solver around one fifth, and a partial-aggregate solver under half.
 
 ## Additional Notes
 
 - `environment/data/` is flat and contains twelve checked-in input files.
-- The oracle reward is measured at 1.000 with all fourteen declared artifacts.
+- The oracle writes all fourteen declared artifacts; confirm its reward after a real run.

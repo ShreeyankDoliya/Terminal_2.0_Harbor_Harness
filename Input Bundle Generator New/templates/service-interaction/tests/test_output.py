@@ -16,7 +16,9 @@ SCENARIO_MODE_PATH = Path("/app/out/scenario_mode.json")
 TRANSCRIPT_SUMMARY_PATH = Path("/app/out/transcript_summary.json")
 SUMMARY_PATH = Path("/app/out/summary.json")
 EVAL_SEED = {{EVAL_SEED}}
-TRAILER = "harbor:{{ARCHETYPE}}:{{FORMAT_TAG}}:{{SEED_HEX}}"
+TRAILER = "{{CLI_TRAILER}}"
+ALPHA_BONUS = {{SERVICE_ALPHA_BONUS}}
+BETA_BONUS = {{SERVICE_BETA_BONUS}}
 ARTIFACT_PATHS = [
     STATE_PATH,
     REPORT_PATH,
@@ -52,8 +54,8 @@ def load_json(path: Path) -> Any:
 
 def expected_state() -> dict[str, Any]:
     return {
-        "alpha": (3 * 2) + (EVAL_SEED % 7),
-        "beta": 5 + (EVAL_SEED % 11),
+        "alpha": (3 * 2) + ALPHA_BONUS,
+        "beta": 5 + BETA_BONUS,
         "container": "{{CONTAINER_NOUN}}",
         "mode_code": {{VERSION_NUM}},
         "producer": "{{PRODUCER_SYSTEM}}",

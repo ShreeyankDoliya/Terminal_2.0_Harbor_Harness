@@ -51,11 +51,10 @@ shapes, fake transcripts, and network or secret material.
 
 ## Measured scores
 
-oracle: 1.000
-nop: 0.000
-flat-json-only estimate: ~0.30
-visible-default-only estimate: ~0.45
-Opus 4.8 target: <0.55
+Not yet measured. Fill this in after running the bundle as shipped; do not
+present target or estimated figures as measurements. The calibration targets the
+author is aiming for are oracle at full reward, nop at zero, a flat-json-only
+solver around one third, and Opus 4.8 held under roughly half.
 
 ## Additional Notes
 

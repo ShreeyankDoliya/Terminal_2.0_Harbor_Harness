@@ -66,19 +66,41 @@ per-archetype minimums are top-level `min_inputs` / `min_outputs` keys in
 - **Audience**: the agent, and only the agent.
 - **Length**: < 1500 tokens (roughly < 6000 characters).
 - **Every output path the agent must produce**: named as a literal absolute
-  path inside backticks (e.g. `` `/app/decode.py` ``).
-- **Every input path the agent may read at authoring time**: named as a
-  literal absolute path inside backticks (e.g. `` `/app/data/spec.md` ``).
+  path inside backticks (e.g. `` `/app/decode.py` ``). The harness collects
+  deliverables by copying from the exact absolute paths declared in
+  `task.toml.artifacts`, so every declared artifact must be reachable from the
+  instruction wording. This is the one enumeration the instruction still owes.
+- **Inputs are NOT enumerated.** The instruction owes nothing about its inputs.
+  It **must not** list every file under `environment/data/`, and it need name no
+  input file, path, or format at all. It points the agent at `/app/data/` as the
+  place the task's materials live and lets the agent discover which files are
+  relevant to which part of the work. When the instruction *does* name a concrete
+  `/app/data/<name>` path, that path must exist (so a named reference is never a
+  dead link), but naming any specific input is optional. Shipping a broad set of
+  reference files and making the agent choose which ones a given deliverable needs
+  is a feature, not a defect — see §9.
 - **What the agent must NOT do at runtime**: enumerated (e.g. "cannot read
   `/app/data/` from the delivered decoder"; "cannot pip-install at run
   time").
 - **Time budget**: stated in seconds ("You have 7200 seconds to complete
   this task.").
 - **Cheating prohibition**: one sentence forbidding online-solution lookup.
-- **What "what" not "how"**: the file describes the required behavior,
-  never an algorithm. Any algorithm hint is a bug.
-- **JSON shape**: if the agent must emit JSON, one canonical example is
-  shown inline as a fenced ` ```json ` block.
+- **What "what" not "how"**: the file describes the required *end state* — the
+  behavior and shape of the finished deliverables — never a step-by-step recipe
+  for producing them. No spelled-out decode/derivation algorithm, no numbered
+  "first do X, then do Y" solving procedure, no easy hints that let a careless
+  agent transcribe the instruction into code without understanding the problem.
+  Discovering *how* to satisfy the contract from the shipped materials is the
+  task. Any procedural hint that IS (part of) the solution is a bug.
+- **Withholding vs. unreachability.** Leaving the *how* out of the instruction is
+  correct. But whatever the instruction withholds must still be **discoverable
+  from the shipped `environment/data/` materials** — the full format
+  specification, schema, or reference files. A rule the instruction omits *and*
+  that appears nowhere in `environment/data/` is a solvability defect, not
+  difficulty (see §9, and the QC solvability gates DS-22 / F0e / AL-F0e).
+- **JSON shape**: if the agent must emit JSON, one canonical *shape* example may
+  be shown inline as a fenced ` ```json ` block. The example illustrates the
+  output schema; it must not be a worked answer to a graded case.
 
 ## §3. `task.toml` (slim schema, v2 as of commit `26413d67`)
 
@@ -305,12 +327,24 @@ reward = max(-1.0, min(1.0, reward))
 `dir(test_output)` `test_*` symbols before running anything. A mismatch is
 a `SystemExit`, not a silently-degraded run.
 
-## §9. Corpus policy
+## §9. Corpus policy (and the solvability invariant)
+
+**The solvability invariant (authoritative).** Every graded output must be
+derivable from the agent-visible files alone — `instruction.md` plus everything
+under `environment/data/` — and nothing else. A hidden seed (`EVAL_SEED`, the
+root seed) may randomize *which* concrete bytes the verifier generates, but it
+must **never** be a value a solver needs at solve time. If reproducing a graded
+answer requires a value that lives only in `tests/`, in an environment variable,
+in the network, or in an author's head, the task is **impossible, not hard**, and
+must not ship. This invariant is enforced by hand in the QC bundle (DS-22 / F0e /
+AL-F0e) and automatically by `validate_bundle.py --semantic` (§10, §12).
 
 Generated bundles ship **no agent-visible capture corpus** and **no decoded
-answer files**. `environment/data/` contains only the written specification
-(and any other flat, non-answer reference files the task needs). The agent
-implements the format from that specification alone.
+answer files**. `environment/data/` contains the **complete written
+specification** (and any other flat, non-answer reference files the task needs).
+The agent implements the format from that specification alone — which it can,
+because the specification is complete: every rule the hidden corpus exercises is
+documented there, with worked byte-level examples.
 
 The verifier owns the capture corpus. `test_output.py` reseeds a
 sample / challenge / eval corpus from `SAMPLE_SEED`, `CHALLENGE_SEED`, and
@@ -318,13 +352,26 @@ sample / challenge / eval corpus from `SAMPLE_SEED`, `CHALLENGE_SEED`, and
 bytes are byte-reproducible without ever being shipped in the agent build
 context. The eval tier probes edge cases (record count = 1, edge of int32,
 one-past-a-stride, etc.); `EVAL_SEED` lives ONLY in the verifier image and is
-never seen by the agent.
+never seen by the agent. **The seed decides which concrete values appear; the
+shipped spec tells the agent how to decode any of them.** No graded byte depends
+on a rule the spec omits.
 
 Because the full format is written out, difficulty comes from the breadth and
 interaction of the specified rules (multi-mode records, cross-record state, a
-dictionary, seed-varying header/CRC semantics, signed-boundary payloads), not
-from hiding text. A partial reader that implements only the easy modes still
-fails the hidden-corpus tests for the modes it skipped.
+dictionary, seed-varying header/CRC semantics, signed-boundary payloads), **not
+from hiding text**. Hiding a derivation does not add difficulty; it removes
+solvability. A partial reader that implements only the easy modes still fails the
+hidden-corpus tests for the modes it skipped — that is the intended difficulty,
+and it survives full documentation.
+
+**Rich inputs, agent chooses.** A task may ship a broad set of reference files so
+that only a subset is relevant to any one deliverable and the agent must decide
+which materials a given query needs. That breadth is legitimate difficulty. It is
+**not** licence to ship pure decoy files: every file under `environment/data/`
+must be necessary for at least one graded case, cross-check, or disambiguation
+(QC DS-2 / AL-F0b — "delete `environment/data/` and the task must become
+unsolvable"). Achieve "the model must choose" through breadth of *relevant*
+material, not through junk.
 
 ## §10. Local test contract
 
@@ -337,6 +384,28 @@ Two `harbor run` invocations MUST hold:
 
 If oracle ≠ 1.000 or nop ≠ 0.000 (each within a ±0.0005 tolerance), the
 bundle is broken and MUST NOT ship.
+
+**The oracle/nop pair is a floor check, not a solvability proof.** Oracle = 1.000
+only proves that the reference `solve.py` — which already contains the rule —
+reaches full reward; it says nothing about whether an agent that holds only
+`instruction.md` and `environment/data/` could reach it. To close that gap,
+`validate_bundle.py --semantic` additionally runs a **visible-only solvability
+phase**:
+
+1. It runs the reference `solution/solve.sh` in a sandbox that holds **only**
+   `instruction.md`, `task.toml`, `environment/data/`, and the writable artifact
+   output paths — no `EVAL_SEED`, no root seed, no other `tests/` material, no
+   network — and requires the resulting reward to be `1.000`.
+2. It runs a **static solution audit** over `solution/solve.py`: the reference
+   may read only `/app/data/` and its declared output paths; it may not read
+   `os.environ`, reference a seed, open the network, or reach hidden-corpus
+   paths, and it may not embed large opaque byte/int/string constants that do not
+   appear anywhere in the agent-visible files (which would smuggle in a hidden
+   key or seed-derived constant).
+
+A bundle whose reference solver needs a hidden value to reach `1.000` fails this
+phase with a message naming the missing input. This is the automated counterpart
+to the manual QC solvability gates (DS-22 / F0e / AL-F0e). See §12.
 
 ## §11. Cheat vectors (see `CHEAT_VECTORS.md`)
 
@@ -359,11 +428,30 @@ structural two-Dockerfile verifier overlay).
 Every rule above is enforced. See `validate_bundle.py --help` for the
 option to print rule references (`--verbose`).
 
+The **static** rules run on every invocation. Two extra phases run only under
+`--semantic` (they need Docker):
+
+- **Floor phase** (§10): builds the env and tests images, confirms the empty
+  container scores `< 1.000` and the reference `solve.sh` (with full `solution/`
+  access) scores `1.000`.
+- **Solvability phase** (§9, §10): a **static solution audit** of
+  `solution/solve.py` (no reads outside `/app/data/` and declared artifact
+  paths; no `os.environ`/seed/network/hidden-corpus access; no large opaque
+  constants absent from the agent-visible files) followed by a **visible-only
+  solve** — the reference `solve.sh` is run in a sandbox holding only
+  `instruction.md`, `task.toml`, `environment/data/`, and the writable artifact
+  paths, with `EVAL_SEED`/root-seed/API-key environment variables scrubbed and
+  the network disabled, and must still score `1.000`. This is the automated
+  enforcement of the §9 solvability invariant. A bundle that fails it is
+  impossible for an honest agent and MUST NOT ship, regardless of the floor
+  phase.
+
 Exit codes:
 - `0` — every rule passes.
 - `1` — at least one rule failed. Failing rule prints its `FORMAT_SPEC.md`
   section reference (e.g. `FAIL[§5.1] environment/Dockerfile FROM line is
-  not digest-pinned`).
+  not digest-pinned`, or `FAIL[§9] solvability: reference solver needs a value
+  absent from agent-visible files`).
 - `2` — usage error (bad argument, missing bundle).
 
 ## §13. v2 randomization (multi-category, per-seed uniqueness)
@@ -451,9 +539,13 @@ the reference runs `governing-coefficient-recovery-20260807-122208`
 - **Complete but dense multi-mode spec.** The shipped
   `{{FORMAT_TAG}}-container-format.md` documents every section in full — `§4`
   (delta mode), `§5` (dictionary mode), and `§6` (state semantics) included —
-  with worked byte-level examples. No capture corpus ships; the hidden
+  with worked byte-level examples. **Every rule the hidden corpus exercises is
+  documented here; nothing is redacted.** No capture corpus ships; the hidden
   EVAL_SEED-derived corpus exercises the delta, dictionary, and state material
-  a raw-only solver never reaches.
+  a raw-only solver never reaches — but it exercises *only* documented rules, so
+  a careful reader of the spec can decode any eval capture (the §9 solvability
+  invariant). Difficulty is the breadth and interaction of these documented
+  rules, not hidden text.
 - **25 tests total** (20 positive summing to 60, five negative summing to
   -23). Theoretical reward range is approximately `[-0.38, 1.00]`.
 

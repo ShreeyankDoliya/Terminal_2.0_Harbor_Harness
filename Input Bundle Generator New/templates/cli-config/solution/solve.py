@@ -14,9 +14,7 @@ SOURCE_ARCHIVE = Path("/app/data/tool.zip")
 DATA = Path("/app/data")
 TOOL = Path("/app/tool").resolve()
 OUT = Path("/app/out")
-EVAL_SEED = {{EVAL_SEED}}
 FORMAT_TAG = "{{FORMAT_TAG}}"
-TRAILER = "harbor:{{ARCHETYPE}}:{{FORMAT_TAG}}:{{SEED_HEX}}"
 
 
 def write(path: Path, body: str) -> None:
@@ -164,17 +162,26 @@ def repair_cli() -> None:
     )
 
 
-def hidden_policy() -> dict[str, int | str]:
-    return {
-        "max_records": 50 + (EVAL_SEED % 451),
-        "retry_limit": 2 + (EVAL_SEED % 5),
-        "timeout_ms": 1000 + (EVAL_SEED % 7000),
-        "trailer": TRAILER,
-    }
-
-
 def load_data(name: str) -> dict:
     return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+def base_config() -> dict[str, int | str]:
+    return load_data("defaults.json")["base_config"]
+
+
+def trailer() -> str:
+    return str(base_config()["trailer"])
+
+
+def hidden_policy() -> dict[str, int | str]:
+    base = base_config()
+    return {
+        "max_records": int(base["max_records"]),
+        "retry_limit": int(base["retry_limit"]),
+        "timeout_ms": int(base["timeout_ms"]),
+        "trailer": str(base["trailer"]),
+    }
 
 
 def dump_json(path: Path, data: dict) -> None:
@@ -210,7 +217,7 @@ def normalize_profile(name: str) -> dict[str, int | str]:
         "profile": f"{FORMAT_TAG}-{sample['profile']}",
         "retry_limit": int(policy["retry_limit"]) + int(overrides["retry_limit_delta"]),
         "timeout_ms": int(policy["timeout_ms"]) + int(overrides["timeout_ms_delta"]),
-        "trailer": f"{TRAILER}:{sample['profile']}",
+        "trailer": f"{trailer()}:{sample['profile']}",
     }
 
 
@@ -245,7 +252,7 @@ def write_sidecar_artifacts(commands: list[dict[str, object]]) -> None:
             "inputs": sidecar_inputs,
             "profiles": profiles,
             "tool": "{{PACKAGE_NAME}}-ctl",
-            "trailer": TRAILER,
+            "trailer": trailer(),
         },
     )
 

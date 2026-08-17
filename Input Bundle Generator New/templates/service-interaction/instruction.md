@@ -1,31 +1,5 @@
-The flat input directory `/app/data` contains seven local inputs:
+A source archive at `/app/data/service.zip` holds a local service simulator, a client CLI, and an operation plan. Extract it to `/app/service`, start the simulator on its localhost port, and drive it to the required end state through both of its channels, making at least one state change through the client CLI and at least one through its HTTP API. The written contract at `/app/data/api_contract.md` describes the local endpoints, the state operations, and the response shapes, and the other files under `/app/data` carry the request samples, scenarios, expected fields, seed configuration, and channel policy the run must honor. Read the contract and those files together and decide how to reach the end state, because working that out is the task.
 
-- `service.zip`: deterministic simulator, client CLI, and operation plan.
-- `api_contract.md`: local HTTP endpoints and accepted state operations.
-- `sample_requests.jsonl`: representative CLI/API state transitions.
-- `expected_schema.json`: required top-level fields for output artifacts.
-- `seed_config.json`: generated service labels and localhost port.
-- `scenarios.jsonl`: scenario names for the per-key result artifacts.
-- `auth_policy.json`: offline localhost-only channel policy.
-
-Extract `/app/data/service.zip` under `/app/service`, start the simulator on
-localhost, and drive it through real CLI and HTTP API interactions. The task is
-entirely offline; do not contact external network hosts.
-
-Use the local operation plan in the extracted files to bring the service to its
-intended final state. At least one state-changing operation must go through the
-provided CLI and at least one distinct state-changing operation must go through
-the HTTP API directly. Then write all of these deterministic JSON artifacts:
-
-1. `/app/out/final_state.json`: flat snapshot of the resulting service state.
-2. `/app/out/report.json`: ordered CLI/API interactions plus final-state hash.
-3. `/app/out/scenario_alpha.json`: alpha scenario result and source channels.
-4. `/app/out/scenario_beta.json`: beta scenario result and source channels.
-5. `/app/out/scenario_mode.json`: mode-code scenario result and source channels.
-6. `/app/out/transcript_summary.json`: compact transcript signature summary.
-7. `/app/out/summary.json`: delivered artifact list, input list, scenarios, and state hash.
-
-Use only standard-library tooling and local files. Do not include credentials or
-secrets, and make the final artifacts deterministic across repeated runs.
+Capture the resulting service state in `/app/out/final_state.json` and an account of the run in `/app/out/report.json`. Record each required scenario in `/app/out/scenario_alpha.json`, `/app/out/scenario_beta.json`, and `/app/out/scenario_mode.json`, summarize the request-and-response transcript in `/app/out/transcript_summary.json`, and write an overall `/app/out/summary.json`. Use only standard-library tooling, the local files provided, and the localhost simulator; do not depend on external network hosts.
 
 You have {{AGENT_TIMEOUT_SEC_INT}} seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

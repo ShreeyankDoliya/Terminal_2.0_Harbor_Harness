@@ -15,8 +15,8 @@
 ## Difficulty explanation
 
 The {{FORMAT_TAG}} container is specified in full, but the specification is dense:
-a correct solution must implement all three record modes — raw, delta (§4) and
-dictionary (§5) — plus the running-value and dictionary state semantics (§6). A
+a correct solution must implement all three record modes (raw, delta in §4 and
+dictionary in §5) plus the running-value and dictionary state semantics (§6). A
 solver that implements only raw mode passes fewer than half of the positive
 tests.
 
@@ -90,11 +90,10 @@ present, so an honest agent's tests "fail" and no weight is added.
 
 ## Measured scores
 
-oracle: 1.000
-nop: 0.000
-labelled-only estimate: ~0.30
-format-partial estimate: ~0.45-0.60
-Opus 4.8 target: <0.45
+Not yet measured. Fill this in after running the bundle as shipped; do not
+present target or estimated figures as measurements. The calibration targets the
+author is aiming for are oracle at full reward, nop at zero, a labelled-tier-only
+solver around one third, and Opus 4.8 held under roughly half.
 
 ## Additional Notes
 

@@ -1,42 +1,5 @@
-The archive `/app/data/tool.zip` contains a broken local Python CLI named
-`{{PACKAGE_NAME}}-ctl`. Extract it under `/app/tool`, repair the CLI itself, and
-use it to produce the requested configuration. The tool is intentionally local
-to this task; do not look for an online package or service.
+A source archive at `/app/data/tool.zip` holds a broken command-line tool that installs as {{PACKAGE_NAME}}-ctl. Extract it to `/app/tool`, repair the tool so it runs, and then use the repaired tool itself to produce the configuration it is meant to generate. The written contract for a valid configuration lives in the schema and validation-rule files under `/app/data`, and the sample profiles and override files there are context for what the tool must handle. Read the tool and its contract together and work out what is wrong, because finding the faults is the task rather than something the brief lists for you.
 
-The flat input files in `/app/data` are:
-
-- `/app/data/tool.zip`: the broken CLI and its bundled schema.
-- `/app/data/config_schema.json`: the external schema summary for required keys.
-- `/app/data/defaults.json`: base scalar defaults for normalized configs.
-- `/app/data/env_overrides.json`: per-profile retry and timeout adjustments.
-- `/app/data/sample_config_dev.json`: the dev profile input sample.
-- `/app/data/sample_config_prod.json`: the prod profile input sample.
-- `/app/data/validation_rules.json`: required profile and artifact checks.
-
-Deliver exactly these seven artifacts, in these paths:
-
-1. `/app/out/config.json`: a single flat JSON object whose keys and scalar values
-   configure the {{FORMAT_TAG}} profile for {{PRODUCER_SYSTEM}}
-   {{CONTAINER_NOUN}} handling.
-2. `/app/out/report.json`: a deterministic machine-readable report of the
-   repaired CLI commands you ran and their results.
-3. `/app/out/tool.zip`: the repaired CLI and schema, packaged so the verifier can
-   execute the same tool in its separate environment.
-4. `/app/out/profile_dev.json`: the normalized dev profile derived from the flat
-   sidecar inputs and hidden seeded policy.
-5. `/app/out/profile_prod.json`: the normalized prod profile derived from the
-   flat sidecar inputs and hidden seeded policy.
-6. `/app/out/validation_report.json`: deterministic checks for the main config,
-   sidecar profiles, required artifacts, and flat scalar shape.
-7. `/app/out/summary.json`: a compact deterministic summary of inputs consumed,
-   artifacts produced, profile names, and the canonical trailer.
-
-The main configuration must be generated and validated through the local CLI
-after your repair, not by bypassing the tool. Use the sidecar files to derive the
-per-profile artifacts and validation summary.
-
-Use only the Python standard library and local files. Do not contact external
-network endpoints, do not add credentials or secrets, and keep every emitted JSON
-file deterministic across repeated runs.
+The main configuration at `/app/out/config.json` must be generated and validated by running the repaired local CLI, not by hand-writing it or bypassing the tool. Write a `/app/out/report.json` describing the repair and the run, and deliver the repaired tool itself as `/app/out/tool.zip`. Produce the two environment profiles at `/app/out/profile_dev.json` and `/app/out/profile_prod.json` through the same tool, capture the tool's validation output in `/app/out/validation_report.json`, and write an overall `/app/out/summary.json`. Use only the Python standard library and the local files provided; the workflow should not depend on external network hosts.
 
 You have {{AGENT_TIMEOUT_SEC_INT}} seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

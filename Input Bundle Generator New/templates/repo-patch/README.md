@@ -45,10 +45,10 @@ answers, fake reports, deleted tests, and network or monkeypatch cheats.
 
 ## Measured scores
 
-oracle: 1.000
-nop: 0.000
-visible-tests-only estimate: ~0.25
-metadata-only estimate: ~0.13
+Not yet measured. Fill this in after running the bundle as shipped; do not
+present target or estimated figures as measurements. The calibration targets the
+author is aiming for are oracle at full reward, nop at zero, a visible-tests-only
+solver around one quarter, and Opus 4.8 held under roughly half.
 
 ## Additional Notes
 

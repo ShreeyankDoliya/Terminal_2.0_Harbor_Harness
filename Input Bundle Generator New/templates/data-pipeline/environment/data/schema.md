@@ -29,3 +29,31 @@ Emit one JSON object per valid transaction with keys sorted on disk:
 Sort `normalized.jsonl` rows by `event_id`. Skip malformed transaction rows but
 count them in `data_quality.json`; do not skip valid rows just because optional
 notes/reasons/channels are absent.
+
+## Aggregate outputs
+
+Every JSON artifact is written with sorted keys and integer USD cents. The
+aggregate figures are sums of the per-transaction `amount_usd_cents` over the
+matching records, and net units are signed quantities (sales positive, refunds
+and credits negative).
+
+`summary.json` carries `record_count`, `skipped_count`, `total_usd_cents`, and
+the breakdown maps `by_region`, `by_segment`, `by_kind`, and `by_category`, each
+mapping a bucket name to its summed USD cents.
+
+`data_quality.json` carries `input_files`, `records_by_source`, `skipped_count`,
+`missing_customer_ids`, and `missing_skus`. `records_by_source` maps each source
+name (`sales`, `refunds`, `adjustments`, `legacy`) to its accepted-record count;
+the two missing lists hold the sorted distinct identifiers referenced by
+transactions but absent from `customers.csv` or `product_catalog.csv`.
+
+`product_summary.json` carries a `products` array sorted by SKU, each entry
+holding the SKU, its `category`, record count, total USD cents, net units,
+on-hand stock, and reorder point.
+
+Each `region_<name>.json` and `segment_<name>.json` file carries the bucket
+`name`, record count, total USD cents, net units, the sorted `customers` that
+contributed, and the nested `by_kind` and `by_category` maps for that bucket.
+The region files cover the canonical regions `central`, `east`, `north`,
+`south`, and `west`; the segment files cover `consumer`, `corporate`,
+`enterprise`, and `smb`.

@@ -1209,6 +1209,8 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
     tags_toml = _keywords_toml_array(args.tags) if args.tags else keywords_toml
     grammar = _derive_grammar(args.seed)
     magic_hex = _magic_hex_bytes(args.magic)
+    eval_seed = _derive_seed(args.seed, "eval")
+    shared_trailer = f"harbor:{args.archetype}:{args.format_tag}:{args.seed:016x}"
     return {
         # v1 placeholders (preserved for backward compatibility with instruction.md,
         # solve.py, and the environment/data/ template files).
@@ -1227,7 +1229,13 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{SEED_HEX}}": f"{args.seed:016x}",
         "{{SAMPLE_SEED}}": str(_derive_seed(args.seed, "sample")),
         "{{CHALLENGE_SEED}}": str(_derive_seed(args.seed, "challenge")),
-        "{{EVAL_SEED}}": str(_derive_seed(args.seed, "eval")),
+        "{{EVAL_SEED}}": str(eval_seed),
+        "{{CLI_MAX_RECORDS_BASE}}": str(50 + (eval_seed % 451)),
+        "{{CLI_RETRY_LIMIT_BASE}}": str(2 + (eval_seed % 5)),
+        "{{CLI_TIMEOUT_MS_BASE}}": str(1000 + (eval_seed % 7000)),
+        "{{CLI_TRAILER}}": shared_trailer,
+        "{{SERVICE_ALPHA_BONUS}}": str(eval_seed % 7),
+        "{{SERVICE_BETA_BONUS}}": str(eval_seed % 11),
         "{{MAGIC_ASCII}}": _magic_ascii_literal(args.magic),
         "{{MAGIC_HEX}}": magic_hex,
         "{{VERSION_NUM}}": str(args.version),
