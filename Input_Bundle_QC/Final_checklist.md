@@ -462,6 +462,16 @@ Step 11, and the overall verdict as the last row.
       work the instruction describes. If a shortcut exists, name it.
 - [ ] F0d No double scoring. No single fact may be graded by both a test and a rubric
       criterion. Same observable = overlap, regardless of wording.
+- [ ] F0e Solvability. Holding only `instruction.md` and `environment/data/`, which is
+      all the agent ever receives, could a determined expert actually reach the graded
+      answer? Difficulty may come from anywhere and none of it is a defect: traps,
+      misleading surfaces, scattered data, a value in one file that only resolves once
+      another is understood, chains of these, long search. The defect is information the
+      agent needs that exists in none of its files and follows from nothing in them, such
+      as a secret constant it must reproduce exactly with nothing to confirm it against.
+      Default to pass; to fail, name the missing information and show it appears nowhere.
+      Mirror of F0b: F0b says the data must be needed, F0e says it must be enough. Full
+      procedure in gate 02, DS-22.
 
 ## Consolidated sign-off
 
@@ -474,7 +484,7 @@ Step 11, and the overall verdict as the last row.
 - [ ] Gate 02 Data & Solution: no fail findings
 - [ ] Gate 03 Tests: no fail findings
 - [ ] Gate 04 Rubric: no fail findings
-- [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0d all clean
+- [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0e all clean
 - [ ] Step 10 preflight run and pasted (harbor version, docker reachable, bundle
       path listed), or the failing preflight command named with its exact error
 - [ ] Step 10 oracle run executed for real: reward exactly 1.000 (evidence pasted)

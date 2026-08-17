@@ -77,7 +77,7 @@ Run the gates in this order, one at a time, each as its own full pass:
 | Gate | File | Scope |
 |------|------|-------|
 | 5 | `01_Instruction_QC.md` | instruction.md |
-| 6 | `02_Data_Solution_QC.md` | environment/data, Dockerfile, solution/ |
+| 6 | `02_Data_Solution_QC.md` | environment/data, Dockerfile, solution/, plus instruction.md for the DS-22 solvability judgement |
 | 7 | `03_Tests_QC.md` | test.sh, test_output.py, test_weights.json, tests/Dockerfile |
 | 8 | `04_Rubric_QC.md` | rubric.json |
 | 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer |

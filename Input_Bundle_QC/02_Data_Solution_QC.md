@@ -21,9 +21,12 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - DS-1 Non-empty and flat (no subfolders). Script-checked; re-verify visually.
 - DS-2 Necessary: deleting data/ must make the task unsolvable. If the agent could
   complete the task without ever opening the data, the data is residue - fail.
-- DS-3 Sufficient: every data file the instruction references exists here with the
-  exact name; every claim the instruction makes about the data (counts, formats,
-  fields, examples) is true of the actual bytes. Open the files and verify, never infer from file name only.
+- DS-3 Referentially complete and truthful: every data file the instruction
+  references exists here with the exact name; every claim the instruction makes
+  about the data (counts, formats, fields, examples) is true of the actual bytes.
+  Open the files and verify, never infer from file name only. Note this is a much
+  weaker property than the data being enough to solve the task, which is DS-22.
+  A bundle can pass DS-3 cleanly and still be impossible.
 - DS-4 NO ANSWERS IN DATA - strict, no exceptions. Nothing under data/ may contain,
   encode, or make trivially derivable the expected final output of the task. A
   `*.solution.*` file, an answer key, a "labelled" file whose labels are the graded
@@ -98,12 +101,38 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   instruction, every agent that obeys the prompt gets punished for the oracle's
   bug. Any divergence between stated rule and oracle behaviour is a fail, even
   when no current test would catch it.
+- DS-22 Solvable from what the agent actually receives. This is the mirror of
+  DS-2: DS-2 asks whether the data is needed, this asks whether it is enough.
+  Close `solution/` and `tests/` in your head and hold only what the agent holds,
+  which is `instruction.md` plus everything under `environment/data/`. Nothing
+  else reaches the agent.
+  One question: could a determined expert, given unlimited time and skill and
+  nothing but those files, actually arrive at the graded answer? If yes, this
+  check passes, however brutal the task is.
+  Difficulty is the point and it may come from anywhere. Traps, deliberately
+  misleading surfaces, rules that only show themselves under one specific
+  condition, data scattered across many files, a value in one file that only
+  makes sense once another file is understood, chains where each step unlocks the
+  next, edge cases that punish a naive reading, long grinding search. None of
+  that is a defect and none of it belongs in your report. Working it out is the
+  agent's job, and a task that gives up its answer easily is a worse task.
+  The defect is different in kind: information the agent needs that exists in
+  none of its files and follows from nothing in them. The clearest case is a
+  value the agent must reproduce exactly while nothing it can see constrains or
+  confirms it, such as a secret key, a private label, or an arbitrary constant
+  taken from the author's head. There the agent has nothing to reason from and no
+  way to tell a right guess from a wrong one, so skill stops mattering and the
+  task is impossible rather than hard.
+  Default to pass. To fail this check you must do two things: name the exact
+  piece of information the solver cannot obtain, and show that it appears in no
+  agent-visible file and follows from nothing in them. If you cannot do both, the
+  task is hard, not impossible, and it passes.
 
 ## Checklist (copy verbatim into your report)
 
 - [ ] DS-1 data/ non-empty and flat
 - [ ] DS-2 data necessary: task unsolvable without it
-- [ ] DS-3 data sufficient and truthful vs instruction claims
+- [ ] DS-3 every referenced file present, every claim about the data true
 - [ ] DS-4 no answers or answer-derivable content in data/
 - [ ] DS-5 no template residue, no redacted-spec pattern
 - [ ] DS-6 data internally consistent with the task story
@@ -122,12 +151,15 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - [ ] DS-19 solve.sh idempotent (warn only)
 - [ ] DS-20 oracle respects the constraints imposed on the agent
 - [ ] DS-21 oracle obeys every instruction rule, including rules no test triggers
+- [ ] DS-22 solvable from instruction.md + data/ alone (hard is fine; only
+      genuinely unreachable information fails)
 
 ## Severity guide
 
 fail: DS-2, DS-3, DS-4, DS-5, DS-8, DS-9, DS-11, DS-12, DS-13, DS-15, DS-16,
 DS-18, DS-20, DS-21 violations; DS-10 when the instruction and image disagree on
-the data path (solvability break).
+the data path (solvability break); DS-22 information the solver needs that is
+unreachable from every agent-visible file, making the task impossible not hard.
 minor: small data inconsistencies with no grading impact, cosmetic Dockerfile issues.
 warn: DS-19, style choices, judgment calls you want the tasker to see.
 

@@ -21,6 +21,17 @@ contradiction is yours.
   and name it step by step.
 - AL-F0d No double scoring: no fact graded by both a test and a rubric criterion
   (same-observable rule from Gate 04).
+- AL-F0e Solvability: hold only instruction.md and environment/data/, which is all
+  the agent receives, and ask whether a determined expert could actually reach the
+  graded answer from them. Hard is the goal, not a problem: traps, misleading
+  surfaces, scattered data, values that only resolve once another file is
+  understood, chains of these, long search. None of that belongs in your report.
+  The defect is information the agent needs that exists in none of its files and
+  follows from nothing in them, the clearest case being a secret constant it must
+  reproduce exactly with nothing to confirm it against. Note that the oracle
+  scoring 1.000 proves nothing here, because the oracle already contains the rule.
+  Default to pass; to fail, name the missing information and show it appears
+  nowhere. Full procedure in gate 02, DS-22.
 
 ## The alignment cross-walk (core of this gate)
 
@@ -237,6 +248,8 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-F0b data dependency holds
 - [ ] AL-F0c work dependency holds, no shortcut found
 - [ ] AL-F0d no double scoring across tests and rubric
+- [ ] AL-F0e solvable from instruction.md + data/ alone: no information the agent
+      needs is unreachable (hard is fine, only impossible fails)
 - [ ] AL-1 every test and every outcome criterion promised in the instruction;
       every conduct criterion holds for any competent route or earns its
       narrowing, and serves a real requirement

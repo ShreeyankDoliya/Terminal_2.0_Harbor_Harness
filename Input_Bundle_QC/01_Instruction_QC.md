@@ -82,6 +82,12 @@ The prompt must read like a natural human wrote it in plain paragraphs.
 - IN-9 The instruction must not leak the answer or reference implementation: no
   worked example that IS the solution, no constants that the agent is supposed to
   discover, no spelled-out algorithm when discovering the algorithm is the task.
+  This is a licence to withhold, not a licence to make the task unreachable.
+  Whatever the instruction holds back must still be discoverable from the shipped
+  data, so that a solver can test a guess and learn whether it was right. A rule
+  withheld from the instruction AND unsupported by anything in environment/data/
+  is a solvability defect, not difficulty; gate 02 DS-22 and the foundational
+  check F0e own that judgement, so note it here and let gate 02 rule on it.
 - IN-10 Examples must be labelled as examples. Per the project rule "examples are not
   requirements unless stated" - if a concrete example value could be mistaken for a
   required value, flag it.
@@ -188,7 +194,8 @@ all: you are the only line of defence there.
 - [ ] IN-6 artifacts and requested deliverables match both ways
 - [ ] IN-7 no tool named that the image does not install (obvious misses)
 - [ ] IN-8 acceptance surface fully specified, no gradeable ambiguity
-- [ ] IN-9 no answer or algorithm leak
+- [ ] IN-9 no answer or algorithm leak (withholding is fine; gate 02 DS-22 rules
+      on anything you suspect is unreachable)
 - [ ] IN-10 examples clearly examples, not mistakable for requirements
 - [ ] IN-11 online-lookup sentence: no check performed (tasker decision)
 - [ ] IN-12 network wording matches the declared allow_internet value (when true,
