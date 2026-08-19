@@ -5,6 +5,9 @@ the ones about what must NOT reach a recipient: the bundle's top-level logs/,
 everything in agent/ except trajectory.json, the reward scalars and test stdout
 beside the verifier's ctrf.json, and the pytest block inside score.json.
 
+score.json's field order and its total/passed/failed/reward tally are part of
+the contract with whoever reads the deliverable, so both are pinned here.
+
 The other load-bearing property is that building a deliverable is a read-only
 operation on the bundle. A bug that mutated the source would destroy graded
 evidence, and the deliverable can always be rebuilt.
@@ -24,7 +27,17 @@ REPORT = {
     "run_index": 1,
     "include_multimodal": False,
     "pytest": {"passed": 9, "failed": 5, "exit_code": 1, "reward": 1.0, "tests": [{"n": 1}]},
-    "rubric": [{"number": "R1", "criterion": "does the thing", "score": 5, "passed": True}],
+    "rubric": [
+        {"number": "R1", "criterion": "does the thing", "score": 5, "passed": True},
+        {"number": "R2", "criterion": "does another", "score": 3, "passed": True},
+        {
+            "number": "R3",
+            "criterion": "does a third",
+            "score": -5,
+            "passed": False,
+            "justification": "the agent claimed a run it never made",
+        },
+    ],
     "final_reward": 100.0,
     "test_weights_percentage": 100.0,
     "rubric_weights_percentage": 83.87,
@@ -71,31 +84,59 @@ def _bundle(root: Path, name: str = "demo-task", *, runs: int = 1) -> Path:
         (run / "lock.json").write_text("{}")
         (run / "trial.log").write_text("trial log line\n")
         (run / "report.json").write_text(
-            json.dumps({**REPORT, "run_index": i, "final_reward": 90.0 + i})
+            json.dumps({**REPORT, "run_index": i, "rubric_weights_percentage": 90.0 + i})
         )
     return bundle
 
 
 class TestScoreJson:
-    def test_headline_numbers_come_first_then_the_rubric(self):
-        """Key order is part of the contract: the summary reads before the detail."""
+    def test_field_order_is_the_contract(self):
+        """Identity, then the tally, then the rubric it was counted from."""
         score = build_score(REPORT)
         assert list(score) == [
-            "final_reward",
-            "test_weights_percentage",
+            "model",
+            "run_index",
             "rubric_weights_percentage",
-            "judge_model",
+            "total",
+            "passed",
+            "failed",
+            "reward",
             "rubric",
+            "judge_model",
+            "judge_usage",
         ]
-        assert score["rubric"] == REPORT["rubric"]
-        assert score["rubric_weights_percentage"] == 83.87
-        assert score["judge_model"] == "claude-sonnet-4-6"
 
-    def test_drops_the_pytest_block_and_run_metadata(self):
-        """Test detail belongs in ctrf.json; judge_usage is accounting, not a score."""
+    def test_the_tally_is_counted_from_the_rubric(self):
         score = build_score(REPORT)
-        for dropped in ("pytest", "model", "run_index", "judge_usage", "include_multimodal"):
+        assert (score["total"], score["passed"], score["failed"]) == (3, 2, 1)
+
+    def test_the_tally_follows_a_changed_rubric(self):
+        """Counted, not copied -- report.json records no such tally to copy."""
+        trimmed = {**REPORT, "rubric": REPORT["rubric"][:1]}
+        score = build_score(trimmed)
+        assert (score["total"], score["passed"], score["failed"]) == (1, 1, 0)
+
+    def test_reward_is_the_rubric_percentage_on_a_zero_to_one_scale(self):
+        assert build_score({**REPORT, "rubric_weights_percentage": 20.0})["reward"] == 0.2
+        assert build_score({**REPORT, "rubric_weights_percentage": 29.17})["reward"] == 0.29
+        assert build_score({**REPORT, "rubric_weights_percentage": 100.0})["reward"] == 1.0
+
+    def test_the_rubric_is_carried_through_verbatim(self):
+        """Including per-criterion justification, which the judge writes."""
+        score = build_score(REPORT)
+        assert score["rubric"] == REPORT["rubric"]
+        assert score["rubric"][2]["justification"]
+
+    def test_drops_the_pytest_block_and_its_percentages(self):
+        """Test detail belongs in ctrf.json, beside this file."""
+        score = build_score(REPORT)
+        for dropped in ("pytest", "test_weights_percentage", "final_reward", "include_multimodal"):
             assert dropped not in score, dropped
+
+    def test_a_report_without_a_rubric_still_tallies(self):
+        score = build_score({"model": MODEL, "run_index": 1})
+        assert (score["total"], score["passed"], score["failed"]) == (0, 0, 0)
+        assert "reward" not in score
 
     def test_unknown_keys_are_not_carried_through(self):
         """The key list is an allow-list, so new upstream fields need a decision."""
@@ -188,7 +229,8 @@ class TestDeliverable:
         for i, name in enumerate(runs, start=1):
             score = json.loads((model_dir / name / "verifier" / "score.json").read_text())
             # Each run carries its own score, not a copy of Run 1's.
-            assert score["final_reward"] == 90.0 + i
+            assert score["run_index"] == i
+            assert score["rubric_weights_percentage"] == 90.0 + i
 
     def test_an_ungraded_bundle_is_skipped(self, tmp_path):
         """No pass_summary.json means the scores do not exist yet."""

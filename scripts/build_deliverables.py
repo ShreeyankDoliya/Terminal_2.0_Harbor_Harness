@@ -15,10 +15,11 @@ have to read:
   3. ``verifier/`` holds exactly two files: ``ctrf.json`` and ``score.json``.
      The reward scalars (``reward.json``, ``reward.txt``, ``reward_raw.*``) and
      ``test-stdout.txt`` are dropped; ctrf.json already carries the test detail.
-  4. ``report.json`` becomes ``verifier/score.json``: the three headline
-     percentages and the judge model, then the rubric assessment. The pytest
-     block itself (per-test results, pass/fail counts) is dropped -- ctrf.json
-     is where test detail belongs.
+  4. ``report.json`` becomes ``verifier/score.json``: the run's identity, the
+     rubric percentage and a tally counted from the rubric, then the rubric
+     assessment itself and the judge. The pytest block, its percentage and the
+     combined ``final_reward`` are dropped -- ctrf.json beside it is where test
+     detail belongs.
 
 The source bundle is never modified. This reads ``Output/`` and writes
 ``Output_Deliverables/``; nothing here writes inside a bundle.
@@ -49,18 +50,19 @@ DELIVERABLES_DIRNAME = "Output_Deliverables"
 #: The only files a deliverable's verifier/ directory may contain.
 VERIFIER_KEEP = ("ctrf.json", "score.json")
 
-#: report.json -> verifier/score.json, keeping these keys and no others, in
-#: this order: the headline numbers and the judge first, then the rubric.
-#: Deliberately an allow-list: a new key added to report.json upstream should
-#: have to be considered before it reaches a recipient, rather than appearing
-#: in the deliverable because nobody thought to exclude it.
-SCORE_KEEP = (
-    "final_reward",
-    "test_weights_percentage",
-    "rubric_weights_percentage",
-    "judge_model",
-    "rubric",
-)
+#: report.json -> verifier/score.json. Carried through before the rubric, in
+#: this order, when report.json has them.
+SCORE_HEAD = ("model", "run_index", "rubric_weights_percentage")
+
+#: Carried through after the rubric, in this order.
+SCORE_TAIL = ("judge_model", "judge_usage")
+
+#: Everything else in report.json is dropped -- notably the whole ``pytest``
+#: block, ``test_weights_percentage`` and ``final_reward``. score.json is the
+#: rubric assessment; test detail belongs in ctrf.json beside it. Both lists
+#: are deliberately allow-lists, so a new key added to report.json upstream has
+#: to be considered before it reaches a recipient rather than arriving because
+#: nobody thought to exclude it.
 
 SOURCE_REPORT_NAME = "report.json"
 SCORE_NAME = "score.json"
@@ -72,8 +74,30 @@ AGENT_KEEP = "trajectory.json"
 
 
 def build_score(report: dict) -> dict:
-    """The rubric-only view of a run's report.json."""
-    return {key: report[key] for key in SCORE_KEEP if key in report}
+    """The rubric-only view of a run's report.json.
+
+    ``total``/``passed``/``failed`` are counted from the rubric itself rather
+    than read from report.json, which records no such tally -- and ``reward``
+    is ``rubric_weights_percentage`` on a 0-1 scale. Deriving all four here
+    keeps them consistent with the rubric they are printed above: a criterion
+    added or dropped upstream moves the counts with it.
+    """
+    rubric = report.get("rubric")
+    rubric = rubric if isinstance(rubric, list) else []
+    entries = [e for e in rubric if isinstance(e, dict)]
+
+    score: dict = {key: report[key] for key in SCORE_HEAD if key in report}
+    score["total"] = len(entries)
+    score["passed"] = sum(1 for e in entries if e.get("passed") is True)
+    score["failed"] = sum(1 for e in entries if e.get("passed") is False)
+
+    percentage = report.get("rubric_weights_percentage")
+    if isinstance(percentage, (int, float)) and not isinstance(percentage, bool):
+        score["reward"] = round(percentage / 100, 2)
+
+    score["rubric"] = rubric
+    score.update({key: report[key] for key in SCORE_TAIL if key in report})
+    return score
 
 
 def _copy_run(src_run: Path, dst_run: Path) -> None:
