@@ -18,6 +18,10 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import bundle_layout as layout  # noqa: E402
+
 # Files copied from each trial dir. Each entry is (source glob relative to
 # trial dir, destination filename relative to logs/<trial>/). Sources that do
 # not exist are silently skipped so partial (mid-run) trials are handled.
@@ -62,8 +66,13 @@ def _copy_if_newer(src: Path, dst: Path, force: bool) -> str:
 
 
 def _iter_trial_dirs(job_dir: Path):
+    # Only trials still sitting at the job root. Once reshape_trajectories.py
+    # has relocated them into trajectory/<model>/Run <N>/ it deletes this
+    # mirror on purpose -- every file in it is a byte-identical copy of one
+    # inside the run -- so re-mirroring them here would put the duplication
+    # straight back.
     for entry in sorted(job_dir.iterdir()):
-        if not entry.is_dir() or entry.name == "logs":
+        if not entry.is_dir() or entry.name in ("logs", "trajectory"):
             continue
         if not (entry / "config.json").exists() and not (entry / "trial.log").exists():
             continue
@@ -116,7 +125,10 @@ def aggregate(job_dir: Path, *, force: bool, quiet: bool) -> int:
     n_unchanged = 0
 
     for src_rel, dst_name in JOB_SOURCES:
-        status = _copy_if_newer(job_dir / src_rel, logs_dir / dst_name, force)
+        # Resolved rather than joined: once a bundle is reshaped these live in
+        # trajectory/<model>/, and a flat join would quietly mirror nothing.
+        src = layout.job_file(job_dir, src_rel) or (job_dir / src_rel)
+        status = _copy_if_newer(src, logs_dir / dst_name, force)
         if status == "copied":
             n_copied += 1
         elif status == "unchanged":

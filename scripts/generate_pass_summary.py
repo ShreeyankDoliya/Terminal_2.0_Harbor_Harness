@@ -42,8 +42,15 @@ def _load_reports(jobs_dir: Path) -> list[tuple[Path, dict]]:
     trajectory = jobs_dir / "trajectory"
     if trajectory.is_dir():
         for trial in sorted(trajectory.iterdir()):
-            if trial.is_dir():
-                _consume(trial)
+            if not trial.is_dir():
+                continue
+            # trajectory/Run <N>/ (older bundles) and the model directory that
+            # now holds them, trajectory/<model>/Run <N>/. _consume() ignores
+            # anything without a report.json, so both are safe to walk.
+            _consume(trial)
+            for nested in sorted(trial.iterdir()):
+                if nested.is_dir():
+                    _consume(nested)
 
     reports.sort(key=lambda pair: pair[1].get("run_index") or 0)
     return reports

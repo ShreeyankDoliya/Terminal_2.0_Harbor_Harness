@@ -12,6 +12,8 @@ in `EtharaOrion/anubis-harness`).
 | `anubis-auth` | Bash | Manage this machine's Claude Max subscription credentials (setup/login/logout/status/doctor) | yes |
 | `run-with-subscription.sh` | Bash | Run a Harbor pilot with trajectory generation billed to the subscription instead of an API key | yes |
 | `claude_oauth/` | Python | The OAuth bridge itself: an Anthropic-compatible proxy that fronts `api.anthropic.com` with the subscription token | yes |
+| `bundle_layout.py` | Python | Where the pieces of a job bundle live: resolves runs and job-level files under `trajectory/<model>/`, falling back to older layouts | yes |
+| `build_deliverables.py` | Python | Mirror finished bundles into `Output_Deliverables/`: no logs at any level, `verifier/` reduced to `ctrf.json` + a rubric-only `score.json` | yes |
 | `validate-task.sh` | Bash | Validate a task directory against the data-spec schema before submission | planned |
 | `build-task-image.sh` | Bash | Build and smoke-test a task Dockerfile locally | planned |
 | `run-calibration.sh` | Bash | Invoke the harness for a calibration trial batch and write results to paper/data/ | planned |

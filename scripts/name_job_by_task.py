@@ -30,13 +30,29 @@ import shutil
 import sys
 from pathlib import Path
 
-RESERVED = {"trajectory", "logs", ".sources", "_archive"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import bundle_layout as layout  # noqa: E402
+
+RESERVED = set(layout.RESERVED_DIRS)
+
+
+def _trial_dirs(job: Path) -> list[Path]:
+    """Every trial in the bundle, whichever layout it is in.
+
+    Runs now sit at ``trajectory/<model>/Run <N>/``. Globbing ``trajectory/*``
+    would return the model directory instead of the runs -- and since that
+    directory holds the job-level result.json, the mistake would look like it
+    worked while reporting on the wrong file.
+    """
+    trials = list(layout.run_dirs(job))
+    trials += [p for p in job.iterdir() if p.is_dir() and p.name not in RESERVED]
+    return trials
 
 
 def _slug_from_job(job: Path) -> str | None:
     """Task slug taken from any trial's recorded task_name."""
-    candidates = list((job / "trajectory").glob("*")) if (job / "trajectory").is_dir() else []
-    candidates += [p for p in job.iterdir() if p.is_dir() and p.name not in RESERVED]
+    candidates = _trial_dirs(job)
     for trial in candidates:
         result = trial / "result.json"
         if not result.is_file():
@@ -58,21 +74,20 @@ def _is_finished(job: Path) -> bool:
     an oracle or nop run has no trajectory to judge. Requiring the summary would
     conflate graded with finished and leave smoke runs unnamed.
     """
-    result = job / "result.json"
-    if not result.is_file():
+    result = layout.job_file(job, "result.json")
+    if result is None:
         return False
     try:
         if not json.loads(result.read_text()).get("finished_at"):
             return False
     except (json.JSONDecodeError, UnicodeDecodeError):
         return False
-    trials = list((job / "trajectory").glob("*")) if (job / "trajectory").is_dir() else []
-    trials += [p for p in job.iterdir() if p.is_dir() and p.name not in RESERVED]
+    trials = _trial_dirs(job)
     return all((t / "result.json").is_file() for t in trials if t.is_dir())
 
 
 def _batch_date(job: Path) -> str:
-    for trial in sorted((job / "trajectory").glob("*")) if (job / "trajectory").is_dir() else []:
+    for trial in layout.run_dirs(job):
         result = trial / "result.json"
         if result.is_file():
             try:

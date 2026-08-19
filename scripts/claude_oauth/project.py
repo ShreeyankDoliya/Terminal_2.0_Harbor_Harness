@@ -387,11 +387,12 @@ def build_trial_metadata(
 def iter_trial_dirs(job_dir: str | Path) -> list[Path]:
     """Trial directories inside a job bundle, in a stable order.
 
-    Two layouts exist and both must work. While a job runs, trials sit directly
+    Three layouts exist and all must work. While a job runs, trials sit directly
     under the job dir. Afterwards ``reshape_trajectories.py`` -- which the run
-    wrapper always invokes -- moves them into ``trajectory/Run <N>/``. Looking
-    only at the top level would therefore find nothing on any *finished*
-    bundle, which is the only kind worth tagging.
+    wrapper always invokes -- moves them into ``trajectory/<model>/Run <N>/``,
+    and bundles reshaped before the model directory existed hold them at
+    ``trajectory/Run <N>/``. Looking only at the top level would therefore find
+    nothing on any *finished* bundle, which is the only kind worth tagging.
     """
     root = Path(job_dir)
     if not root.is_dir():
@@ -404,7 +405,29 @@ def iter_trial_dirs(job_dir: str | Path) -> list[Path]:
             p for p in parent.iterdir() if p.is_dir() and (p / "config.json").is_file()
         )
 
-    return _trials_in(root) or _trials_in(root / "trajectory")
+    def _runs_under(parent: Path) -> list[Path]:
+        """Trials one level below *parent*, i.e. inside the model directory.
+
+        The model directory itself carries the job-level config.json, so it
+        satisfies _trials_in() and has to be looked *through* rather than at.
+        """
+        found: list[Path] = []
+        for child in sorted(p for p in parent.iterdir() if p.is_dir()):
+            found.extend(_trials_in(child))
+        return found
+
+    if _trials_in(root):
+        return _trials_in(root)
+
+    trajectory = root / "trajectory"
+    if not trajectory.is_dir():
+        return []
+
+    # Prefer the runs themselves over the model directory that contains them.
+    nested = _runs_under(trajectory)
+    if nested:
+        return nested
+    return _trials_in(trajectory)
 
 
 def main(argv: list[str] | None = None) -> int:

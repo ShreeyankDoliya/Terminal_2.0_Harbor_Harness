@@ -1,14 +1,32 @@
 #!/usr/bin/env python3
-"""Reshape Harbor job bundles so trial dirs sit under ``trajectory/Run <N>/``.
+"""Reshape Harbor job bundles into ``trajectory/<model>/Run <N>/``.
 
 For each job under ``<jobs_dir>/``, move Harbor's hash-named trial directory
-(e.g. ``event-ledger-recovery__cyFZw9S``) into ``<job>/trajectory/Run <N>/``.
+(e.g. ``event-ledger-recovery__cyFZw9S``) into
+``<job>/trajectory/<model_name>/Run <N>/``, where ``<model_name>`` is the model
+the run recorded (``claude-opus-4-8``), and gather the job-level files --
+config.json, job.log, lock.json, pass_summary.json, result.json,
+trajectory_usage.json, trajectory_usage.sent.json -- into that same model
+directory, so a finished bundle is one self-describing tree::
+
+    <job>/
+      logs/
+      trajectory/
+        claude-opus-4-8/
+          config.json  job.log  lock.json  pass_summary.json
+          result.json  trajectory_usage.json  trajectory_usage.sent.json
+          Run 1/  Run 2/  ...
+
 Also relocates the matching mirror under ``<job>/logs/<trial>/`` to
 ``<job>/logs/trajectory/Run <N>/`` so the two views stay in sync.
 
+Bundles left in the older ``trajectory/Run <N>/`` shape are migrated into the
+model directory on the next run, so this is also the upgrade path.
+
 Run index is taken from ``report.json.run_index`` when present (already assigned
 by ``judge_trajectory.py``); otherwise falls back to 1-indexed sorted trial
-name position. Idempotent — trials already under ``trajectory/`` are skipped.
+name position. Idempotent — trials already under ``trajectory/`` are skipped,
+and a bundle that is already in its final shape is left alone.
 
 Harbor's job-level ``result.json`` and ``lock.json`` still reference the
 original hash-based trial names; those are historical snapshots and are not
@@ -25,9 +43,13 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import bundle_layout as layout  # noqa: E402
+
 logger = logging.getLogger("reshape_trajectories")
 
-RESERVED_DIRS = {"trajectory", "logs", ".sources"}
+RESERVED_DIRS = set(layout.RESERVED_DIRS)
 
 
 def _is_trial_dir(path: Path) -> bool:
@@ -55,8 +77,8 @@ def _run_index_from_report(trial_dir: Path, fallback: int) -> int:
     return fallback
 
 
-def _target_for_index(job_dir: Path, index: int) -> Path:
-    return job_dir / "trajectory" / f"Run {index}"
+def _target_for_index(job_dir: Path, index: int, model: str) -> Path:
+    return job_dir / "trajectory" / model / f"Run {index}"
 
 
 def _move_dir(src: Path, dst: Path) -> None:
@@ -67,20 +89,15 @@ def _move_dir(src: Path, dst: Path) -> None:
 
 
 def _max_existing_run_index(job_dir: Path) -> int:
-    trajectory = job_dir / "trajectory"
-    if not trajectory.is_dir():
-        return 0
+    """Highest ``Run <N>`` already in the bundle, across every model directory.
+
+    Counted bundle-wide rather than per model so a second launch never reuses a
+    number that is already spoken for: run numbers are how the usage records,
+    the judge reports and this tree refer to the same attempt.
+    """
     highest = 0
-    for entry in trajectory.iterdir():
-        if not entry.is_dir():
-            continue
-        name = entry.name
-        if not name.startswith("Run "):
-            continue
-        try:
-            n = int(name[4:].strip())
-        except ValueError:
-            continue
+    for run in layout.run_dirs(job_dir):
+        n = layout.run_number(run)
         if n > highest:
             highest = n
     return highest
@@ -115,9 +132,163 @@ def _job_is_live(trials: list[Path]) -> bool:
     return any(not (t / "result.json").is_file() for t in trials)
 
 
+def _migrate_legacy_runs(job_dir: Path, model: str) -> int:
+    """Move ``trajectory/Run <N>/`` into ``trajectory/<model>/Run <N>/``.
+
+    The upgrade path for bundles reshaped before the model directory existed.
+    Numbers are preserved: a run's identity is its number, and the usage
+    records and judge reports already refer to it by that number.
+    """
+    legacy = layout.list_run_dirs(job_dir / "trajectory")
+    if not legacy:
+        return 0
+    moved = 0
+    for run in legacy:
+        target = job_dir / "trajectory" / model / run.name
+        if target.exists():
+            logger.info("%s: skip migration (target exists: %s)", run.name, target)
+            continue
+        _move_dir(run, target)
+        logger.info("trajectory/%s -> trajectory/%s/%s", run.name, model, run.name)
+        moved += 1
+    return moved
+
+
+def _relocate_bundle_files(job_dir: Path, model_dir: Path) -> int:
+    """Gather the job-level files into the model directory.
+
+    Only called once the bundle is finalized (see ``_is_finalized``), because
+    finalize_pending.sh finds work by looking for a job-root result.json with no
+    pass_summary.json beside it. Moving those files out from under an ungraded
+    bundle would hide it from that sweep for good.
+
+    A file already present at the destination is replaced when the root copy is
+    newer -- that is a re-finalize having rewritten it -- and left alone
+    otherwise, so this is safe to run repeatedly.
+    """
+    moved = 0
+    for name in layout.BUNDLE_FILES:
+        src = job_dir / name
+        if not src.is_file():
+            continue
+        dst = model_dir / name
+        if dst.is_file():
+            try:
+                if dst.stat().st_mtime >= src.stat().st_mtime:
+                    src.unlink()
+                    logger.info("%s: dropped stale job-root copy", name)
+                    continue
+            except OSError:
+                continue
+            dst.unlink()
+        shutil.move(str(src), str(dst))
+        logger.info("%s -> trajectory/%s/%s", name, model_dir.name, name)
+        moved += 1
+    return moved
+
+
+def _run_label_by_trajectory_id(model_dir: Path) -> dict[str, int]:
+    """``trajectory_id`` -> run number, read from each run's own config.json.
+
+    ``config.json.trial_name`` is the hash name harbor gave the trial, which is
+    exactly the ``trajectory_id`` the usage record carries, so this maps a
+    record to the run it came from without trusting directory order.
+    """
+    mapping: dict[str, int] = {}
+    for run in layout.list_run_dirs(model_dir):
+        config = layout.read_json(run / "config.json") or {}
+        trial_name = config.get("trial_name")
+        if isinstance(trial_name, str) and trial_name:
+            mapping[trial_name] = layout.run_number(run)
+    return mapping
+
+
+def _tag_usage_records(model_dir: Path) -> int:
+    """Stamp each trajectory_usage record with the run it describes.
+
+    A pass@k bundle writes one record per attempt into a single file, and the
+    records were previously distinguishable only by an opaque trajectory_id.
+    The tag goes inside ``_diagnostics``, which build_trajectory_usage.py strips
+    before posting, so the record on the wire is byte-for-byte what it was.
+
+    Written here as well as at build time because this is the first point where
+    the final run numbering is known: an appended launch renumbers its trials.
+    """
+    usage_path = model_dir / "trajectory_usage.json"
+    if not usage_path.is_file():
+        return 0
+    try:
+        records = json.loads(usage_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return 0
+    if not isinstance(records, list):
+        return 0
+
+    by_id = _run_label_by_trajectory_id(model_dir)
+    if not by_id:
+        return 0
+
+    changed = 0
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        index = by_id.get(str(record.get("trajectory_id")))
+        if index is None:
+            continue
+        diagnostics = record.get("_diagnostics")
+        if not isinstance(diagnostics, dict):
+            diagnostics = {}
+            record["_diagnostics"] = diagnostics
+        if diagnostics.get("run_index") == index and diagnostics.get("run_label") == f"Run {index}":
+            continue
+        diagnostics["run_index"] = index
+        diagnostics["run_label"] = f"Run {index}"
+        changed += 1
+
+    if changed:
+        usage_path.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
+        logger.info("trajectory_usage.json: tagged %d record(s) with their run", changed)
+    return changed
+
+
+def _is_finalized(job_dir: Path) -> bool:
+    """True once grading has produced a pass_summary.json for this bundle."""
+    return layout.job_file(job_dir, "pass_summary.json") is not None
+
+
+def _restructure_job(job_dir: Path) -> int:
+    """Put a finished bundle into its final shape.
+
+    Separate from the trial move above so it also runs for a bundle whose
+    trials were relocated by an earlier version of this script -- that is how
+    existing bundles on disk are upgraded.
+    """
+    trajectory = job_dir / "trajectory"
+    if not trajectory.is_dir():
+        return 0
+    if not _is_finalized(job_dir):
+        logger.info("%s: not finalized yet, leaving job-level files in place", job_dir.name)
+        return 0
+
+    model = layout.model_name(job_dir)
+    changed = _migrate_legacy_runs(job_dir, model)
+
+    model_dir = trajectory / model
+    if not model_dir.is_dir():
+        return changed
+
+    changed += _relocate_bundle_files(job_dir, model_dir)
+    _tag_usage_records(model_dir)
+    return changed
+
+
 def _reshape_job(job_dir: Path, force: bool, keep_log_mirror: bool = False) -> tuple[int, int]:
     trials = sorted((p for p in job_dir.iterdir() if _is_trial_dir(p)), key=lambda p: p.name)
     if not trials:
+        # Nothing left to relocate, but the bundle may still be in an older
+        # shape -- a previous version of this script moved trials without
+        # creating the model directory. Upgrading it is the whole job here.
+        _restructure_job(job_dir)
         return 0, 0
 
     if _job_is_live(trials):
@@ -132,6 +303,10 @@ def _reshape_job(job_dir: Path, force: bool, keep_log_mirror: bool = False) -> t
     # (not Run 1/2/3 collision) when Run 1/ already exists.
     max_existing = _max_existing_run_index(job_dir)
 
+    # Resolved before anything moves, from the job config and these trials --
+    # after the move the trials are no longer where model_name() looks first.
+    model = layout.model_name(job_dir, trials)
+
     trials_with_local_index = [
         (_run_index_from_report(trial, fallback), trial)
         for fallback, trial in enumerate(trials, start=1)
@@ -141,7 +316,7 @@ def _reshape_job(job_dir: Path, force: bool, keep_log_mirror: bool = False) -> t
     moved = 0
     for local_index, trial in trials_with_local_index:
         assigned_index = max_existing + local_index if max_existing else local_index
-        target = _target_for_index(job_dir, assigned_index)
+        target = _target_for_index(job_dir, assigned_index, model)
 
         if target.exists() and not force:
             logger.info("%s: skip (target exists: %s)", trial.name, target.relative_to(job_dir))
@@ -174,6 +349,8 @@ def _reshape_job(job_dir: Path, force: bool, keep_log_mirror: bool = False) -> t
             else:
                 shutil.rmtree(logs_src)
                 logger.info("logs/%s: removed duplicate mirror", trial.name)
+
+    _restructure_job(job_dir)
 
     return moved, len(trials)
 

@@ -48,7 +48,13 @@ def _discover_trials(job_dir, matches):
     trajectory = job_dir / "trajectory"
     if trajectory.is_dir():
         for p in sorted(trajectory.iterdir()):
+            # Two shapes: the older trajectory/Run <N>/, and the current
+            # trajectory/<model>/Run <N>/. Descending one extra level covers
+            # both, and _add() ignores anything that is not a trial.
             _add(p)
+            if p.is_dir():
+                for q in sorted(p.iterdir()):
+                    _add(q)
 
     return found
 

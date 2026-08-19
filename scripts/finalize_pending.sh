@@ -73,12 +73,30 @@ else
     PYTHON="$(command -v python3)"
 fi
 
+# A finalized bundle keeps its job-level files in trajectory/<model>/ (see
+# reshape_trajectories.py), so both locations are consulted. Looking only at
+# the job root would be right by accident today -- restructuring happens only
+# after pass_summary.json exists -- but would silently stop finding work the
+# moment that ordering changed.
+_bundle_file() {  # <job dir> <file name> -> path on stdout, empty if absent
+    if [ -f "$1/$2" ]; then
+        printf '%s\n' "$1/$2"
+        return 0
+    fi
+    local _hit
+    for _hit in "$1"/trajectory/*/"$2"; do
+        [ -f "$_hit" ] && { printf '%s\n' "$_hit"; return 0; }
+    done
+    return 0
+}
+
 _pending=()
 for _job in "$JOBS_DIR"/*/; do
     _job="${_job%/}"
     [ -d "$_job" ] || continue
-    [ -f "$_job/result.json" ] || continue
-    [ -f "$_job/pass_summary.json" ] && continue
+    _result="$(_bundle_file "$_job" result.json)"
+    [ -n "$_result" ] || continue
+    [ -n "$(_bundle_file "$_job" pass_summary.json)" ] && continue
     _finished=$("$PYTHON" -c "
 import json,sys
 try:
@@ -86,7 +104,7 @@ try:
     print('yes' if d.get('finished_at') else 'no')
 except Exception:
     print('no')
-" "$_job/result.json" 2>/dev/null)
+" "$_result" 2>/dev/null)
     [ "$_finished" = "yes" ] && _pending+=("$_job")
 done
 

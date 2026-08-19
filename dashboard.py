@@ -9,17 +9,26 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
+
+import bundle_layout as layout  # noqa: E402
 
 OUTPUT_DIR = Path("Output")
 
 _SKIP_ENTRIES = {"logs", "trajectory"}
 
 
-def _read_json(path: Path) -> Any:
+def _read_json(path: Path | None) -> Any:
+    # None is a normal answer from layout.job_file() -- the file is simply not
+    # in this bundle -- so it is handled here rather than at each call site.
+    if path is None:
+        return None
     try:
         return json.loads(path.read_text())
     except (OSError, json.JSONDecodeError):
@@ -47,16 +56,12 @@ def _iso_to_ts(iso: str | None) -> float | None:
 
 
 def _find_run_dirs(job_root: Path) -> list[Path]:
-    traj_root = job_root / "trajectory"
-    if not traj_root.is_dir():
-        return []
-    runs = [p for p in traj_root.iterdir() if p.is_dir() and p.name.lower().startswith("run")]
+    """Every run in a bundle, in run order.
 
-    def _num(p: Path) -> int:
-        m = re.search(r"(\d+)", p.name)
-        return int(m.group(1)) if m else 0
-
-    return sorted(runs, key=_num)
+    Runs live at trajectory/<model>/Run <N>/; bundles reshaped before the model
+    directory existed keep them at trajectory/Run <N>/. Both are covered.
+    """
+    return layout.run_dirs(job_root)
 
 
 def _agent_label(config: dict | None) -> str:
@@ -90,9 +95,11 @@ def _collect_jobs() -> list[dict]:
     dirs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
 
     for job_dir in dirs:
-        job_result = _read_json(job_dir / "result.json") or {}
-        pass_summary = _read_json(job_dir / "pass_summary.json") or {}
-        config = _read_json(job_dir / "config.json") or {}
+        # Resolved, not joined: a finalized bundle keeps these inside
+        # trajectory/<model>/, and a flat join would read every job as empty.
+        job_result = _read_json(layout.job_file(job_dir, "result.json")) or {}
+        pass_summary = _read_json(layout.job_file(job_dir, "pass_summary.json")) or {}
+        config = _read_json(layout.job_file(job_dir, "config.json")) or {}
 
         stats = job_result.get("stats") if isinstance(job_result, dict) else None
         stats = stats if isinstance(stats, dict) else {}
@@ -179,9 +186,9 @@ def _job_detail(job_id: str) -> dict | None:
     if not job_dir.is_dir():
         return None
 
-    job_result = _read_json(job_dir / "result.json") or {}
-    pass_summary = _read_json(job_dir / "pass_summary.json") or {}
-    config = _read_json(job_dir / "config.json") or {}
+    job_result = _read_json(layout.job_file(job_dir, "result.json")) or {}
+    pass_summary = _read_json(layout.job_file(job_dir, "pass_summary.json")) or {}
+    config = _read_json(layout.job_file(job_dir, "config.json")) or {}
 
     run_dirs = _find_run_dirs(job_dir)
     runs_out: list[dict] = []

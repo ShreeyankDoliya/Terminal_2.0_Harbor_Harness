@@ -31,12 +31,20 @@ import statistics
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import bundle_layout as layout  # noqa: E402
+
 NOT_MEASURED = "judge pass not run for this trial; no report.json emitted"
 
 
 def trial_dirs(job: Path):
     out = []
-    for child in sorted(job.iterdir()):
+    # Top-level children are harbor's own trial dirs on a bundle that has not
+    # been reshaped; run_dirs() covers the reshaped ones. The trial_name check
+    # below rejects the job-level result.json either way.
+    children = sorted(job.iterdir()) + layout.run_dirs(job)
+    for child in children:
         if not child.is_dir():
             continue
         rj = child / "result.json"
@@ -151,9 +159,10 @@ def main(argv):
     slug = (trials[0][2].get("task_name") or "").rsplit("/", 1)[-1] or job.name
     task_dir = job.parent / (name or slug)
 
-    cfg_path = job / "config.json"
-    job_cfg = json.loads(cfg_path.read_text()) if cfg_path.is_file() else {}
-    has_log = (job / "job.log").is_file()
+    cfg_path = layout.job_file(job, "config.json")
+    job_cfg = json.loads(cfg_path.read_text()) if cfg_path is not None else {}
+    job_log = layout.job_file(job, "job.log")
+    has_log = job_log is not None
 
     print(f"job      : {job.name}")
     print(f"task dir : {task_dir.name}{'  (EXISTS)' if task_dir.exists() else ''}")
@@ -209,8 +218,8 @@ def main(argv):
         paired = logs / (d.get("trial_name") or "")
         if paired.is_dir():
             shutil.copytree(paired, dest / "logs")
-    if has_log:
-        shutil.copy2(job / "job.log", task_dir / "job.log")
+    if job_log is not None:
+        shutil.copy2(job_log, task_dir / "job.log")
 
     (task_dir / "runs.json").write_text(
         json.dumps(

@@ -33,7 +33,9 @@ echo ">>> tailing $JOB_DIR"
 FILES=()
 
 # Job-level. All appear immediately when harbor materialises the job dir.
-for name in job.log logs/wrapper.log logs/bridge.log logs/finalize.log; do
+# job.log moves into trajectory/<model>/ once the bundle is finalized, so both
+# spellings are offered; the missing one is skipped by the existing -f test.
+for name in job.log trajectory/*/job.log logs/wrapper.log logs/bridge.log logs/finalize.log; do
     FILES+=("$JOB_DIR/$name")
 done
 

@@ -92,6 +92,7 @@ from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bundle_layout as layout  # noqa: E402
 from claude_oauth.project import (  # noqa: E402
     SUBSCRIPTION_ID_ENV,
     _env as _conf_or_env,
@@ -232,6 +233,25 @@ def build_judge_lines(trial_dir: Path) -> list[dict[str, Any]]:
     ]
 
 
+def run_index_for(trial_dir: Path) -> Optional[int]:
+    """Which attempt of a pass@k bundle this trial is, if it can be told.
+
+    A pass@k bundle writes one usage record per attempt into a single file, and
+    without this they are distinguishable only by an opaque trajectory_id. The
+    directory name is authoritative once the bundle has been reshaped
+    (``Run 2``); before that, the judge has already stamped ``run_index`` into
+    report.json. Returns None when neither is available rather than guessing a
+    number that would misattribute usage to the wrong attempt.
+    """
+    if layout.is_run_dir(trial_dir):
+        return layout.run_number(trial_dir)
+    report = _read_json(trial_dir / "report.json") or {}
+    index = report.get("run_index")
+    if isinstance(index, int) and index > 0:
+        return index
+    return None
+
+
 def build_record(
     trial_dir: Path,
     *,
@@ -277,6 +297,10 @@ def build_record(
             "trajectory_cache_creation_tokens": metrics.cache_creation_tokens,
             "total_steps": metrics.steps,
         }
+        run_index = run_index_for(trial_dir)
+        if run_index is not None:
+            record["_diagnostics"]["run_index"] = run_index
+            record["_diagnostics"]["run_label"] = f"Run {run_index}"
     return record
 
 
@@ -465,9 +489,26 @@ def resolve_account_subscription_id(job_dir: Optional[Path] = None) -> Optional[
         return None
 
 
+def sent_marker_path(job_dir: Path) -> Path:
+    """Where this bundle's sent-marker lives, in either layout.
+
+    reshape_trajectories.py gathers the job-level files into
+    ``trajectory/<model>/``, so the marker moves with them. Reading the root
+    path unconditionally would find no marker on a restructured bundle and
+    re-post every record it already holds -- a duplicate billing row per run.
+    """
+    existing = layout.job_file(job_dir, SENT_MARKER_NAME)
+    if existing is not None:
+        return existing
+    model_dir = layout.model_dir(job_dir)
+    if model_dir is not None:
+        return model_dir / SENT_MARKER_NAME
+    return job_dir / SENT_MARKER_NAME
+
+
 def load_sent_ids(job_dir: Path) -> set[str]:
     """trajectory_ids the endpoint has already accepted for this bundle."""
-    data = _read_json(job_dir / SENT_MARKER_NAME) or {}
+    data = _read_json(sent_marker_path(job_dir)) or {}
     sent = data.get("sent")
     return {str(k) for k in sent} if isinstance(sent, list) else set()
 
@@ -478,7 +519,7 @@ def record_sent(job_dir: Path, trajectory_id: str, response_summary: str) -> Non
     Written after *each* success rather than at the end of the batch: if the
     process dies halfway, the records already accepted must not be resent.
     """
-    path = job_dir / SENT_MARKER_NAME
+    path = sent_marker_path(job_dir)
     data = _read_json(path) or {}
     sent = data.get("sent")
     sent = list(sent) if isinstance(sent, list) else []

@@ -38,29 +38,39 @@ The `--dir` path is resolved once at startup. Change it and restart to point at 
 
 ## Directory contract
 
-The dashboard expects each job under `--dir` to follow the layout `harbor run` writes:
+The dashboard expects each job under `--dir` to follow the layout the harness
+writes once a bundle is finalized — the job-level files and the runs together
+inside `trajectory/<model_name>/`:
 
 ```
 Output/<job_name>/
-├── result.json           # job-level stats (n_trials, evals[…], cost_usd, tokens)
-├── pass_summary.json     # average_combined_score, test/rubric percentages
-├── config.json           # agent + task config
 └── trajectory/
-    └── Run N/
-        ├── result.json           # trial-level metadata + timings + agent_result
-        ├── report.json           # pytest.tests[] weights + rubric criteria
-        ├── judge_response.txt    # LLM judge output
-        ├── agent/
-        │   ├── trajectory.json   # step-by-step agent trace (may be large)
-        │   └── claude-code.txt   # transcript fallback
-        ├── verifier/
-        │   ├── reward.json       # scalar 0-100
-        │   ├── reward.txt
-        │   ├── ctrf.json
-        │   └── test-stdout.txt
-        └── artifacts/
-            └── app/answer.txt    # optional final agent output
+    └── claude-opus-4-8/          # the model the run recorded
+        ├── result.json           # job-level stats (n_trials, evals[…], cost_usd, tokens)
+        ├── pass_summary.json     # average_combined_score, test/rubric percentages
+        ├── config.json           # agent + task config
+        ├── job.log
+        ├── lock.json
+        ├── trajectory_usage.json      # one record per run, tagged with its Run N
+        ├── trajectory_usage.sent.json
+        └── Run N/
+            ├── result.json           # trial-level metadata + timings + agent_result
+            ├── report.json           # pytest.tests[] weights + rubric criteria
+            ├── judge_response.txt    # LLM judge output
+            ├── agent/
+            │   ├── trajectory.json   # step-by-step agent trace (may be large)
+            │   └── claude-code.txt   # transcript fallback
+            ├── verifier/
+            │   ├── reward.json       # scalar 0-100
+            │   ├── reward.txt
+            │   ├── ctrf.json
+            │   └── test-stdout.txt
+            └── artifacts/
+                └── app/answer.txt    # optional final agent output
 ```
+
+Bundles written before this layout — job files at the root, runs at
+`trajectory/Run N/` — are still read correctly; every lookup falls back.
 
 Missing files are handled defensively — the dashboard degrades gracefully and shows `—` where data is unavailable.
 
@@ -177,7 +187,7 @@ CMD ["python3", "dashboard.py", "--host", "0.0.0.0", "--dir", "/data"]
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `— will appear empty until a job lands` | `Output/` doesn't exist yet | run `./run_task.sh …` first, or point `--dir` at an existing jobs root |
-| Dashboard shows `Loading…` and never resolves | job dir is malformed (no `trajectory/Run 1/`) | dashboard still lists it, but the detail pane needs at least one run dir |
+| Dashboard shows `Loading…` and never resolves | job dir is malformed (no run directory) | dashboard still lists it, but the detail pane needs at least one run dir |
 | Scores are all `—` on a fresh run | `pass_summary.json` not written yet — Harbor writes it after the verifier phase | wait for the trial to complete, then refresh |
 | Trajectory tab shows only a JSON blob | `agent/trajectory.json` isn't a plain list — the dashboard shows the raw dict + falls back to `claude-code.txt` transcript if present | expected for non-list trajectories; use the transcript for step-by-step reading |
 | Port 8080 already in use | another process | `python3 dashboard.py --port 8090` |
@@ -186,16 +196,16 @@ CMD ["python3", "dashboard.py", "--host", "0.0.0.0", "--dir", "/data"]
 
 | Dashboard field           | Source file                                | Key                                              |
 |---------------------------|--------------------------------------------|--------------------------------------------------|
-| `task`                    | `trajectory/Run 1/result.json`             | `task_name` (fallback: `task_id.path` basename)  |
+| `task`                    | `trajectory/<model>/Run 1/result.json`             | `task_name` (fallback: `task_id.path` basename)  |
 | `agent`                   | `config.json`                              | `agents[0].name` + `.model_name`                 |
 | `combined_score`          | `pass_summary.json`                        | `average_combined_score`                         |
 | `test_weights_percentage` | `pass_summary.json`                        | `average_test_weights_percentage`                |
 | `rubric_weights_percentage` | `pass_summary.json`                      | `average_rubric_weights_percentage`              |
-| `pytest_passed`/`_failed` | `trajectory/Run N/report.json`             | `pytest.passed` / `pytest.failed`                |
+| `pytest_passed`/`_failed` | `trajectory/<model>/Run N/report.json`             | `pytest.passed` / `pytest.failed`                |
 | `cost_usd`, tokens        | `result.json`                              | `stats.cost_usd`, `stats.n_input_tokens`, etc.   |
-| trial timing              | `trajectory/Run N/result.json`             | `environment_setup`/`agent_setup`/`agent_execution`/`verifier` |
-| trajectory steps          | `trajectory/Run N/agent/trajectory.json`   | (first 100 items if list, else raw)              |
-| judge response            | `trajectory/Run N/judge_response.txt`      | first 200 KB                                     |
+| trial timing              | `trajectory/<model>/Run N/result.json`             | `environment_setup`/`agent_setup`/`agent_execution`/`verifier` |
+| trajectory steps          | `trajectory/<model>/Run N/agent/trajectory.json`   | (first 100 items if list, else raw)              |
+| judge response            | `trajectory/<model>/Run N/judge_response.txt`      | first 200 KB                                     |
 | verifier reward           | `trajectory/Run N/verifier/reward.json`    | `reward`                                         |
 
 ## Files
