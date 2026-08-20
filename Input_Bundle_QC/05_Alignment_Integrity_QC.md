@@ -153,8 +153,12 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   from shipped examples in minutes cannot claim "hard / 8 hours expert". Judge the
   work: what must an expert actually derive, how much of it is shielded from
   shortcut. If the claim is implausible, fail and explain.
-- AL-11 README never leaks into agent-visible surfaces: the README (and task.toml
-  prose) may discuss the solution; instruction and data must not.
+- AL-11 Solution discussion never leaks into agent-visible surfaces. TRUTH.md,
+  the README and task.toml prose are all author-side and may discuss the
+  solution freely; TRUTH.md exists precisely to spell it out. `instruction.md`
+  and everything under `environment/data/` must not. So do not report TRUTH.md
+  for containing the answer, that is its job; report any path by which the agent
+  could reach it (gate 02 DS-24, structure_qc S9).
 
 ## Anti-cheat audit (adversarial pass)
 
@@ -285,7 +289,7 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-8 README metadata == task.toml
 - [ ] AL-9 no unearned measured claims
 - [ ] AL-10 difficulty and time claims plausible for the actual work
-- [ ] AL-11 solution discussion confined to README/task.toml
+- [ ] AL-11 solution discussion confined to TRUTH.md/README/task.toml, none of it reachable by the agent
 - [ ] AL-12 hardcoding vector closed
 - [ ] AL-13 grade-time environment abuse closed
 - [ ] AL-14 grader influence via /app closed
