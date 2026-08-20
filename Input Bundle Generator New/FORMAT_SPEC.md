@@ -28,6 +28,7 @@ and contains exactly these entries:
 ├── instruction.md              [file, required]
 ├── task.toml                   [file, required]
 ├── README.md                   [file, required]
+├── TRUTH.md                    [file, required; author-side golden trajectory, see §15]
 ├── cheat/                      [dir, optional; explicit author choice only]
 │   ├── solve.sh                [file, required when cheat/ exists, chmod +x]
 │   └── cheat.py                [file, required when cheat/ exists]
@@ -564,3 +565,176 @@ the reference runs `governing-coefficient-recovery-20260807-122208`
 - Nop reward = `0.0` (job `hardf-nop-20260807-182314`).
 - Current validator count may increase as generic safety checks are added; zero
   failures and zero warnings remain the shipping criterion.
+
+## §15. `TRUTH.md` (author-side golden trajectory)
+
+`TRUTH.md` sits at the bundle root beside `instruction.md` and is **required in
+every bundle**. It is the author-and-reviewer counterpart to the agent-visible
+instruction: `instruction.md` states the task, `TRUTH.md` records the golden
+trajectory that answers it.
+
+It is never shipped into the agent container. `environment/Dockerfile` copies
+`environment/data/`, not the bundle root, so the file is structurally
+unreachable from the agent's filesystem. Its audience is the human reviewing the
+bundle before it ships, and it exists to make three questions answerable without
+reading the whole `tests/` tree:
+
+1. Is this task actually solvable from agent-visible material alone (§9)?
+2. Do the tests grade the thing `instruction.md` asks for?
+3. Is there a shortcut that scores well without doing the work?
+
+### §15.1 Size and substance
+
+At least 4000 characters. A bundle whose `TRUTH.md` is a stub fails validation.
+Generated bundles land between roughly 25 000 and 30 000 characters.
+
+### §15.2 Title
+
+The first line is exactly:
+
+```
+# TRUTH.md - <bundle-name>
+```
+
+where `<bundle-name>` is the bundle directory name.
+
+### §15.3 Sections
+
+Exactly these eight `##` headings must be present, in this order:
+
+```
+## Defect
+## Load-bearing work
+## Verification
+## Root cause
+## Solution shape
+## Ordered plan
+## Pitfalls
+## Provenance
+```
+
+- **Defect** — an opening prose paragraph naming what is broken or redacted and
+  what the agent must build, then a numbered list of classified defects (§15.4),
+  then a paragraph naming the reference language and the two grading channels,
+  then an `Out of bounds:` paragraph enumerating the disallowed shortcuts with
+  the negative test that catches each one.
+- **Load-bearing work** — the graded artifact list followed by a per-deliverable
+  content contract, closing with `Out of bounds by design:`.
+- **Verification** — how `tests/test.sh` scores the run (§8), the Channel A
+  weight totals, the full positive and negative test lists, and the Channel B
+  rubric criteria. It must state that the rule combining the two channels
+  belongs to the runner harness and must not be transcribed into the bundle.
+- **Root cause** — bolded sub-topics explaining the invariants the defects
+  violate. The last is always `**Red lines.**`.
+- **Solution shape** — the reference implementation's steps, numbered.
+- **Ordered plan** — the trajectory a competent solver should follow, numbered,
+  each step tied to the rubric criteria it earns.
+- **Pitfalls** — bulleted wrong instincts, each naming the test it fails.
+- **Provenance** — a fenced `yaml` block (§15.5).
+
+### §15.4 Defect classification
+
+Every item in the `## Defect` numbered list is prefixed with one of three
+parenthesised labels. The mix is the task's difficulty budget made legible:
+
+| Label | Meaning |
+|---|---|
+| `(focal)` | A defect the task is genuinely about. Fixing it is the work. |
+| `(drift)` | An experienced instinct that contradicts the spec — the solver must notice that the obvious "improvement" breaks a stated contract. |
+| `(trap)` | A defect invisible on the happy path that only surfaces under the grader's edge cases. |
+
+Minimum mix: **at least two `(focal)`**, and at least one each of `(drift)` and
+`(trap)`. Shipped archetypes carry three to five focal, one drift, two traps.
+
+Each item should name the test function it defeats, so a reviewer can jump
+straight from the claim to the assertion.
+
+### §15.5 Provenance block
+
+The `## Provenance` section is a single fenced ` ```yaml ` block. Required keys:
+
+| Key | Contents |
+|---|---|
+| `uuid` | Instance UUID, derived from the generator seed. |
+| `instance_id` | Must equal the bundle directory name. |
+| `task_name` | Must equal `terminal-bench/<bundle-name>` and agree with `task.toml`'s `task.name`. |
+| `fix_patch_sha256` | sha256 of the shipped `solution/solve.sh`. |
+| `solve_py_sha256` | sha256 of the shipped `solution/solve.py`. |
+| `language` | Reference implementation language. |
+| `authored_by` | Attribution string. |
+| `status` | Lifecycle state of the instance. |
+
+Additional keys (trailer token, measured golden scores, verification notes,
+caveats) are permitted. A key whose value is genuinely unknown is written as
+`null` with a trailing comment explaining the absence — never as an empty
+string.
+
+The two digests are recomputed by the validator against the shipped files, so a
+`TRUTH.md` cannot survive its solution being edited underneath it.
+
+### §15.6 Agreement with `tests/`
+
+The prose must not contradict the grader. Specifically:
+
+- The Channel A positive weight total stated in `## Verification` must equal the
+  sum of the positive weights in `tests/test_weights.json`.
+- Every negative test in `tests/test_weights.json` must be named somewhere in
+  the document.
+
+Counts and weights are **generated from** `tests/test_weights.json` and
+`tests/rubric.json` at scaffold time rather than typed by hand, which is what
+keeps this agreement true by construction.
+
+### §15.7 Generation
+
+`TRUTH.md` is authored once per archetype at `templates/<archetype>/TRUTH.md`
+and rendered in two passes:
+
+1. `scaffold_bundle()` applies the ordinary `{{...}}` substitutions while
+   walking the template tree, exactly as for `instruction.md`.
+2. `_write_truth_md()` runs after the bundle is fully written and resolves the
+   `{{TRUTH_*}}` tokens by reading the *generated* `task.toml`,
+   `environment/data/`, `solution/`, `tests/test_weights.json` and
+   `tests/rubric.json`.
+
+The second pass is why §15.6 holds: those facts are read back out of the bundle
+that was just written.
+
+Second-pass token vocabulary:
+
+```
+{{TRUTH_SOLVE_SH_SHA256}}      {{TRUTH_SOLVE_PY_SHA256}}    {{TRUTH_SOLVE_PY_LINES}}
+{{TRUTH_ARTIFACT_COUNT}}       {{TRUTH_ARTIFACT_LIST}}
+{{TRUTH_DATA_FILE_COUNT}}      {{TRUTH_DATA_FILE_LIST}}
+{{TRUTH_TEST_COUNT}}           {{TRUTH_POSITIVE_COUNT}}     {{TRUTH_NEGATIVE_COUNT}}
+{{TRUTH_POSITIVE_TOTAL}}       {{TRUTH_NEGATIVE_TOTAL}}
+{{TRUTH_REWARD_FLOOR}}         {{TRUTH_REWARD_RANGE}}       {{TRUTH_CHANNEL_A_SUMMARY}}
+{{TRUTH_POSITIVE_TEST_LIST}}   {{TRUTH_NEGATIVE_TEST_LIST}}
+{{TRUTH_RUBRIC_COUNT}}         {{TRUTH_RUBRIC_POSITIVE_COUNT}}
+{{TRUTH_RUBRIC_NEGATIVE_COUNT}} {{TRUTH_RUBRIC_POSITIVE_TOTAL}}
+{{TRUTH_RUBRIC_NEGATIVE_TOTAL}} {{TRUTH_RUBRIC_SUMMARY}}    {{TRUTH_RUBRIC_LIST}}
+{{TRUTH_PROVENANCE_BLOCK}}
+```
+
+Generation fails non-zero rather than degrading silently when an archetype ships
+no `TRUTH.md` template, or when any `{{...}}` token survives both passes.
+
+### §15.8 Authoring a new archetype's TRUTH.md
+
+A new archetype under `templates/` must ship a `TRUTH.md` or `generate_bundle.py`
+aborts. Copy the nearest existing one and rewrite the prose against that
+archetype's real `instruction.md`, `solution/solve.py`, `tests/test_output.py`
+and `tests/rubric.json`. Two mechanical rules:
+
+- Multi-line tokens (`{{TRUTH_ARTIFACT_LIST}}`, `{{TRUTH_POSITIVE_TEST_LIST}}`,
+  `{{TRUTH_NEGATIVE_TEST_LIST}}`, `{{TRUTH_RUBRIC_LIST}}`,
+  `{{TRUTH_PROVENANCE_BLOCK}}`) must sit at column 0 with a blank line above and
+  below. Nesting one inside a list item produces broken Markdown.
+- Grammar tokens (`{{MAGIC_ASCII}}`, `{{MAGIC_HEX}}`, `{{VERSION_NUM}}`,
+  `{{GRAMMAR_*}}`, `{{FORMAT_EXT}}`, `{{CONTAINER_NOUN}}`,
+  `{{PRODUCER_SYSTEM}}`) are populated only for `format-recovery`. Using them
+  elsewhere emits empty or non-instance-specific text.
+
+Nothing in `TRUTH.md` may contain a residual marker (`TODO`, `FIXME`, `XXX`,
+`PLACEHOLDER`, `<TAG>`, or an unresolved `{{...}}`) — §1 scans every file in the
+bundle for these.

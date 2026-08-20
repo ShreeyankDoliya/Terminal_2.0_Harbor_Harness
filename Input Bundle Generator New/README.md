@@ -142,6 +142,7 @@ Input Bundle Generator/
     ├── format-recovery/
     │   ├── archetype.toml
     │   ├── instruction.md
+    │   ├── TRUTH.md               golden-trajectory source; mandatory for every archetype
     │   ├── environment/
     │   ├── solution/
     │   ├── cheat/                 optional; emitted only with --with-cheat
@@ -149,12 +150,14 @@ Input Bundle Generator/
     ├── build-repair/
         ├── archetype.toml
         ├── instruction.md
+        ├── TRUTH.md
         ├── environment/
         ├── solution/
     │   └── tests/
     └── <additional-archetype>/
         ├── archetype.toml
         ├── instruction.md
+        ├── TRUTH.md
         ├── environment/
         ├── solution/
         └── tests/
@@ -171,6 +174,7 @@ Full directory shape (every entry is mandatory unless noted `optional`):
 ├── instruction.md              agent-visible task description (<1500 tokens)
 ├── task.toml                   Harbor + guide dual-schema configuration
 ├── README.md                   human-visible prose (difficulty / solution / verification explanations)
+├── TRUTH.md                    author-side golden trajectory: the derivation that answers instruction.md
 ├── cheat/                      optional adversarial calibration overlay
 │   ├── solve.sh                cheat dispatcher (chmod +x; CHEAT ORACLE sentinel)
 │   └── cheat.py                stdlib-only adversarial payload
@@ -189,3 +193,94 @@ Full directory shape (every entry is mandatory unless noted `optional`):
 ```
 
 See `FORMAT_SPEC.md` for the exact contents required in each file.
+
+---
+
+## TRUTH.md — the golden trajectory
+
+Every generated bundle carries a `TRUTH.md` at its root. It is the author-side
+companion to `instruction.md`: where `instruction.md` states the task an agent is
+given, `TRUTH.md` records the golden trajectory that answers it — what is actually
+broken, which deliverables are load-bearing, how the grader scores the work, the
+root cause behind the defects, the shape of the reference solution, the ordered
+plan a competent solver should follow, and the pitfalls that sink naive attempts.
+
+`TRUTH.md` is **not** shipped to the agent. It is review material: it lets a human
+verify that the task is solvable, that the tests grade what the instruction asks
+for, and that the reward surface has no shortcut.
+
+### Required sections, in this exact order
+
+| Section | Contents |
+|---|---|
+| `## Defect` | Prose framing, then a numbered list where each item is labelled `(focal)`, `(drift)` or `(trap)`; then the reference-authoring paragraph; then an `Out of bounds:` paragraph. |
+| `## Load-bearing work` | The graded artifact list plus a per-deliverable content contract. |
+| `## Verification` | How `tests/test.sh` scores the run, the Channel A weight totals, the positive and negative test lists, and the Channel B rubric. |
+| `## Root cause` | Bolded sub-topics explaining the invariants the defects violate. |
+| `## Solution shape` | The reference implementation's steps, numbered. |
+| `## Ordered plan` | The agent's golden path, numbered, tied to rubric criteria. |
+| `## Pitfalls` | Bulleted wrong instincts, each naming the test it fails. |
+| `## Provenance` | A fenced `yaml` block with instance identity and solution digests. |
+
+Defect items are classified so a reviewer can see the difficulty budget at a glance:
+
+- **`(focal)`** — a defect the task is genuinely about. Fixing it is the work.
+- **`(drift)`** — an experienced instinct that contradicts the spec. The solver has
+  to notice that the obvious "improvement" breaks a stated contract.
+- **`(trap)`** — a defect that stays invisible on the happy path and only surfaces
+  under the grader's edge cases.
+
+`validate_bundle.py` requires at least two `(focal)` items and at least one each of
+`(drift)` and `(trap)`.
+
+### How it is generated
+
+`TRUTH.md` is authored once per archetype at `templates/<archetype>/TRUTH.md` and
+rendered in two passes:
+
+1. **First pass** — `scaffold_bundle()` walks the template tree and applies the
+   normal `{{...}}` substitutions (`{{BUNDLE_NAME}}`, `{{SEED_HEX}}`,
+   `{{EVAL_SEED}}`, and the rest), exactly as it does for `instruction.md`.
+2. **Second pass** — `_write_truth_md()` runs after the whole bundle exists on
+   disk and resolves the `{{TRUTH_*}}` tokens, which are *derived from the
+   generated files themselves* rather than from CLI arguments.
+
+The second pass is what keeps `TRUTH.md` honest: the weight totals, test names,
+rubric criteria, artifact list and solution digests it states are read back out of
+the bundle that was just written, so they cannot drift away from the files they
+describe.
+
+| Token | Source |
+|---|---|
+| `{{TRUTH_SOLVE_SH_SHA256}}` / `{{TRUTH_SOLVE_PY_SHA256}}` | sha256 of the generated `solution/solve.sh` / `solve.py` |
+| `{{TRUTH_SOLVE_PY_LINES}}` | line count of the generated `solution/solve.py` |
+| `{{TRUTH_ARTIFACT_COUNT}}` / `{{TRUTH_ARTIFACT_LIST}}` | `[task] artifacts` in the generated `task.toml` |
+| `{{TRUTH_DATA_FILE_COUNT}}` / `{{TRUTH_DATA_FILE_LIST}}` | the generated `environment/data/` tree |
+| `{{TRUTH_TEST_COUNT}}`, `{{TRUTH_POSITIVE_COUNT}}`, `{{TRUTH_NEGATIVE_COUNT}}` | `tests/test_weights.json` |
+| `{{TRUTH_POSITIVE_TOTAL}}`, `{{TRUTH_NEGATIVE_TOTAL}}` | signed weight sums from `tests/test_weights.json` |
+| `{{TRUTH_REWARD_FLOOR}}`, `{{TRUTH_REWARD_RANGE}}` | derived from those two totals |
+| `{{TRUTH_CHANNEL_A_SUMMARY}}` | one-line summary of the Channel A test split |
+| `{{TRUTH_POSITIVE_TEST_LIST}}` / `{{TRUTH_NEGATIVE_TEST_LIST}}` | bulleted test names with their weights |
+| `{{TRUTH_RUBRIC_*}}` | counts, totals and criteria text from `tests/rubric.json` |
+| `{{TRUTH_PROVENANCE_BLOCK}}` | the whole fenced `yaml` provenance block |
+
+Generation fails loudly rather than silently degrading: if an archetype has no
+`TRUTH.md` template, or if any `{{...}}` token survives both passes,
+`generate_bundle.py` exits non-zero.
+
+### Adding TRUTH.md to a new archetype
+
+A new archetype under `templates/` **must** ship a `TRUTH.md` or generation will
+abort. Copy the closest existing one as a skeleton, then rewrite the prose against
+that archetype's real `instruction.md`, `solution/solve.py`, `tests/test_output.py`
+and `tests/rubric.json`. Two mechanical rules:
+
+- Multi-line tokens (`{{TRUTH_ARTIFACT_LIST}}`, `{{TRUTH_POSITIVE_TEST_LIST}}`,
+  `{{TRUTH_RUBRIC_LIST}}`, `{{TRUTH_PROVENANCE_BLOCK}}`) must sit at column 0 with
+  a blank line above and below. Nesting one inside a list item produces broken
+  Markdown.
+- Only use grammar tokens (`{{MAGIC_ASCII}}`, `{{GRAMMAR_*}}`, `{{FORMAT_EXT}}`,
+  `{{CONTAINER_NOUN}}`, `{{PRODUCER_SYSTEM}}`) in `format-recovery`. They are not
+  populated for the other archetypes.
+
+`validate_bundle.py` enforces the result under section `§12`.
