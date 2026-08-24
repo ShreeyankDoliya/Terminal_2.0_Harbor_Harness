@@ -1,4 +1,0 @@
-event_id,region,kind,amount
-S-100,North,order,12.30
-S-101,south,refund,-1.25
-S-102, north ,order,0.70

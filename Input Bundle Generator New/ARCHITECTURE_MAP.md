@@ -92,6 +92,14 @@ scaffold_bundle(args)
   ├─ _ensure_exec(solution/solve.sh)
   ├─ _ensure_exec(tests/test.sh)
   │
+  ├─ _write_truth_md(target, args)          # second pass, after the tree exists
+  │   ├─ _truth_bundle_facts(target)        # sha256 of solution/*, artifacts from task.toml,
+  │   │                                     #   environment/data/ listing
+  │   ├─ _truth_weight_facts(target)        # counts + signed totals from tests/test_weights.json
+  │   ├─ _truth_rubric_facts(target)        # criteria counts + text from tests/rubric.json
+  │   ├─ _truth_provenance_block(args, ...) # the fenced yaml block
+  │   └─ resolve {{TRUTH_*}} tokens; die on any survivor
+  │
   └─ return target Path
 ```
 
@@ -190,6 +198,7 @@ Every generated bundle has this exact structure:
 ├── instruction.md              # Agent-visible task description (<1500 tokens)
 ├── task.toml                   # Harbor + frontier-bench dual-schema config
 ├── README.md                   # Human-visible prose (metadata, explanations)
+├── TRUTH.md                    # Author-side golden trajectory (never shipped to the agent)
 ├── environment/
 │   ├── Dockerfile              # Agent image (digest-pinned public.ecr.aws base)
 │   └── data/                   # Archetype input data; no hidden answers
@@ -274,6 +283,7 @@ Located in `templates/<archetype>/`:
 | `tests/test_output.py` | `{{MAGIC_ASCII}}`, `{{GRAMMAR_PY_LITERAL}}`, `{{SAMPLE_SEED}}`, `{{CHALLENGE_SEED}}`, `{{EVAL_SEED}}`, etc. | Verifier logic + corpus generation |
 | `tests/test_weights.json` | None (static) | Test weight declarations |
 | `tests/rubric.json` | None (static) | LLM-judged behavior criteria |
+| `TRUTH.md` | `{{BUNDLE_NAME}}`, `{{SEED_HEX}}`, `{{EVAL_SEED}}`, plus the second-pass `{{TRUTH_*}}` family | Author-side golden trajectory; see FORMAT_SPEC.md §15 |
 | `environment/data/*` | Varies (e.g., `{{FORMAT_TAG}}-v1.0-DRAFT.md`) | Archetype-specific input data |
 
 ### Archetype Manifest (`archetype.toml`)
@@ -440,6 +450,24 @@ args.force: bool                        # Overwrite existing
 args.random: bool                       # Random category + seed
 ```
 
+### Second-Pass TRUTH.md Tokens
+
+Resolved by `_write_truth_md()` **after** the bundle tree exists, from the
+generated files rather than from CLI arguments:
+
+```python
+{{TRUTH_SOLVE_SH_SHA256}}   {{TRUTH_SOLVE_PY_SHA256}}    {{TRUTH_SOLVE_PY_LINES}}
+{{TRUTH_ARTIFACT_COUNT}}    {{TRUTH_ARTIFACT_LIST}}
+{{TRUTH_DATA_FILE_COUNT}}   {{TRUTH_DATA_FILE_LIST}}
+{{TRUTH_TEST_COUNT}}        {{TRUTH_POSITIVE_COUNT}}     {{TRUTH_NEGATIVE_COUNT}}
+{{TRUTH_POSITIVE_TOTAL}}    {{TRUTH_NEGATIVE_TOTAL}}
+{{TRUTH_REWARD_FLOOR}}      {{TRUTH_REWARD_RANGE}}       {{TRUTH_CHANNEL_A_SUMMARY}}
+{{TRUTH_POSITIVE_TEST_LIST}} {{TRUTH_NEGATIVE_TEST_LIST}}
+{{TRUTH_RUBRIC_COUNT}}      {{TRUTH_RUBRIC_POSITIVE_COUNT}}  {{TRUTH_RUBRIC_NEGATIVE_COUNT}}
+{{TRUTH_RUBRIC_POSITIVE_TOTAL}}  {{TRUTH_RUBRIC_NEGATIVE_TOTAL}}
+{{TRUTH_RUBRIC_SUMMARY}}    {{TRUTH_RUBRIC_LIST}}        {{TRUTH_PROVENANCE_BLOCK}}
+```
+
 ### Substitution Dictionary (60+ Placeholders)
 
 ```python
@@ -598,6 +626,7 @@ Input Bundle Generator New/
 - **Archetype selection:** `ARCHETYPE_SELECTION.md`
 - **Audit notes:** `AUDIT_NOTES.md`
 - **Generator walkthrough:** `GENERATOR_TRAP_RECIPE.md`
+- **Golden trajectory contract:** `FORMAT_SPEC.md` §15 (`TRUTH.md`)
 
 ### Reference Docs
 - **Frontier-bench task review:** `reference/frontier-bench/docs/TASK_REVIEW_AUTOMATION.md`

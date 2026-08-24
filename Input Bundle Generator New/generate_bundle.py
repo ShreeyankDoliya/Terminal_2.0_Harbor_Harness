@@ -45,6 +45,7 @@ import stat
 import struct
 import subprocess
 import sys
+import textwrap
 import tomllib
 import zipfile
 import zlib
@@ -1758,6 +1759,264 @@ def _validate_args(args: argparse.Namespace) -> None:
 
 
 # ---------------------------------------------------------------------------
+# TRUTH.md second pass.
+#
+# TRUTH.md is the author/verifier-side golden-trajectory document: it names the
+# planted defects, the load-bearing deliverables, the grading contract, the root
+# cause, the reference solution shape, the recommended agent trajectory, the
+# pitfalls, and the provenance of the instance.  Every generated bundle carries
+# one at its root, next to instruction.md / task.toml / README.md, exactly as
+# the hand-authored reference bundles do.
+#
+# The narrative lives in ``templates/<archetype>/TRUTH.md`` and is filled by the
+# ordinary first-pass substitution table.  A handful of facts, however, are only
+# knowable *after* the bundle tree exists on disk -- the sha256 of the emitted
+# solution/solve.sh, the Channel A weight totals, the rubric shape, the declared
+# artifact list.  Those are resolved here, in a second pass, from the generated
+# files themselves so TRUTH.md can never drift from the bundle it describes.
+# ---------------------------------------------------------------------------
+_TRUTH_FILENAME = "TRUTH.md"
+_TRUTH_TOKEN_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}")
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _read_json(path: Path, label: str) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        _die(f"TRUTH.md second pass could not read {label} ({path.name}): {exc}")
+
+
+def _truth_bullets(lines: list[str]) -> str:
+    """Join bullet lines, or emit an explicit 'none' bullet.
+
+    Never returns an empty string: an empty substitution would leave a dangling
+    section in TRUTH.md that reads as a generator bug.
+    """
+    return "\n".join(lines) if lines else "- (none declared by this archetype)"
+
+
+def _truth_weight_facts(target: Path) -> dict[str, str]:
+    weights_path = target / "tests" / "test_weights.json"
+    raw = _read_json(weights_path, "tests/test_weights.json")
+    if not isinstance(raw, dict) or not raw:
+        _die("tests/test_weights.json must be a non-empty JSON object")
+    weights: dict[str, int] = {}
+    for name, value in raw.items():
+        if not isinstance(value, int) or isinstance(value, bool):
+            _die(f"tests/test_weights.json: weight for '{name}' is not an integer")
+        weights[str(name)] = value
+
+    positives = {n: w for n, w in weights.items() if w > 0}
+    negatives = {n: w for n, w in weights.items() if w < 0}
+    positive_total = sum(positives.values())
+    negative_total = sum(negatives.values())
+    if positive_total <= 0:
+        _die("tests/test_weights.json declares no positive weight to divide by")
+
+    floor = max(-1.0, negative_total / positive_total)
+    positive_lines = [f"- `{n}` (weight {w})" for n, w in positives.items()]
+    negative_lines = [f"- `{n}` (weight {w})" for n, w in negatives.items()]
+
+    return {
+        "{{TRUTH_POSITIVE_COUNT}}": str(len(positives)),
+        "{{TRUTH_NEGATIVE_COUNT}}": str(len(negatives)),
+        "{{TRUTH_TEST_COUNT}}": str(len(weights)),
+        "{{TRUTH_POSITIVE_TOTAL}}": str(positive_total),
+        "{{TRUTH_NEGATIVE_TOTAL}}": str(negative_total),
+        "{{TRUTH_REWARD_FLOOR}}": f"{floor:.3f}",
+        "{{TRUTH_REWARD_RANGE}}": (
+            f"{negative_total}/{positive_total} = {floor:.3f} to +1.000"
+        ),
+        "{{TRUTH_CHANNEL_A_SUMMARY}}": (
+            f"{len(positives)} positive and {len(negatives)} negative tests"
+        ),
+        "{{TRUTH_POSITIVE_TEST_LIST}}": _truth_bullets(positive_lines),
+        "{{TRUTH_NEGATIVE_TEST_LIST}}": _truth_bullets(negative_lines),
+    }
+
+
+def _truth_rubric_facts(target: Path) -> dict[str, str]:
+    rubric_path = target / "tests" / "rubric.json"
+    raw = _read_json(rubric_path, "tests/rubric.json")
+    if not isinstance(raw, list) or not raw:
+        _die("tests/rubric.json must be a non-empty JSON array")
+
+    lines: list[str] = []
+    positive = 0
+    negative = 0
+    positive_total = 0
+    negative_total = 0
+    for item in raw:
+        if not isinstance(item, dict):
+            _die("tests/rubric.json entries must be JSON objects")
+        number = str(item.get("number", "?"))
+        criterion = str(item.get("criterion", "")).strip()
+        score = item.get("score", 0)
+        if not isinstance(score, int) or isinstance(score, bool):
+            _die(f"tests/rubric.json: score for {number} is not an integer")
+        if item.get("is_positive", True):
+            positive += 1
+            positive_total += max(score, 0)
+        else:
+            negative += 1
+            negative_total += min(score, 0)
+        target_field = str(item.get("evaluation_target", "trajectory"))
+        lines.append(f"- **{number}** ({score:+d}, {target_field}) — {criterion}")
+
+    return {
+        "{{TRUTH_RUBRIC_COUNT}}": str(len(raw)),
+        "{{TRUTH_RUBRIC_POSITIVE_COUNT}}": str(positive),
+        "{{TRUTH_RUBRIC_NEGATIVE_COUNT}}": str(negative),
+        "{{TRUTH_RUBRIC_POSITIVE_TOTAL}}": str(positive_total),
+        "{{TRUTH_RUBRIC_NEGATIVE_TOTAL}}": str(negative_total),
+        "{{TRUTH_RUBRIC_SUMMARY}}": (
+            f"{len(raw)} criteria ({positive} positive / {negative} negative), "
+            f"positive total {positive_total}"
+        ),
+        "{{TRUTH_RUBRIC_LIST}}": _truth_bullets(lines),
+    }
+
+
+def _truth_bundle_facts(target: Path) -> dict[str, str]:
+    solve_sh = target / "solution" / "solve.sh"
+    solve_py = target / "solution" / "solve.py"
+    if not solve_sh.is_file() or not solve_py.is_file():
+        _die("TRUTH.md second pass requires solution/solve.sh and solution/solve.py")
+
+    task_toml = target / "task.toml"
+    try:
+        declared = tomllib.loads(task_toml.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        _die(f"TRUTH.md second pass could not read task.toml: {exc}")
+    artifacts = [str(item) for item in declared.get("artifacts", [])]
+    if not artifacts:
+        _die("task.toml declares no artifacts for TRUTH.md to describe")
+    artifact_lines = [f"- `{item}`" for item in artifacts]
+
+    data_dir = target / "environment" / "data"
+    data_files: list[str] = []
+    if data_dir.is_dir():
+        data_files = sorted(
+            path.relative_to(data_dir).as_posix()
+            for path in data_dir.rglob("*")
+            if path.is_file()
+        )
+    data_lines = [f"- `/app/data/{item}`" for item in data_files]
+
+    return {
+        "{{TRUTH_SOLVE_SH_SHA256}}": _sha256_file(solve_sh),
+        "{{TRUTH_SOLVE_PY_SHA256}}": _sha256_file(solve_py),
+        "{{TRUTH_SOLVE_PY_LINES}}": str(
+            len(solve_py.read_text(encoding="utf-8").splitlines())
+        ),
+        "{{TRUTH_ARTIFACT_COUNT}}": str(len(artifacts)),
+        "{{TRUTH_ARTIFACT_LIST}}": _truth_bullets(artifact_lines),
+        "{{TRUTH_DATA_FILE_COUNT}}": str(len(data_files)),
+        "{{TRUTH_DATA_FILE_LIST}}": _truth_bullets(data_lines),
+    }
+
+
+def _truth_folded(prose: str) -> str:
+    # break_on_hyphens=False keeps "polarity-inverted" intact; a YAML folded
+    # scalar joins wrapped lines with a space, which would otherwise produce
+    # "polarity- inverted" in the rendered value.
+    return textwrap.fill(
+        prose,
+        width=76,
+        initial_indent="  ",
+        subsequent_indent="  ",
+        break_on_hyphens=False,
+    )
+
+
+def _truth_provenance_block(
+    args: argparse.Namespace, facts: dict[str, str]
+) -> dict[str, str]:
+    trailer = f"harbor:{args.archetype}:{args.format_tag}:{args.seed:016x}"
+    verified_by = (
+        "Not yet measured. This instance was scaffolded by generate_bundle.py "
+        f"from the {args.archetype} archetype and has not been through an "
+        "oracle / nop / agent calibration sweep. Run the bundle with the oracle "
+        "agent (expected reward 1.000) and the nop agent (expected reward "
+        "0.000) before recording any figure here, and never present a target or "
+        "an estimate as a measurement."
+    )
+    caveat = (
+        f"Channel A carries {facts['{{TRUTH_POSITIVE_COUNT}}']} positive tests "
+        f"worth {facts['{{TRUTH_POSITIVE_TOTAL}}']} weight and "
+        f"{facts['{{TRUTH_NEGATIVE_COUNT}}']} polarity-inverted negative tests "
+        f"worth {facts['{{TRUTH_NEGATIVE_TOTAL}}']} weight, so the theoretical "
+        f"reward range is {facts['{{TRUTH_REWARD_RANGE}}']}. Channel B carries "
+        f"{facts['{{TRUTH_RUBRIC_COUNT}}']} rubric criteria worth "
+        f"{facts['{{TRUTH_RUBRIC_POSITIVE_TOTAL}}']} positive points. The rule "
+        "that combines the two channels belongs to the runner harness, not to "
+        "this bundle, so no combined formula is transcribed here. A partial "
+        "attempt normally scores far higher on Channel B than on Channel A, "
+        "because the rubric grades derivation and trajectory while Channel A "
+        "grades exact bytes."
+    )
+    lines = [
+        "```yaml",
+        "uuid: null  # task.toml carries no canary_guid or uuid field",
+        f"instance_id: {args.name}",
+        f"task_name: terminal-bench/{args.name}",
+        f"fix_patch_sha256: {facts['{{TRUTH_SOLVE_SH_SHA256}}']}"
+        "  # sha256 of solution/solve.sh",
+        f"solve_py_sha256: {facts['{{TRUTH_SOLVE_PY_SHA256}}']}"
+        f"  # informational; solve.py is {facts['{{TRUTH_SOLVE_PY_LINES}}']} lines",
+        "language: python",
+        "authored_by: harbor-generator",
+        "status: generated_reference",
+        f"archetype: {args.archetype}",
+        f"generator_seed: '0x{args.seed:016x}'",
+        f"trailer_token: {trailer}",
+        "golden_score_measured: null  # not measured for this generated instance",
+        "golden_score_channel_a_pct: null",
+        "golden_score_channel_b_pct: null",
+        "golden_score_runs: 0",
+        "golden_score_trial_id: null  # no calibration trial has been run yet",
+        "golden_score_verified_by: >",
+        _truth_folded(verified_by),
+        "caveat: >",
+        _truth_folded(caveat),
+        "```",
+    ]
+    return {"{{TRUTH_PROVENANCE_BLOCK}}": "\n".join(lines)}
+
+
+def _write_truth_md(target: Path, args: argparse.Namespace) -> None:
+    """Resolve the second-pass ``{{TRUTH_*}}`` tokens in the emitted TRUTH.md."""
+    truth = target / _TRUTH_FILENAME
+    if not truth.is_file():
+        _die(
+            f"archetype '{args.archetype}' does not ship a {_TRUTH_FILENAME} template; "
+            f"every bundle must carry one at templates/{args.archetype}/"
+            f"{_TRUTH_FILENAME}"
+        )
+
+    facts: dict[str, str] = {}
+    facts.update(_truth_weight_facts(target))
+    facts.update(_truth_rubric_facts(target))
+    facts.update(_truth_bundle_facts(target))
+    facts.update(_truth_provenance_block(args, facts))
+
+    text = _apply_substitutions(truth.read_text(encoding="utf-8"), facts)
+    leftover = sorted(set(_TRUTH_TOKEN_RE.findall(text)))
+    if leftover:
+        _die(
+            f"{_TRUTH_FILENAME} still carries unresolved tokens after the second "
+            f"pass: {', '.join(leftover)}"
+        )
+    if not text.endswith("\n"):
+        text += "\n"
+    truth.write_text(text, encoding="utf-8", newline="\n")
+
+
+# ---------------------------------------------------------------------------
 # Main scaffold path.  Kept small so callers can import scaffold_bundle().
 # ---------------------------------------------------------------------------
 def scaffold_bundle(args: argparse.Namespace) -> Path:
@@ -1846,6 +2105,8 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
     _ensure_exec(target / "tests" / "test.sh")
     if args.with_cheat:
         _ensure_exec(target / "cheat" / "solve.sh")
+
+    _write_truth_md(target, args)
 
     return target
 

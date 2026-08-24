@@ -1,6 +1,0 @@
-name = "data-pipeline"
-summary = "Normalize heterogeneous local input files into canonical JSONL and aggregate summaries with a reusable stdlib pipeline."
-artifacts = ["/app/out/transform.py", "/app/out/normalized.jsonl", "/app/out/summary.json"]
-allow_internet = false
-default_description = "Build a stdlib-only data normalization pipeline for heterogeneous local files, emit canonical outputs, and ship a reusable transform script that handles verifier-generated hidden cases."
-default_keywords = ["python", "data-pipeline", "etl", "jsonl", "stdlib"]

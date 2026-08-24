@@ -1,6 +1,0 @@
-name = "performance"
-summary = "Optimize a stdlib-only event aggregation program while preserving exact results."
-artifacts = ["/app/optimized.py", "/app/perf_report.json"]
-allow_internet = false
-default_description = "Optimize a deterministic Python event aggregation workload, preserve exact outputs, and document stable relative speedup against the shipped baseline."
-default_keywords = ["python", "performance", "optimization", "stdlib", "benchmarking"]

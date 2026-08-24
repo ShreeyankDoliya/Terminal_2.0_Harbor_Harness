@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import importlib.util
 import json
 import re
@@ -1298,6 +1299,216 @@ def audit_solution_source(ctx: Context) -> tuple[CheckStatus, str]:
     )
 
 
+TRUTH_SECTIONS = (
+    "Defect",
+    "Load-bearing work",
+    "Verification",
+    "Root cause",
+    "Solution shape",
+    "Ordered plan",
+    "Pitfalls",
+    "Provenance",
+)
+TRUTH_PROVENANCE_KEYS = (
+    "uuid",
+    "instance_id",
+    "task_name",
+    "fix_patch_sha256",
+    "solve_py_sha256",
+    "language",
+    "authored_by",
+    "status",
+)
+TRUTH_DEFECT_LABELS = ("focal", "drift", "trap")
+TRUTH_MIN_CHARS = 4000
+TRUTH_PROVENANCE_RE = re.compile(r"^```yaml\n(.*?)^```$", re.M | re.S)
+TRUTH_YAML_KEY_RE = re.compile(r"^([a-z_][a-z0-9_]*):(?:\s+(.*))?$")
+
+
+def truth_text(ctx: Context) -> tuple[str | None, str]:
+    if not exists_file(ctx, "TRUTH.md"):
+        return None, "TRUTH.md is missing from the bundle root"
+    try:
+        return ctx.text("TRUTH.md"), ""
+    except OSError as exc:
+        return None, f"TRUTH.md is unreadable: {exc}"
+
+
+def truth_provenance(ctx: Context) -> tuple[dict[str, str] | None, str]:
+    """Parse the fenced yaml provenance block into a flat key -> scalar map.
+
+    Only the subset of YAML the block actually uses is understood: top-level
+    ``key: value`` scalars and ``key: >`` folded blocks.  Pulling in a YAML
+    dependency would break the stdlib-only contract this validator holds.
+    """
+    text, err = truth_text(ctx)
+    if text is None:
+        return None, err
+    match = TRUTH_PROVENANCE_RE.search(text)
+    if not match:
+        return None, "TRUTH.md has no ```yaml provenance block"
+    values: dict[str, str] = {}
+    pending: str | None = None
+    folded: list[str] = []
+    for line in match.group(1).splitlines():
+        if line.startswith("  ") or not line.strip():
+            if pending is not None:
+                folded.append(line.strip())
+            continue
+        if pending is not None:
+            values[pending] = " ".join(part for part in folded if part)
+            pending, folded = None, []
+        key_match = TRUTH_YAML_KEY_RE.match(line)
+        if not key_match:
+            continue
+        key, raw = key_match.group(1), (key_match.group(2) or "").strip()
+        if raw in (">", "|"):
+            pending = key
+            continue
+        values[key] = raw.split("  #")[0].strip()
+    if pending is not None:
+        values[pending] = " ".join(part for part in folded if part)
+    return values, ""
+
+
+def c_15_exists(ctx: Context) -> tuple[CheckStatus, str]:
+    text, err = truth_text(ctx)
+    if text is None:
+        return fail(err)
+    if len(text) < TRUTH_MIN_CHARS:
+        return fail(
+            f"TRUTH.md is {len(text)} chars; a golden-trajectory document under "
+            f"{TRUTH_MIN_CHARS} chars is a stub, not a derivation"
+        )
+    return ok(f"TRUTH.md present ({len(text)} chars, {len(text.splitlines())} lines)")
+
+
+def c_15_title(ctx: Context) -> tuple[CheckStatus, str]:
+    text, err = truth_text(ctx)
+    if text is None:
+        return fail(err)
+    expected = f"# TRUTH.md - {ctx.bundle.name}"
+    first = text.splitlines()[0].strip() if text.splitlines() else ""
+    if first != expected:
+        return fail(f"first line is {first!r}; expected {expected!r}")
+    return ok(expected)
+
+
+def c_15_sections(ctx: Context) -> tuple[CheckStatus, str]:
+    text, err = truth_text(ctx)
+    if text is None:
+        return fail(err)
+    found = [line[3:].strip() for line in text.splitlines() if line.startswith("## ")]
+    missing = [name for name in TRUTH_SECTIONS if name not in found]
+    if missing:
+        return fail(f"missing sections: {', '.join(missing)}")
+    order = [found.index(name) for name in TRUTH_SECTIONS]
+    if order != sorted(order):
+        return fail(f"sections are out of canonical order: {found}")
+    return ok(f"all {len(TRUTH_SECTIONS)} canonical sections present and ordered")
+
+
+def c_15_defect_labels(ctx: Context) -> tuple[CheckStatus, str]:
+    text, err = truth_text(ctx)
+    if text is None:
+        return fail(err)
+    body = text.split("## Defect", 1)[-1].split("\n## ", 1)[0]
+    counts = {label: body.count(f"({label})") for label in TRUTH_DEFECT_LABELS}
+    missing = [label for label, n in counts.items() if n == 0]
+    if missing:
+        return fail(
+            "Defect section never classifies its items as "
+            + ", ".join(f"({label})" for label in missing)
+        )
+    if counts["focal"] < 2:
+        return fail(
+            f"Defect section declares {counts['focal']} (focal) item(s); a task "
+            "with fewer than two focal defects is under-specified"
+        )
+    rendered = ", ".join(f"{n} {label}" for label, n in counts.items())
+    return ok(rendered)
+
+
+def c_15_provenance_keys(ctx: Context) -> tuple[CheckStatus, str]:
+    values, err = truth_provenance(ctx)
+    if values is None:
+        return fail(err)
+    missing = [key for key in TRUTH_PROVENANCE_KEYS if key not in values]
+    if missing:
+        return fail(f"provenance block is missing keys: {', '.join(missing)}")
+    empty = [key for key in TRUTH_PROVENANCE_KEYS if not values[key]]
+    if empty:
+        return fail(f"provenance keys have empty values: {', '.join(empty)}")
+    return ok(f"{len(values)} provenance keys parsed")
+
+
+def c_15_instance_id(ctx: Context) -> tuple[CheckStatus, str]:
+    values, err = truth_provenance(ctx)
+    if values is None:
+        return fail(err)
+    instance = values.get("instance_id", "")
+    if instance != ctx.bundle.name:
+        return fail(f"instance_id is {instance!r}; expected {ctx.bundle.name!r}")
+    expected_task = f"terminal-bench/{ctx.bundle.name}"
+    if values.get("task_name") != expected_task:
+        return fail(
+            f"task_name is {values.get('task_name')!r}; expected {expected_task!r}"
+        )
+    declared, toml_err = ctx.toml()
+    if declared is None:
+        return fail(f"task.toml unreadable, cannot cross-check task_name: {toml_err}")
+    actual = declared.get("task", {}).get("name")
+    if actual != expected_task:
+        return fail(
+            f"task.toml declares task.name {actual!r}, TRUTH.md {expected_task!r}"
+        )
+    return ok("instance_id and task_name agree with the bundle and task.toml")
+
+
+def c_15_fix_patch_sha(ctx: Context) -> tuple[CheckStatus, str]:
+    values, err = truth_provenance(ctx)
+    if values is None:
+        return fail(err)
+    checks = {
+        "fix_patch_sha256": ctx.path("solution/solve.sh"),
+        "solve_py_sha256": ctx.path("solution/solve.py"),
+    }
+    for key, path in checks.items():
+        if not path.is_file():
+            return fail(f"{path.name} is missing; cannot verify {key}")
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        if values.get(key) != actual:
+            return fail(
+                f"{key} is {values.get(key)!r} but {path.name} hashes to {actual}"
+            )
+    return ok("fix_patch_sha256 and solve_py_sha256 match the shipped solution files")
+
+
+def c_15_grading_facts(ctx: Context) -> tuple[CheckStatus, str]:
+    text, err = truth_text(ctx)
+    if text is None:
+        return fail(err)
+    weights, weights_err = ctx.weights()
+    if weights is None:
+        return fail(f"tests/test_weights.json unreadable: {weights_err}")
+    positive_total = sum(w for w in weights.values() if isinstance(w, int) and w > 0)
+    if f"{positive_total}" not in text:
+        return fail(
+            f"TRUTH.md never states the Channel A positive weight total "
+            f"({positive_total}) declared by tests/test_weights.json"
+        )
+    unnamed = [
+        name
+        for name, weight in weights.items()
+        if isinstance(weight, int) and weight < 0 and name not in text
+    ]
+    if unnamed:
+        return fail(f"TRUTH.md never names negative tests: {', '.join(sorted(unnamed))}")
+    return ok(
+        f"positive weight total {positive_total} stated and every negative test named"
+    )
+
+
 def only_for(
     archetypes: set[str], check: Callable[[Context], tuple[Any, str]]
 ) -> Callable[[Context], tuple[Any, str]]:
@@ -1421,6 +1632,14 @@ RULES: list[Rule] = [
             recommended_weight("test_negative_weight_rebinds_verifier_dependencies"),
         ),
     ),
+    ("§15.1", "TRUTH.md exists and is a real derivation", c_15_exists),
+    ("§15.2", "TRUTH.md H1 names the bundle", c_15_title),
+    ("§15.3", "TRUTH.md carries the 8 canonical sections in order", c_15_sections),
+    ("§15.4", "Defect section classifies items focal/drift/trap", c_15_defect_labels),
+    ("§15.5", "Provenance block parses and carries required keys", c_15_provenance_keys),
+    ("§15.6", "Provenance instance_id and task_name match the bundle", c_15_instance_id),
+    ("§15.7", "Provenance digests match the shipped solution files", c_15_fix_patch_sha),
+    ("§15.8", "TRUTH.md grading facts agree with tests/", c_15_grading_facts),
 ]
 
 
@@ -1438,6 +1657,7 @@ def section_title(ref: str) -> str:
         "§9": "§9 Two-tier corpus",
         "§10": "§10 Local test contract",
         "§11": "§11 Cheat vectors",
+        "§15": "§15 TRUTH.md",
     }
     return titles.get(first, first)
 

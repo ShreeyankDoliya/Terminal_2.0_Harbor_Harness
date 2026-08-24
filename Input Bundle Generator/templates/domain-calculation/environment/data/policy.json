@@ -1,1 +1,0 @@
-{"report_id":"{{FORMAT_TAG}}-{{SEED_HEX}}","tax_rate_basis_points":725,"department_multipliers":{"imaging":1.08,"pharmacy":0.97,"therapy":1.03},"site_adjustments_cents":{"N1":250,"S2":-175,"W3":125,"E4":0},"minimum_net_cents":0,"variance_alert_cents":2500}
