@@ -1,122 +1,112 @@
 # VERDICT
 
-CRUCIBLE audit of anubis-harness at git SHA `56444545f571`. The evidence bundle is `audit/evidence.yaml`, generated at `2026-08-19T10:44:32Z`, and it is the only source cited here.
+CRUCIBLE audited the fifty UUID-named task bundles under `Samples/` at git SHA `dee70c720d1e`, under approved scope `b8638898a29fdf5d`. The evidence bundle is `audit/evidence.yaml` and it is the only source cited here.
 
-Scope `3e6a43e599502bf8e781c99dc04bba27eb223fe1a1ce3aceaffc396ebad5d3d1` is approved at Phase 0.5 and this gate ran under it. The digest was written by the human at their own terminal, after the harness was refused permission to write it on their behalf, so the approval is a human act rather than a delegated one. That distinction is load-bearing: an approval whose producer and approver are the same party fails closed as if no approval exists.
+## Executive summary
 
-## Disposition: 🟡 HOLD
+⚠️ Seventeen of fifty bundles carry a retained finding and thirty-three carry none. Three finding classes are present: a bypass tree committed at an undefined delivery path in thirteen bundles, secret matches inside four bundles, and one unsafe-deserialization match.
 
-Four confirmed findings, thirteen instruments that refused for want of a required input, and no instrument that is inert. All thirteen required deterministic checks prove both halves of their decision under frozen fixtures. `crucible verify` exits 1 and the project remains capped with named gaps, which is the lawful terminal state for this run rather than a failure of it.
+⚠️ `G-SECRET-HISTORY` retained eleven rows. Ten sit inside four currently committed bundles, every one in the agent trajectory JSON recorded under that bundle's own run directory. One sits in a bundle a later commit removed, which does not remove it from history. These are inside the delivery surface, so a confirmed match is not resolved by editing a current file.
 
-No BLOCK condition fired. There is no hash-bound critical floor breach, no dirty tree presented as clean, no blocked required tool cited as evidence, no unpinned scanner database cited as evidence, and no negative-control failure.
+⚠️ `G-DEL-LAYOUT` retained thirteen rows. Thirteen bundles commit a `cheat/` tree holding bypass material at a path the delivery format does not define. It is not agent-reachable, because every environment image builds from the environment directory as its context and copies only that directory's own data subtree.
 
-SHIP is unreachable for three independent reasons, any one of which suffices on its own. No detached manifest signature from an external trust root exists. Thirteen instruments could not resolve their required inputs. The Bucket N judge-reliability discipline of verifier principle 5a was not applied.
+⚠️ `G-PY-SAST` retained one row. A committed file calls `pickle.loads` on a caller-supplied blob, which is arbitrary code execution rather than merely unsafe parsing. It sits in agent-produced output under a run's artifacts directory, so nothing in the graded path executes it.
 
-## What ran
+⚠️ Fifteen of twenty-four declared instruments produced a coverage gap rather than a measurement, so no leak gate, contamination screen, schema validation, calibration check or provenance reconciliation ran against any of the fifty. Thirty-three clean bundles means no defect the twelve resolved instruments could detect. It is a floor on what is known, not a ceiling on what is true, and it is not a release statement.
 
-| Measure | Count |
-|---|---|
-| Instruments declared | 24 |
-| Instruments live | 15 |
-| Pass | 7 |
-| Findings | 4 |
-| Coverage gaps | 13 |
-| Blocked | 0 |
-| Inert | 0 |
-| Liveness proofs | 13 of 13 both halves proven |
+✅ Measured clean across the whole set: zero vulnerability matches over fifty-two cataloged packages, one hundred Dockerfiles all carrying an `@sha256` digest with no floating tag, fifty verifiers all terminating by writing the bound reward contract path and all writing a zero reward before reading any agent-produced byte, fifty reward ceilings all reachable in the container that grades them, and a weights-to-graded-function bijection holding in all fifty.
 
-Every one of the thirteen required deterministic checks produced a finding on a planted positive fixture carrying the defect and stayed clean on a fixture that did not. The proven set is `G-DEL-LAYOUT`, `G-DEL-PIN`, `G-DEL-REWARD`, `G-RUB-COMPLETENESS`, `G-REWARD-CEILING`, `G-PY-SAST`, `G-DEP-SCAN`, `G-DEL-SCHEMA`, `G-LEAK-RERUN`, `G-CON-RECORD`, `G-UPSTREAM-RECON`, `G-CON-STRIP`, and `G-CON-EMPTY`. A one-sided proof cannot tell a working check from an inert one, so both halves are recorded for each.
+| Standing | Bundles |
+|---|---:|
+| No retained finding | 33 |
+| Bypass tree only | 12 |
+| Secret match only | 3 |
+| Bypass tree and secret match | 1 |
+| Unsafe deserialization only | 1 |
+| Total audited | 50 |
 
-## The approved dataset
+🟡 The gate resolves to HOLD. Eleven of eleven implemented deterministic checks prove both halves under frozen fixtures, so no instrument is inert.
 
-Five UUID-named bundles were superseded by five approved bundles named by slug. The prior set stays resolvable in git history at `8f83091a`, so the replacement is recorded rather than silent.
+## Disposition
 
-The approved bundles arrived wrapped, with the task under `input/` and run evidence under `output/`. They were flattened to the bound Harbor layout, so the bundle root is `dataset/<name>/` and run evidence sits at `dataset/<name>/trajectories/`, which the format places outside the canonical hash. The auditor was deliberately not taught the wrapper. An auditor that reshapes its check to fit a producer layout grades intent rather than committed bytes.
+🟡 HOLD
 
-✅ The approved bundles are cleaner than the set they replace on every graded lane they reach. `G-DEL-PIN`, `G-DEL-REWARD`, `G-RUB-COMPLETENESS`, `G-REWARD-CEILING`, `G-CON-STRIP`, and `G-CON-EMPTY` all pass across the five delivered bundles. Every base image already carries an `@sha256` digest, and no graded function resolves the agent data root at grade time, so the reward-ceiling defect class that capped a superseded bundle at 0.92 is absent here.
+BLOCK is not reached. No hash-bound floor breach, no dirty tree presented as clean, no blocked required tool cited as evidence, no unpinned scanner behind cited evidence, no negative-control failure, and no inert instrument.
 
-⚠️ The bound format names each bundle by a deterministic UUIDv5 over its frozen canonical task bytes. These carry human-readable slugs. Recomputing that identity needs the canonical-bytes definition FORGE owns, so it is reported here and not repaired.
+SHIP is unreachable for four independent reasons, any one sufficient on its own, and none of them a property of the audited bundles. No independent trust root exists: the registered signer authenticates the producer's own claims and its registry says so in its own limitation field. The recorded tree is dirty. Fifteen instruments could not resolve required inputs. The Bucket N judge-reliability discipline of verifier principle 5a was not applied, so every judged figure in this delivery rests on a single sample against a required minimum of eleven trials.
 
-## Delivery scope
+## Findings
 
-`dataset/` is the delivery surface. `Tasks_INPUT/` holds authoring input rather than delivered work, which resolves the standing ambiguity `A-TASKS-INPUT-IN-SCOPE` recorded since the first run. Only the project owner can state what the deliverable is, so this is recorded in `audit/scope.yaml` as their declaration and not as an inference by the auditor.
+### Class 1, code execution and injection
 
-The delivery, contamination, and reward instruments therefore scope to the five committed `dataset/` bundles. Secret, static-analysis, and dependency scanning continue to cover the whole committed tree including `Tasks_INPUT/`, because a decision about what ships is not a reason to stop looking for exposure in what is committed. Nothing was deleted.
+⚠️ `G-PY-SAST` retained one row, at `Samples/2c81d16c-fe86-55e7-9302-0e01748652ec/trajectory/opus-4.8/Run 1/artifacts/app/replay.py` line 410. A `deserialize` helper calls `pickle.loads` on a caller-supplied blob, with a matching `pickle.dumps` serializer beside it. The rule is correct to fire: `pickle.loads` on attacker-controlled bytes is arbitrary code execution. Placement bounds exploitability. The file is agent-produced output recorded under a run's artifacts directory, not task environment code, not a checker and not an oracle, so nothing in the graded path executes it and this is not a live reward-hacking or trust-boundary breach in the delivery as it stands. Severity stays HIGH rather than being downgraded, because reducing a genuine remote-code-execution primitive on placement alone is a judgement Bucket N may not make against a deterministic result. Remediation is to review whether that artifact belongs in the shipped bundle at all.
 
-⚠️ This narrowing lowers finding counts by removing three bundles from the bundle lanes, and it is disclosed here rather than absorbed silently. Two findings changed as a direct result. The empty-submission payout of `-0.23076923076923078` was confined to `governing-coefficient-recovery` and no longer appears, and the delivery-layout count fell from ten to six. Both remain resolvable in git history at `26176a03`, measured under the prior scope.
+### Class 3, secret exposure
 
-## Repairs applied during this audit
+⚠️ `G-SECRET-HISTORY` retained eleven rows over full git history, every one matching the same generic high-entropy rule. Ten sit inside four currently committed bundles, in each case within the agent trajectory JSON under that bundle's own run directory. One sits in a bundle a later commit removed. Severity is held at MEDIUM by the fail-closed rule for unknown severity and is not raised on judgement. Recorded agent session transcripts are where a generic detector of this class is most prone to matching non-secret material, so a high false-positive rate is plausible and is not established. Bucket N may never certify absence, so all eleven remain retained pending triage. History rewriting is the only remedy for a genuine secret in a past commit, so triage is owed on four named bundles before any release claim.
 
-✅ **R1. Four base images pinned by digest.** Two superseded bundles carried floating `FROM python:3.12-slim` in both `environment/` and `tests/`. The digest was resolved against the upstream registry and confirmed to pull before it was written.
+### Class 5, supply-chain defects
 
-✅ **R2. A partial credential redaction completed.** An earlier repair had redacted only the first of the committed Salesforce credential blocks in `adapters/crmarena/README.md`. Two plaintext passwords survived and are now placeheld. This is containment and not remediation: the values remain in history and only rotation ends their validity.
+✅ `G-DEP-SCAN` found zero vulnerability matches across fifty-two cataloged packages, measured against a vulnerability database pinned by build timestamp `2026-08-26T06:18:26Z` and archive checksum `52c7374125b0a058`.
 
-✅ **R3. The reward-ceiling instrument now resolves call sites.** It flagged any line containing the agent data root unless the module held an existence check anywhere in it. A path inside a comparison or an assertion message is not a read, and a guard in one function says nothing about another. It now parses the module and flags the path only where it reaches a filesystem call.
+### Class 6, domain integrity
 
-⛔ **R4. A real reward ceiling found behind that fix, and repaired.** The old file-wide guard was silencing a genuine defect. A superseded bundle resolved its labelled captures with an unguarded `Path("/app/data")` under `environment_mode` separate, so four of fifty positive weight was unearnable and achievable reward capped at 0.92. Fixed with a regeneration fallback verified byte-identical against all twenty-four shipped captures.
+✅ `G-REWARD-CEILING` checked fifty separate-mode bundles with no finding: every positively weighted graded function is reachable in the container that grades it, so no declared reward ceiling is unattainable and no pass rate is distorted by an unreachable weight. ✅ `G-DATASET-SAMPLES` returned a vacuous pass because no promotion surface distinct from the audited tree exists.
 
-✅ **R5. Static analysis and dependency scanning now run.** Both lanes had never executed. `semgrep`, `grype`, and `trivy` were installed but unpinned, so both instruments refused rather than cite a finding set nobody could reproduce. A vendored ruleset is committed at `audit/rules/python-security.yaml` and pinned by content digest, and each vulnerability database is pinned by the identity its scanner reports for what it resolved.
+### Class 11, delivery-format and ground-truth integrity
 
-✅ **R6. The delivery-layout check now verifies bundle contents, not directory names.** It resolved five required paths and treated `solution` as satisfied by the directory existing, so a bundle could resolve every path and still ship no derivation source, no recomputation script, and no generated ground truth. The clean fixture was extended in step, so the both-halves proof still distinguishes a working check from one that fires on everything.
+⚠️ `G-DEL-LAYOUT` retained thirteen rows against fifty bundles resolved. Thirteen bundles commit a `cheat/` tree holding `cheat.py` and `solve.sh` at a path the format does not define. This is a packaging and boundary-hygiene defect rather than a confirmed leak: no cheat tree is carried into an agent image under the current build context. That non-reachability rests on the current build context, and a packaging change copying the bundle root would make all thirteen agent-visible at once. Remediation is to move the bypass material outside the delivery surface rather than discard it, since the material itself is what an independent bypass review is supposed to produce.
 
-✅ **R7. Two contamination atoms now run.** `G-CON-STRIP` and `G-CON-EMPTY` had never executed. The sanitization atom is a deterministic filesystem check over the agent-facing closure, so it needed no sandbox at all and was gapped only because it was unimplemented. The empty-submission atom needs a sandbox, and each bundle already pins its own verifier image by digest, so the run is reproducible against a recorded version without a separate capability. A bundle whose verifier image is unpinned or whose grade cannot be produced stays a coverage gap rather than becoming a pass. Both carry the both-halves proof, moving the liveness set from eleven to thirteen and closing two coverage gaps.
+✅ `G-DEL-PIN` parsed one hundred Dockerfiles with no finding. ✅ `G-DEL-REWARD` parsed fifty verifiers with no finding.
 
-## Confirmed findings
+### Class 12, rubric-compilation integrity
 
-⛔ **F1. Every bundle omits four generated private artifacts the bound format requires.** All five committed bundles ship `solution/` without `grounding.yaml`, `recompute.py`, `TRUTH.md`, or `rubrics.json`. The superseded bundles carried all four. Without a derivation source and a recomputation script there is nothing for the regeneration lane to verify against, so `G-TRUTH-REGEN` cannot pass on these bytes regardless of sandbox availability. This finding was invisible until repair R6, because the previous check accepted the directory as proof of its contents. Instrument `G-DEL-LAYOUT`, class 11, five of six findings.
+✅ `G-RUB-COMPLETENESS` checked fifty bundles with no finding. This verifies only that the compilation held, never whether a criterion is correct, and the item schema, target vocabulary and compiled-weight floor are unprojected.
 
-⚠️ **F2. One bundle commits an artifact at a path the delivery format does not define.** `compute-slot-allocation-ledger-a1-hk05` commits a `cheat/` directory holding a reward-forgery oracle. Neither is shipped into the agent container: the environment Dockerfile copies only `environment/data`, so this is a layout defect and not a leak. The artifacts are legitimate negative controls and must not be deleted. The bound format places negative controls in the author's `seed/` feasibility bundle rather than in a delivered dataset bundle, and relocating them is FORGE's act, not the auditor's. Instrument `G-DEL-LAYOUT`, class 11, one of six findings.
+### Class 13, contamination screening
 
-⛔ **F3. Ninety-one secret matches over full git history, one of them a real committed credential set.** Every match is under the single rule `generic-api-key`. Sixty fall in agent trajectory JSON under `Output/`, fourteen in `tests/`, seven in `adapters/`, four in `src/`, and the rest in `docs/`, `examples/`, the bundle generator, and one in the approved dataset. Twenty-nine distinct commit and file pairs were pulled out of history and tested against the Anthropic, OpenAI, GitHub, AWS, and Slack credential formats, and none matched. The new dataset match is `anvilgrid-build-coherence/environment/data/cache-report.json`, whose `key` fields are sixteen-character hex cache keys in fixture data rather than credentials. The exception is real: `adapters/crmarena/README.md` commits a Salesforce test-org credential set. Rotation at the identity provider is the only action that ends its validity, because history still carries it. Instrument `G-SECRET-HISTORY`, class 3, scanner pinned at `gitleaks version 8.30.1`.
+✅ `G-CON-RECORD` proves both halves under frozen fixtures and is not inert. It refuses at runtime because `provenance_manifests` is unprojected.
 
-⚠️ **F4. Static analysis reports fifty-nine matches, and none is a defect in first-party code.** Forty-one sit in `adapters/`, which vendors third-party benchmark code that evaluates and unpickles untrusted payloads as its function. Eighteen are first-party and all sit in `src/`. Seventeen of those are the low-severity fixed temp-path rule. The remaining one is `subprocess` with `shell=True` at `src/harbor/environments/singularity/server.py`, which is the sandbox command-execution server whose declared purpose is to run the command an agent supplies, with the timeout wrapper already shell-quoted. Instrument `G-PY-SAST`, classes 1 and 2.
-
-⛔ **F5. Dependency scanning reports four hundred and eighty-one critical or high advisories, sixty-four against the shipping lockfile.** Twelve critical and four hundred and sixty-nine high resolve across the tree. Three hundred and sixty-eight fall in `adapters/`, which pins its own vendored dependency sets. Sixty-four resolve against the root `uv.lock`, which is what the `harbor` distribution installs, across nineteen packages including `cryptography`, `mcp`, `pillow`, `starlette`, `tornado`, `urllib3`, `pyjwt`, and `python-multipart`. No critical advisory resolves against the root lockfile. This is a required class 5 surface that had never been measured before repair R5. The count is a measurement rather than a work list: reachability is not assessed and no advisory is triaged by this instrument. Instrument `G-DEP-SCAN`, class 5, database `v6.1.9` built `2026-08-18T06:15:38Z`.
-
-## What passed
-
-✅ `G-DEL-PIN` over ten parsed Dockerfiles. Every image reference carries an `@sha256` digest.
-
-✅ `G-DEL-REWARD` over five parsed verifiers. Every verifier writes the bound reward contract path. This proves the reward path and its shape, never its value.
-
-✅ `G-RUB-COMPLETENESS` over five bundles. Every bundle carrying a weights file holds a bijection with its graded functions, and every rubric item carries the fields the judge consumes.
-
-✅ `G-REWARD-CEILING` over five separate-mode bundles. No graded function resolves the agent data root at grade time without a guard.
-
-✅ `G-CON-STRIP` over five delivery closures. No agent-facing closure carries a repository, remote stanza, upstream issue or pull reference, diff hunk, or cherry-pick trailer. Absence of these carriers is not proof that a bundle is uncontaminated.
-
-✅ `G-CON-EMPTY` over five bundles graded with no submission. Every approved bundle scores exactly zero, so no verifier pays out for absent work.
-
-✅ `G-DATASET-SAMPLES`. `samples/` commits no bundle, so the reconciliation is vacuous and passes without asserting anything.
-
-A clean deterministic result is never evidence of correctness and never evidence of difficulty. It only fails to lower the disposition.
+A clean result in any class above is never evidence of correctness, never evidence of difficulty, and never itself the reason anything passes.
 
 ## Coverage gaps
 
-⚠️ Thirteen instruments refused rather than reporting clean. Each is a `D-COVERAGE-GAP` capping at HOLD and is never converted to model judgement. `audit/TODO.md` carries the full table.
+Gaps that limit what was measured about the fifty bundles.
 
-Four refused on projected per-bundle inputs, because no committed bundle carries a projected schema version, artifact hash, provenance manifest, or upstream record. Two of those, `G-CON-RECORD` and `G-UPSTREAM-RECON`, reported findings against the superseded bundles and now report gaps: the old carriers at least declared four of six screening atoms unmeasured, while the approved bundles carry no provenance carrier at all. Less is known now, not more.
+| id | caps at | detail |
+|---|---|---|
+| `D-COVERAGE-GAP-NO-PROVENANCE-CARRIER` | HOLD | No bundle commits `solution/provenance.yaml` or a detached signature, so provenance reconciliation, the contamination record atom and upstream reconciliation have nothing to resolve. |
+| `D-COVERAGE-GAP-NO-CANARY` | HOLD | No bundle carries a canary block, so the canary derivation and surfacing half of the leak gate cannot resolve. |
+| `D-COVERAGE-GAP-VIEW-ABSENT` | HOLD | No projection exists for this project, so no per-bundle projected input resolves for any of the fifty. |
+| `D-COVERAGE-GAP-SCREENING-ROOTS-ABSENT` | HOLD | No screening root is reachable. Every bundle names itself under a terminal-bench prefix, which is a named row in the baseline exclusion list the contract requires. |
+| `D-COVERAGE-GAP-CALIBRATION-UNDERPOWERED` | HOLD | One recorded run per bundle against a mandated eight, and no signed pilot. A single binary trial supports no interval and separates no difficulty band from any other. |
+| `D-COVERAGE-GAP-JUDGE-DISCIPLINE-ABSENT` | HOLD | Judged figures rest on a single sample against a required minimum of eleven trials with randomization, conformal sets and a perturbation suite. |
+| `D-COVERAGE-GAP-RUBRIC-SCHEMA-UNPROJECTED` | HOLD | Item schema, target vocabulary and compiled weight floor are not projected, so rubric checks cannot validate against a bound definition. |
+| `D-COVERAGE-GAP-FIDELITY-UPSTREAM-UNPINNED` | HOLD | No bundle declares an upstream identity or pinned version, so no real upstream artifact can be obtained to grade against. |
+| `D-COVERAGE-GAP-ROLLOUT-ATTESTATION-ABSENT` | HOLD | No execution attestation exists, so no attested duration or operator-signed trajectory root can be reconciled. |
+| `D-COVERAGE-GAP-NETWORK-POLICY-UNCHECKED` | HOLD | No live instrument reconciles a bundle's declared network policy against the requirements standard. |
 
-Three refused on ENGRAM-owned screening roots that never arrived through `memory/crucible_view.yaml`. Four refused on external signed evidence that cannot be produced inside this repository. Four refused on a pinned sandbox, which is a missing pin rather than a missing runtime, because Docker resolves on this host. One of those four, `G-TRUTH-REGEN`, is additionally blocked behind F1: without a committed `recompute.py` there is nothing to regenerate even once a sandbox is pinned.
+Project conditions that cap the disposition without bearing on any bundle.
 
-## Missing required outputs
+| id | caps at | detail |
+|---|---|---|
+| `C-NO-EXTERNAL-TRUST-ROOT` | HOLD | The registered signer authenticates the producer's own claims, so no detached manifest signature from an independent root can be verified. |
+| `C-MEMORY-HARNESS-ABSENT` | HOLD | The project carries a trust-root registry and no projection harness beyond it. |
+| `C-DIRTY-TREE` | HOLD | The recorded tree is dirty, so the bytes this gate measured are not committed bytes. |
+| `C-TRINITY-NOT-VENDORED` | HOLD | No contract submodule is vendored at this root. |
+| `C-SAMPLES-ABSENT` | HOLD | No promotion surface distinct from the audited tree exists. |
+| `C-RESEARCH-CORPUS-ABSENT` | HOLD | No shared research corpus exists at this root. |
+| `C-PLAYBOOKS-ABSENT` | HOLD | No design-procedure library exists at this root. |
+| `C-PHASE-R-PARTIAL` | HOLD | The research sweep did not reach saturation and staged no paper. |
 
-⚠️ Two artifacts the contract requires remain absent from `audit/`: `budget.yaml` and `research/`. Neither is hand-authored, because an artifact nobody measured is unmeasured rather than clean. The budget ledger has nothing to ground while no bundle binds `budget_hours` and no execution attestation carries duration aggregates, and the research staging directory is required only when Phase R needs a paper the shared corpus does not hold. `provenance.yaml` and `feedback.yaml` are now present, the first emitted by `recon.emit_provenance()` and the second an append-only ledger under its closed schema. `audit/TODO.md` is still written by hand because no harness module emits it, and adding that emitter remains the first backlog row.
+## Escalations
 
-## Standing project gaps
+No standing integrity priority reaches this instrument, because no projection exists to carry one. Verifier robustness is not required, because no grading path parses a runner log, applies a patch or matches targets against parsed output: every grader loads its test module in process and sums declared weights. The optimization lane and budget conformance are not required, because no task manifest carries an optimization tag or a budget block.
 
-⚠️ `trinity/` is a plain clone with no `.gitmodules` entry, so the parent records no pinned contract commit. It is now named in `.gitignore` as separately pinned, which stops it dirtying the tree but does not pin it.
+One question this gate cannot answer bears directly on the next one. Thirteen bundles commit a bypass tree and thirty-seven do not, and whether those thirty-seven were reviewed under the required bypass suite is recorded nowhere in the tree. The published mapping of reward-hackable terminal-task environments establishes that a task of this shape is hackable by default rather than by exception, and the measured pass-rate gap between hackable and robust tasks within one difficulty stratum means an unhardened checker inflates the very rate a difficulty claim would rest on. On this evidence the presence of a bypass tree is the only thing separating the two groups. Discovery alone never raises a disposition.
 
-⚠️ No external trust root exists. `memory/roots.yaml` registers one signer whose own limitation field states it is not an independent third-party attestation and that its scope is per-unit provenance carriers only. SHIP requires a detached manifest signature from an external trust root, and that requirement is not waiver-eligible.
+Two instruments reached this gate for the first time on this run, `G-PY-SAST` against a ruleset committed inside the harness and `G-DEP-SCAN` against a pinned vulnerability database. Both prove both halves under frozen fixtures, so neither can report clean without having demonstrated it can fire. Implementing them changed bound scanner argv and config digests and re-triggered the Phase 0.5 sign-off, which the approver signed before either ran against the audited tree.
 
-⚠️ Shared `research/` and shared `playbooks/` are both absent from the parent root, so no task-level design procedure was followed and the twenty-two papers sit inside `trinity/research/` where ENGRAM cannot own them.
+## Flag legend
 
-⚠️ `memory/scope.yaml` carries hand-authored coverage rows that contradict the tree they describe. Reported and not repaired, because ENGRAM owns that file and a human approval digest binds it.
-
-## Bucket N discipline
-
-⚠️ The discipline of verifier principle 5a was not applied on this run. At least eleven trials with position randomization, conformal prediction sets, and a perturbation suite are required before any model judgement is admitted. The Bucket N readings recorded against F2, F3, and F4 therefore narrow those findings and do not clear them. This caps the gate at HOLD on its own, independent of every gap above.
-
-## Standing
-
-This gate is a critical-recall gate over producer claims and raw artifacts. It does not prove correctness and it does not prove difficulty. Nothing in this verdict is difficulty evidence, and no clean result here is evidence that any bundle is hard.
+✅ pass. ⚠️ coverage gap, stale claim, or unverified claim. ⛔ critical or blocking defect. 🟢 SHIP. 🟡 HOLD. 🔴 BLOCK.
