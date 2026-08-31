@@ -87,7 +87,17 @@ Therefore:
   dependence, no unseeded randomness, no network, no ordering assumptions on dict/fs
   iteration that could flip results.
 - TS-12 Outcome-driven: tests grade the final state and artifact behaviour, never the
-  agent's command history or console output.
+  agent's command history or console output. This holds for stated rules of
+  engagement too, and it decides which of them a test may own. A scope rule is fair
+  game, because "only these paths differ from what shipped" is a fact about the final
+  state. A tool-use or ordering rule is not: proving it needs the command history, so
+  the rubric owns it, where the judge reads the trajectory (gate 04 RB-17). A test
+  reaching into command history to check one is a fail even though the rule itself is
+  legitimate. Where a test can grade a stated rule it should, since an assertion
+  returns the same verdict every run and a judge does not, so a format, output-shape
+  or scope rule left entirely to the rubric is a real finding. Gate 04 RB-17 raises
+  it, because deciding it needs the rubric in front of you; note it here if you spot
+  it and leave the verdict to that gate.
 - TS-13 One property per test. A test asserting two unrelated properties hides which
   one failed and skews the weight; flag it.
 - TS-14 Test names state the property (`test_<property>` positives,
