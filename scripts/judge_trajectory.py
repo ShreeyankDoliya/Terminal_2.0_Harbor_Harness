@@ -206,42 +206,123 @@ def _discover_trials(job_dir, matches):
 
     return found
 
-def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
-    steps = trajectory.get("steps", [])
-    last_agent_idx = -1
-    for i, step in enumerate(steps):
-        if step.get("source") == "agent":
-            last_agent_idx = i
+def _clip(text: str, cap: int) -> str:
+    """Clip to ``cap`` chars keeping both ends.
 
+    Tool output puts its conclusion last -- ``echo IDEMPOTENT``, a final
+    ``match: True`` -- so head-only truncation keeps the setup and discards
+    the answer the rubric asks about. Splitting the budget across both ends
+    preserves the command that ran and the verdict it produced.
+    """
+    if len(text) <= cap:
+        return text
+    head = cap // 2
+    tail = cap - head
+    return f"{text[:head]}\n...[{len(text) - cap} chars elided]...\n{text[-tail:]}"
+
+
+def _render_steps(steps: list, last_agent_idx: int, item_cap: int) -> list[str]:
+    """One pass over the trajectory at a fixed per-item budget.
+
+    Emits, per step: the agent's prose, then each tool call paired with its
+    own result. Pairing is by ``tool_call_id`` -> ``observation.results[]
+    .source_call_id`` rather than by position, so a step issuing several
+    calls attributes each result to the call that produced it.
+    """
     lines: list[str] = []
     for i, step in enumerate(steps):
         source = step.get("source", "?")
         message = step.get("message", "") or ""
         extra = step.get("extra") or {}
 
-        if source == "agent" and extra.get("kind") == "tool_use":
-            tool_name = extra.get("tool_name", "?")
-            args = extra.get("tool_args", {})
-            args_str = json.dumps(args, default=str)
-            if len(args_str) > 2000:
-                args_str = args_str[:2000] + "..."
-            lines.append(f"[Tool Call: {tool_name}] {args_str}")
-        elif source == "tool":
-            if len(message) > 2000:
-                message = message[:2000] + "..."
-            lines.append(f"[Tool Result] {message}")
-        else:
+        # isinstance, not `or {}`: a non-dict observation (a bare string in a
+        # malformed trajectory) passes the truthiness guard and then raises
+        # AttributeError on .get, crashing grading mid-run. Grading must degrade
+        # on bad input, never abort the job.
+        _observation = step.get("observation")
+        results = {
+            r.get("source_call_id"): r
+            for r in ((_observation.get("results") or []) if isinstance(_observation, dict) else [])
+            if isinstance(r, dict)
+        }
+
+        # A legacy "tool" step carries its payload in `message`; the branch
+        # below renders it as a result. Emitting it here too would duplicate
+        # every legacy tool result in the transcript.
+        if message and source != "tool":
             prefix = source.upper()
             if i == last_agent_idx and source == "agent":
                 prefix = "FINAL ASSISTANT MESSAGE"
             lines.append(f"[{prefix}] {message}")
 
-    text = "\n\n".join(lines)
-    if len(text) > max_chars:
-        head = max_chars // 2 - 200
-        tail = max_chars // 2 - 200
-        text = text[:head] + "\n\n... [transcript truncated] ...\n\n" + text[-tail:]
-    return text
+        # Pre-ATIF-v1.7 shapes. No trajectory on disk still uses either, but
+        # they cost nothing to keep and this reader has already been wrong
+        # once about which shape it would be handed.
+        if source == "agent" and extra.get("kind") == "tool_use":
+            args_str = json.dumps(extra.get("tool_args", {}), default=str)
+            lines.append(
+                f"[Tool Call: {extra.get('tool_name', '?')}] {_clip(args_str, item_cap)}"
+            )
+        elif source == "tool" and message:
+            lines.append(f"[Tool Result] {_clip(message, item_cap)}")
+
+        for call in step.get("tool_calls") or []:
+            if not isinstance(call, dict):
+                continue
+            args_str = json.dumps(call.get("arguments", {}), default=str)
+            lines.append(
+                f"[Tool Call: {call.get('function_name', '?')}] {_clip(args_str, item_cap)}"
+            )
+            result = results.get(call.get("tool_call_id"))
+            if result is None:
+                continue
+            content = result.get("content")
+            if not isinstance(content, str):
+                content = json.dumps(content, default=str)
+            lines.append(f"[Tool Result] {_clip(content, item_cap)}")
+
+    return lines
+
+
+#: Per-item budgets tried in order. The first that fits ``max_chars`` wins.
+_ITEM_CAPS = (2000, 1500, 1200, 900, 700, 500, 350, 200)
+
+
+def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
+    """Render a trajectory as the ``<agent_conversation>`` block for the judge.
+
+    The judge's system prompt promises it "every tool call the agent made and
+    the responses it received", and instructs it to answer ``No`` when the
+    evidence for a criterion is absent. So anything dropped here does not
+    surface as a warning -- it surfaces as a wrong verdict that costs the
+    criterion its full weight.
+
+    That makes *which* material is dropped under pressure the important
+    decision. Rather than let an over-budget transcript take a single cut
+    through its middle -- which removes whole calls, and removes them from
+    one arbitrary region of the run -- the per-item budget is tightened until
+    the whole thing fits. Every call and every result stays present; long
+    ones simply get terser. The blunt cut remains only as a floor, for a
+    trajectory that will not fit even at the tightest setting.
+    """
+    steps = trajectory.get("steps") or []
+    if not isinstance(steps, list):
+        return ""
+
+    last_agent_idx = -1
+    for i, step in enumerate(steps):
+        if isinstance(step, dict) and step.get("source") == "agent":
+            last_agent_idx = i
+    steps = [s for s in steps if isinstance(s, dict)]
+
+    text = ""
+    for item_cap in _ITEM_CAPS:
+        text = "\n\n".join(_render_steps(steps, last_agent_idx, item_cap))
+        if len(text) <= max_chars:
+            return text
+
+    head = max_chars // 2 - 200
+    return text[:head] + "\n\n... [transcript truncated] ...\n\n" + text[-head:]
 
 
 def collect_output_files(trial_dir: Path, max_bytes: int = 32_000) -> str:
@@ -523,6 +604,15 @@ def build_rubric_section(rubrics: list[dict], verdicts: list[dict]) -> list[dict
         }
         if not passed:
             item["justification"] = v["rationale"]
+        # Recorded only when set, following ``justification`` above. A
+        # criterion the judge answered while telling us it was missing
+        # evidence still costs its full weight -- the scoring below does not
+        # consult this -- so the flag is the only trace that the verdict was
+        # reached blind, and it is worth keeping beside the verdict it
+        # qualifies. ``build_deliverables`` strips it: this is an internal
+        # audit signal, not something a recipient should have to interpret.
+        if v.get("truncation_affected"):
+            item["truncation_affected"] = True
         out.append(item)
     return out
 
@@ -567,6 +657,24 @@ def judge_one_trial(
     instruction = (task_dir / "instruction.md").read_text()
 
     transcript = build_transcript(trajectory)
+
+    # A transcript that renders no tool calls for a trajectory that contains
+    # them is the signature of this reader drifting from the trajectory
+    # schema again. The judge cannot detect it -- it grades a silent gap as
+    # absent evidence -- so it has to be caught on this side.
+    recorded_calls = sum(
+        len(s.get("tool_calls") or [])
+        for s in (trajectory.get("steps") or [])
+        if isinstance(s, dict)
+    )
+    if recorded_calls and "[Tool Call:" not in transcript:
+        logger.error(
+            "%s: trajectory records %d tool call(s) but the transcript shows "
+            "none -- the judge will grade trajectory criteria blind. Check "
+            "build_transcript() against the trajectory schema.",
+            trial_dir.name,
+            recorded_calls,
+        )
     output_files = collect_output_files(trial_dir)
     rubrics_block = build_rubrics_block(rubrics)
 
@@ -615,6 +723,25 @@ def judge_one_trial(
     }
     out_path = trial_dir / "report.json"
     out_path.write_text(json.dumps(report, indent=2) + "\n")
+    # Surfaced per run because nothing downstream acts on it: a failed
+    # criterion the judge flagged is a score it told us not to trust, and the
+    # only place that is visible is here and in the stored flag.
+    blind = [
+        item
+        for item in rubric_section
+        if item.get("truncation_affected") and not item.get("passed")
+    ]
+    if blind:
+        logger.warning(
+            "%s: %d of %d rubric criteria failed with the judge reporting "
+            "missing evidence (criteria %s) -- these verdicts cost full "
+            "weight but were reached without what they asked for.",
+            trial_dir.name,
+            len(blind),
+            len(rubric_section),
+            ", ".join(str(item.get("number")) for item in blind),
+        )
+
     logger.info(
         "%s: report.json written | test=%.2f%% rubric=%.2f%% final=%.2f",
         trial_dir.name,

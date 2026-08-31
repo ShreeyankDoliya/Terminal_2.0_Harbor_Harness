@@ -207,6 +207,54 @@ def _billing_header_text(raw_body: bytes) -> str:
 TOOL_NAME_PREFIX = "mcp__anubis__"
 
 
+#: Seconds a single compression pass may take before we give up and send the
+#: body uncompressed. Generous by design: the point is to bound a pathological
+#: payload, not to police normal ones (a healthy pass is milliseconds).
+_COMPRESS_TIMEOUT_DEFAULT = 20.0
+
+
+def _compress_timeout() -> float:
+    raw = os.environ.get("ANUBIS_CC_HEADROOM_TIMEOUT", "").strip()
+    if not raw:
+        return _COMPRESS_TIMEOUT_DEFAULT
+    try:
+        val = float(raw)
+    except ValueError:
+        return _COMPRESS_TIMEOUT_DEFAULT
+    return val if val > 0 else _COMPRESS_TIMEOUT_DEFAULT
+
+
+async def _compress_offloaded(body_json: dict) -> dict:
+    """Run the sync compressor off the event loop, bounded, failing open.
+
+    Three ways this returns the ORIGINAL body rather than raising: the pass took
+    longer than the timeout, the compressor raised, or the result was not a dict.
+    Compression is an optimisation -- a request must never fail, and the bridge
+    must never stall, because it did not work out.
+    """
+    try:
+        result = await asyncio.wait_for(
+            asyncio.to_thread(compress_body_outbound, body_json),
+            timeout=_compress_timeout(),
+        )
+    except asyncio.TimeoutError:
+        _LOG.warning(
+            "headroom: compression exceeded %.1fs; sending the body uncompressed. "
+            "Set ANUBIS_CC_HEADROOM_TIMEOUT to change the bound, or "
+            "ANUBIS_CC_HEADROOM=0 to disable compression.",
+            _compress_timeout(),
+        )
+        return body_json
+    except Exception as e:  # noqa: BLE001 - never fail a request over compression
+        _LOG.warning("headroom: compression failed (%s); sending uncompressed.", e)
+        return body_json
+
+    # compress_body_outbound returns (body, stats); tolerate either shape so a
+    # future signature change degrades instead of throwing inside the proxy.
+    candidate = result[0] if isinstance(result, tuple) and result else result
+    return candidate if isinstance(candidate, dict) else body_json
+
+
 def _tool_rename_enabled() -> bool:
     return os.environ.get("ANUBIS_CC_TOOL_RENAME", "1").strip().lower() not in (
         "0", "false", "no", "off", "",
@@ -1287,7 +1335,12 @@ def build_app(provider: ProviderLike | None = None) -> FastAPI:
                     # set, and fails open to the unmodified body. Runs after
                     # tool renaming so it sees the final block structure it
                     # fingerprints.
-                    body_json, _ = compress_body_outbound(body_json)
+                    # OFFLOADED + BOUNDED: compress_body_outbound is sync and
+                    # CPU-bound; calling it directly from this async handler froze
+                    # the event loop on large payloads -- socket LISTENING but
+                    # nothing served (/healthz HTTP 000 at 0.0% CPU), so the agent
+                    # saw connection timeouts, burned its retries and scored 0.0.
+                    body_json = await _compress_offloaded(body_json)
                     raw_body = json.dumps(body_json).encode("utf-8")
             except ValueError as e:
                 _LOG.warning("Skipping system-prefix injection (bad JSON): %s", e)
