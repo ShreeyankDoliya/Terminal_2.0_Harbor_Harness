@@ -30,6 +30,14 @@
 # Grading runs automatically after the job (finalize_outputs.sh): rescale ->
 # Sonnet 4.6 rubric judge -> pass_summary.json. No second command needed.
 #
+# Model selection (--model, passed through to harbor after alias resolution):
+#   --model opus-5        claude-opus-5 over the subscription bridge (default)
+#   --model glm-5.3       GLM over Z.ai's Anthropic-compatible endpoint; the
+#                         agent bypasses the bridge and bills ANUBIS_ZAI_API_KEY,
+#                         while the judge stays on claude-sonnet-4-6 over the
+#                         subscription so scores stay comparable across models.
+#   --model claude-<x>    any literal Anthropic string still works, as before.
+#
 # Options consumed by this script (everything else goes to harbor):
 #   --no-grade            skip the automatic post-run grading step
 #   --skip-preflight      skip the subscription quota check before starting
@@ -41,7 +49,7 @@
 #   -h, --help            show this help
 #
 # Defaults injected unless you override them: --agent claude-code,
-# --model claude-opus-4-8.
+# --model opus-5 (claude-opus-5).
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -68,12 +76,32 @@ _harbor_arg_value() {
 }
 
 usage() {
-    sed -n '2,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    # Print the header block up to the first non-comment line. A hardcoded line
+    # range silently truncates the help every time the header grows.
+    awk 'NR==1 {next} /^#/ {sub(/^# ?/, ""); print; next} {exit}' "${BASH_SOURCE[0]}"
 }
 
 DEFAULT_AGENT="claude-code"
-DEFAULT_MODEL="claude-opus-4-8"
+DEFAULT_MODEL="claude-opus-5"
 DEFAULT_JUDGE="claude-sonnet-4-6"
+
+# --- model catalogue ------------------------------------------------------
+# Two models are offered, and they reach their provider by DIFFERENT routes:
+#
+#   opus-5   -> claude-opus-5   via the Claude OAuth subscription bridge
+#   glm-5.3  -> $GLM_MODEL      via Z.ai's Anthropic-compatible endpoint
+#
+# GLM is Zhipu, not Anthropic, so it cannot use the OAuth bridge: the bridge
+# attaches a Claude Max bearer token and the `anthropic-beta: oauth-2025-04-20`
+# header, which Z.ai neither expects nor accepts. On the GLM route the agent
+# talks to Z.ai directly and the bridge is left running purely for the judge,
+# which stays on Claude so scores remain comparable across both models.
+#
+# The GLM model string is env-overridable on purpose: Z.ai's published Claude
+# Code docs still list glm-4.7, so `glm-5.3` is unverified here. If the string
+# is wrong it is a one-line config fix, not a code change.
+GLM_MODEL_DEFAULT="glm-5.3"
+ZAI_BASE_URL_DEFAULT="https://api.z.ai/api/anthropic"
 
 # Bash tracks execution position by BYTE OFFSET in the source file, not by
 # line number. Long runs held this file open for over an hour; when we edit
@@ -134,6 +162,10 @@ fi
 if [ -z "${ANUBIS_CC_BRIDGE_SECRET:-}" ]; then
     ANUBIS_CC_BRIDGE_SECRET="$(conf_get ANUBIS_CC_BRIDGE_SECRET)"
 fi
+# One setting moves both judges: the in-container rubric judge (wired below)
+# and the host-side trajectory judge (finalize_outputs.sh reads it too).
+JUDGE_PROVIDER="${ANUBIS_JUDGE_PROVIDER:-$(conf_get ANUBIS_JUDGE_PROVIDER)}"
+[ -n "$JUDGE_PROVIDER" ] || JUDGE_PROVIDER="anthropic"
 
 if [ -z "${ANUBIS_CC_ACCOUNT_POOL:-}" ]; then
     _err "no Claude subscription credentials configured."
@@ -256,9 +288,94 @@ if [ "$has_agent" -eq 0 ]; then
 else
     _warn "an explicit --agent was passed; only 'claude-code' is routed through the subscription bridge."
 fi
+# --- model selection ------------------------------------------------------
+# Resolve the requested model -- an alias like `glm-5.3`, or a literal model
+# string -- into the pair (MODEL_STRING, MODEL_ROUTE). Everything downstream
+# (harbor, the pre-flight probe, the recorded trajectory metadata) sees only
+# MODEL_STRING; only this block knows aliases exist.
+MODEL_REQUEST=""
+if [ "$has_model" -eq 1 ]; then
+    MODEL_REQUEST="$(_harbor_arg_value --model || true)"
+    [ -n "$MODEL_REQUEST" ] || MODEL_REQUEST="$(_harbor_arg_value -m || true)"
+    if [ -z "$MODEL_REQUEST" ]; then
+        _err "--model was passed with no value. Valid: opus-5 | glm-5.3"
+        exit 2
+    fi
+fi
+[ -n "$MODEL_REQUEST" ] || MODEL_REQUEST="opus-5"
+
+case "$MODEL_REQUEST" in
+    opus-5|opus5|claude-opus-5)
+        MODEL_STRING="claude-opus-5"
+        MODEL_ROUTE="subscription"
+        ;;
+    glm-5.3|glm5.3|glm)
+        MODEL_STRING="${ANUBIS_GLM_MODEL:-$(conf_get ANUBIS_GLM_MODEL)}"
+        [ -n "$MODEL_STRING" ] || MODEL_STRING="$GLM_MODEL_DEFAULT"
+        MODEL_ROUTE="zai"
+        ;;
+    claude-*|anthropic/*)
+        # A literal Anthropic model string. This worked before the alias layer
+        # existed and still works: it rides the bridge exactly as it always did.
+        MODEL_STRING="$MODEL_REQUEST"
+        MODEL_ROUTE="subscription"
+        ;;
+    *)
+        # Anything else would be handed to a provider that has never heard of
+        # it. Failing here costs a second; failing inside harbor costs a run.
+        _err "unknown --model '$MODEL_REQUEST'."
+        _err "Valid: opus-5 (claude-opus-5) | glm-5.3 | any literal claude-* string."
+        exit 2
+        ;;
+esac
+
+# Put the resolved string where harbor will read it.
 if [ "$has_model" -eq 0 ]; then
-    HARBOR_ARGS=("--model" "$DEFAULT_MODEL" ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
-    _ok "model: $DEFAULT_MODEL (default)"
+    HARBOR_ARGS=("--model" "$MODEL_STRING" ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
+else
+    _resolved=()
+    _mprev=""
+    for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
+        case "$_mprev" in
+            -m|--model) _resolved+=("$MODEL_STRING"); _mprev="$arg"; continue ;;
+        esac
+        case "$arg" in
+            --model=*|-m=*) _resolved+=("--model" "$MODEL_STRING"); _mprev="$arg"; continue ;;
+        esac
+        _resolved+=("$arg")
+        _mprev="$arg"
+    done
+    HARBOR_ARGS=(${_resolved[@]+"${_resolved[@]}"})
+fi
+
+# --- provider routing -----------------------------------------------------
+# On the subscription route this stays empty and the command line below is
+# byte-for-byte what it was before models became selectable.
+AGENT_ENV_PREFIX=()
+if [ "$MODEL_ROUTE" = "zai" ]; then
+    ZAI_BASE_URL="${ANUBIS_ZAI_BASE_URL:-$(conf_get ANUBIS_ZAI_BASE_URL)}"
+    [ -n "$ZAI_BASE_URL" ] || ZAI_BASE_URL="$ZAI_BASE_URL_DEFAULT"
+    ZAI_API_KEY="${ANUBIS_ZAI_API_KEY:-$(conf_get ANUBIS_ZAI_API_KEY)}"
+    if [ -z "$ZAI_API_KEY" ]; then
+        _err "model '$MODEL_REQUEST' needs a Z.ai API key and none is configured."
+        _err "Add ANUBIS_ZAI_API_KEY=<key> to $CONF (or export it), then re-run."
+        exit 5
+    fi
+    # Override only what the harbor process inherits. The launcher still starts
+    # the bridge and still exports ANTHROPIC_BASE_URL -- the judge's verifier
+    # container reaches it through --ve ANTHROPIC_API_BASE, a *different*
+    # variable, so re-pointing the agent here cannot disturb judging.
+    # -u CLAUDE_CODE_OAUTH_TOKEN: a stray subscription token in the caller's
+    # environment must not ride along into a non-Anthropic request.
+    AGENT_ENV_PREFIX=(env -u CLAUDE_CODE_OAUTH_TOKEN
+                      "ANTHROPIC_BASE_URL=$ZAI_BASE_URL"
+                      "ANTHROPIC_API_KEY=$ZAI_API_KEY"
+                      "ANTHROPIC_AUTH_TOKEN=$ZAI_API_KEY")
+    _ok "model: $MODEL_STRING via Z.ai ($ZAI_BASE_URL)"
+    _warn "GLM route: the agent bypasses the subscription bridge and bills your Z.ai key."
+    _warn "The judge stays on $DEFAULT_JUDGE via the subscription."
+else
+    _ok "model: $MODEL_STRING (subscription bridge)"
 fi
 
 # --- log capture ----------------------------------------------------------
@@ -329,12 +446,51 @@ PY
     LAUNCHER_ARGS+=("--port" "$BRIDGE_PORT")
     # REWARDKIT_JUDGE overrides each rubric's [judge] field, so one flag
     # re-points every rubric in the task without editing any of them.
-    HARBOR_ARGS+=(
-        "--ve" "REWARDKIT_JUDGE=$JUDGE_MODEL"
-        "--ve" "ANTHROPIC_API_BASE=$JUDGE_BASE_URL"
-        "--ve" "ANTHROPIC_API_KEY=$ANUBIS_CC_BRIDGE_SECRET"
-    )
-    _ok "judge: $JUDGE_MODEL via $JUDGE_BASE_URL (subscription)"
+    #
+    # Which provider serves it is decided here. On the codex route the rubric
+    # judge is GPT-5.6 over the ChatGPT subscription, so the verifier gets the
+    # OPENAI_* pair pointed at a SECOND bridge; the Claude bridge above stays up
+    # because the AGENT still needs it. litellm (which rewardkit calls) reads
+    # OPENAI_API_BASE/OPENAI_API_KEY for OpenAI-family models, exactly as it
+    # reads ANTHROPIC_API_BASE for Anthropic ones.
+    if [ "$JUDGE_PROVIDER" = "codex" ] || [ "$JUDGE_PROVIDER" = "openai" ]; then
+        CODEX_BRIDGE_PORT="${ANUBIS_CODEX_BRIDGE_PORT:-$("$PYTHON" - <<'PY'
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()
+PY
+)}"
+        CODEX_CONTAINER_HOST="$(PYTHONPATH="$_script_dir" "$PYTHON" -c \
+            'from codex_oauth.launcher import default_container_host; print(default_container_host())')"
+        CODEX_JUDGE_URL="http://${CODEX_CONTAINER_HOST}:${CODEX_BRIDGE_PORT}"
+        # The verifier must present the same secret the bridge expects, so it
+        # cannot be left to the launcher's per-run random default.
+        if [ -z "${ANUBIS_CODEX_BRIDGE_SECRET:-}" ]; then
+            ANUBIS_CODEX_BRIDGE_SECRET="$("$PYTHON" -c 'import secrets; print(secrets.token_urlsafe(24))')"
+            export ANUBIS_CODEX_BRIDGE_SECRET
+        fi
+        JUDGE_MODEL="${ANUBIS_CODEX_JUDGE_MODEL:-gpt-5.6-sol}"
+        # Nested before harbor: the Claude launcher starts the agent's bridge,
+        # this one starts the judge's, and harbor runs inside both.
+        CODEX_LAUNCHER_PREFIX=("$PYTHON" -m codex_oauth.launcher
+                               --port "$CODEX_BRIDGE_PORT" --)
+        HARBOR_ARGS+=(
+            "--ve" "REWARDKIT_JUDGE=$JUDGE_MODEL"
+            "--ve" "OPENAI_API_BASE=$CODEX_JUDGE_URL"
+            "--ve" "OPENAI_BASE_URL=$CODEX_JUDGE_URL"
+            "--ve" "OPENAI_API_KEY=$ANUBIS_CODEX_BRIDGE_SECRET"
+        )
+        _ok "judge: $JUDGE_MODEL via $CODEX_JUDGE_URL (ChatGPT subscription)"
+    else
+        HARBOR_ARGS+=(
+            "--ve" "REWARDKIT_JUDGE=$JUDGE_MODEL"
+            "--ve" "ANTHROPIC_API_BASE=$JUDGE_BASE_URL"
+            "--ve" "ANTHROPIC_API_KEY=$ANUBIS_CC_BRIDGE_SECRET"
+        )
+        _ok "judge: $JUDGE_MODEL via $JUDGE_BASE_URL (subscription)"
+    fi
     # rewardkit prefers ANTHROPIC_API_KEY over a subscription token unless
     # REWARDKIT_FORCE_OAUTH is set — which would send a raw OAuth token the
     # bridge rejects. Warn rather than silently produce all-zero rubric scores.
@@ -387,7 +543,7 @@ if [ "$_has_job_name" -eq 0 ]; then
     _ok "job name: $_gen_name (generated so grading can locate the output)"
 fi
 
-CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
+CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- ${CODEX_LAUNCHER_PREFIX[@]+"${CODEX_LAUNCHER_PREFIX[@]}"} ${AGENT_ENV_PREFIX[@]+"${AGENT_ENV_PREFIX[@]}"} "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
 
 if [ "$DRY_RUN" -eq 1 ]; then
     _ok "would run:"
@@ -408,6 +564,14 @@ if [ "$SKIP_PREFLIGHT" -eq 0 ]; then
     export PYTHONPATH="$_script_dir${PYTHONPATH:+:$PYTHONPATH}"
     _pf_model="$(_harbor_arg_value --model || true)"
     [ -n "$_pf_model" ] || _pf_model="$DEFAULT_MODEL"
+    # On the GLM route the agent never touches the subscription, so probing it
+    # with a GLM model string would ask Anthropic about a model it has never
+    # heard of. The subscription is still spent -- by the judge -- so probe
+    # that instead and keep the quota check meaningful.
+    if [ "$MODEL_ROUTE" = "zai" ]; then
+        _pf_model="${JUDGE_MODEL:-$DEFAULT_JUDGE}"
+        _ok "pre-flight: agent runs on Z.ai; probing judge model instead"
+    fi
     set +e
     _pf_out="$("$PYTHON" -m claude_oauth.launcher --container-host 127.0.0.1 -- \
         "$PYTHON" - "$_pf_model" <<'PYPF' 2>&1

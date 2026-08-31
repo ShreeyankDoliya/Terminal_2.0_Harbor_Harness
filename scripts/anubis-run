@@ -7,6 +7,16 @@
 #   scripts/anubis-run dataset/ef54c4d2-...      # explicit path also works
 #   scripts/anubis-run --list                    # what can be run
 #
+# Choosing the model (k is optional; both orderings work):
+#   scripts/anubis-run wire-handshake --model opus-5     # claude-opus-5 (default)
+#   scripts/anubis-run wire-handshake --model glm-5.3    # GLM via Z.ai
+#   scripts/anubis-run wire-handshake 2 --model glm-5.3
+#
+# The alias is resolved by run-with-subscription.sh, which owns the model
+# catalogue -- deliberately not duplicated here, so the two cannot drift.
+# GLM needs ANUBIS_ZAI_API_KEY in ~/.anubis/subscription.env; the judge stays
+# on claude-sonnet-4-6 over the subscription whichever model the agent uses.
+#
 # Wraps run-with-subscription.sh so the parts that never change are not typed
 # every time: the login, --judge-with, -o Output, the job name, and the
 # trajectory-usage endpoint. Everything after the task and k is passed straight
@@ -62,7 +72,11 @@ _resolve_task() {  # <query> -> absolute task dir on stdout
 
 # --- args ------------------------------------------------------------------
 case "${1:-}" in
-    ""|-h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    ""|-h|--help)
+        # Header block up to the first non-comment line; a fixed line range
+        # silently truncates the help whenever the header grows.
+        awk 'NR==1 {next} /^#/ {sub(/^# ?/, ""); print; next} {exit}' "${BASH_SOURCE[0]}"
+        exit 0 ;;
     --list) echo "Runnable tasks:"; _list_tasks; exit 0 ;;
 esac
 

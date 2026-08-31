@@ -99,7 +99,25 @@ choose), then injects three verifier env vars via Harbor's `--ve`:
 | `ANTHROPIC_API_KEY` | The bridge secret, so the verifier can authenticate |
 
 Defaults injected unless overridden: `--agent claude-code`,
-`--model claude-opus-4-8`. Judge default: `claude-sonnet-4-6`.
+`--model opus-5` (`claude-opus-5`). Judge default: `claude-sonnet-4-6`.
+
+Two models are selectable by alias, and they take different routes:
+
+| `--model` | Resolves to | Route |
+|---|---|---|
+| `opus-5` (default) | `claude-opus-5` | Claude OAuth subscription bridge |
+| `glm-5.3` | `$ANUBIS_GLM_MODEL` (default `glm-5.3`) | Z.ai Anthropic-compatible endpoint |
+| `claude-<x>` | itself | subscription bridge, as before |
+
+GLM is Zhipu, not Anthropic, so it cannot use the OAuth bridge. On that route the
+agent talks to Z.ai directly using `ANUBIS_ZAI_API_KEY`, while the bridge stays up
+for the judge — which remains on `claude-sonnet-4-6` over the subscription for
+both models, so scores stay comparable. Set `ANUBIS_ZAI_API_KEY` in
+`~/.anubis/subscription.env`; the run fails fast if it is missing.
+
+`ANUBIS_GLM_MODEL` exists because Z.ai's published Claude Code docs still list
+`glm-4.7` — if `glm-5.3` is not the string your account accepts, correct it in
+config rather than in the script.
 
 Caveats:
 

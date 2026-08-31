@@ -317,6 +317,51 @@ def parse_verdicts(response_text: str, rubrics: list[dict]) -> list[dict]:
     return verdicts
 
 
+def _blocks_to_text(user_prompt: Any) -> str:
+    """Flatten Anthropic content blocks to plain text for an OpenAI-shaped call.
+
+    ``build_judge_user_blocks`` returns a list of blocks so the Anthropic path can
+    place a cache breakpoint. OpenAI's chat/completions takes a single string, so
+    the blocks are concatenated. Non-text blocks are skipped rather than
+    stringified -- a repr of an image block is noise to a judge, not evidence.
+    """
+    if isinstance(user_prompt, str):
+        return user_prompt
+    if not isinstance(user_prompt, list):
+        return str(user_prompt)
+    parts: list[str] = []
+    for block in user_prompt:
+        if isinstance(block, str):
+            parts.append(block)
+        elif isinstance(block, dict) and block.get("type") == "text":
+            parts.append(block.get("text", ""))
+    return "\n".join(p for p in parts if p)
+
+
+def _openai_usage_to_anthropic(u: dict) -> dict:
+    """Normalise OpenAI usage into the key names the rest of the harness reads.
+
+    ``build_trajectory_usage.build_judge_lines`` reads input_tokens /
+    output_tokens / cache_read_input_tokens / cache_creation_input_tokens. Emitting
+    OpenAI's own names instead would silently produce a judge line of nulls in the
+    Odoo usage record, so the mapping happens here rather than at every reader.
+    OpenAI reports cache *reads* only; there is no write counter, so that slot is
+    0 rather than a fabricated number.
+    """
+    if not isinstance(u, dict):
+        return {}
+    details = u.get("prompt_tokens_details")
+    cached = 0
+    if isinstance(details, dict):
+        cached = int(details.get("cached_tokens") or 0)
+    return {
+        "input_tokens": int(u.get("prompt_tokens") or 0),
+        "output_tokens": int(u.get("completion_tokens") or 0),
+        "cache_read_input_tokens": cached,
+        "cache_creation_input_tokens": 0,
+    }
+
+
 def call_judge_api(
     system_prompt: str,
     user_prompt: str,
@@ -324,8 +369,20 @@ def call_judge_api(
     base_url: str,
     api_key: str,
     max_retries: int = 3,
+    provider: str = "anthropic",
 ) -> tuple[str, dict]:
-    """Return ``(text, usage)`` -- the response's own token counts, or ``{}``."""
+    """Return ``(text, usage)`` -- the response's own token counts, or ``{}``.
+
+    ``provider`` selects the wire format. "anthropic" (default) is the original
+    path and is byte-for-byte unchanged. "openai" speaks chat/completions, which
+    is what the Codex bridge exposes (it translates to the Responses API that
+    chatgpt.com/backend-api/codex actually speaks). Both return the same
+    ``(text, usage)`` contract so no caller needs to know which ran.
+    """
+    if provider == "openai":
+        return _call_judge_openai(
+            system_prompt, user_prompt, model, base_url, api_key, max_retries
+        )
     url = base_url.rstrip("/") + "/v1/messages"
     # ``user_prompt`` is a list of content blocks on the real path (see
     # build_judge_user_blocks) and a plain string for callers that pass one.
@@ -362,6 +419,61 @@ def call_judge_api(
                     if block.get("type") == "text":
                         return block.get("text", ""), usage
                 raise RuntimeError("No text block in judge response")
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            if attempt < max_retries:
+                time.sleep(2 ** attempt)
+    raise RuntimeError(f"Judge API failed after {max_retries} retries: {last_err}")
+
+
+def _call_judge_openai(
+    system_prompt: str,
+    user_prompt: str,
+    model: str,
+    base_url: str,
+    api_key: str,
+    max_retries: int = 3,
+) -> tuple[str, dict]:
+    """OpenAI chat/completions transport, for judging through the Codex bridge.
+
+    Same retry policy and same ``(text, usage)`` contract as the Anthropic path
+    above, so ``judge_one_trial`` needs no branching.
+
+    Two deliberate omissions, both because the ChatGPT/Codex backend rejects them
+    (the bridge strips them anyway; not sending them keeps the 400 from ever
+    depending on bridge behaviour):
+      * no ``temperature``/``top_p`` -- rejected on a reasoning model.
+      * no ``max_tokens``/``max_completion_tokens`` -- the Codex backend rejects
+        ``max_output_tokens``. The judge's reply is a bounded verdict, not an
+        essay, so an explicit ceiling buys nothing here.
+    """
+    url = base_url.rstrip("/") + "/v1/chat/completions"
+    body = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": _blocks_to_text(user_prompt)},
+        ],
+    }
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "content-type": "application/json",
+    }
+    last_err: Exception | None = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            with httpx.Client(timeout=600.0) as client:
+                resp = client.post(url, headers=headers, json=body)
+                resp.raise_for_status()
+                data = resp.json()
+                usage = _openai_usage_to_anthropic(data.get("usage") or {})
+                choices = data.get("choices") or []
+                if not choices:
+                    raise RuntimeError("No choices in judge response")
+                content = (choices[0].get("message") or {}).get("content")
+                if not isinstance(content, str) or not content.strip():
+                    raise RuntimeError("Empty content in judge response")
+                return content, usage
         except Exception as e:  # noqa: BLE001
             last_err = e
             if attempt < max_retries:
@@ -446,6 +558,7 @@ def judge_one_trial(
     include_multimodal: bool,
     model_label: str,
     logger: logging.Logger,
+    provider: str = "anthropic",
 ) -> Path:
     trajectory = json.loads((trial_dir / "agent/trajectory.json").read_text())
     ctrf = json.loads((trial_dir / "verifier/ctrf.json").read_text())
@@ -474,7 +587,7 @@ def judge_one_trial(
         len(output_files),
     )
     response_text, judge_usage = call_judge_api(
-        JUDGE_SYSTEM_PROMPT, user_prompt, model, base_url, api_key
+        JUDGE_SYSTEM_PROMPT, user_prompt, model, base_url, api_key, provider=provider
     )
     (trial_dir / "judge_response.txt").write_text(response_text)
 
@@ -586,6 +699,17 @@ def main() -> int:
             "reflects an infra failure, not the agent, so they are excluded by default."
         ),
     )
+    parser.add_argument(
+        "--provider",
+        choices=("anthropic", "openai"),
+        default=os.environ.get("ANUBIS_JUDGE_PROVIDER", "anthropic").strip() or "anthropic",
+        help=(
+            "Judge wire format. 'anthropic' (default) reads ANTHROPIC_BASE_URL/"
+            "ANTHROPIC_API_KEY and speaks /v1/messages. 'openai' reads "
+            "OPENAI_BASE_URL/OPENAI_API_KEY and speaks /v1/chat/completions -- "
+            "which is what the Codex bridge exposes."
+        ),
+    )
     parser.add_argument("--quiet", "-q", action="store_true")
     args = parser.parse_args()
 
@@ -595,11 +719,24 @@ def main() -> int:
     )
     logger = logging.getLogger("judge_trajectory")
 
-    base_url = os.environ.get("ANTHROPIC_BASE_URL", "").strip()
-    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    if not base_url or not api_key:
-        logger.error("ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY not set. Run under the OAuth launcher.")
-        return 2
+    # Credentials are read from the pair that matches the chosen wire format, so
+    # an openai-provider run never silently picks up a Claude bridge URL (which
+    # would 404 on /v1/chat/completions after a full transcript had been built).
+    if args.provider == "openai":
+        base_url = os.environ.get("OPENAI_BASE_URL", "").strip()
+        api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        if not base_url or not api_key:
+            logger.error(
+                "OPENAI_BASE_URL / OPENAI_API_KEY not set. Run under the Codex "
+                "bridge launcher (scripts/codex_oauth), or export them yourself."
+            )
+            return 2
+    else:
+        base_url = os.environ.get("ANTHROPIC_BASE_URL", "").strip()
+        api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+        if not base_url or not api_key:
+            logger.error("ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY not set. Run under the OAuth launcher.")
+            return 2
 
     jobs_dir: Path = args.jobs_dir.resolve()
     if not jobs_dir.is_dir():
@@ -657,6 +794,7 @@ def main() -> int:
                 include_multimodal=args.include_multimodal,
                 model_label=model_label,
                 logger=logger,
+                provider=args.provider,
             )
             ok += 1
         except Exception as e:  # noqa: BLE001
