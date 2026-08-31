@@ -234,4 +234,23 @@ fi
 "$_USAGE_PYTHON" "${SCRIPT_DIR}/build_trajectory_usage.py" "${_USAGE_ARGS[@]}" \
     || echo "[finalize] warning: trajectory usage step failed (grading is unaffected)"
 
+# Deliverables, rebuilt from the bundle we just (re-)graded. Without this a
+# re-grade updated Output/ while Output_Deliverables/ kept the OLD scores --
+# and the deliverable is the copy that leaves the machine, so the stale number
+# is the one that gets shared. Observed after re-grading five bundles: the
+# bundle read rubric 88.37 while its deliverable still said 53.49.
+#
+# Takes the bundle path (build_deliverables.py accepts a single bundle as well
+# as a jobs root), so this rebuilds only what changed. run-with-subscription.sh
+# still sweeps the whole root at the end of a run; that pass is idempotent and
+# simply finds this one already up to date.
+#
+# Non-fatal by design, like every step after grading: a deliverable that failed
+# to build must not turn a graded bundle into a failed one.
+if [ -x "${SCRIPT_DIR}/build_deliverables.py" ]; then
+    echo "[finalize] rebuilding deliverable for $(basename "$JOBS_DIR")"
+    "$PYTHON" "${SCRIPT_DIR}/build_deliverables.py" "$JOBS_DIR" --force \
+        || echo "[finalize] warning: build_deliverables.py failed (the bundle itself is unaffected)"
+fi
+
 echo "[finalize] done. bundle: $JOBS_DIR"
