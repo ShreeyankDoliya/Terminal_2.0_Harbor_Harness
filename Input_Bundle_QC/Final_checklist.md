@@ -395,17 +395,24 @@ whatever it delegates to, and without it every spec-delegating test looks unprom
    anything the contract never asked for, where the contract is the instruction
    together with any specification, schema or rules file it points the agent to in
    the container: list each test and name the sentence it enforces and the file
-   that sentence lives in. A rubric criterion that asserts something about what was
-   produced carries the same burden. A rubric criterion that judges how the agent
-   worked (method, verification, honesty, restraint, safety) needs no such sentence,
-   since requiring one would force the method into the instruction, which IN-15
-   forbids; instead ask whether every competent route to a correct end state would
-   satisfy it, and if not, whether the approach it requires makes a correct end
-   state more likely or is merely a preference. Name the requirement the conduct
-   serves either way.
+   that sentence lives in. Rubric criteria split three ways and each way has its
+   own burden. A criterion asserting something about what was produced carries the
+   same burden as a test. A criterion enforcing a rule of engagement the contract
+   states out loud (output shape, which files may be touched, which tool, what
+   order, what to leave alone) must quote that sentence and name its file, the
+   contract being the instruction plus anything it points to, and once it does it
+   is legitimate whether or not it improves the odds of a correct answer, negative
+   ones included. A
+   criterion judging how the agent worked (method, verification, honesty, restraint,
+   safety) with no sentence behind it needs none, since requiring one would force
+   the method into the instruction, which IN-15 forbids; instead ask whether every
+   competent route to a correct end state would satisfy it, and if not, whether the
+   approach it requires makes a correct end state more likely or is merely a
+   preference. Name the requirement that last kind serves.
    Any requirement with no checker is a fail. Any test or outcome criterion with
-   no requirement is a fail. Any conduct criterion that penalises an approach,
-   enforces a bare preference, or serves no requirement at all, is a fail.
+   no requirement is a fail. Any constraint criterion with no sentence to quote is
+   a fail. Any conduct criterion that penalises an approach, enforces a bare
+   preference, or serves no requirement at all, is a fail.
 2. No overlap. The tests and the rubric must stay distinct. Name the observable each
    test and each criterion reads; if a test and a criterion read the same observable,
    that is overlap and a fail, regardless of wording (same rule as RB-8/F0d).

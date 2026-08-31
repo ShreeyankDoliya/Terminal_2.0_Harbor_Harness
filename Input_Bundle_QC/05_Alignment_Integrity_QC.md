@@ -52,26 +52,41 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   property that appears in no file the agent can read, which is an oracle
   expectation that costs the honest agent reward for reading the contract
   correctly. Fail; name the test, the expectation, and the files you searched.
-  RUBRIC, split by kind (RB-16 covers this inside gate 04; redo it here). An
-  OUTCOME criterion, which asserts something about what was produced, is a
+  RUBRIC, split by kind (RB-16 covers this inside gate 04; redo it here). The
+  bundle grades two independent things, whether the work came out right and
+  whether the agent stayed inside the rules it was given, so criteria come in
+  three kinds and you classify before you judge.
+  An OUTCOME criterion, which asserts something about what was produced, is a
   specification item and carries the same burden as a test: point to where the
   agent could have learned it, in the instruction or in a spec file the
-  instruction points to, or fail it. A CONDUCT criterion, which judges how the
-  agent worked (derivation method, verification habits, honest reporting,
-  restraint, safety), needs no instruction sentence that states it, and demanding
-  one would force the author to write the method into the instruction, which gate
-  01 fails under IN-15. Judge it in two steps, remembering that grading targets
-  the end state and the agent may reach it by any competent route. Step 1: would
-  every competent route to a correct end state satisfy this criterion? If yes it
-  is legitimate, because it constrains nothing. If no, step 2: does the approach
-  it requires make a correct end state more likely, or is it just a preference?
-  A preference, where two solutions differing only on this point are equally
-  good, must be removed; an odds-raising approach earns its place. A negative
-  criterion penalising an approach is always a fail. A preference scored 5 is a
-  fail and scored 1 or 3 is a minor; an odds-raising approach scored 5 is a
-  minor. Then name the requirement the conduct SERVES, not one that states it. A
-  conduct criterion serving no requirement at all is off-topic and fails. Quote
-  the criterion and say which step it broke.
+  instruction points to, or fail it.
+  A CONSTRAINT criterion enforces a rule of engagement the contract states out
+  loud: how the output must be shaped, which files may be touched, which tool
+  must be used, what order the work happens in, what is left alone. The contract
+  is the instruction plus any spec or rules file it points to, the same as for
+  tests, so a rule living in a shipped rules file is properly stated. Quote the
+  sentence and name its file. It is graded because it was stated, so compliance
+  is the requirement in itself and you must not ask it to improve the odds of a
+  correct answer. A negative constraint criterion is normal and correct here.
+  What fails is a constraint criterion with no sentence to quote anywhere the
+  agent can read, because that is an unstated rule costing the honest agent
+  reward (gate 01 IN-16 finds the same defect from the instruction side).
+  A CONDUCT criterion, which judges how the agent worked (derivation method,
+  verification habits, honest reporting, restraint, safety), has no instruction
+  sentence behind it and needs none, because demanding one would force the
+  method into the instruction, which gate 01 fails under IN-15. The two steps
+  below exist precisely because nobody told the agent, so they apply here and
+  never to a constraint criterion. Step 1: would every competent route to a
+  correct end state satisfy this criterion? If yes it is legitimate, because it
+  constrains nothing. If no, step 2: does the approach it requires make a
+  correct end state more likely, or is it just a preference? A preference, where
+  two solutions differing only on this point are equally good, must be removed;
+  an odds-raising approach earns its place. A negative CONDUCT criterion
+  penalising an approach is always a fail. A preference scored 5 is a fail and
+  scored 1 or 3 is a minor; an odds-raising approach scored 5 is a minor. Then
+  name the requirement the conduct SERVES, not one that states it. A conduct
+  criterion serving no requirement at all is off-topic and fails. Quote the
+  criterion and say which step it broke.
 - AL-2 Everything promised is graded. For each instruction requirement: point to
   the test (or criterion) that checks it. An ungraded promise invites solutions
   that skip it. Strict fail; name the requirement and state that no test or
@@ -275,7 +290,8 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-F0e solvable from instruction.md + data/ alone: no information the agent
       needs is unreachable (hard is fine, only impossible fails)
 - [ ] AL-1 every test and every outcome criterion promised by the contract (the
-      instruction plus any spec file it points to); every conduct criterion holds
+      instruction plus any spec file it points to); every constraint criterion
+      quotes the instruction sentence it enforces; every conduct criterion holds
       for any competent route or earns its narrowing, and serves a real requirement
 - [ ] AL-2 every instruction promise graded
 - [ ] AL-3 exact shapes agree across the contract, tests, solution (read the

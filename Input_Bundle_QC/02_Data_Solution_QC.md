@@ -116,19 +116,23 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   invoke or reference anything under the optional cheat/ overlay: the honest
   solution and the adversarial payload must stay fully independent.
 - DS-19 Idempotency: running solve.sh twice should not corrupt the result - warn only.
-- DS-20 Stack conformance: solution code must respect constraints the instruction
-  imposes on the agent (stdlib-only, specific language, etc.). If the instruction
-  binds the agent to constraints the oracle itself violates, flag it.
-- DS-21 The oracle obeys the instruction, independently of the tests. Passing
+- DS-20 Stack conformance: solution code must respect constraints the contract
+  imposes on the agent (stdlib-only, specific language, which files may be
+  touched, which tool to use, what to leave alone). The contract is the
+  instruction plus any specification or rules file it points the agent to, so
+  open that file too: a rule of engagement may live there rather than in the
+  prompt. If the contract binds the agent to constraints the oracle itself
+  violates, flag it.
+- DS-21 The oracle obeys the contract, independently of the tests. Passing
   every test (DS-16) is NOT proof: tests undercover, and an oracle can score
   1.0 while violating a stated rule no fixture happens to trigger. Walk the
-  oracle's logic against every rule the instruction states, including rules no
-  test exercises. Ordered logic deserves special care: when the instruction
-  states a precedence or tie-break chain ("check A before B before C"), read the
-  oracle's actual check order and compare it pairwise against the stated chain.
-  The oracle is the ground truth of the task; when it disagrees with the
-  instruction, every agent that obeys the prompt gets punished for the oracle's
-  bug. Any divergence between stated rule and oracle behaviour is a fail, even
+  oracle's logic against every rule the contract states, wherever that rule
+  lives, including rules no test exercises. Ordered logic deserves special care:
+  when the contract states a precedence or tie-break chain ("check A before B
+  before C"), read the oracle's actual check order and compare it pairwise
+  against the stated chain. The oracle is the ground truth of the task; when it
+  disagrees with the contract, every agent that obeys the prompt gets punished
+  for the oracle's bug. Any divergence between stated rule and oracle behaviour is a fail, even
   when no current test would catch it.
 - DS-22 Solvable from what the agent actually receives. This is the mirror of
   DS-2: DS-2 asks whether the data is needed, this asks whether it is enough.
@@ -208,8 +212,10 @@ this gate.
 - [ ] DS-17 oracle data reads confirmed legal
 - [ ] DS-18 oracle never touches tests/ or cheat/
 - [ ] DS-19 solve.sh idempotent (warn only)
-- [ ] DS-20 oracle respects the constraints imposed on the agent
-- [ ] DS-21 oracle obeys every instruction rule, including rules no test triggers
+- [ ] DS-20 oracle respects the constraints the contract imposes on the agent,
+      including rules of engagement stated in a shipped rules file
+- [ ] DS-21 oracle obeys every contract rule, wherever stated, including rules no
+      test triggers
 - [ ] DS-22 solvable from instruction.md + data/ alone (hard is fine; only
       genuinely unreachable information fails)
 - [ ] DS-23 TRUTH.md describes the shipped solution, the real grading and a

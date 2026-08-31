@@ -38,6 +38,9 @@ What this script enforces:
           variety preferred (monoculture warns).
   N4      scores must not all be identical; they exist to differentiate
           which behaviours matter most (mirror of tests_qc W4).
+  N5      at least 3 criteria of type "instruction following" (5 preferred).
+          These grade rules of engagement the instruction states out loud,
+          which is a signal separate from whether the answer came out right.
 
 Usage: python3 rubric_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -231,6 +234,16 @@ def main() -> int:
         fail("N4", f"all scores identical ({scores[0]}); scores must differentiate")
     elif scores:
         ok("N4", "scores differentiate")
+
+    # Counts the label only, so relabelling any criterion satisfies it. RB-S12
+    # makes the reviewer verify each counted criterion against RB-17.
+    n_if = sum(1 for c in data if isinstance(c, dict) and c.get("type") == "instruction following")
+    if n_if < 3:
+        fail("N5", f"only {n_if} 'instruction following' criteria; minimum is 3")
+    elif n_if < 5:
+        warn("N5", f"{n_if} 'instruction following' criteria; 5 or more preferred")
+    else:
+        ok("N5", f"{n_if} 'instruction following' criteria")
 
     types = {c.get("type") for c in data if isinstance(c, dict)}
     targets = {c.get("evaluation_target") for c in data if isinstance(c, dict)}
