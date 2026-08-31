@@ -1,11 +1,20 @@
 # Gate 02 - Data, Environment & Solution QC
 
-The files under review are `environment/` (Dockerfile + data/) and `solution/` of one
-input bundle. To judge them you also open, read-only, `instruction.md` (DS-3, DS-11,
-DS-20, DS-21, DS-22), `task.toml` (DS-12, DS-15) and `tests/test_output.py` with
-`tests/test_weights.json` (DS-16). Your findings are still about the data, the
-environment and the solution; defects inside those other files belong to their own
-gates. If you were not given the bundle path, ask for it and stop.
+The files under review are `environment/` (Dockerfile + data/), `solution/` and
+`TRUTH.md` of one input bundle. To judge them you also open, read-only,
+`instruction.md` (DS-3, DS-11, DS-20, DS-21, DS-22), `task.toml` (DS-12, DS-15) and
+`tests/test_output.py` with `tests/test_weights.json` (DS-16, DS-23). Your findings
+are still about the data, the environment, the solution and TRUTH.md; defects inside
+those other files belong to their own gates. If you were not given the bundle path,
+ask for it and stop.
+
+**Read TRUTH.md last, and only after you have formed your own DS-22 judgement.**
+TRUTH.md is the author's worked answer: it names the intended defect, the traps and
+the solution. Read first, it tells you what to see and you will see it, and a task
+that is actually unsolvable will read as solvable because the answer was handed to
+you. So work DS-1 through DS-22 from the agent-visible material on its own, write
+down what you concluded, and only then open TRUTH.md to check whether it agrees.
+Use it to verify, never to orient.
 
 There is no script for this gate alone; `structure_qc.py` already verified the tree,
 flat data folder, and dash sweep. Your job is semantic: is the data right for THIS
@@ -148,6 +157,36 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   agent-visible file and follows from nothing in them. If you cannot do both, the
   task is hard, not impossible, and it passes.
 
+## TRUTH.md rules
+
+`TRUTH.md` sits at the bundle root and is required. It is the author-side golden
+trajectory: eight sections (Defect, Load-bearing work, Verification, Root cause,
+Solution shape, Ordered plan, Pitfalls, Provenance) that record what the task
+breaks, what the solver must work out, and how grading answers it. It is never
+shipped into any container. Open it only after DS-22, per the note at the top of
+this gate.
+
+- DS-23 TRUTH.md describes the bundle that actually shipped. This is the one
+  thing no script can check: a digest comparison proves `solve.py` was not edited
+  after the fact, but nothing proves the prose still describes the code. Read the
+  `Root cause` and `Solution shape` sections against `solution/solve.py` and
+  confirm they describe the same mechanism, not an earlier draft of it. Read the
+  `Verification` section against `tests/test_weights.json` and `tests/rubric.json`
+  and confirm the stated counts, weight totals and named negative tests are the
+  real ones. Read the `Defect` section against the task and confirm each item
+  marked focal, drift or trap really is one: a "trap" nothing in the data can
+  spring, or a "focal" item no test grades, is a claim the bundle does not honour.
+  A TRUTH.md that describes a different task, a superseded solution, or grading
+  that does not exist is worse than none, because reviewers after you will trust
+  it. Fail, and name the section and the contradiction.
+- DS-24 TRUTH.md is invisible to the agent. Confirm `environment/Dockerfile`
+  copies only what the agent needs and never the bundle root (structure_qc S9
+  checks the mechanics; you check intent, including a copy that reaches it by a
+  wildcard or a build stage). Confirm `instruction.md` never mentions TRUTH.md,
+  since naming it tells the agent an answer document exists and invites a hunt
+  for it. Any route by which the agent could read this file is a fail: it is the
+  complete answer, so one leaked copy makes the task free.
+
 ## Checklist (copy verbatim into your report)
 
 - [ ] DS-1 data/ non-empty and flat
@@ -173,13 +212,19 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - [ ] DS-21 oracle obeys every instruction rule, including rules no test triggers
 - [ ] DS-22 solvable from instruction.md + data/ alone (hard is fine; only
       genuinely unreachable information fails)
+- [ ] DS-23 TRUTH.md describes the shipped solution, the real grading and a
+      defect list the bundle honours (read only after DS-22 was decided)
+- [ ] DS-24 TRUTH.md unreachable by the agent: no Dockerfile route to it, never
+      named in instruction.md
 
 ## Severity guide
 
 fail: DS-2, DS-3, DS-4, DS-5, DS-8, DS-9, DS-11, DS-12, DS-13, DS-15, DS-16,
 DS-18, DS-20, DS-21 violations; DS-10 when the instruction and image disagree on
 the data path (solvability break); DS-22 information the solver needs that is
-unreachable from every agent-visible file, making the task impossible not hard.
+unreachable from every agent-visible file, making the task impossible not hard;
+DS-23 TRUTH.md contradicting the shipped solution, the real grading, or its own
+defect classification; DS-24 any route by which the agent could reach TRUTH.md.
 minor: small data inconsistencies with no grading impact, cosmetic Dockerfile issues.
 warn: DS-19, style choices, judgment calls you want the tasker to see.
 

@@ -83,7 +83,7 @@ gate owns that file.
 | Gate | File | Judges | Also reads (evidence) |
 |------|------|--------|-----------------------|
 | 5 | `01_Instruction_QC.md` | instruction.md | task.toml, environment/Dockerfile, environment/data/, tests/test_output.py, tests/test_weights.json, tests/rubric.json |
-| 6 | `02_Data_Solution_QC.md` | environment/Dockerfile, environment/data/, solution/ | instruction.md, task.toml, tests/test_output.py, tests/test_weights.json |
+| 6 | `02_Data_Solution_QC.md` | environment/Dockerfile, environment/data/, solution/, TRUTH.md | instruction.md, task.toml, tests/test_output.py, tests/test_weights.json, tests/rubric.json |
 | 7 | `03_Tests_QC.md` | tests/Dockerfile, test.sh, test_output.py, test_weights.json | instruction.md and any spec file it points at under environment/data/, task.toml |
 | 8 | `04_Rubric_QC.md` | tests/rubric.json | solution/, tests/test_output.py, tests/test_weights.json, instruction.md and any spec file it points at under environment/data/ |
 | 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer | everything |
@@ -92,6 +92,14 @@ Run the gates sequentially yourself with fresh eyes each time: before each
 gate, re-read the gate file in full and re-open the bundle files it covers
 directly from disk, and base every claim only on what that gate's own reading
 shows, never on a conclusion carried over from an earlier gate.
+
+One ordering rule overrides "read everything first": in gate 6, leave `TRUTH.md`
+until last. It is the author's worked answer, naming the intended defect, the
+traps and the solution, so reading it early tells you what to see and you will
+see it, and an unsolvable task will read as solvable because the answer was
+handed to you. Decide the solvability check on the agent-visible material alone,
+write down your conclusion, then open TRUTH.md to check it. Verify with it,
+never orient by it.
 
 For every gate, without exception:
 

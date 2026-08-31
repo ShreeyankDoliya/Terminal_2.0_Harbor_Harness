@@ -16,6 +16,7 @@ the task directory before doing anything else.
 ├── instruction.md               # prompt shown to the agent
 ├── README.md                    # metadata & maintainer notes (never seen by agent)
 ├── task.toml                    # config manifest
+├── TRUTH.md                     # author-side golden trajectory (the worked answer, never seen by agent)
 ├── environment/
 │   ├── Dockerfile               # agent-facing container
 │   └── data/                    # ALL input artifacts the agent works on (flat, no subfolders)
@@ -178,6 +179,13 @@ Tree and files:
   cheat.py and solve.sh, both carry the literal CHEAT ORACLE sentinel, and
   cheat.py parses as Python importing only the standard library. Anything
   else in cheat/ is a fail.
+- FC-S21 The agent image copies nothing that lives at the bundle root. The
+  Docker build context for environment/Dockerfile is environment/, so a correct
+  bundle only ever reaches data/. A COPY or ADD of the whole context, a source
+  path escaping upward with .., or a path naming TRUTH.md, README.md, task.toml,
+  solution or tests, all fail. This is the guard that keeps TRUTH.md out of the
+  agent's filesystem, and TRUTH.md is the complete worked answer, so a widened
+  build context turns a hard task into a free one.
 
 task.toml:
 
@@ -502,7 +510,7 @@ until that gate is run for real.
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
-- [ ] FC-S1..FC-S20 script-covered checks independently verified
+- [ ] FC-S1..FC-S21 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
 - [ ] rubric_qc.py exits 0
