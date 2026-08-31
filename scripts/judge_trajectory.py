@@ -284,11 +284,35 @@ def _render_steps(steps: list, last_agent_idx: int, item_cap: int) -> list[str]:
     return lines
 
 
+#: Truncation is opt-in, not opt-out.
+#:
+#: The judge is promised "every tool call the agent made and the responses it
+#: received", and is told to answer ``No`` when evidence is absent. A clipped
+#: item therefore does not produce a warning -- it produces a confident wrong
+#: verdict. Defaulting these to unlimited means a forgotten export cannot
+#: silently change what a score means, which matters when scores from separate
+#: runs are compared against a difficulty band.
+#:
+#: To restore the original bounded behaviour, export all three together::
+#:
+#:     ANUBIS_JUDGE_ITEM_CAP=2000
+#:     ANUBIS_JUDGE_MAX_CHARS=200000
+#:     ANUBIS_JUDGE_FILE_BYTES=32000
+#:
+#: Lowering ``ANUBIS_JUDGE_MAX_CHARS`` alone is the trap: the open rung then
+#: overflows and the ladder falls through to 1500, which clips harder than the
+#: original 2000 did.
+_NO_LIMIT = 1_000_000_000
+
+_ITEM_CAP_OPEN = int(os.environ.get("ANUBIS_JUDGE_ITEM_CAP", _NO_LIMIT))
+_MAX_CHARS = int(os.environ.get("ANUBIS_JUDGE_MAX_CHARS", _NO_LIMIT))
+_FILE_BYTES = int(os.environ.get("ANUBIS_JUDGE_FILE_BYTES", _NO_LIMIT))
+
 #: Per-item budgets tried in order. The first that fits ``max_chars`` wins.
-_ITEM_CAPS = (2000, 1500, 1200, 900, 700, 500, 350, 200)
+_ITEM_CAPS = (_ITEM_CAP_OPEN, 1500, 1200, 900, 700, 500, 350, 200)
 
 
-def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
+def build_transcript(trajectory: dict, max_chars: int | None = None) -> str:
     """Render a trajectory as the ``<agent_conversation>`` block for the judge.
 
     The judge's system prompt promises it "every tool call the agent made and
@@ -315,6 +339,9 @@ def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
             last_agent_idx = i
     steps = [s for s in steps if isinstance(s, dict)]
 
+    if max_chars is None:
+        max_chars = _MAX_CHARS
+
     text = ""
     for item_cap in _ITEM_CAPS:
         text = "\n\n".join(_render_steps(steps, last_agent_idx, item_cap))
@@ -325,7 +352,9 @@ def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
     return text[:head] + "\n\n... [transcript truncated] ...\n\n" + text[-head:]
 
 
-def collect_output_files(trial_dir: Path, max_bytes: int = 32_000) -> str:
+def collect_output_files(trial_dir: Path, max_bytes: int | None = None) -> str:
+    if max_bytes is None:
+        max_bytes = _FILE_BYTES
     artifacts_dir = trial_dir / "artifacts"
     if not artifacts_dir.exists():
         return "(no artifacts)"

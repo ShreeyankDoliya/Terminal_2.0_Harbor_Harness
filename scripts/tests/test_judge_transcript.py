@@ -101,12 +101,21 @@ class TestLegacyShape:
 
 
 class TestBounds:
-    def test_long_tool_result_is_capped_not_dropped(self):
+    def test_long_tool_result_is_whole_by_default(self):
         step = _atif_step()
         step["observation"]["results"][0]["content"] = "x" * 50_000
         out = jt.build_transcript({"steps": [step]})
         assert "[Tool Result]" in out
-        assert "..." in out
+        assert "x" * 50_000 in out
+        assert "chars elided" not in out
+
+    def test_long_tool_result_is_capped_not_dropped_when_opted_in(self, monkeypatch):
+        monkeypatch.setattr(jt, "_ITEM_CAPS", (2_000, 1_500, 1_200, 900))
+        step = _atif_step()
+        step["observation"]["results"][0]["content"] = "x" * 50_000
+        out = jt.build_transcript({"steps": [step]}, max_chars=200_000)
+        assert "[Tool Result]" in out
+        assert "chars elided" in out
         assert len(out) < 10_000
 
     def test_overall_cap_still_truncates_middle(self):
