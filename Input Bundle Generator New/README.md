@@ -18,7 +18,6 @@ This folder ships:
 | `CHEAT_VECTORS.md` | Matrix of known agent cheats and the concrete mitigation the format requires. |
 | `AUDIT_NOTES.md` | Where this format sits relative to the upstream `README (2).md` guide and Harbor's binary-reward memo. |
 | `ARCHETYPE_SELECTION.md` | How the generator auto-selects an archetype per domain (`auto`/`random`/explicit) so bundles vary in shape. |
-| `CHEAT_ORACLE.md` | How to opt into the adversarial cheat oracle for verifier-hardening calibration. |
 | `generate_bundle.py` | Scaffolds a seeded bundle from a selected archetype and its manifest. |
 | `validate_bundle.py` | Lints an existing bundle against `FORMAT_SPEC.md`. Zero-warning pass is required before a bundle ships. |
 | `templates/` | Per-archetype template trees. Each contains `archetype.toml`, instructions, environment data, oracle, tests, and rubric. |
@@ -89,14 +88,15 @@ python3 generate_bundle.py \
     --seed 4058222581 \
     --name my-new-task
 
-# Opt into the adversarial calibration overlay. Normal task generation omits it:
+# Record contributor email(s) on [task].authors (repeatable; short note optional):
 python3 generate_bundle.py \
     --out ../Tasks_INPUT/ \
     --archetype format-recovery \
     --category file-operations \
     --seed 4058222581 \
-    --name my-cheat-calibration-task \
-    --with-cheat
+    --name my-new-task \
+    --author "alice@example.com (IB Created)" \
+    --author "bob@example.com (Rubric Author)"
 
 # Lint against the format spec:
 python3 validate_bundle.py ../Tasks_INPUT/my-new-task/
@@ -112,6 +112,24 @@ harbor run --path ../Tasks_INPUT/my-new-task/ --agent nop    --env docker
 
 The bundle is ready to ship when `validate_bundle.py` prints zero errors, the
 oracle scores `1.000`, and the no-op baseline remains below `1.000`.
+
+### Rubric invariants the generator enforces
+
+Every scaffold runs a structural check on the emitted `tests/rubric.json` and
+refuses to write the bundle if any of the following holds:
+
+1. The array is empty, invalid JSON, or contains entries whose key set is
+   not exactly
+   `{number, criterion, is_positive, type, evaluation_target, importance, score}`.
+2. Fewer than **three** entries have `type = "instruction following"`.
+3. Any entry sets `evaluation_target = "state_change"`.
+
+Rule (3) exists because the automated pytest suite in `tests/test_output.py`
+already grades every artifact and state change — that is the whole purpose of
+`test_weights.json`. A `state_change` rubric would score the same property a
+second time and let a single artifact bug cost the agent twice. Rubrics must
+stay on the process/response axes: `trajectory`, `final_answer`, or
+`user_facing_message`. See `FORMAT_SPEC.md` §7 for the full rule.
 
 ### Lint an existing bundle
 
@@ -134,7 +152,6 @@ Input Bundle Generator/
 ├── CHEAT_VECTORS.md
 ├── AUDIT_NOTES.md
 ├── ARCHETYPE_SELECTION.md
-├── CHEAT_ORACLE.md
 ├── CATEGORIES.md
 ├── generate_bundle.py
 ├── validate_bundle.py
@@ -145,7 +162,6 @@ Input Bundle Generator/
     │   ├── TRUTH.md               golden-trajectory source; mandatory for every archetype
     │   ├── environment/
     │   ├── solution/
-    │   ├── cheat/                 optional; emitted only with --with-cheat
     │   └── tests/
     ├── build-repair/
         ├── archetype.toml
@@ -175,9 +191,6 @@ Full directory shape (every entry is mandatory unless noted `optional`):
 ├── task.toml                   Harbor + guide dual-schema configuration
 ├── README.md                   human-visible prose (difficulty / solution / verification explanations)
 ├── TRUTH.md                    author-side golden trajectory: the derivation that answers instruction.md
-├── cheat/                      optional adversarial calibration overlay
-│   ├── solve.sh                cheat dispatcher (chmod +x; CHEAT ORACLE sentinel)
-│   └── cheat.py                stdlib-only adversarial payload
 ├── environment/
 │   ├── Dockerfile              agent image (digest-pinned public.ecr.aws base)
 │   └── data/                   archetype input data; no hidden answers
@@ -189,7 +202,7 @@ Full directory shape (every entry is mandatory unless noted `optional`):
     ├── test.sh                 verifier entrypoint; writes reward.json + reward.txt + ctrf.json (chmod +x)
     ├── test_output.py          archetype-specific checker and hidden-ground-truth logic
     ├── test_weights.json       per-test signed weights (positive total drives reward denominator)
-    └── rubric.json             LLM-judged behavior criteria (grades process, not outputs)
+    └── rubric.json             LLM-judged behavior criteria (grades process and response, not outputs — see FORMAT_SPEC.md §7)
 ```
 
 See `FORMAT_SPEC.md` for the exact contents required in each file.

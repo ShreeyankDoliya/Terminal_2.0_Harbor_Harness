@@ -4,7 +4,6 @@ artifacts = ["/app/out/package.zip", "/app/out/selftest.json", "/app/out/build_r
 min_inputs = 6
 min_outputs = 6
 allow_internet = true
-supports_cheat = true
 default_description = "Repair a deliberately broken Python 3.12 package, preserve its meaningful tests, and ship an importable source archive with a truthful self-test report."
 default_keywords = ["python", "packaging", "build-repair", "debugging", "stdlib"]
 

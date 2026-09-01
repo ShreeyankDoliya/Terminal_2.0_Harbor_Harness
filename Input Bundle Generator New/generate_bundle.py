@@ -50,7 +50,7 @@ import tomllib
 import zipfile
 import zlib
 from pathlib import Path
-from typing import Iterable, NoReturn, NotRequired, TypedDict
+from typing import Iterable, NoReturn, NotRequired, TypedDict, cast
 
 _REPO_ROOT = Path(__file__).resolve().parent
 _TEMPLATE_ROOT = _REPO_ROOT / "templates"
@@ -105,7 +105,6 @@ class ArchetypeManifest(TypedDict):
     source_archives: NotRequired[list[SourceArchive]]
     post_generate: NotRequired[list[str]]
     allow_internet: NotRequired[bool]
-    supports_cheat: NotRequired[bool]
 
 
 # ---------------------------------------------------------------------------
@@ -901,6 +900,36 @@ def _keywords_toml_array(raw: str) -> str:
     return "[" + ", ".join(json.dumps(tok) for tok in tokens) + "]"
 
 
+_AUTHOR_ENTRY_RE = re.compile(
+    r"^[^@\s()]+@[^@\s()]+\.[^@\s()]+(?:\s+\(([^()]{1,64})\))?$"
+)
+
+
+def _authors_toml_array(entries: list[str]) -> str:
+    return "[" + ", ".join(json.dumps(entry) for entry in entries) + "]"
+
+
+def _validate_author_entries(entries: list[str]) -> list[str]:
+    cleaned: list[str] = []
+    seen_emails: set[str] = set()
+    for raw in entries:
+        entry = raw.strip()
+        if not entry:
+            _die("--author values must not be blank")
+        if not _AUTHOR_ENTRY_RE.match(entry):
+            _die(
+                f"--author {raw!r} must be 'email@example.com' or "
+                "'email@example.com (Short Note)' (note <=64 chars, "
+                "no nested parentheses)"
+            )
+        email = entry.split(" ", 1)[0].casefold()
+        if email in seen_emails:
+            _die(f"--author lists {email!r} more than once")
+        seen_emails.add(email)
+        cleaned.append(entry)
+    return cleaned
+
+
 def _format_number(value: float | int) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -1222,6 +1251,7 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{FORMAT_EXT}}": ext_bare,
         "{{TASK_DESCRIPTION}}": args.description,
         "{{TASK_KEYWORDS}}": keywords_toml,
+        "{{AUTHORS}}": _authors_toml_array(args.authors),
         # v2 placeholders retained for docs/README that still reference the
         # human-vs-canonical taxonomy split.
         "{{CATEGORY_CANONICAL}}": cat["canonical"],
@@ -1485,9 +1515,10 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
     allow_internet = data.get("allow_internet")
     if allow_internet is not None and not isinstance(allow_internet, bool):
         _die(f"{manifest}: allow_internet must be a boolean")
-    supports_cheat = data.get("supports_cheat")
-    if supports_cheat is not None and not isinstance(supports_cheat, bool):
-        _die(f"{manifest}: supports_cheat must be a boolean")
+    # ``supports_cheat`` was accepted by earlier revisions of this tool but
+    # the cheat/ overlay has been retired.  Silently ignore any leftover key
+    # so that older archetype.toml files continue to parse; the value is
+    # discarded and has no effect on the emitted bundle.
     result: ArchetypeManifest = {
         "name": name,
         "summary": summary,
@@ -1501,8 +1532,6 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         result["post_generate"] = post_generate
     if allow_internet is not None:
         result["allow_internet"] = allow_internet
-    if supports_cheat is not None:
-        result["supports_cheat"] = supports_cheat
     return result
 
 
@@ -1642,11 +1671,9 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
         args.archetype = _select_archetype(args.category, args.seed, args.archetype)
     args.archetype_auto = requested_archetype in (_ARCHETYPE_AUTO, _ARCHETYPE_RANDOM)
     manifest = _load_archetype_manifest(args.archetype)
-    if args.with_cheat and not manifest.get("supports_cheat", False):
-        _die(
-            f"archetype '{args.archetype}' does not support --with-cheat; "
-            "choose another archetype or omit the flag"
-        )
+
+    raw_authors = list(args.authors) if args.authors else []
+    args.authors = _validate_author_entries(raw_authors)
 
     # 3. Every other identifying arg is auto-generated if missing.
     #    Order matters: --format-tag, --format-ext, --name, --title,
@@ -1777,6 +1804,93 @@ def _validate_args(args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 _TRUTH_FILENAME = "TRUTH.md"
 _TRUTH_TOKEN_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}")
+
+_RUBRIC_REQUIRED_KEYS = frozenset(
+    {
+        "number",
+        "criterion",
+        "is_positive",
+        "type",
+        "evaluation_target",
+        "importance",
+        "score",
+    }
+)
+_INSTRUCTION_FOLLOWING_TYPE = "instruction following"
+_MIN_INSTRUCTION_FOLLOWING_RUBRICS = 3
+# Rubrics evaluate agent behaviour (reasoning, following instructions, response
+# quality); tests/test_output.py evaluates artifact/state correctness.  Any
+# rubric that targets 'state_change' is by definition scoring the same thing
+# the pytest suite already scores -- that is the overlap this generator refuses
+# to ship.  Keep them on separate axes so a single artifact bug does not double
+# count against the agent, and so rubric grading does not silently duplicate
+# work the test harness already performs.
+_FORBIDDEN_RUBRIC_EVAL_TARGETS = frozenset({"state_change"})
+
+
+def _check_emitted_rubric(target: Path) -> None:
+    """Fail scaffold if the emitted rubric.json drifts out of shape.
+
+    Runs unconditionally on every bundle so a bad template edit surfaces
+    at generation time instead of downstream in Harbor.  Also enforces the
+    rubric/test separation of concerns: rubrics judge agent behaviour and
+    response quality, tests judge artifact correctness -- the two must not
+    overlap, so 'state_change' evaluation targets are refused here.
+    """
+    rubric_path = target / "tests" / "rubric.json"
+    if not rubric_path.is_file():
+        _die(
+            f"emitted bundle is missing tests/rubric.json at {rubric_path}; "
+            "every template must ship one"
+        )
+    try:
+        raw = json.loads(rubric_path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        _die(f"tests/rubric.json is not valid JSON: {exc}")
+    if not isinstance(raw, list) or not raw:
+        _die("tests/rubric.json must be a non-empty JSON array")
+    instruction_following = 0
+    seen_numbers: set[str] = set()
+    for idx, item in enumerate(raw):
+        if not isinstance(item, dict):
+            _die(f"tests/rubric.json entry #{idx} is not a JSON object")
+        entry = cast(dict[str, object], item)
+        actual_keys = set(entry.keys())
+        if actual_keys != _RUBRIC_REQUIRED_KEYS:
+            missing = sorted(_RUBRIC_REQUIRED_KEYS - actual_keys)
+            extra = sorted(actual_keys - _RUBRIC_REQUIRED_KEYS)
+            _die(
+                f"tests/rubric.json entry #{idx} has wrong keys "
+                f"(missing={missing}, extra={extra}); required exactly "
+                f"{sorted(_RUBRIC_REQUIRED_KEYS)}"
+            )
+        number = entry["number"]
+        if not isinstance(number, str) or not re.fullmatch(r"R\d+", number):
+            _die(
+                f"tests/rubric.json entry #{idx} number {number!r} must match R<digits>"
+            )
+        if number in seen_numbers:
+            _die(f"tests/rubric.json repeats number {number!r}")
+        seen_numbers.add(number)
+        eval_target = entry["evaluation_target"]
+        if eval_target in _FORBIDDEN_RUBRIC_EVAL_TARGETS:
+            _die(
+                f"tests/rubric.json entry {number!r} uses evaluation_target="
+                f"{eval_target!r}, which overlaps with tests/test_output.py "
+                "(pytest already scores state changes -- artifacts, files, "
+                "processes).  Rubrics must judge agent behaviour or response "
+                "quality on a different axis: use 'trajectory', "
+                "'final_answer', or 'user_facing_message' instead."
+            )
+        if entry["type"] == _INSTRUCTION_FOLLOWING_TYPE:
+            instruction_following += 1
+    if instruction_following < _MIN_INSTRUCTION_FOLLOWING_RUBRICS:
+        _die(
+            f"tests/rubric.json must contain at least "
+            f"{_MIN_INSTRUCTION_FOLLOWING_RUBRICS} entries of "
+            f"type={_INSTRUCTION_FOLLOWING_TYPE!r}; found "
+            f"{instruction_following}"
+        )
 
 
 def _sha256_file(path: Path) -> str:
@@ -2071,7 +2185,7 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
         register_output(archive_output)
     for src in _walk_templates(template_dir):
         rel = src.relative_to(template_dir)
-        if rel.parts[0] == "cheat" and not args.with_cheat:
+        if rel.parts[0] == "cheat":
             continue
         if any(rel == source or source in rel.parents for source in archive_sources):
             continue
@@ -2103,9 +2217,8 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
 
     _ensure_exec(target / "solution" / "solve.sh")
     _ensure_exec(target / "tests" / "test.sh")
-    if args.with_cheat:
-        _ensure_exec(target / "cheat" / "solve.sh")
 
+    _check_emitted_rubric(target)
     _write_truth_md(target, args)
 
     return target
@@ -2250,11 +2363,15 @@ def _build_parser() -> argparse.ArgumentParser:
         "is ignored; the emitted value is always true.",
     )
     p.add_argument(
-        "--with-cheat",
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help="Include the selected archetype's optional cheat/ calibration "
-        "overlay (default: false).",
+        "--author",
+        dest="authors",
+        action="append",
+        default=None,
+        metavar="EMAIL[ (NOTE)]",
+        help="Contributor email for [task].authors.  Repeatable.  Accepts "
+        "'alice@example.com' or 'alice@example.com (IB Created)' when "
+        "multiple people work on the same task and you want to record who "
+        "did what in <=64 chars.  Omit to emit 'authors = []'.",
     )
     p.add_argument(
         "--archetype",
@@ -2283,7 +2400,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[generate_bundle] category: {args.category}")
     suffix = " (auto)" if getattr(args, "archetype_auto", False) else ""
     print(f"[generate_bundle] archetype: {args.archetype}{suffix}")
-    print(f"[generate_bundle] cheat:     {'included' if args.with_cheat else 'not included'}")
+    print(f"[generate_bundle] authors:  {args.authors if args.authors else '(none)'}")
     print(f"[generate_bundle] name:     {args.name}")
     print(f"[generate_bundle] tag:      {args.format_tag}  ext: {args.format_ext}")
     print(f"[generate_bundle] magic:    {args.magic!r}  version: {args.version}")

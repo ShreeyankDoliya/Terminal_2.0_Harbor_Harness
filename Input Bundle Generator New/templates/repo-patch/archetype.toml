@@ -4,7 +4,6 @@ artifacts = ["/app/out/patched-repo.zip", "/app/out/repair-report.json", "/app/o
 min_inputs = 6
 min_outputs = 6
 allow_internet = true
-supports_cheat = true
 default_description = "Repair the shipped stdlib-only Python repository, preserve its visible tests, and deliver a patched source archive with a truthful repair report."
 default_keywords = ["python", "repo-patch", "debugging", "source-repair", "stdlib"]
 

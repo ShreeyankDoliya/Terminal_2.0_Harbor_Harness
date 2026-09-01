@@ -29,9 +29,6 @@ and contains exactly these entries:
 ├── task.toml                   [file, required]
 ├── README.md                   [file, required]
 ├── TRUTH.md                    [file, required; author-side golden trajectory, see §15]
-├── cheat/                      [dir, optional; explicit author choice only]
-│   ├── solve.sh                [file, required when cheat/ exists, chmod +x]
-│   └── cheat.py                [file, required when cheat/ exists]
 ├── environment/
 │   ├── Dockerfile              [file, required]
 │   └── data/                   [dir,  required, must be non-empty after `python3 tests/test_output.py environment`]
@@ -46,10 +43,10 @@ and contains exactly these entries:
     └── rubric.json             [file, required]
 ```
 
-No other files at the bundle root or under `solution/`, `tests/`, or `cheat/`.
-The optional `cheat/` directory is permitted only with the exact two files shown;
-both files contain the `CHEAT ORACLE` sentinel, and `cheat.py` imports only the
-Python standard library. `environment/data/` is flat — files only, with no
+No other files at the bundle root or under `solution/` or `tests/`. The
+generator never emits a `cheat/` overlay; `validate_bundle.py` still tolerates
+an author-supplied one for backward compatibility (see §13.1 for the retired
+generator flag). `environment/data/` is flat — files only, with no
 subdirectories; nothing else at `environment/` root beyond `Dockerfile` and
 `data/`.
 
@@ -262,11 +259,25 @@ Rules:
   criterion text), `is_positive` (boolean), `type` (one of `"agent
   behavior"`, `"task completion"`, `"factuality and hallucination"`,
   `"tool use"`, `"instruction following"`, `"safety and boundaries"`),
-  `evaluation_target` (one of `"trajectory"`, `"state_change"`),
+  `evaluation_target` (one of `"trajectory"`, `"final_answer"`, or
+  `"user_facing_message"` — see next paragraph re `"state_change"`),
   `importance` (one of `"critically_important"`, `"important"`), `score`
-  (integer). Rubric grades **process and design**, not correctness of the
-  produced files. Correctness is the automated tests' job. Both channels
-  must never grade the same property twice.
+  (integer). At least **three** entries must have
+  `type = "instruction following"`; `generate_bundle.py` fails the scaffold
+  if a template drifts below that floor.
+- **Rubric ↔ test separation of concerns (generator-enforced).** Rubric
+  grades **process and response quality** — how the agent reasoned,
+  whether it followed the contract, what its final answer said. The
+  automated tests in `test_output.py` grade **artifact and state
+  correctness** — did the produced files, records, and side effects come
+  out right. The two channels MUST NOT grade the same property twice.
+  Because `evaluation_target = "state_change"` is by construction the
+  artifact/state axis that `test_output.py` already owns, the generator
+  refuses to emit any bundle whose `rubric.json` contains a `state_change`
+  entry. Use `"trajectory"`, `"final_answer"`, or `"user_facing_message"`
+  instead; `validate_bundle.py` still accepts historical bundles that
+  contain `state_change` for backward compatibility, but new bundles
+  produced by `generate_bundle.py` will never carry one.
 - The canonical timeout sentence in `instruction.md` is owned by Harbor's
   `[agent].timeout_sec` enforcement and suffix checker. Rubric criteria and
   artifact tests do not duplicate that harness-owned control.
@@ -499,16 +510,22 @@ display value** associated with the CLI key. For example, operators pass
 "Debugging"`. The seven-domain canonical/subcategory pair remains internal in
 `_CATEGORIES` and is surfaced in the generated README for reviewer context.
 
-### §13.1 Optional cheat-oracle generation
+### §13.1 Retired cheat-oracle generation
 
-`--with-cheat` / `--no-with-cheat` uses `argparse.BooleanOptionalAction` and
-defaults to false. The choice is independent of seed, category, and archetype
-selection. When enabled, the selected archetype must declare
-`supports_cheat = true`; the generator includes its template `cheat/` overlay,
-performs normal placeholder substitution, and makes `cheat/solve.sh`
-executable. When disabled or omitted, no `cheat/` directory is emitted. See
-`CHEAT_ORACLE.md`; this is an author-side calibration mechanism, not part of the
-normal agent task.
+`--with-cheat` / `--no-with-cheat` and the `supports_cheat` archetype flag have
+been removed from `generate_bundle.py`. The generator never emits a `cheat/`
+overlay under any invocation. `validate_bundle.py` continues to accept
+author-supplied `cheat/` directories under the original file-and-sentinel rules
+so that historical bundles keep validating, but new bundles produced by this
+tool cannot contain one.
+
+### §13.2 Contributor attribution
+
+`generate_bundle.py --author EMAIL[ (NOTE)]` records contributors on the
+generated `task.toml` under `[task].authors`. The flag is repeatable, accepts a
+short parenthesized note per address (e.g. `"alice@example.com (IB Created)"`),
+and rejects duplicates and malformed entries. Omitting it emits
+`authors = []`.
 
 ## §14. HARDFMT template complexity contract (v3, 2026-08-07)
 
