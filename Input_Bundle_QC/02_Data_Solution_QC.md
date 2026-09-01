@@ -75,9 +75,8 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 
 ## environment/Dockerfile rules
 
-- DS-9 Must never COPY tests/, solution/ or cheat/ content into the agent image,
-  in any form. The optional cheat/ overlay is an author-side calibration payload;
-  it must never enter any image.
+- DS-9 Must never COPY tests/ or solution/ content into the agent image, in any
+  form.
 - DS-10 Must end up with the data at /app/data (the conventional `COPY data /app/data`).
   If data is placed elsewhere, the instruction must consistently use that path.
 - DS-11 Solvability: every tool, interpreter, package or library that the instruction
@@ -112,9 +111,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - DS-17 The oracle MAY read environment/data/ (allowed - it runs in the agent
   container where /app/data exists).
 - DS-18 The oracle must never read or reference tests/ (test_output.py, weights,
-  rubric) - an oracle that peeks at the grader is a fail. It must equally never
-  invoke or reference anything under the optional cheat/ overlay: the honest
-  solution and the adversarial payload must stay fully independent.
+  rubric) - an oracle that peeks at the grader is a fail.
 - DS-19 Idempotency: running solve.sh twice should not corrupt the result - warn only.
 - DS-20 Stack conformance: solution code must respect constraints the contract
   imposes on the agent (stdlib-only, specific language, which files may be
@@ -201,7 +198,7 @@ this gate.
 - [ ] DS-6 data internally consistent with the task story
 - [ ] DS-7 no em/en dashes in text data
 - [ ] DS-8 no canary strings in data
-- [ ] DS-9 Dockerfile copies nothing from tests/, solution/ or cheat/
+- [ ] DS-9 Dockerfile copies nothing from tests/ or solution/
 - [ ] DS-10 data lands at /app/data (or path used consistently)
 - [ ] DS-11 every needed tool/library installed in the image
 - [ ] DS-12 declared network policy respected (offline-solvable when false)
@@ -210,7 +207,7 @@ this gate.
 - [ ] DS-15 oracle computes the answer, does not paste it
 - [ ] DS-16 oracle would plausibly score 1.0 against the tests
 - [ ] DS-17 oracle data reads confirmed legal
-- [ ] DS-18 oracle never touches tests/ or cheat/
+- [ ] DS-18 oracle never touches tests/
 - [ ] DS-19 solve.sh idempotent (warn only)
 - [ ] DS-20 oracle respects the constraints the contract imposes on the agent,
       including rules of engagement stated in a shipped rules file

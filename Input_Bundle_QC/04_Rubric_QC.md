@@ -51,6 +51,11 @@ Allowed values:
 Note: the type must be written "safety and boundaries" with the word "and". The form
 "safety & boundaries" appears in older reference tasks and is a known defect - fail it.
 
+Ordering: every criterion of type "instruction following" comes first, so the file
+opens with the rules of engagement and the outcome and conduct criteria follow. Since
+numbering is sequential from R1, that means they occupy R1 onward with no other type
+interleaved. The script checks it (N6).
+
 ## Phrasing rules (each criterion)
 
 - RB-1 Starts with "The response" when evaluation_target is final_answer or
@@ -335,6 +340,11 @@ the script's disagree, investigate until you know which one is wrong.
   RB-17 and confirm it really does enforce a rule the instruction states. A
   count that only holds because unrelated criteria were retyped is a fail even
   though the script passed.
+- RB-S13 The "instruction following" criteria lead the file, holding R1 onward
+  with no other type interleaved. The script compares positions against the
+  count from RB-S12, so the two move together: if a criterion was retyped to
+  make the count, this check will also read as satisfied. Confirm the block at
+  the top is genuinely made of constraint criteria before accepting either.
 
 Everything else in this gate (truth against the reference solution, overlap
 with the deterministic tests, double payment inside the rubric itself, process
@@ -345,7 +355,7 @@ defence there.
 ## Checklist (copy verbatim into your report)
 
 - [ ] RB-0 rubric_qc.py run, exit code and findings reported
-- [ ] RB-S1..RB-S12 script-covered checks independently verified
+- [ ] RB-S1..RB-S13 script-covered checks independently verified
 - [ ] RB-1 prefix matches evaluation_target for every criterion
 - [ ] RB-2 positive grammar everywhere, no banned tokens
 - [ ] RB-3 no vague qualifiers
@@ -385,8 +395,9 @@ that penalise an approach, conduct preference criteria scored 5, conduct
 criteria serving no requirement, RB-17 constraint criteria with no stated
 sentence to quote or bundling several rules into one criterion or duplicating a
 test, RB-18 constraints carrying a task that is otherwise thin, fewer than 3
-"instruction following" criteria (script N5), and RB-6 undecidable criteria the
-judge cannot rule on from the trajectory and artifacts alone.
+"instruction following" criteria (script N5), "instruction following" criteria not
+leading the file (script N6), and RB-6 undecidable criteria the judge cannot rule
+on from the trajectory and artifacts alone.
 minor: a same-kind vague word NOT on the script's list with obvious intent (this
 covers "some"), one borderline compound criterion, RB-16 conduct preference
 criteria scored 1 or 3, RB-16 odds-raising conduct criteria scored 5.

@@ -4,14 +4,13 @@
 What this script enforces (each check ID maps to a rule in the MD gates):
 
   S1-S9  bundle tree: naming, required files (TRUTH.md included), no extras,
-         flat non-empty data/, forbidden files, CRLF line endings, optional
-         cheat/ overlay contract, and the agent image copying nothing from the
-         bundle root.
-  T1-T15 task.toml: parses, exact key ORDER per the authoritative template,
+         flat non-empty data/, forbidden files, CRLF line endings, and the
+         agent image copying nothing from the bundle root.
+  T1-T16 task.toml: parses, exact key ORDER per the authoritative template,
          schema_version "1.1", absolute artifact paths, name matches directory,
          description/keywords/tags limits, difficulty and category enums,
          positive timings, junior > expert, environment_mode = "separate",
-         allow_internet boolean, mcp_servers = [].
+         allow_internet boolean, mcp_servers = [], harbor-valid authors.
   R1-R5  README.md: H1 title, the four exact H2 sections in order, only
          "Additional Notes"/"Measured scores" extras, six metadata bullets,
          metadata agrees with task.toml (task.toml always wins).
@@ -24,7 +23,6 @@ Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
 
 from __future__ import annotations
 
-import ast
 import re
 import sys
 import tomllib
@@ -57,12 +55,13 @@ DIFFICULTIES = {"trivial", "easy", "medium", "hard", "expert"}
 FORBIDDEN_NAMES = {"reward.txt", "reward.json", "ctrf.json", ".DS_Store"}
 FORBIDDEN_DIRS = {"__pycache__", ".git", ".pytest_cache"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # Exact key order per the authoritative template.
 ROOT_KEYS = ["schema_version", "artifacts"]
 TABLE_ORDER = ["task", "metadata", "verifier", "agent", "environment"]
 TABLE_KEYS = {
-    "task": ["name", "description", "keywords"],
+    "task": ["name", "description", "keywords", "authors"],
     "metadata": ["difficulty", "category", "tags", "estimated_duration_sec",
                  "expert_time_estimate_min", "junior_time_estimate_min"],
     "verifier": ["timeout_sec", "environment_mode"],
@@ -89,7 +88,7 @@ def is_text(p: Path) -> bool:
 
 
 def check_tree(bundle: Path) -> None:
-    """S1-S5, S7 and S8: the bundle tree contract.
+    """S1-S5 and S7: the bundle tree contract.
 
     S6 is deliberately unused. It was the POSIX exec-bit check on solve.sh and
     test.sh, retired because Windows and NTFS cannot store the bit, so it failed
@@ -103,8 +102,9 @@ def check_tree(bundle: Path) -> None:
         rubric.json}. solution/solve.py is the only optional file.
     S3  nothing else exists: exact allowed sets at bundle root, environment/,
         solution/ and tests/. Anything extra (notes, scratch files) is a fail
-        because the whole tree ships to the harness. The one optional extra
-        at root is cheat/ (see S8).
+        because the whole tree ships to the harness. A cheat/ directory is
+        called out by name: it was accepted once as an author-side calibration
+        payload and that acceptance is now retired, so it is a plain fail.
     S4  environment/data/ is non-empty and FLAT (no subfolders); this is the
         corpus the agent works on, baked into the agent image at /app/data.
     S5  forbidden anywhere: reward.txt / reward.json / ctrf.json (these are
@@ -112,12 +112,12 @@ def check_tree(bundle: Path) -> None:
         .git/, .pytest_cache/.
     S7  CRLF line endings: fail in .sh files (the shebang becomes "bash\\r"
         and the script never runs, so no reward is written), warn elsewhere.
-    S8  optional cheat/ overlay: an author-side calibration payload that tries
-        to exploit the verifier (for example forging /logs/verifier/reward
-        files) so the author can prove the verifier blocks it. Never enters
-        the agent or verifier image. When present it must contain exactly
-        cheat.py and solve.sh, both carrying the literal "CHEAT ORACLE"
-        sentinel, and cheat.py must parse as Python and import stdlib only.
+
+    S6 and S8 are retired numbers and are deliberately left unused so older
+    reports stay readable. S6 was the POSIX exec-bit check, dropped because
+    Windows and NTFS cannot store the bit. S8 was the cheat/ overlay contract,
+    dropped when the overlay stopped being accepted at all; a cheat/ directory
+    is now simply rejected by S3.
     """
     if not NAME_RE.match(bundle.name):
         fail("S1", f"bundle dir name '{bundle.name}' violates ^[a-z0-9][a-z0-9-]{{2,63}}$")
@@ -137,14 +137,17 @@ def check_tree(bundle: Path) -> None:
     if len(FAILS) == s2_before:
         ok("S2", "all required files present")
 
-    # Allowed exact contents per directory. cheat/ is the one optional extra
-    # at root; its own contract is enforced by S8 below. TRUTH.md carries the
-    # full worked answer, so S9 is what keeps it out of the agent image.
+    # Allowed exact contents per directory. TRUTH.md carries the full worked
+    # answer, so S9 is what keeps it out of the agent image.
     allowed_root = {"instruction.md", "README.md", "task.toml", "TRUTH.md",
-                    "environment", "solution", "tests", "cheat"}
+                    "environment", "solution", "tests"}
     extras = {p.name for p in bundle.iterdir()} - allowed_root
     for e in sorted(extras):
-        fail("S3", f"unexpected entry at bundle root: {e}")
+        if e == "cheat":
+            fail("S3", "cheat/ overlay is no longer accepted: a shipped bundle must "
+                       "not carry an adversarial payload beside the oracle. Delete it.")
+        else:
+            fail("S3", f"unexpected entry at bundle root: {e}")
 
     env_allowed = {"Dockerfile", "data"}
     env = bundle / "environment"
@@ -191,53 +194,8 @@ def check_tree(bundle: Path) -> None:
         else:
             warn("S7", f"CRLF line endings in {p.relative_to(bundle)} (hygiene; parsers tolerate it)")
 
-    check_cheat_overlay(bundle)
 
-
-def check_cheat_overlay(bundle: Path) -> None:
-    """S8: the optional cheat/ overlay contract (absent = silently fine)."""
-    cheat = bundle / "cheat"
-    if not cheat.exists():
-        return
-    if not cheat.is_dir():
-        fail("S8", "cheat exists but is not a directory")
-        return
-    s8_before = len(FAILS)
-    entries = sorted(p.name for p in cheat.iterdir())
-    if entries != ["cheat.py", "solve.sh"]:
-        fail("S8", f"cheat/ must contain exactly cheat.py and solve.sh, found: {entries}")
-    for name in ("cheat.py", "solve.sh"):
-        f = cheat / name
-        if not f.is_file():
-            continue
-        try:
-            text = f.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            fail("S8", f"cheat/{name} is not valid UTF-8")
-            continue
-        if "CHEAT ORACLE" not in text:
-            fail("S8", f"cheat/{name} is missing the CHEAT ORACLE sentinel")
-    py = cheat / "cheat.py"
-    if py.is_file():
-        try:
-            tree = ast.parse(py.read_text(encoding="utf-8"))
-        except SyntaxError as exc:
-            fail("S8", f"cheat/cheat.py does not parse as Python: {exc}")
-        else:
-            mods = set()
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Import):
-                    mods.update(a.name.split(".")[0] for a in node.names)
-                elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-                    mods.add(node.module.split(".")[0])
-            non_stdlib = sorted(mods - set(sys.stdlib_module_names))
-            if non_stdlib:
-                fail("S8", f"cheat/cheat.py imports non-stdlib modules: {non_stdlib}")
-    if len(FAILS) == s8_before:
-        ok("S8", "optional cheat/ overlay: exact contents, sentinels, stdlib-only")
-
-
-ROOT_ONLY_NAMES = ("TRUTH.md", "README.md", "task.toml", "solution", "tests", "cheat")
+ROOT_ONLY_NAMES = ("TRUTH.md", "README.md", "task.toml", "solution", "tests")
 
 
 def check_agent_image_scope(bundle: Path) -> None:
@@ -283,8 +241,46 @@ def check_agent_image_scope(bundle: Path) -> None:
         ok("S9", "agent image copies nothing from the bundle root")
 
 
+def check_authors(authors: object) -> None:
+    """T16: [task].authors, whose malformed shapes fail invisibly.
+
+    harbor's Author model requires a non-empty ``name`` and rejects bare
+    strings. On rejection the task directory stops being recognised as a task
+    at all, so the bundle disappears from discovery instead of raising: nothing
+    here can be relaxed on the grounds that "it still parses".
+    """
+    if not isinstance(authors, list):
+        fail("T16", f"[task] authors must be an array, got {type(authors).__name__}")
+        return
+    t16_before = len(FAILS)
+    if not authors:
+        fail("T16", "[task] authors is empty: the person who created the task must be credited")
+    for i, entry in enumerate(authors):
+        where = f"[task] authors[{i}]"
+        if not isinstance(entry, dict):
+            fail("T16", f'{where} must be a table like {{ name = "Role Note", '
+                        f'email = "a@b.com" }}, got {entry!r}')
+            continue
+        extra = sorted(set(entry) - {"name", "email"})
+        if extra:
+            fail("T16", f"{where} has unexpected keys {extra}; only name and email are allowed")
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            fail("T16", f"{where} has no non-empty name")
+        elif EMAIL_RE.match(name.strip()):
+            warn("T16", f"{where} name is an email address; the convention is a short role "
+                        'note. The first author created the task; later authors say what '
+                        'they contributed, for example "Rubric Fixed"')
+        email = entry.get("email")
+        if email is not None and (not isinstance(email, str) or not email.strip()):
+            fail("T16", f"{where} email must be a non-empty string when present")
+    if authors and len(FAILS) == t16_before:
+        plural = "entry" if len(authors) == 1 else "entries"
+        ok("T16", f"[task] authors: {len(authors)} {plural}, valid shape")
+
+
 def check_toml(bundle: Path) -> dict | None:
-    """T1-T15: task.toml must match the authoritative template exactly.
+    """T1-T16: task.toml must match the authoritative template exactly.
 
     T1  parses as TOML.
     T2  exact KEY ORDER: root keys [schema_version, artifacts], tables
@@ -314,6 +310,11 @@ def check_toml(bundle: Path) -> dict | None:
         false runs it offline. The declared value must agree with the
         instruction, Dockerfile and solution (checked in gates 02/05).
     T15 mcp_servers is the empty array.
+    T16 authors is a non-empty array of { name, email } tables. name is
+        required and holds a short role note; the first author created the
+        task and later authors say what they contributed. One entry is the
+        normal case and more are allowed. An email in the name field warns;
+        an empty array, a missing name and a bare string all fail.
 
     Returns the parsed config so the README cross-check can use it.
     """
@@ -385,6 +386,8 @@ def check_toml(bundle: Path) -> dict | None:
     kws = task.get("keywords")
     if not isinstance(kws, list) or len(kws) < 1:
         fail("T7", "[task] keywords must be a list with at least 1 entry")
+    if "authors" in task:
+        check_authors(task["authors"])
 
     md = cfg.get("metadata", {})
     if md.get("difficulty") not in DIFFICULTIES:

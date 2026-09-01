@@ -125,12 +125,9 @@ provisioning the machine is not part of reviewing a bundle. Then run the two
 harbor commands against the exact bytes under review. Oracle must score exactly
 1.000 and nop must score exactly 0.000, read from the trial directory's
 `result.json` or `verifier/reward.txt` rather than guessed from console output.
-A trial that errored produced no score at all and does not count. When the
-bundle ships the optional cheat/ overlay, the third run from that section is
-also mandatory: the cheat payload swapped in as the solution must score strictly
-below 1.000, proving the verifier blocks the exploit. Quote every path, since
-project paths contain spaces, and on Windows use the PowerShell forms given in
-that section.
+A trial that errored produced no score at all and does not count. Those two runs
+are the only ones: quote every path, since project paths contain spaces, and on
+Windows use the PowerShell forms given in that section.
 
 When the preflight fails, mark Step 10 `⏸️ NOT RUN`, name the preflight command
 that failed, quote its exact error, and state what the machine is missing. NOT RUN

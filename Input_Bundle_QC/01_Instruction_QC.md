@@ -56,12 +56,11 @@ The prompt must read like a natural human wrote it in plain paragraphs.
 - IN-1 The sentence "You have N seconds to complete this task." (or a natural
   equivalent stating the exact number of seconds) is mandatory, and N must equal
   `[agent] timeout_sec` in task.toml.
-- IN-2 The instruction must never name anything under `tests/`, `solution/` or
-  the optional `cheat/` overlay: no test.sh, test_output.py, test_weights.json,
-  rubric.json, solve.sh, solve.py, cheat.py, no "the grader", no `/logs/verifier`,
-  no reward file. The bare word "cheat" is fine in prose (for example a sentence
-  forbidding cheating); referencing the `cheat/` directory or its files is the
-  fail. The agent must not learn how it is scored from the prompt. The instruction
+- IN-2 The instruction must never name anything under `tests/` or `solution/`:
+  no test.sh, test_output.py, test_weights.json, rubric.json, solve.sh, solve.py,
+  no "the grader", no `/logs/verifier`, no reward file. The bare word "cheat" is
+  fine in prose (for example a sentence forbidding cheating) and is not scanned
+  at all. The agent must not learn how it is scored from the prompt. The instruction
   MAY state WHAT the work will be judged on: the properties the deliverable must
   satisfy, expected output shape, edge cases it must handle, behaviour that must
   hold. It is equally free to point at a spec file that carries those details
@@ -243,9 +242,8 @@ and the script's disagree, investigate until you know which one is wrong.
   eye as well: a formatted variant like a comma-separated thousand reads as
   missing to the script but is still valid for you to match.
 - IN-S7 The prompt never names any part of the grading or solution machinery:
-  test files, weight files, the rubric, the solve scripts, verifier log paths,
-  reward files, or the optional cheat/ overlay's paths (the bare word "cheat"
-  in prose is fine). The script only matches those literal path spellings, and it
+  test files, weight files, the rubric, the solve scripts, verifier log paths or
+  reward files. The script only matches those literal path spellings, and it
   matches them as plain substrings, which leaves two cases entirely to you. Prose
   that names the machinery without spelling a path ("the grader will check your
   output", "the checker expects...") is invisible to the script and is still an
@@ -282,7 +280,7 @@ all: you are the only line of defence there.
 - [ ] IN-L2 grammar and spelling clean
 - [ ] IN-L3 no AI-tell phrases; reads like a human colleague wrote it
 - [ ] IN-1 timeout sentence present and N == agent timeout_sec
-- [ ] IN-2 no mention of tests/, solution/, cheat/, grader, logs, reward (stating WHAT is judged is fine)
+- [ ] IN-2 no mention of tests/, solution/, grader, logs, reward (stating WHAT is judged is fine)
 - [ ] IN-3 no instruction to write reward/log files
 - [ ] IN-4 no canary strings or GUIDs
 - [ ] IN-5 no finding for unmentioned inputs; any path the prompt does name exists
