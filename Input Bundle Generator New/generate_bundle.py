@@ -905,8 +905,33 @@ _AUTHOR_ENTRY_RE = re.compile(
 )
 
 
+def _split_author_entry(entry: str) -> tuple[str, str]:
+    """Split ``email (note)`` into the ``(name, email)`` pair harbor wants.
+
+    ``harbor.models.task.config.Author`` requires ``name`` and treats ``email``
+    as optional, while ``--author`` is email-first with an optional role note.
+    The note therefore becomes the name, and a bare email doubles as its own
+    display name so the required field is never empty.
+    """
+    match = _AUTHOR_ENTRY_RE.match(entry)
+    if match is None:
+        raise ValueError(f"not a validated --author entry: {entry!r}")
+    email = entry.split(" ", 1)[0]
+    note = (match.group(1) or "").strip()
+    return note or email, email
+
+
 def _authors_toml_array(entries: list[str]) -> str:
-    return "[" + ", ".join(json.dumps(entry) for entry in entries) + "]"
+    """Render ``[task].authors`` as TOML inline tables.
+
+    A bare array of strings parses as TOML but fails ``Author`` validation, and
+    harbor then discovers zero tasks, so the array must carry tables.
+    """
+    tables = []
+    for entry in entries:
+        name, email = _split_author_entry(entry)
+        tables.append(f"{{ name = {json.dumps(name)}, email = {json.dumps(email)} }}")
+    return "[" + ", ".join(tables) + "]"
 
 
 def _validate_author_entries(entries: list[str]) -> list[str]:
@@ -2371,7 +2396,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Contributor email for [task].authors.  Repeatable.  Accepts "
         "'alice@example.com' or 'alice@example.com (IB Created)' when "
         "multiple people work on the same task and you want to record who "
-        "did what in <=64 chars.  Omit to emit 'authors = []'.",
+        "did what in <=64 chars.  Emitted as a harbor Author table, where the "
+        "note becomes the name and a bare email doubles as its own name.  "
+        "Omit to emit 'authors = []'.",
     )
     p.add_argument(
         "--archetype",

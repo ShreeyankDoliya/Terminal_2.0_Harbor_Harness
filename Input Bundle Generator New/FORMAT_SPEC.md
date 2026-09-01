@@ -527,6 +527,16 @@ short parenthesized note per address (e.g. `"alice@example.com (IB Created)"`),
 and rejects duplicates and malformed entries. Omitting it emits
 `authors = []`.
 
+Entries are emitted as TOML inline tables, because harbor models
+`[task].authors` as `list[Author]` with a required `name` and an optional
+`email` — an array of plain strings fails validation, and harbor then discovers
+zero tasks and aborts the whole run. The note becomes `name`; a bare email
+doubles as its own `name`:
+
+```toml
+authors = [{ name = "IB Created", email = "alice@example.com" }, { name = "bob@example.com", email = "bob@example.com" }]
+```
+
 ## §14. HARDFMT template complexity contract (v3, 2026-08-07)
 
 The template no longer emits a minimal proof-of-concept format. Every generated

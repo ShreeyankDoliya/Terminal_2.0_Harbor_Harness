@@ -106,7 +106,10 @@ class GeneratorContractTests(unittest.TestCase):
             data = tomllib.loads(
                 (Path(tmp) / "authors-single" / "task.toml").read_text(encoding="utf-8")
             )
-            self.assertEqual(data["task"]["authors"], ["alice@example.com"])
+            self.assertEqual(
+                data["task"]["authors"],
+                [{"name": "alice@example.com", "email": "alice@example.com"}],
+            )
 
     def test_multiple_authors_with_role_notes_are_recorded_in_order(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -127,8 +130,33 @@ class GeneratorContractTests(unittest.TestCase):
             self.assertEqual(
                 data["task"]["authors"],
                 [
-                    "alice@example.com (IB Created)",
-                    "bob@example.com (Rubric Author)",
+                    {"name": "IB Created", "email": "alice@example.com"},
+                    {"name": "Rubric Author", "email": "bob@example.com"},
+                ],
+            )
+
+    def test_emitted_authors_validate_against_harbor(self) -> None:
+        from harbor.models.task.config import PackageInfo
+
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.generate(
+                Path(tmp),
+                "authors-harbor",
+                "--author",
+                "alice@example.com (IB Created)",
+                "--author",
+                "bob@example.com",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            data = tomllib.loads(
+                (Path(tmp) / "authors-harbor" / "task.toml").read_text(encoding="utf-8")
+            )
+            package = PackageInfo(**data["task"])
+            self.assertEqual(
+                [(a.name, a.email) for a in package.authors],
+                [
+                    ("IB Created", "alice@example.com"),
+                    ("bob@example.com", "bob@example.com"),
                 ],
             )
 
