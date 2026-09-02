@@ -90,7 +90,10 @@ def test_response_without_text_block_still_raises(monkeypatch):
         monkeypatch,
         lambda r: httpx.Response(200, json={"content": [], "usage": USAGE}),
     )
-    with pytest.raises(RuntimeError, match="after 3 retries"):
+    # "attempts", not "retries": a 429 no longer consumes the ordinary retry
+    # budget, so the count can exceed max_retries and "retries" would misreport
+    # it. Non-rate-limited failures still stop at 3, as asserted here.
+    with pytest.raises(RuntimeError, match="after 3 attempts"):
         judge_trajectory.call_judge_api("s", "u", "m", "http://b", "k", max_retries=3)
 
 

@@ -101,11 +101,28 @@ class TestLegacyShape:
 
 
 class TestBounds:
-    def test_long_tool_result_is_whole_by_default(self):
+    def test_long_tool_result_is_capped_by_default(self):
+        """Bounded out of the box.
+
+        Unlimited defaults sent the whole artifact set to the judge, which
+        rate-limited the request and left the trial with no rubric score at
+        all. The result is clipped rather than dropped: the call it belongs to
+        still appears, and both ends of the output survive.
+        """
         step = _atif_step()
         step["observation"]["results"][0]["content"] = "x" * 50_000
         out = jt.build_transcript({"steps": [step]})
         assert "[Tool Result]" in out
+        assert "chars elided" in out
+        assert "x" * 50_000 not in out
+        assert len(out) < 10_000
+
+    def test_unlimited_is_still_reachable(self, monkeypatch):
+        """The old behaviour stays available to anyone who asks for it."""
+        monkeypatch.setattr(jt, "_ITEM_CAPS", (jt._NO_LIMIT,))
+        step = _atif_step()
+        step["observation"]["results"][0]["content"] = "x" * 50_000
+        out = jt.build_transcript({"steps": [step]}, max_chars=jt._NO_LIMIT)
         assert "x" * 50_000 in out
         assert "chars elided" not in out
 

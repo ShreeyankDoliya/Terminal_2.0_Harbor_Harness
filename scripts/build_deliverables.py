@@ -107,6 +107,14 @@ SCORE_ORDER = (
 #: in score.json; its token usage is our cost accounting, not the recipient's.
 REPORT_DROP = ("judge_model", "judge_usage")
 
+#: Dropped from every rubric criterion, in both score.json and report.json. The
+#: rubric list is carried wholesale by each, so a key added to a criterion
+#: upstream ships by default. ``truncation_affected`` is the judge flagging its
+#: own verdict as reached without the evidence the criterion asked for -- worth
+#: keeping internally to audit a score, but not a caveat to hand a recipient
+#: beside a number that does not reflect it.
+RUBRIC_DROP = ("truncation_affected",)
+
 SOURCE_REPORT_NAME = "report.json"
 SCORE_NAME = "score.json"
 
@@ -114,6 +122,18 @@ SCORE_NAME = "score.json"
 #: is the trace in the interchange format; claude-code.txt is the same run as
 #: raw stream, and sessions/ is Claude Code's own scratch.
 AGENT_KEEP = "trajectory.json"
+
+
+def _strip_rubric(value: Any) -> Any:
+    """Drop ``RUBRIC_DROP`` keys from a rubric list, leaving all else intact."""
+    if not isinstance(value, list):
+        return value
+    return [
+        {k: v for k, v in entry.items() if k not in RUBRIC_DROP}
+        if isinstance(entry, dict)
+        else entry
+        for entry in value
+    ]
 
 
 def build_score(report: dict[str, Any]) -> dict[str, Any]:
@@ -131,12 +151,17 @@ def build_score(report: dict[str, Any]) -> dict[str, Any]:
             score[key] = report.get(key)
         elif key in report:
             score[key] = report[key]
+    if "rubric" in score:
+        score["rubric"] = _strip_rubric(score["rubric"])
     return score
 
 
 def build_report(report: dict[str, Any]) -> dict[str, Any]:
     """The run's report.json as shipped: everything except the judge's identity."""
-    return {key: value for key, value in report.items() if key not in REPORT_DROP}
+    shipped = {key: value for key, value in report.items() if key not in REPORT_DROP}
+    if "rubric" in shipped:
+        shipped["rubric"] = _strip_rubric(shipped["rubric"])
+    return shipped
 
 
 def find_task_input(task_id: str, tasks_input_root: Path | None) -> Path | None:

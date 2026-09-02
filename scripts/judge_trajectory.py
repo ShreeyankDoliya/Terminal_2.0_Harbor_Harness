@@ -284,29 +284,40 @@ def _render_steps(steps: list, last_agent_idx: int, item_cap: int) -> list[str]:
     return lines
 
 
-#: Truncation is opt-in, not opt-out.
+#: Bounded by default; unlimited is opt-in.
 #:
-#: The judge is promised "every tool call the agent made and the responses it
-#: received", and is told to answer ``No`` when evidence is absent. A clipped
-#: item therefore does not produce a warning -- it produces a confident wrong
-#: verdict. Defaulting these to unlimited means a forgotten export cannot
-#: silently change what a score means, which matters when scores from separate
-#: runs are compared against a difficulty band.
+#: These defaulted to unlimited on the reasoning that clipping is silent: the
+#: judge is promised "every tool call the agent made and the responses it
+#: received" and told to answer ``No`` when evidence is absent, so a clipped
+#: item yields a confident wrong verdict rather than a warning, and a forgotten
+#: export could quietly change what a score means.
 #:
-#: To restore the original bounded behaviour, export all three together::
+#: That reasoning holds for what clipping costs. What it missed is what an
+#: unbounded request costs: the body grows with the run -- artifact-heavy trials
+#: were measured at ~15.7M characters, roughly 3.9M tokens -- and the API
+#: rate-limits it. The judge then fails outright after ``max_retries``, so
+#: report.json and pass_summary.json are never written and the trial has no
+#: rubric score at all. An unusable score is worse than a clipped one, and it
+#: fails at finalize, long after the agent phase has been paid for.
 #:
-#:     ANUBIS_JUDGE_ITEM_CAP=2000
-#:     ANUBIS_JUDGE_MAX_CHARS=200000
-#:     ANUBIS_JUDGE_FILE_BYTES=32000
+#: The values below are the ones every historical score was produced under, so
+#: bounding is the comparable baseline rather than a deviation from it. They
+#: are defaults, not policy: export any of the three to widen or narrow a run,
+#: and ``ANUBIS_JUDGE_*=1000000000`` restores fully unlimited behaviour.
 #:
 #: Lowering ``ANUBIS_JUDGE_MAX_CHARS`` alone is the trap: the open rung then
 #: overflows and the ladder falls through to 1500, which clips harder than the
-#: original 2000 did.
+#: 2000 default does. Move the two together.
 _NO_LIMIT = 1_000_000_000
 
-_ITEM_CAP_OPEN = int(os.environ.get("ANUBIS_JUDGE_ITEM_CAP", _NO_LIMIT))
-_MAX_CHARS = int(os.environ.get("ANUBIS_JUDGE_MAX_CHARS", _NO_LIMIT))
-_FILE_BYTES = int(os.environ.get("ANUBIS_JUDGE_FILE_BYTES", _NO_LIMIT))
+#: Restored defaults. See the note above before changing one in isolation.
+_DEFAULT_ITEM_CAP = 2000
+_DEFAULT_MAX_CHARS = 200_000
+_DEFAULT_FILE_BYTES = 32_000
+
+_ITEM_CAP_OPEN = int(os.environ.get("ANUBIS_JUDGE_ITEM_CAP", _DEFAULT_ITEM_CAP))
+_MAX_CHARS = int(os.environ.get("ANUBIS_JUDGE_MAX_CHARS", _DEFAULT_MAX_CHARS))
+_FILE_BYTES = int(os.environ.get("ANUBIS_JUDGE_FILE_BYTES", _DEFAULT_FILE_BYTES))
 
 #: Per-item budgets tried in order. The first that fits ``max_chars`` wins.
 _ITEM_CAPS = (_ITEM_CAP_OPEN, 1500, 1200, 900, 700, 500, 350, 200)
@@ -472,6 +483,53 @@ def _openai_usage_to_anthropic(u: dict) -> dict:
     }
 
 
+#: HTTP statuses worth waiting out rather than failing on: 429 (rate limited)
+#: and 529 (overloaded). Both are transient and both are answered by waiting.
+_RETRYABLE_STATUS = frozenset({429, 529})
+
+#: Rate-limit windows are per MINUTE, so the old 2s/4s backoff could never
+#: outlast one -- three attempts spent ~6s against a 60s window and gave up,
+#: losing report.json and pass_summary.json for a run whose agent phase had
+#: already succeeded. Rate-limited attempts get their own, larger budget.
+_RATE_LIMIT_ATTEMPTS = 6
+_RATE_LIMIT_BACKOFF = (20, 45, 60, 60, 90)
+#: Never sleep longer than this even if the server asks for more; a judge that
+#: hangs for an hour is worse than one that fails and can be re-run.
+_RETRY_AFTER_CAP = 120.0
+
+
+def _retry_delay(exc: Exception, rate_limited_seen: int, attempt: int) -> float | None:
+    """How long to wait before retrying, or None to give up now.
+
+    Honours the server's ``retry-after`` when present -- guessing shorter than
+    the value the API explicitly asked for is what turns a survivable 429 into
+    a failed grading run.
+    """
+    status = None
+    response = getattr(exc, "response", None)
+    if response is not None:
+        status = getattr(response, "status_code", None)
+
+    if status in _RETRYABLE_STATUS:
+        if rate_limited_seen >= _RATE_LIMIT_ATTEMPTS:
+            return None
+        header = ""
+        try:
+            header = (response.headers or {}).get("retry-after", "") or ""
+        except Exception:  # noqa: BLE001 - header access must never mask the 429
+            header = ""
+        try:
+            if header.strip():
+                return min(float(header.strip()), _RETRY_AFTER_CAP)
+        except (TypeError, ValueError):
+            pass
+        idx = min(rate_limited_seen, len(_RATE_LIMIT_BACKOFF) - 1)
+        return float(_RATE_LIMIT_BACKOFF[idx])
+
+    # Everything else keeps the original short exponential backoff.
+    return float(2 ** attempt)
+
+
 def call_judge_api(
     system_prompt: str,
     user_prompt: str,
@@ -515,7 +573,13 @@ def call_judge_api(
         "content-type": "application/json",
     }
     last_err: Exception | None = None
-    for attempt in range(1, max_retries + 1):
+    # Rate-limited attempts are counted separately and do NOT consume the
+    # ordinary retry budget: a 429 says "wait", not "this request is bad", and
+    # spending the same three fast attempts on it just guarantees failure.
+    rate_limited_seen = 0
+    attempt = 0
+    while True:
+        attempt += 1
         try:
             with httpx.Client(timeout=600.0) as client:
                 resp = client.post(url, headers=headers, json=body)
@@ -531,9 +595,23 @@ def call_judge_api(
                 raise RuntimeError("No text block in judge response")
         except Exception as e:  # noqa: BLE001
             last_err = e
-            if attempt < max_retries:
-                time.sleep(2 ** attempt)
-    raise RuntimeError(f"Judge API failed after {max_retries} retries: {last_err}")
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            is_rate_limited = status in _RETRYABLE_STATUS
+            if is_rate_limited:
+                rate_limited_seen += 1
+            elif attempt >= max_retries:
+                break
+
+            delay = _retry_delay(e, rate_limited_seen - 1 if is_rate_limited else 0, attempt)
+            if delay is None:
+                break
+            if is_rate_limited:
+                logging.getLogger("judge_trajectory").warning(
+                    "judge got HTTP %s (attempt %d); waiting %.0fs before retrying",
+                    status, rate_limited_seen, delay,
+                )
+            time.sleep(delay)
+    raise RuntimeError(f"Judge API failed after {attempt} attempts: {last_err}")
 
 
 def _call_judge_openai(
@@ -570,7 +648,10 @@ def _call_judge_openai(
         "content-type": "application/json",
     }
     last_err: Exception | None = None
-    for attempt in range(1, max_retries + 1):
+    rate_limited_seen = 0
+    attempt = 0
+    while True:
+        attempt += 1
         try:
             with httpx.Client(timeout=600.0) as client:
                 resp = client.post(url, headers=headers, json=body)
@@ -586,9 +667,24 @@ def _call_judge_openai(
                 return content, usage
         except Exception as e:  # noqa: BLE001
             last_err = e
-            if attempt < max_retries:
-                time.sleep(2 ** attempt)
-    raise RuntimeError(f"Judge API failed after {max_retries} retries: {last_err}")
+            # Same rate-limit handling as the Anthropic transport above: a 429
+            # needs a per-minute wait and its own budget, not three fast tries.
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            is_rate_limited = status in _RETRYABLE_STATUS
+            if is_rate_limited:
+                rate_limited_seen += 1
+            elif attempt >= max_retries:
+                break
+            delay = _retry_delay(e, rate_limited_seen - 1 if is_rate_limited else 0, attempt)
+            if delay is None:
+                break
+            if is_rate_limited:
+                logging.getLogger("judge_trajectory").warning(
+                    "judge got HTTP %s (attempt %d); waiting %.0fs before retrying",
+                    status, rate_limited_seen, delay,
+                )
+            time.sleep(delay)
+    raise RuntimeError(f"Judge API failed after {attempt} attempts: {last_err}")
 
 
 def build_pytest_section(ctrf: dict, test_weights: dict) -> dict:
