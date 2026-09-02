@@ -220,8 +220,15 @@ def test_task_id_prefers_declared_task_name(tmp_path, monkeypatch):
     )
 
 
-def test_task_id_falls_back_to_directory_name(tmp_path):
-    """No task.toml reachable — use the path's basename rather than nothing."""
+def test_task_id_falls_back_to_directory_name(tmp_path, monkeypatch):
+    """No task.toml reachable — use the path's basename rather than nothing.
+
+    ``task.path`` is relative, so it resolves against the working directory.
+    Without chdir the lookup escapes tmp_path and finds the repo's own
+    ``dataset/55c08684-.../task.toml``, and the test then asserts against a
+    real task's declared name instead of the fallback it means to exercise.
+    """
+    monkeypatch.chdir(tmp_path)
     assert (
         TrialIdentity.from_trial_dir(_make_trial(tmp_path)).task_id
         == "55c08684-d6af-5abb-94a5-0ab303c4ad17"
@@ -275,6 +282,9 @@ def test_metadata_merges_project_trial_and_account(tmp_path, monkeypatch, clean_
     monkeypatch.setenv(PROJECT_ID_ENV, "PRJ-512")
     monkeypatch.setenv(PROJECT_TYPE_ENV, "Technical")
     monkeypatch.setenv(TEAM_TYPE_ENV, "Projects")
+    # See test_task_id_falls_back_to_directory_name: the relative task.path
+    # must resolve inside tmp_path, or task_id comes from the real repo.
+    monkeypatch.chdir(tmp_path)
     meta = build_trial_metadata(
         _make_trial(tmp_path),
         account=_FakeAccount(),
