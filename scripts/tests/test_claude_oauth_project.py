@@ -214,9 +214,11 @@ def test_task_id_prefers_declared_task_name(tmp_path, monkeypatch):
         '[task]\nname = "terminal-tasks/ledger-skew-reconciliation"\n'
     )
     monkeypatch.chdir(tmp_path)
+    # Declared name wins over the directory name, minus its collection
+    # namespace -- see test_task_id_drops_the_collection_namespace.
     assert (
         TrialIdentity.from_trial_dir(trial).task_id
-        == "terminal-tasks/ledger-skew-reconciliation"
+        == "ledger-skew-reconciliation"
     )
 
 
@@ -430,3 +432,46 @@ def test_quoted_config_value_is_unquoted(monkeypatch, tmp_path, clean_env):
     conf.write_text('ANUBIS_PROJECT_ID="Anubis"\n')
     monkeypatch.setattr("claude_oauth.project._CONF_PATH", conf)
     assert ProjectContext.from_env().project_id == "Anubis"
+
+
+# ---------------------------------------------------------------------------
+# task_id namespace stripping
+# ---------------------------------------------------------------------------
+
+
+def _trial_with_task_name(tmp_path: Path, declared: str) -> Path:
+    trial = _make_trial(tmp_path)
+    task_dir = tmp_path / "dataset" / "55c08684-d6af-5abb-94a5-0ab303c4ad17"
+    task_dir.mkdir(parents=True)
+    (task_dir / "task.toml").write_text(f'[task]\nname = "{declared}"\n')
+    return trial
+
+
+def test_task_id_drops_the_collection_namespace(tmp_path, monkeypatch):
+    """The reported id is the task, not the collection it ships in.
+
+    A namespaced [task] name and the unnamespaced directory-name fallback
+    otherwise reach the consumer in two different shapes.
+    """
+    monkeypatch.chdir(tmp_path)
+    trial = _trial_with_task_name(tmp_path, "terminal-tasks/ledger-skew-reconciliation")
+    assert TrialIdentity.from_trial_dir(trial).task_id == "ledger-skew-reconciliation"
+
+
+def test_task_id_is_unchanged_when_not_namespaced(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    trial = _trial_with_task_name(tmp_path, "ledger-skew-reconciliation")
+    assert TrialIdentity.from_trial_dir(trial).task_id == "ledger-skew-reconciliation"
+
+
+def test_task_id_keeps_only_the_last_segment(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    trial = _trial_with_task_name(tmp_path, "org/terminal-tasks/deep/task-name")
+    assert TrialIdentity.from_trial_dir(trial).task_id == "task-name"
+
+
+def test_task_id_survives_a_name_that_is_only_a_namespace(tmp_path, monkeypatch):
+    """Nothing to recover -- report the declared name rather than "" ."""
+    monkeypatch.chdir(tmp_path)
+    trial = _trial_with_task_name(tmp_path, "terminal-tasks/")
+    assert TrialIdentity.from_trial_dir(trial).task_id == "terminal-tasks/"

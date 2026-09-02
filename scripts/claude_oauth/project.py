@@ -325,8 +325,26 @@ def _task_name(task_path: Optional[str], *, trial_dir: Path) -> Optional[str]:
             continue
         name = _task_name_from_toml(toml_path)
         if name:
-            return name
+            return _bare_task_name(name)
     return Path(task_path).name
+
+
+def _bare_task_name(name: str) -> str:
+    """The task's own name, without the collection it is declared under.
+
+    ``[task] name`` is namespaced -- "terminal-tasks/ledger-skew-reconciliation"
+    -- but the directory-name fallback below is not, so the two arrive at the
+    consumer in different shapes and a Task ID column shows both. The namespace
+    is a property of the collection, not an identifier of the task, and the
+    trajectory id already carries the bare form ("ledger-skew-reconciliation__
+    <suffix>"), so the bare name is what makes the two paths agree.
+
+    A name that is nothing but a namespace, or that ends in a separator, is
+    left alone: there is no bare name to recover and returning "" would report
+    a task with no identity at all.
+    """
+    bare = name.rsplit("/", 1)[-1].strip()
+    return bare or name
 
 
 def _task_name_from_toml(toml_path: Path) -> Optional[str]:
