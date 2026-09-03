@@ -18,7 +18,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["claude_oauth"]
+packages = ["claude_oauth", "codex_oauth"]
 
 [build-system]
 requires = ["setuptools>=68"]

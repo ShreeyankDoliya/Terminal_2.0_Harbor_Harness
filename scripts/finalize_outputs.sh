@@ -12,7 +12,26 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
 
-JUDGE_MODEL="claude-sonnet-4-6"
+# --- judge provider -------------------------------------------------------
+# Two judges are available and they reach their model by different routes:
+#
+#   codex (default)  $DEFAULT_CODEX_JUDGE via the Codex bridge, which fronts
+#                    chatgpt.com/backend-api/codex with a ChatGPT OAuth token
+#                    and exposes it as /v1/chat/completions.
+#   anthropic        claude-sonnet-4-6 via the Claude OAuth bridge.
+#
+# The default is codex by project decision. That means a machine without a live
+# `codex login` cannot finalize: the bridge preflight fails in about a second
+# with an actionable message rather than after a full transcript has been built.
+# Roll back permanently with ANUBIS_JUDGE_PROVIDER=anthropic in
+# ~/.anubis/subscription.env, or per-run with --judge-provider anthropic.
+JUDGE_PROVIDER=""
+_JUDGE_PROVIDER_EXPLICIT=0
+JUDGE_MODEL=""
+DEFAULT_ANTHROPIC_JUDGE="claude-sonnet-4-6"
+# GPT-5.6 Sol. Env-overridable because the exact id is not confirmed against a
+# live account -- a wrong string is then a config fix, not a code change.
+DEFAULT_CODEX_JUDGE="${ANUBIS_CODEX_JUDGE_MODEL:-gpt-5.6-sol}"
 EXTRA_JUDGE_ARGS=()
 SKIP_JUDGE=0
 JOBS_DIR=""
@@ -21,6 +40,14 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --judge-model)
             JUDGE_MODEL="$2"
+            shift 2
+            ;;
+        --judge-provider)
+            JUDGE_PROVIDER="$2"
+            # Tracked separately so an explicit `--judge-provider anthropic` is
+            # distinguishable from the default and is not then overridden by
+            # subscription.env. The reference implementation conflated them.
+            _JUDGE_PROVIDER_EXPLICIT=1
             shift 2
             ;;
         --include-multimodal)
@@ -116,7 +143,7 @@ echo "[finalize] step 2/4: normalize_ctrf.py"
 if [ "$SKIP_JUDGE" = "1" ]; then
     echo "[finalize] step 3/4: judge_trajectory.py — SKIPPED (--skip-judge)"
 else
-    echo "[finalize] step 3/4: judge_trajectory.py under OAuth bridge (model=$JUDGE_MODEL)"
+    echo "[finalize] step 3/4: judge_trajectory.py under the OAuth bridge"
     SUBSCRIPTION_ENV="${HOME}/.anubis/subscription.env"
     if [ -f "$SUBSCRIPTION_ENV" ]; then
         set -a
@@ -124,7 +151,34 @@ else
         . "$SUBSCRIPTION_ENV"
         set +a
     fi
-    if [ -z "${ANUBIS_CC_ACCOUNT_POOL:-}" ]; then
+    # subscription.env may set ANUBIS_JUDGE_PROVIDER; it only wins when the
+    # caller did not pass --judge-provider explicitly.
+    if [ "$_JUDGE_PROVIDER_EXPLICIT" -eq 0 ]; then
+        JUDGE_PROVIDER="${ANUBIS_JUDGE_PROVIDER:-codex}"
+    fi
+
+    case "$JUDGE_PROVIDER" in
+        anthropic)
+            JUDGE_LAUNCHER="claude_oauth.launcher"
+            JUDGE_WIRE="anthropic"
+            [ -n "$JUDGE_MODEL" ] || JUDGE_MODEL="$DEFAULT_ANTHROPIC_JUDGE"
+            ;;
+        codex|openai)
+            JUDGE_LAUNCHER="codex_oauth.launcher"
+            JUDGE_WIRE="openai"
+            [ -n "$JUDGE_MODEL" ] || JUDGE_MODEL="$DEFAULT_CODEX_JUDGE"
+            ;;
+        *)
+            echo "[finalize] error: unknown --judge-provider '$JUDGE_PROVIDER' (valid: anthropic | codex)" >&2
+            exit 3
+            ;;
+    esac
+
+    echo "[finalize] judge: $JUDGE_MODEL via $JUDGE_PROVIDER ($JUDGE_LAUNCHER)"
+
+    # The Claude account pool is only required for the Claude bridge. A
+    # Codex-judged run must not be blocked by a credential it does not use.
+    if [ "$JUDGE_WIRE" = "anthropic" ] && [ -z "${ANUBIS_CC_ACCOUNT_POOL:-}" ]; then
         echo "[finalize] error: ANUBIS_CC_ACCOUNT_POOL is empty (did $SUBSCRIPTION_ENV load?)" >&2
         exit 3
     fi
@@ -142,10 +196,11 @@ else
     # and no pass_summary.json. Capture the status instead and carry on; the
     # summary step simply aggregates whatever reports exist.
     set +e
-    "$PYTHON" -m claude_oauth.launcher \
+    "$PYTHON" -m "$JUDGE_LAUNCHER" \
         --container-host 127.0.0.1 \
         -- "$PYTHON" "${SCRIPT_DIR}/judge_trajectory.py" \
             --model "$JUDGE_MODEL" \
+            --provider "$JUDGE_WIRE" \
             ${EXTRA_JUDGE_ARGS[@]+"${EXTRA_JUDGE_ARGS[@]}"} \
             "$JOBS_DIR"
     JUDGE_STATUS=$?

@@ -101,6 +101,55 @@ choose), then injects three verifier env vars via Harbor's `--ve`:
 Defaults injected unless overridden: `--agent claude-code`,
 `--model claude-opus-4-8`. Judge default: `claude-sonnet-4-6`.
 
+### Judge routing
+
+Two judges run at different times and they are moved together by one setting:
+
+| | in-container rubric judge | host-side trajectory judge |
+|---|---|---|
+| runs | inside the verifier, during the trial | on the host, after the job |
+| wired by | `run-with-subscription.sh` via `--ve` | `finalize_outputs.sh` step 3 |
+| selector | `REWARDKIT_JUDGE` | `judge_trajectory.py --model/--provider` |
+
+`ANUBIS_JUDGE_PROVIDER` picks the provider for both:
+
+| value | model | route |
+|---|---|---|
+| `codex` *(default)*, `openai` | `$ANUBIS_CODEX_JUDGE_MODEL`, else `gpt-5.6-sol` | Codex bridge → `chatgpt.com/backend-api/codex` |
+| `anthropic` | `claude-sonnet-4-6` | Claude OAuth bridge → `api.anthropic.com` |
+
+The Codex route needs a live `codex login` (ChatGPT Pro/Team/Enterprise) writing
+`~/.codex/auth.json` with `auth_mode: "chatgpt"`. An API-key file is rejected on
+purpose — it would be metered, defeating the point. Without it the bridge
+preflight fails in about a second with an actionable message, rather than after a
+full transcript has been built for every trial.
+
+**Rollback is one line**: `ANUBIS_JUDGE_PROVIDER=anthropic` in
+`$ANUBIS_HOME/subscription.env`, or `--judge-provider anthropic` on
+`finalize_outputs.sh`. An explicit flag is never overridden by the config file.
+
+On the Codex route the launchers nest — Claude outermost (the agent's bridge),
+Codex inside it (the judge's), harbor within both:
+
+```
+claude_oauth.launcher --port <cc>  --
+  codex_oauth.launcher --port <codex> --
+    [env … for the Z.ai agent route, when active]
+      harbor run --ve REWARDKIT_JUDGE=gpt-5.6-sol --ve OPENAI_*=…
+```
+
+⚠️ Two things to know before trusting a Codex-judged run:
+
+- `gpt-5.6-sol` is **not confirmed against a live account**. A wrong id returns a
+  400 the bridge classifies as `BAD_REQUEST` — fatal, never retried. Override with
+  `ANUBIS_CODEX_JUDGE_MODEL` without touching code.
+- **Prompt caching does not apply.** The Anthropic path splits the judge prompt
+  into two `cache_control` blocks; OpenAI has no equivalent, so the transcript is
+  re-sent in full per trial. Expect higher judge cost.
+
+`--judge-with MODEL` only affects the Anthropic route; on the Codex route the
+model comes from `ANUBIS_CODEX_JUDGE_MODEL` and the wrapper warns if you passed one.
+
 ### Model routing
 
 `-m/--model` resolves an alias into a literal model string plus a provider
@@ -195,6 +244,10 @@ scripts/anubis-auth add account_b   # after signing in as the second account
 | `ANUBIS_ZAI_API_KEY` | `~/.zai_api_key` | Z.ai Coding Plan key for the GLM route |
 | `ANUBIS_ZAI_BASE_URL` | `https://api.z.ai/api/anthropic` | Z.ai Anthropic-compatible endpoint |
 | `ANUBIS_GLM_MODEL` | `glm-5.3` | Model string the `glm` alias resolves to |
+| `ANUBIS_JUDGE_PROVIDER` | `codex` | Judge provider: `codex`/`openai` or `anthropic` |
+| `ANUBIS_CODEX_JUDGE_MODEL` | `gpt-5.6-sol` | Judge model on the Codex route |
+| `ANUBIS_CODEX_BRIDGE_SECRET` | generated per run | Shared secret for the Codex bridge |
+| `ANUBIS_CODEX_BRIDGE_PORT` | free port | Pin the Codex bridge port |
 
 ### Tests
 

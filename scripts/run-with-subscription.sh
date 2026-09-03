@@ -85,6 +85,10 @@ usage() {
 DEFAULT_AGENT="claude-code"
 DEFAULT_MODEL="claude-opus-4-8"
 DEFAULT_JUDGE="claude-sonnet-4-6"
+# GPT-5.6 Sol. Env-overridable because the exact id is not confirmed
+# against a live account -- a wrong string is a config fix, not a code
+# change, and the Codex backend fails a bad id with a fatal 400.
+DEFAULT_CODEX_JUDGE="gpt-5.6-sol"
 
 # --- GLM / Z.ai route -----------------------------------------------------
 # Z.ai serves an Anthropic-compatible API, so the claude-code agent needs no
@@ -159,6 +163,13 @@ fi
 if [ -z "${ANUBIS_CC_BRIDGE_SECRET:-}" ]; then
     ANUBIS_CC_BRIDGE_SECRET="$(conf_get ANUBIS_CC_BRIDGE_SECRET)"
 fi
+
+# One setting moves both judges: the in-container rubric judge wired below, and
+# the host-side trajectory judge (finalize_outputs.sh reads the same variable).
+# Default is codex by project decision; ANUBIS_JUDGE_PROVIDER=anthropic in
+# $CONF is the one-line rollback.
+JUDGE_PROVIDER="${ANUBIS_JUDGE_PROVIDER:-$(conf_get ANUBIS_JUDGE_PROVIDER)}"
+[ -n "$JUDGE_PROVIDER" ] || JUDGE_PROVIDER="codex"
 
 if [ -z "${ANUBIS_CC_ACCOUNT_POOL:-}" ]; then
     _err "no Claude subscription credentials configured."
@@ -385,6 +396,7 @@ fi
 # choose the port here and hand it to the launcher, keeping one source of truth
 # for the container-facing hostname (launcher.default_container_host()).
 LAUNCHER_ARGS=()
+CODEX_LAUNCHER_PREFIX=()
 if [ -n "$JUDGE_MODEL" ]; then
     BRIDGE_PORT="${ANUBIS_CC_BRIDGE_PORT:-$("$PYTHON" - <<'PY'
 import socket
@@ -407,12 +419,49 @@ PY
     LAUNCHER_ARGS+=("--port" "$BRIDGE_PORT")
     # REWARDKIT_JUDGE overrides each rubric's [judge] field, so one flag
     # re-points every rubric in the task without editing any of them.
-    HARBOR_ARGS+=(
-        "--ve" "REWARDKIT_JUDGE=$JUDGE_MODEL"
-        "--ve" "ANTHROPIC_API_BASE=$JUDGE_BASE_URL"
-        "--ve" "ANTHROPIC_API_KEY=$ANUBIS_CC_BRIDGE_SECRET"
-    )
-    _ok "judge: $JUDGE_MODEL via $JUDGE_BASE_URL (subscription)"
+    if [ "$JUDGE_PROVIDER" = "codex" ] || [ "$JUDGE_PROVIDER" = "openai" ]; then
+        CODEX_BRIDGE_PORT="${ANUBIS_CODEX_BRIDGE_PORT:-$("$PYTHON" - <<'PY'
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()
+PY
+)}"
+        CODEX_CONTAINER_HOST="$(PYTHONPATH="$_script_dir" "$PYTHON" -c \
+            'from codex_oauth.launcher import default_container_host; print(default_container_host())')"
+        CODEX_JUDGE_URL="http://${CODEX_CONTAINER_HOST}:${CODEX_BRIDGE_PORT}"
+        # The verifier must present the same secret the bridge expects, so it
+        # cannot be left to the launcher's per-run random default.
+        if [ -z "${ANUBIS_CODEX_BRIDGE_SECRET:-}" ]; then
+            ANUBIS_CODEX_BRIDGE_SECRET="$("$PYTHON" -c 'import secrets; print(secrets.token_urlsafe(24))')"
+            export ANUBIS_CODEX_BRIDGE_SECRET
+        fi
+        if [ -n "$JUDGE_MODEL" ] && [ "$JUDGE_MODEL" != "$DEFAULT_JUDGE" ]; then
+            _warn "--judge-with '$JUDGE_MODEL' is ignored on the codex route; using \$ANUBIS_CODEX_JUDGE_MODEL."
+        fi
+        JUDGE_MODEL="${ANUBIS_CODEX_JUDGE_MODEL:-$DEFAULT_CODEX_JUDGE}"
+        # Nested before harbor: the Claude launcher starts the agent's bridge,
+        # this one starts the judge's, and harbor runs inside both.
+        CODEX_LAUNCHER_PREFIX=("$PYTHON" -m codex_oauth.launcher
+                               --port "$CODEX_BRIDGE_PORT" --)
+        # Both names: litellm reads OPENAI_API_BASE, the OpenAI SDK reads
+        # OPENAI_BASE_URL, and rewardkit may route through either.
+        HARBOR_ARGS+=(
+            "--ve" "REWARDKIT_JUDGE=$JUDGE_MODEL"
+            "--ve" "OPENAI_API_BASE=$CODEX_JUDGE_URL"
+            "--ve" "OPENAI_BASE_URL=$CODEX_JUDGE_URL"
+            "--ve" "OPENAI_API_KEY=$ANUBIS_CODEX_BRIDGE_SECRET"
+        )
+        _ok "judge: $JUDGE_MODEL via $CODEX_JUDGE_URL (ChatGPT subscription)"
+    else
+        HARBOR_ARGS+=(
+            "--ve" "REWARDKIT_JUDGE=$JUDGE_MODEL"
+            "--ve" "ANTHROPIC_API_BASE=$JUDGE_BASE_URL"
+            "--ve" "ANTHROPIC_API_KEY=$ANUBIS_CC_BRIDGE_SECRET"
+        )
+        _ok "judge: $JUDGE_MODEL via $JUDGE_BASE_URL (subscription)"
+    fi
     # rewardkit prefers ANTHROPIC_API_KEY over a subscription token unless
     # REWARDKIT_FORCE_OAUTH is set — which would send a raw OAuth token the
     # bridge rejects. Warn rather than silently produce all-zero rubric scores.
@@ -500,7 +549,7 @@ elif [ "$has_model" -ne 0 ]; then
     _ok "model: $MODEL_STRING (subscription bridge)"
 fi
 
-CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- ${AGENT_ENV_PREFIX[@]+"${AGENT_ENV_PREFIX[@]}"} "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
+CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- ${CODEX_LAUNCHER_PREFIX[@]+"${CODEX_LAUNCHER_PREFIX[@]}"} ${AGENT_ENV_PREFIX[@]+"${AGENT_ENV_PREFIX[@]}"} "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
 
 if [ "$DRY_RUN" -eq 1 ]; then
     _ok "would run:"
@@ -589,8 +638,17 @@ PYZ
     # of. The subscription is still spent -- by the judge -- so probe that
     # instead and keep the quota check meaningful.
     if [ "$MODEL_ROUTE" = "zai" ]; then
-        _pf_model="${JUDGE_MODEL:-$DEFAULT_JUDGE}"
-        _ok "pre-flight: agent runs on Z.ai; probing judge model instead"
+        # The agent never touches the subscription on this route, so probe what
+        # does. That is only the judge, and only while the judge is Anthropic --
+        # probing api.anthropic.com with a GPT model id would 404 and degrade
+        # the quota check to noise.
+        if [ "$JUDGE_PROVIDER" = "codex" ] || [ "$JUDGE_PROVIDER" = "openai" ]; then
+            _pf_model="$DEFAULT_JUDGE"
+            _ok "pre-flight: agent on Z.ai and judge on Codex; probing the subscription with $_pf_model only to confirm it is spendable"
+        else
+            _pf_model="${JUDGE_MODEL:-$DEFAULT_JUDGE}"
+            _ok "pre-flight: agent runs on Z.ai; probing judge model instead"
+        fi
     fi
     set +e
     _pf_out="$("$PYTHON" -m claude_oauth.launcher --container-host 127.0.0.1 -- \
