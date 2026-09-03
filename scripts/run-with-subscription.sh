@@ -42,6 +42,15 @@
 #
 # Defaults injected unless you override them: --agent claude-code,
 # --model claude-opus-4-8.
+#
+# Model routing (-m/--model):
+#   opus-5, opus5                 -> claude-opus-5        via the subscription
+#   claude-*, anthropic/*         -> literal              via the subscription
+#   glm, glm-5.3, glm5.3          -> $ANUBIS_GLM_MODEL    via Z.ai
+#   glm-*, zai/*                  -> literal              via Z.ai
+# The Z.ai route needs ANUBIS_ZAI_API_KEY (or ~/.zai_api_key from `glm login`).
+# The rubric judge always stays on the subscription so scores stay comparable
+# across agent cohorts.
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -68,12 +77,28 @@ _harbor_arg_value() {
 }
 
 usage() {
-    sed -n '2,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    # Print every leading comment line rather than a hardcoded range: the old
+    # `sed -n '2,36p'` silently truncated help whenever this header grew.
+    awk 'NR==1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "${BASH_SOURCE[0]}"
 }
 
 DEFAULT_AGENT="claude-code"
 DEFAULT_MODEL="claude-opus-4-8"
 DEFAULT_JUDGE="claude-sonnet-4-6"
+
+# --- GLM / Z.ai route -----------------------------------------------------
+# Z.ai serves an Anthropic-compatible API, so the claude-code agent needs no
+# change: harbor keeps the model string verbatim whenever ANTHROPIC_BASE_URL is
+# set (src/harbor/agents/installed/claude_code.py:1435-1449) and pins every
+# subagent/Haiku alias to it, so a GLM run cannot silently fall back to Claude.
+#
+# The model string is env-overridable on purpose: Z.ai's published Claude Code
+# docs still list glm-4.x, so `glm-5.3` is unverified against a live account. A
+# wrong string is a one-line config fix (ANUBIS_GLM_MODEL), not a code change,
+# and the Z.ai pre-flight probe below turns it into a one-second error instead
+# of a run that dies inside the first trial.
+GLM_MODEL_DEFAULT="glm-5.3"
+ZAI_BASE_URL_DEFAULT="https://api.z.ai/api/anthropic"
 
 # Bash tracks execution position by BYTE OFFSET in the source file, not by
 # line number. Long runs held this file open for over an hour; when we edit
@@ -256,9 +281,62 @@ if [ "$has_agent" -eq 0 ]; then
 else
     _warn "an explicit --agent was passed; only 'claude-code' is routed through the subscription bridge."
 fi
+# --- model routing --------------------------------------------------------
+# Resolve the requested model into a literal model string plus a provider
+# route. Only this block knows aliases exist; everything downstream (harbor,
+# pre-flight, trajectory metadata) sees the resolved string, so the two can
+# never drift.
+MODEL_ROUTE="subscription"
 if [ "$has_model" -eq 0 ]; then
-    HARBOR_ARGS=("--model" "$DEFAULT_MODEL" ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
-    _ok "model: $DEFAULT_MODEL (default)"
+    MODEL_STRING="$DEFAULT_MODEL"
+    HARBOR_ARGS=("--model" "$MODEL_STRING" ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
+    _ok "model: $MODEL_STRING (default)"
+else
+    MODEL_REQUEST="$(_harbor_arg_value --model || true)"
+    [ -n "$MODEL_REQUEST" ] || MODEL_REQUEST="$(_harbor_arg_value -m || true)"
+    case "$MODEL_REQUEST" in
+        glm|glm-5.3|glm5.3)
+            MODEL_STRING="${ANUBIS_GLM_MODEL:-$(conf_get ANUBIS_GLM_MODEL)}"
+            [ -n "$MODEL_STRING" ] || MODEL_STRING="$GLM_MODEL_DEFAULT"
+            MODEL_ROUTE="zai"
+            ;;
+        glm-*|zai/*)
+            # Literal pass-through, so the requirements-pinned glm-5.2 string
+            # works without a code change.
+            MODEL_STRING="$MODEL_REQUEST"
+            MODEL_ROUTE="zai"
+            ;;
+        opus-5|opus5)
+            MODEL_STRING="claude-opus-5"
+            ;;
+        claude-*|anthropic/*)
+            MODEL_STRING="$MODEL_REQUEST"
+            ;;
+        *)
+            _err "unknown --model '$MODEL_REQUEST'."
+            _err "Valid: opus-5 | glm (=$GLM_MODEL_DEFAULT) | any literal"
+            _err "claude-*, anthropic/*, glm-* or zai/* string."
+            exit 2
+            ;;
+    esac
+    # Write the resolved string back, covering `--model X`, `-m X` and
+    # `--model=X`. Rebuilt rather than edited in place so an alias can never
+    # reach harbor.
+    _rewritten=()
+    _prev=""
+    for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
+        case "$_prev" in
+            -m|--model)
+                _rewritten+=("$MODEL_STRING"); _prev="$arg"; continue ;;
+        esac
+        case "$arg" in
+            --model=*)
+                _rewritten+=("--model=$MODEL_STRING"); _prev="$arg"; continue ;;
+        esac
+        _rewritten+=("$arg")
+        _prev="$arg"
+    done
+    HARBOR_ARGS=(${_rewritten[@]+"${_rewritten[@]}"})
 fi
 
 # --- log capture ----------------------------------------------------------
@@ -387,7 +465,42 @@ if [ "$_has_job_name" -eq 0 ]; then
     _ok "job name: $_gen_name (generated so grading can locate the output)"
 fi
 
-CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
+# --- agent provider env ---------------------------------------------------
+# On the Z.ai route the agent must reach Z.ai rather than the subscription
+# bridge. The bridge still starts, because the judge needs it; only the harbor
+# process's inherited environment is re-pointed, via an `env` wrapper rather
+# than a global export so nothing else in this shell is affected.
+AGENT_ENV_PREFIX=()
+if [ "$MODEL_ROUTE" = "zai" ]; then
+    ZAI_BASE_URL="${ANUBIS_ZAI_BASE_URL:-$(conf_get ANUBIS_ZAI_BASE_URL)}"
+    [ -n "$ZAI_BASE_URL" ] || ZAI_BASE_URL="$ZAI_BASE_URL_DEFAULT"
+    ZAI_API_KEY="${ANUBIS_ZAI_API_KEY:-$(conf_get ANUBIS_ZAI_API_KEY)}"
+    # Fall back to the credential `glm login` already wrote, so a laptop set up
+    # for the standalone zai-bridge needs no extra harness configuration.
+    if [ -z "$ZAI_API_KEY" ] && [ -f "$HOME/.zai_api_key" ]; then
+        ZAI_API_KEY="$(tr -d '[:space:]' < "$HOME/.zai_api_key")"
+    fi
+    if [ -z "$ZAI_API_KEY" ]; then
+        _err "model '$MODEL_STRING' needs a Z.ai API key and none is configured."
+        _err "Add ANUBIS_ZAI_API_KEY=<key> to $CONF, export it, or run 'glm login'."
+        exit 5
+    fi
+    # `env -u CLAUDE_CODE_OAUTH_TOKEN` is load-bearing: it guarantees a Claude
+    # subscription bearer can never be transmitted to a third-party endpoint.
+    # Both key variables are set because harbor forwards whichever it finds,
+    # and Z.ai honours ANTHROPIC_AUTH_TOKEN.
+    AGENT_ENV_PREFIX=(env -u CLAUDE_CODE_OAUTH_TOKEN
+                      "ANTHROPIC_BASE_URL=$ZAI_BASE_URL"
+                      "ANTHROPIC_API_KEY=$ZAI_API_KEY"
+                      "ANTHROPIC_AUTH_TOKEN=$ZAI_API_KEY")
+    _ok "model: $MODEL_STRING via Z.ai ($ZAI_BASE_URL)"
+    _warn "GLM route: the agent bypasses the subscription bridge and bills your Z.ai key."
+    _warn "The judge stays on ${JUDGE_MODEL:-$DEFAULT_JUDGE} via the subscription."
+elif [ "$has_model" -ne 0 ]; then
+    _ok "model: $MODEL_STRING (subscription bridge)"
+fi
+
+CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- ${AGENT_ENV_PREFIX[@]+"${AGENT_ENV_PREFIX[@]}"} "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
 
 if [ "$DRY_RUN" -eq 1 ]; then
     _ok "would run:"
@@ -404,10 +517,81 @@ fi
 # run. Anything else (network blip, bridge hiccup) warns and continues, so
 # pre-flight can never become a new way for a good run to fail.
 if [ "$SKIP_PREFLIGHT" -eq 0 ]; then
+    # Z.ai side first. A bad key or a model string Z.ai does not serve would
+    # otherwise surface only once a trial is already running; one ~4-token call
+    # catches both in about a second. It also reports which model actually
+    # answered, since Z.ai maps Claude names to GLM models server-side and an
+    # unpinned run would record an opaque cohort.
+    if [ "$MODEL_ROUTE" = "zai" ]; then
+        _ok "pre-flight: checking Z.ai ($MODEL_STRING)"
+        set +e
+        _zpf_out="$("$PYTHON" - "$ZAI_BASE_URL" "$ZAI_API_KEY" "$MODEL_STRING" <<'PYZ' 2>&1
+import sys
+try:
+    import httpx
+except ImportError:
+    print("SKIP no httpx"); sys.exit(0)
+base, key, model = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    r = httpx.post(base.rstrip("/") + "/v1/messages", timeout=60,
+        headers={"x-api-key": key, "authorization": "Bearer " + key,
+                 "anthropic-version": "2023-06-01",
+                 "content-type": "application/json"},
+        json={"model": model, "max_tokens": 4,
+              "messages": [{"role": "user", "content": "ok"}]})
+except Exception as e:
+    print(f"SKIP probe error: {e}"); sys.exit(0)
+if r.status_code == 200:
+    served = ""
+    try:
+        served = (r.json() or {}).get("model") or ""
+    except Exception:
+        pass
+    print(f"OK served={served}"); sys.exit(0)
+body = r.text[:200]
+if r.status_code in (401, 403):
+    print(f"BADKEY http {r.status_code}: {body}"); sys.exit(8)
+if r.status_code in (400, 404) and "model" in r.text.lower():
+    print(f"BADMODEL http {r.status_code}: {body}"); sys.exit(7)
+if r.status_code == 429 or "insufficient" in r.text.lower():
+    print(f"EXHAUSTED http {r.status_code}: {body}"); sys.exit(9)
+print(f"SKIP http {r.status_code}: {body}")
+PYZ
+)"
+        _zpf_status=$?
+        set -e
+        case "$_zpf_status" in
+            7)  _err "Z.ai does not serve model '$MODEL_STRING'."
+                _err "  $(printf '%s' "$_zpf_out" | grep -m1 BADMODEL)"
+                _err "Set ANUBIS_GLM_MODEL=<string> in $CONF, or pass -m <literal>."
+                exit 4 ;;
+            8)  _err "Z.ai rejected the API key."
+                _err "  $(printf '%s' "$_zpf_out" | grep -m1 BADKEY)"
+                _err "Re-run 'glm login', or fix ANUBIS_ZAI_API_KEY in $CONF."
+                exit 4 ;;
+            9)  _err "the Z.ai Coding Plan is not spendable right now:"
+                _err "  $(printf '%s' "$_zpf_out" | grep -m1 EXHAUSTED)"
+                _err "Quota refreshes on 5-hour rolling windows. Wait, or pass --skip-preflight."
+                exit 4 ;;
+        esac
+        case "$_zpf_out" in
+            *OK*)   _ok "pre-flight: Z.ai OK (served: $(printf '%s' "$_zpf_out" | sed -n 's/.*served=//p' | head -1))" ;;
+            *SKIP*) _warn "pre-flight: Z.ai check inconclusive, continuing: $(printf '%s' "$_zpf_out" | grep -m1 SKIP)" ;;
+        esac
+    fi
+
     _ok "pre-flight: checking subscription quota"
     export PYTHONPATH="$_script_dir${PYTHONPATH:+:$PYTHONPATH}"
     _pf_model="$(_harbor_arg_value --model || true)"
     [ -n "$_pf_model" ] || _pf_model="$DEFAULT_MODEL"
+    # On the GLM route the agent never touches the subscription, so probing it
+    # with a GLM string would ask Anthropic about a model it has never heard
+    # of. The subscription is still spent -- by the judge -- so probe that
+    # instead and keep the quota check meaningful.
+    if [ "$MODEL_ROUTE" = "zai" ]; then
+        _pf_model="${JUDGE_MODEL:-$DEFAULT_JUDGE}"
+        _ok "pre-flight: agent runs on Z.ai; probing judge model instead"
+    fi
     set +e
     _pf_out="$("$PYTHON" -m claude_oauth.launcher --container-host 127.0.0.1 -- \
         "$PYTHON" - "$_pf_model" <<'PYPF' 2>&1

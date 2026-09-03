@@ -101,6 +101,44 @@ choose), then injects three verifier env vars via Harbor's `--ve`:
 Defaults injected unless overridden: `--agent claude-code`,
 `--model claude-opus-4-8`. Judge default: `claude-sonnet-4-6`.
 
+### Model routing
+
+`-m/--model` resolves an alias into a literal model string plus a provider
+route. Only the wrapper knows aliases exist; harbor, the pre-flight probe and
+the trajectory metadata all see the resolved string.
+
+| `-m` value | resolves to | route |
+|---|---|---|
+| *(omitted)* | `claude-opus-4-8` | subscription |
+| `opus-5`, `opus5` | `claude-opus-5` | subscription |
+| `claude-*`, `anthropic/*` | literal | subscription |
+| `glm`, `glm-5.3`, `glm5.3` | `$ANUBIS_GLM_MODEL`, else `glm-5.3` | Z.ai |
+| `glm-*`, `zai/*` | literal | Z.ai |
+| anything else | — | rejected, exit 2 |
+
+On the Z.ai route the agent reaches `https://api.z.ai/api/anthropic` directly
+instead of the subscription bridge, via an `env` wrapper around `harbor` that
+also does `env -u CLAUDE_CODE_OAUTH_TOKEN` — a Claude subscription bearer must
+never be transmitted to a third party. The bridge still starts, because **the
+rubric judge stays on `claude-sonnet-4-6` over the subscription on both
+routes**, so scores remain comparable across agent cohorts.
+
+The key is resolved from `ANUBIS_ZAI_API_KEY` → `$ANUBIS_HOME/subscription.env`
+→ `~/.zai_api_key` (written by `glm login` from the standalone zai-bridge), so a
+laptop already set up for that bridge needs no extra configuration. Without a
+key the run exits 5 before harbor is invoked.
+
+Pre-flight probes Z.ai first (bad key → exit 4, unserved model string → exit 4,
+quota → exit 4) and reports which model actually answered, since Z.ai maps
+Claude model names to GLM models server-side. It then probes the *judge* model
+against the subscription rather than the GLM string, because the agent never
+touches the subscription on this route.
+
+⚠️ `glm-5.3` is unverified against a live Z.ai account — their published Claude
+Code docs still list `glm-4.x`. If it is wrong, set `ANUBIS_GLM_MODEL`; the
+pre-flight probe turns a wrong string into a one-second error rather than a run
+that dies inside the first trial.
+
 Caveats:
 
 - **Only affects rubric tasks.** A task graded by pytest or a hash ignores the
@@ -154,6 +192,9 @@ scripts/anubis-auth add account_b   # after signing in as the second account
 | `ANUBIS_CC_UPSTREAM` | `https://api.anthropic.com` | Upstream endpoint |
 | `ANUBIS_HOME` | `~/.anubis` | Where credentials and config live |
 | `HARBOR_BIN` | auto-detected | Path to the `harbor` executable |
+| `ANUBIS_ZAI_API_KEY` | `~/.zai_api_key` | Z.ai Coding Plan key for the GLM route |
+| `ANUBIS_ZAI_BASE_URL` | `https://api.z.ai/api/anthropic` | Z.ai Anthropic-compatible endpoint |
+| `ANUBIS_GLM_MODEL` | `glm-5.3` | Model string the `glm` alias resolves to |
 
 ### Tests
 

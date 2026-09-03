@@ -12,6 +12,15 @@
 # trajectory-usage endpoint. Everything after the task and k is passed straight
 # through, so `scripts/anubis-run foo 2 --no-grade` works.
 #
+# That passthrough is also how model selection works -- this script holds no
+# model catalogue of its own, so the two can never drift:
+#
+#   scripts/anubis-run wire-handshake 8 --model claude-opus-5   # subscription
+#   scripts/anubis-run wire-handshake 8 --model glm             # Z.ai (glm-5.3)
+#
+# See scripts/README.md "Model routing" for the full alias table and the Z.ai
+# credential/pre-flight behaviour.
+#
 # Task lookup accepts, in order: an existing path; a directory name under
 # dataset/ or Tasks_INPUT/; or a substring of a task's `[task] name` in its
 # task.toml (so "wire-handshake" finds terminal-tasks/wire-handshake-client).

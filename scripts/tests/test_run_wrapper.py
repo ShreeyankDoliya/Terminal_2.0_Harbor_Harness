@@ -31,7 +31,24 @@ def creds(tmp_path: Path) -> Path:
     return pool
 
 
-def _run(creds: Path, *args: str, secret: str = "test-secret") -> str:
+def _invoke(
+    creds: Path,
+    *args: str,
+    secret: str = "test-secret",
+    zai_key: str | None = None,
+    glm_model: str | None = None,
+) -> subprocess.CompletedProcess:
+    """Run the wrapper under --dry-run with a hermetic environment.
+
+    ANUBIS_HOME and HOME are redirected into the test's tmp dir so the
+    developer's real ~/.anubis/subscription.env and ~/.zai_api_key can never
+    leak into an assertion — without that, a laptop configured for the GLM
+    route would pass the "fails without a key" test.
+    """
+    sandbox = creds.parent
+    (sandbox / "anubis_home").mkdir(exist_ok=True)
+    (sandbox / "home").mkdir(exist_ok=True)
+
     env = dict(os.environ)
     env.update(
         {
@@ -40,22 +57,34 @@ def _run(creds: Path, *args: str, secret: str = "test-secret") -> str:
             # A python that can import fastapi/uvicorn/httpx; the wrapper
             # refuses to run without one.
             "PATH": f"{SCRIPTS_DIR / '.venv' / 'bin'}:{env.get('PATH', '')}",
+            "ANUBIS_HOME": str(sandbox / "anubis_home"),
+            "HOME": str(sandbox / "home"),
         }
     )
     if secret:
         env["ANUBIS_CC_BRIDGE_SECRET"] = secret
     else:
         env.pop("ANUBIS_CC_BRIDGE_SECRET", None)
-    env.pop("ANTHROPIC_BASE_URL", None)
-    env.pop("REWARDKIT_FORCE_OAUTH", None)
+    for var in ("ANTHROPIC_BASE_URL", "REWARDKIT_FORCE_OAUTH",
+                "ANUBIS_ZAI_API_KEY", "ANUBIS_GLM_MODEL",
+                "ANUBIS_ZAI_BASE_URL"):
+        env.pop(var, None)
+    if zai_key is not None:
+        env["ANUBIS_ZAI_API_KEY"] = zai_key
+    if glm_model is not None:
+        env["ANUBIS_GLM_MODEL"] = glm_model
 
-    result = subprocess.run(
+    return subprocess.run(
         ["bash", str(SCRIPT), "--dry-run", *args],
         capture_output=True,
         text=True,
         env=env,
         timeout=120,
     )
+
+
+def _run(creds: Path, *args: str, **kwargs) -> str:
+    result = _invoke(creds, *args, **kwargs)
     return result.stdout + result.stderr
 
 
@@ -156,3 +185,80 @@ class TestJudgeRouting:
 def _norm(text: str) -> str:
     """The dry-run printer uses %q, which pads with double spaces."""
     return re.sub(r"\s+", " ", text)
+
+
+class TestModelRouting:
+    """The GLM/Z.ai route.
+
+    A regression here is expensive in a specific way: the agent would either
+    run on the wrong provider, or a Claude subscription bearer would be sent to
+    a third-party endpoint. Both are invisible in a successful run.
+    """
+
+    KEY = "test.fakekey123"
+
+    def test_glm_alias_resolves_to_default_model(self, creds):
+        out = _norm(_run(creds, "-p", "T", "-m", "glm", zai_key=self.KEY))
+        assert "-m glm-5.3" in out
+        assert "via Z.ai" in out
+
+    def test_glm_route_points_agent_at_zai(self, creds):
+        out = _norm(_run(creds, "-p", "T", "-m", "glm", zai_key=self.KEY))
+        assert "ANTHROPIC_BASE_URL=https://api.z.ai/api/anthropic" in out
+        # Both key vars: harbor forwards whichever it finds, Z.ai honours the
+        # AUTH_TOKEN form.
+        assert f"ANTHROPIC_API_KEY={self.KEY}" in out
+        assert f"ANTHROPIC_AUTH_TOKEN={self.KEY}" in out
+
+    def test_glm_route_strips_the_subscription_bearer(self, creds):
+        """A Claude OAuth token must never reach a third-party endpoint."""
+        out = _norm(_run(creds, "-p", "T", "-m", "glm", zai_key=self.KEY))
+        assert "env -u CLAUDE_CODE_OAUTH_TOKEN" in out
+
+    def test_literal_glm_model_passes_through(self, creds):
+        """The requirements-pinned glm-5.2 must work without a code change."""
+        out = _norm(_run(creds, "-p", "T", "-m", "glm-5.2", zai_key=self.KEY))
+        assert "-m glm-5.2" in out
+        assert "glm-5.3" not in out
+
+    def test_anubis_glm_model_overrides_the_default(self, creds):
+        out = _norm(
+            _run(creds, "-p", "T", "-m", "glm", zai_key=self.KEY, glm_model="glm-4.7")
+        )
+        assert "-m glm-4.7" in out
+        assert "glm-5.3" not in out
+
+    def test_glm_without_a_key_fails_before_harbor(self, creds):
+        result = _invoke(creds, "-p", "T", "-m", "glm")
+        out = result.stdout + result.stderr
+        assert result.returncode == 5
+        assert "needs a Z.ai API key" in out
+        # The harbor command must never have been composed.
+        assert "/usr/bin/true" not in out
+
+    def test_unknown_model_is_rejected(self, creds):
+        result = _invoke(creds, "-p", "T", "-m", "gpt-4")
+        assert result.returncode == 2
+        assert "unknown --model" in (result.stdout + result.stderr)
+        assert "/usr/bin/true" not in (result.stdout + result.stderr)
+
+    def test_opus5_alias_resolves(self, creds):
+        out = _norm(_run(creds, "-p", "T", "-m", "opus-5"))
+        assert "-m claude-opus-5" in out
+
+    def test_anthropic_route_adds_no_env_prefix(self, creds):
+        """The default path must compose exactly as it did before GLM existed."""
+        out = _norm(_run(creds, "-p", "T"))
+        assert "env -u" not in out
+        assert "api.z.ai" not in out
+
+    def test_judge_stays_on_the_subscription_over_glm(self, creds):
+        """Scores must stay comparable across agent cohorts."""
+        out = _norm(
+            _run(creds, "-p", "T", "-m", "glm", "--judge-with", zai_key=self.KEY)
+        )
+        assert "--ve REWARDKIT_JUDGE=claude-sonnet-4-6" in out
+        assert "--ve ANTHROPIC_API_BASE=http://" in out
+
+    def test_no_empty_argument_leaks_on_the_glm_route(self, creds):
+        assert "''" not in _run(creds, "-p", "T", "-m", "glm", zai_key=self.KEY)
