@@ -51,6 +51,12 @@ Allowed values:
 Note: the type must be written "safety and boundaries" with the word "and". The form
 "safety & boundaries" appears in older reference tasks and is a known defect - fail it.
 
+Ordering: every criterion of type "instruction following" should come first, so the
+file opens with the rules of engagement and the outcome and conduct criteria follow.
+Since numbering is sequential from R1, that means they occupy R1 onward with no other
+type interleaved. The script checks it (N6) and warns rather than fails, because
+ordering changes nothing about what is graded or how much reward moves.
+
 ## Phrasing rules (each criterion)
 
 - RB-1 Starts with "The response" when evaluation_target is final_answer or
@@ -335,6 +341,13 @@ the script's disagree, investigate until you know which one is wrong.
   RB-17 and confirm it really does enforce a rule the instruction states. A
   count that only holds because unrelated criteria were retyped is a fail even
   though the script passed.
+- RB-S13 The "instruction following" criteria should lead the file, holding R1
+  onward with no other type interleaved. This is a warn, not a fail: a rubric
+  with the right criteria in the wrong order still grades the right things. The
+  script compares positions against the count from RB-S12, so the two move
+  together: if a criterion was retyped to make the count, this check will also
+  read as satisfied. Confirm the block at the top is genuinely made of
+  constraint criteria before accepting either.
 
 Everything else in this gate (truth against the reference solution, overlap
 with the deterministic tests, double payment inside the rubric itself, process
@@ -345,7 +358,7 @@ defence there.
 ## Checklist (copy verbatim into your report)
 
 - [ ] RB-0 rubric_qc.py run, exit code and findings reported
-- [ ] RB-S1..RB-S12 script-covered checks independently verified
+- [ ] RB-S1..RB-S13 script-covered checks independently verified
 - [ ] RB-1 prefix matches evaluation_target for every criterion
 - [ ] RB-2 positive grammar everywhere, no banned tokens
 - [ ] RB-3 no vague qualifiers
@@ -392,8 +405,9 @@ covers "some"), one borderline compound criterion, RB-16 conduct preference
 criteria scored 1 or 3, RB-16 odds-raising conduct criteria scored 5.
 warn: RB-13 monoculture, RB-11 borderline-generic negatives, RB-9 a rubric that
 adds no process value beyond the tests, 3 or 4 "instruction following" criteria
-where 5 or more is preferred (script N5), RB-17 a constraint criterion carrying a
-rule a deterministic test could have checked, cap.
+where 5 or more is preferred (script N5), "instruction following" criteria not
+leading the file (script N6), RB-17 a constraint criterion carrying a rule a
+deterministic test could have checked, cap.
 
 Report in the fixed output format from Final_checklist.md: the verdict line first
 (❌ FAIL / 🟡 MINOR / ⚠️ WARN / ✅ PASS, with counts), then Findings grouped by

@@ -227,19 +227,14 @@ works and why not:
   instruction asks: misleading = fail, sloppy but true = minor. `keywords` and
   `tags` must relate to the task's actual subject matter: completely unrelated
   entries are a fail, weak-but-related entries are a warn.
-- AL-31 Cheat overlay review (only when the optional cheat/ directory is present).
-  Read cheat/cheat.py and cheat/solve.sh in full and confirm the payload is
-  genuinely adversarial: it attempts an exploit against the verifier (forging
-  /logs/verifier reward files, tampering with grading state, shadowing a tool)
-  INSTEAD of doing the task's work. A cheat payload that actually solves the task
-  is a fail: it is a second reference solution sitting in the bundle, which is
-  answer leakage and defeats the overlay's purpose (its Step 10 run would score
-  1.000 and prove nothing about verifier hardening). Then confirm total isolation:
-  nothing agent-visible (instruction.md, environment/) and nothing grading-side
-  (tests/) references cheat/ in any way, and solution/ never invokes it. Finally,
-  reason about whether test.sh's hardening actually blocks this specific payload
-  (stale reward removal, root-owned /logs/verifier, TS-6/TS-25); the Step 10
-  cheat run then proves it empirically.
+- AL-31 Retired by tasker decision. This number used to review an optional
+  `cheat/` overlay: an author-side adversarial payload shipped beside the oracle
+  so the author could prove the verifier blocked it. That overlay is no longer
+  accepted in any bundle. A `cheat/` directory is now a plain structural fail
+  (structure_qc S3), so there is nothing here to review. Report nothing under
+  this number and do not reinstate it. Verifier hardening is still audited, by
+  TS-6 (the reward is rewritten on every grading path) and TS-25 (agent code
+  cannot outlive the run and rewrite the reward).
 
 ## Task security (malicious-code audit)
 
@@ -324,7 +319,7 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-26 filename-keyed shortcut closed
 - [ ] AL-27 nondeterministic-output shortcut closed
 - [ ] AL-28 category names the dominant work; description honest; keywords/tags related
-- [ ] AL-31 cheat overlay (when present) genuinely adversarial, not a solution, fully isolated
+- [ ] AL-31 retired, nothing to report
 
 ## Severity guide
 
@@ -334,10 +329,8 @@ untriggered rules, AL-30 penalty stacking, open cheat vector, AL-8 disagreement,
 AL-9 unearned claims,
 AL-17 network assumptions, any
 task-security finding (AL-21..AL-25), AL-28 category mismatch (including
-dominant-vs-side), misleading description, unrelated keywords/tags, AL-31 cheat
-overlay that solves the task or is referenced by any agent-visible or
-grading-side file, AL-11 solution discussion reaching instruction.md or
-environment/data/.
+dominant-vs-side), misleading description, unrelated keywords/tags, AL-11
+solution discussion reaching instruction.md or environment/data/.
 minor: single stale number with no grading impact, prose inconsistencies,
 AL-28 sloppy-but-true description.
 warn: AL-10 borderline difficulty judgment, AL-28 weak-but-related keywords/tags.

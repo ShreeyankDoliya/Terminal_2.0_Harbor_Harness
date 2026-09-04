@@ -41,6 +41,9 @@ What this script enforces:
   N5      at least 3 criteria of type "instruction following" (5 preferred).
           These grade rules of engagement the instruction states out loud,
           which is a signal separate from whether the answer came out right.
+  N6      those criteria should lead the file, holding R1 onward with no other
+          type interleaved, so the rules of engagement are read before the
+          rest. Warn only: ordering does not change what is graded.
 
 Usage: python3 rubric_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -244,6 +247,23 @@ def main() -> int:
         warn("N5", f"{n_if} 'instruction following' criteria; 5 or more preferred")
     else:
         ok("N5", f"{n_if} 'instruction following' criteria")
+
+    # Deliberately a warn, not a fail: ordering changes nothing about what is
+    # graded or how much reward moves, so a misordered rubric is still correct.
+    if n_if:
+        misplaced = [
+            str(c.get("number") or f"index {i}")
+            for i, c in enumerate(data[:n_if])
+            if not (isinstance(c, dict) and c.get("type") == "instruction following")
+        ]
+        if misplaced:
+            warn(
+                "N6",
+                f"'instruction following' criteria should come first; "
+                f"positions 1..{n_if} include {', '.join(misplaced)}",
+            )
+        else:
+            ok("N6", f"the {n_if} 'instruction following' criteria lead the file")
 
     types = {c.get("type") for c in data if isinstance(c, dict)}
     targets = {c.get("evaluation_target") for c in data if isinstance(c, dict)}
