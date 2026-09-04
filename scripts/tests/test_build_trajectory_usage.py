@@ -757,7 +757,18 @@ def test_judge_cost_is_none_without_litellm(tmp_path, monkeypatch):
     trial = _make_trial(
         tmp_path, report={"judge_model": "claude-sonnet-4-6", "judge_usage": JUDGE_USAGE}
     )
-    assert bt.build_judge_lines(trial)[0]["judge_cost_usd"] is None
+    # Without litellm the local rate table now prices known models rather than
+    # leaving the cost null -- a null judge cost was reaching Odoo on every run,
+    # because litellm is declared in harness/pyproject.toml but no venv carries it.
+    cost = bt.build_judge_lines(trial)[0]["judge_cost_usd"]
+    assert cost is not None and cost > 0
+
+    # A model in neither litellm nor the table still yields null, not a guess.
+    trial2 = _make_trial(
+        tmp_path / "other",
+        report={"judge_model": "some-unreleased-model", "judge_usage": JUDGE_USAGE},
+    )
+    assert bt.build_judge_lines(trial2)[0]["judge_cost_usd"] is None
 
 
 def test_unknown_model_prices_to_none_not_zero(tmp_path, monkeypatch):

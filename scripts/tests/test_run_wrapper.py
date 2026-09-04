@@ -37,6 +37,7 @@ def _invoke(
     secret: str = "test-secret",
     zai_key: str | None = None,
     glm_model: str | None = None,
+    judge_provider: str | None = None,
 ) -> subprocess.CompletedProcess:
     """Run the wrapper under --dry-run with a hermetic environment.
 
@@ -67,8 +68,11 @@ def _invoke(
         env.pop("ANUBIS_CC_BRIDGE_SECRET", None)
     for var in ("ANTHROPIC_BASE_URL", "REWARDKIT_FORCE_OAUTH",
                 "ANUBIS_ZAI_API_KEY", "ANUBIS_GLM_MODEL",
-                "ANUBIS_ZAI_BASE_URL"):
+                "ANUBIS_ZAI_BASE_URL", "ANUBIS_JUDGE_PROVIDER",
+                "ANUBIS_CODEX_JUDGE_MODEL", "ANUBIS_CODEX_BRIDGE_SECRET"):
         env.pop(var, None)
+    if judge_provider is not None:
+        env["ANUBIS_JUDGE_PROVIDER"] = judge_provider
     if zai_key is not None:
         env["ANUBIS_ZAI_API_KEY"] = zai_key
     if glm_model is not None:
@@ -115,44 +119,54 @@ class TestDefaults:
 
 
 class TestJudgeRouting:
+    """The Anthropic judge route.
+
+    The harness default judge is now Codex (see TestCodexJudgeRouting), so every
+    test here pins `judge_provider="anthropic"` on purpose: this is the
+    documented one-line rollback, and it must keep composing exactly as it did
+    before the Codex provider existed.
+    """
+
+    ANTHROPIC = {"judge_provider": "anthropic"}
+
     def test_judge_off_by_default(self, creds):
         out = _run(creds, "-p", "T")
         assert "REWARDKIT_JUDGE" not in out
         assert "--port" not in out
 
     def test_judge_with_defaults_to_sonnet_4_6(self, creds):
-        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        out = _norm(_run(creds, "-p", "T", "--judge-with", **self.ANTHROPIC))
         assert "--ve REWARDKIT_JUDGE=claude-sonnet-4-6" in out
 
     def test_judge_model_can_be_pinned(self, creds):
-        out = _norm(_run(creds, "-p", "T", "--judge-with", "claude-sonnet-5"))
+        out = _norm(_run(creds, "-p", "T", "--judge-with", "claude-sonnet-5", **self.ANTHROPIC))
         assert "--ve REWARDKIT_JUDGE=claude-sonnet-5" in out
 
     def test_judge_model_equals_form(self, creds):
-        out = _norm(_run(creds, "-p", "T", "--judge-with=claude-sonnet-5"))
+        out = _norm(_run(creds, "-p", "T", "--judge-with=claude-sonnet-5", **self.ANTHROPIC))
         assert "--ve REWARDKIT_JUDGE=claude-sonnet-5" in out
 
     def test_judge_flag_does_not_swallow_the_next_flag(self, creds):
         """`--judge-with -p T` must take the default, not treat '-p' as a model."""
-        out = _norm(_run(creds, "--judge-with", "-p", "T"))
+        out = _norm(_run(creds, "--judge-with", "-p", "T", **self.ANTHROPIC))
         assert "--ve REWARDKIT_JUDGE=claude-sonnet-4-6" in out
         assert "-p T" in out
 
     def test_bridge_port_is_pinned_and_matches_the_judge_url(self, creds):
         """The verifier is told a URL; the bridge must actually listen there."""
-        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        out = _norm(_run(creds, "-p", "T", "--judge-with", **self.ANTHROPIC))
         port = re.search(r"--port (\d+)", out)
         url = re.search(r"ANTHROPIC_API_BASE=http://[^:]+:(\d+)", out)
         assert port and url, out
         assert port.group(1) == url.group(1)
 
     def test_judge_gets_the_bridge_secret(self, creds):
-        out = _norm(_run(creds, "-p", "T", "--judge-with", secret="s3cr3t"))
+        out = _norm(_run(creds, "-p", "T", "--judge-with", secret="s3cr3t", **self.ANTHROPIC))
         assert "--ve ANTHROPIC_API_KEY=s3cr3t" in out
 
     def test_judge_url_uses_a_container_reachable_host(self, creds):
         """127.0.0.1 inside the verifier container is the container itself."""
-        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        out = _norm(_run(creds, "-p", "T", "--judge-with", **self.ANTHROPIC))
         host = re.search(r"ANTHROPIC_API_BASE=http://([^:]+):", out)
         assert host and host.group(1) not in ("127.0.0.1", "localhost", "0.0.0.0")
 
@@ -255,10 +269,86 @@ class TestModelRouting:
     def test_judge_stays_on_the_subscription_over_glm(self, creds):
         """Scores must stay comparable across agent cohorts."""
         out = _norm(
-            _run(creds, "-p", "T", "-m", "glm", "--judge-with", zai_key=self.KEY)
+            _run(creds, "-p", "T", "-m", "glm", "--judge-with", zai_key=self.KEY,
+                 judge_provider="anthropic")
         )
         assert "--ve REWARDKIT_JUDGE=claude-sonnet-4-6" in out
         assert "--ve ANTHROPIC_API_BASE=http://" in out
 
     def test_no_empty_argument_leaks_on_the_glm_route(self, creds):
         assert "''" not in _run(creds, "-p", "T", "-m", "glm", zai_key=self.KEY)
+
+
+class TestCodexJudgeRouting:
+    """The Codex judge route, which is the harness default.
+
+    A regression here is expensive in a specific way: the judge silently falls
+    back to the Anthropic wire and every rubric score is produced by a different
+    model than the one the run claims to have used.
+    """
+
+    def test_codex_is_the_default_judge_provider(self, creds):
+        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        assert "--ve REWARDKIT_JUDGE=gpt-5.6-sol" in out
+        assert "claude-sonnet-4-6" not in out
+
+    def test_codex_route_injects_both_openai_base_names(self, creds):
+        """litellm reads OPENAI_API_BASE, the OpenAI SDK reads OPENAI_BASE_URL."""
+        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        assert "--ve OPENAI_API_BASE=http://" in out
+        assert "--ve OPENAI_BASE_URL=http://" in out
+        assert "--ve OPENAI_API_KEY=" in out
+
+    def test_codex_route_does_not_inject_anthropic_judge_vars(self, creds):
+        """A stray ANTHROPIC_API_KEY in the verifier is a credential leak."""
+        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        assert "--ve ANTHROPIC_API_BASE=" not in out
+        assert "--ve ANTHROPIC_API_KEY=" not in out
+
+    def test_codex_launcher_nests_inside_the_claude_launcher(self, creds):
+        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        cc = out.index("claude_oauth.launcher")
+        codex = out.index("codex_oauth.launcher")
+        harbor = out.index("harbor run") if "harbor run" in out else len(out)
+        assert cc < codex < harbor, out
+
+    def test_codex_bridge_port_matches_the_judge_url(self, creds):
+        """The verifier is told a URL; that bridge must listen on that port."""
+        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        port = re.search(r"codex_oauth\.launcher --port (\d+)", out)
+        url = re.search(r"OPENAI_API_BASE=http://[^:]+:(\d+)", out)
+        assert port and url, out
+        assert port.group(1) == url.group(1)
+
+    def test_codex_judge_model_is_overridable(self, creds):
+        env_extra = {"ANUBIS_CODEX_JUDGE_MODEL": "gpt-5.5"}
+        result = _invoke(creds, "-p", "T", "--judge-with")
+        # sanity: default first
+        assert "gpt-5.6-sol" in _norm(result.stdout + result.stderr)
+        import os as _os
+        import subprocess as _sp
+        env = dict(_os.environ)
+        env.update({
+            "ANUBIS_CC_ACCOUNT_POOL": str(creds),
+            "HARBOR_BIN": "/usr/bin/true",
+            "PATH": f"{SCRIPTS_DIR / '.venv' / 'bin'}:{env.get('PATH', '')}",
+            "ANUBIS_HOME": str(creds.parent / "anubis_home"),
+            "HOME": str(creds.parent / "home"),
+            "ANUBIS_CC_BRIDGE_SECRET": "test-secret",
+            **env_extra,
+        })
+        out = _norm(_sp.run(["bash", str(SCRIPT), "--dry-run", "-p", "T", "--judge-with"],
+                            capture_output=True, text=True, env=env, timeout=120).stdout)
+        assert "--ve REWARDKIT_JUDGE=gpt-5.5" in out
+
+    def test_codex_and_glm_compose_together(self, creds):
+        """Agent on Z.ai, judge on Codex: three layers, no interference."""
+        out = _norm(_run(creds, "-p", "T", "-m", "glm", "--judge-with",
+                         zai_key="test.fakekey123"))
+        assert "-m glm-5.3" in out
+        assert "--ve REWARDKIT_JUDGE=gpt-5.6-sol" in out
+        assert "env -u CLAUDE_CODE_OAUTH_TOKEN" in out
+        assert "codex_oauth.launcher" in out
+
+    def test_no_empty_argument_leaks_on_the_codex_route(self, creds):
+        assert "''" not in _run(creds, "-p", "T", "--judge-with")

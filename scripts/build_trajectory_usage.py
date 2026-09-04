@@ -87,6 +87,7 @@ import json
 import logging
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -163,6 +164,115 @@ class TrajectoryMetrics:
         return self.input_tokens is None and self.output_tokens is None
 
 
+#: Per-million-token USD rates for models litellm's table does not carry.
+#:
+#: These are the vendors' published API list prices. Both models actually run on
+#: a prepaid subscription here, so the figure is a NOTIONAL cost, not metered
+#: spend -- which is exactly the convention the Claude runs already follow
+#: (claude-opus-5 reports a dollar cost while running on a Max subscription).
+#: Reporting them the same way keeps every row in Odoo comparable.
+#:
+#: Override without touching code by setting ANUBIS_MODEL_RATES in
+#: ~/.anubis/subscription.env to a JSON object of the same shape, e.g.
+#:   ANUBIS_MODEL_RATES={"glm-5.3": {"input": 1.40, "cached_input": 0.26, "output": 4.40}}
+#: Sources checked 2026-09-04; verify against the vendor rate card before
+#: treating these as authoritative for billing.
+_FALLBACK_RATES_USD_PER_M: dict[str, dict[str, float]] = {
+    # Anthropic first-party rates. Present so judge cost works without litellm,
+    # which is declared in harness/pyproject.toml but has no venv on this host;
+    # litellm still wins when it is importable.
+    "claude-opus-5": {"input": 5.00, "cached_input": 0.50, "cache_write": 6.25, "output": 25.00},
+    "claude-opus-4-8": {"input": 5.00, "cached_input": 0.50, "cache_write": 6.25, "output": 25.00},
+    "claude-sonnet-4-6": {"input": 3.00, "cached_input": 0.30, "cache_write": 3.75, "output": 15.00},
+    "claude-sonnet-5": {"input": 2.00, "cached_input": 0.20, "cache_write": 2.50, "output": 10.00},
+    "claude-haiku-4-5": {"input": 1.00, "cached_input": 0.10, "cache_write": 1.25, "output": 5.00},
+    # Z.ai published rate card.
+    "glm-5.3": {"input": 1.40, "cached_input": 0.26, "output": 4.40},
+    "glm-5.2": {"input": 1.40, "cached_input": 0.26, "output": 4.40},
+    "glm-4.7": {"input": 0.60, "cached_input": 0.11, "output": 2.20},
+    # OpenAI GPT-5.6 family. Sol's rate is reported inconsistently across
+    # trackers ($5/$30 at launch, $4/$20 after an August cut); the launch rate
+    # is used as the conservative figure. Override if your account differs.
+    "gpt-5.6-sol": {"input": 5.00, "cached_input": 0.50, "cache_write": 6.25, "output": 30.00},
+    "gpt-5.6-terra": {"input": 2.00, "cached_input": 0.20, "output": 12.00},
+    "gpt-5.6-luna": {"input": 0.20, "cached_input": 0.02, "output": 1.20},
+}
+
+
+def _model_rates(model: str) -> Optional[dict[str, float]]:
+    """Rates for one model: operator override first, then the built-in table."""
+    raw = os.environ.get("ANUBIS_MODEL_RATES", "").strip()
+    if raw:
+        try:
+            override = json.loads(raw)
+            if isinstance(override, dict) and isinstance(override.get(model), dict):
+                return override[model]
+        except ValueError:
+            _LOG.debug("ANUBIS_MODEL_RATES is not valid JSON; ignoring it")
+    return _FALLBACK_RATES_USD_PER_M.get(model)
+
+
+def _fresh_input_tokens(
+    total_prompt_tokens: Optional[float],
+    cache_read_tokens: Optional[float],
+    cache_write_tokens: Optional[float],
+) -> Optional[float]:
+    """Full-price input tokens, given a cache-inclusive prompt total.
+
+    Harbor reports ``total_prompt_tokens`` as everything the model read, cache
+    included; the cache buckets are then billed at their own rates. Subtracting
+    them here is what keeps a mostly-cached trajectory from being priced as if
+    every token were fresh.
+    """
+    if total_prompt_tokens is None:
+        return None
+    fresh = float(total_prompt_tokens) - float(cache_read_tokens or 0) - float(
+        cache_write_tokens or 0
+    )
+    return max(fresh, 0.0)
+
+
+def _price_from_table(
+    model: Optional[str],
+    input_tokens: Optional[float],
+    output_tokens: Optional[float],
+    cached_input_tokens: Optional[float] = None,
+    cache_write_tokens: Optional[float] = None,
+) -> Optional[float]:
+    """Cost in USD from the fallback rate table, or None if the model is unknown.
+
+    Three input meters, because Anthropic bills all three differently and for a
+    cached judge prompt the write is most of the bill: fresh input at the full
+    rate, cache reads at ~0.1x, cache writes at 1.25x. Providers without a write
+    meter (OpenAI, Z.ai) simply report 0 for that bucket.
+
+    ``input_tokens`` is the uncached count as the API reports it, so the cache
+    buckets are added rather than subtracted.
+    """
+    if not model:
+        return None
+    rates = _model_rates(model)
+    if not rates:
+        return None
+    # A trial with no recorded tokens has no cost to compute. Returning 0.0 here
+    # would put "this run was free" in Odoo for a bundle that simply never
+    # reported usage -- the null it replaces is the honest answer.
+    if all(v is None for v in (input_tokens, output_tokens,
+                               cached_input_tokens, cache_write_tokens)):
+        return None
+    fresh = float(input_tokens or 0)
+    out = float(output_tokens or 0)
+    cached = float(cached_input_tokens or 0)
+    written = float(cache_write_tokens or 0)
+    per_m = 1_000_000
+    return (
+        fresh * rates.get("input", 0.0) / per_m
+        + cached * rates.get("cached_input", rates.get("input", 0.0)) / per_m
+        + written * rates.get("cache_write", rates.get("input", 0.0)) / per_m
+        + out * rates.get("output", 0.0) / per_m
+    )
+
+
 def judge_cost_usd(model: Optional[str], usage: dict) -> Optional[float]:
     """Dollar cost of one judge call, priced the same way harbor prices agents.
 
@@ -191,10 +301,17 @@ def judge_cost_usd(model: Optional[str], usage: dict) -> Optional[float]:
         )
         return prompt_cost + completion_cost
     except ImportError:
-        _LOG.debug("litellm not installed; judge_cost_usd left unset")
+        _LOG.debug("litellm not installed; falling back to the local rate table")
     except Exception as e:  # noqa: BLE001 - unknown model, API change, anything
-        _LOG.debug("could not price the judge call for %r: %s", model, e)
-    return None
+        _LOG.debug("litellm could not price %r (%s); trying the rate table", model, e)
+    # litellm absent or the model is not in its table (glm-*, gpt-5.6-*).
+    return _price_from_table(
+        model,
+        prompt_tokens,
+        completion_tokens,
+        _as_number(usage.get("cache_read_input_tokens")),
+        _as_number(usage.get("cache_creation_input_tokens")),
+    )
 
 
 def build_judge_lines(trial_dir: Path) -> list[dict[str, Any]]:
@@ -252,6 +369,47 @@ def run_index_for(trial_dir: Path) -> Optional[int]:
     return None
 
 
+def _bare_task_id(name: Optional[str]) -> Optional[str]:
+    """The task id alone, without the collection namespace.
+
+    ``task.toml`` declares ``[task] name`` as a namespaced path, e.g.
+    ``terminal-bench/vault-nonce-recovery``. Odoo's task_id column wants the id
+    itself; the ``terminal-bench/`` prefix made every row read as if it came
+    from the public benchmark. Stripping happens here, at the reporting
+    boundary, rather than by editing task.toml -- those files are manifest-bound
+    audit evidence and rewriting them would invalidate the signature.
+    """
+    if not name:
+        return name
+    return name.rsplit("/", 1)[-1] or name
+
+
+def _trial_started_at(trial_dir: Path) -> Optional[str]:
+    """When the trial actually began, as a local-offset ISO 8601 stamp.
+
+    Harbor records ``started_at`` per trial in result.json, in UTC. Without it
+    every record in a job carried the moment build_trajectory_usage ran, so a
+    pass@8 that spanned forty minutes arrived in Odoo as eight trajectories
+    created in the same second. Returns None when the field is missing, so the
+    caller can fall back to now rather than inventing a time.
+    """
+    try:
+        raw = json.loads((trial_dir / "result.json").read_text())
+    except (OSError, ValueError):
+        return None
+    started = raw.get("started_at")
+    if not isinstance(started, str) or not started.strip():
+        return None
+    try:
+        # Harbor writes a trailing "Z"; fromisoformat only learned it in 3.11.
+        parsed = datetime.fromisoformat(started.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone().isoformat(timespec="seconds")
+
+
 def build_record(
     trial_dir: Path,
     *,
@@ -272,16 +430,35 @@ def build_record(
 
     record: dict[str, Any] = {
         **project.to_metadata(),
-        "task_id": identity.task_id,
+        "task_id": _bare_task_id(identity.task_id),
         "trajectory_id": identity.trajectory_id,
         **budget.to_metadata(),
-        "generated_at": generated_at or _now_iso(),
+        "generated_at": generated_at or _trial_started_at(trial_dir) or _now_iso(),
         "model_name": identity.model_name,
         "trajectory_input_tokens": metrics.input_tokens,
         "trajectory_output_tokens": metrics.output_tokens,
         "trajectory_input_cache_tokens": metrics.cache_read_tokens,
         "trajectory_output_cache_tokens": output_cache,
-        "trajectory_cost_usd": metrics.cost_usd,
+        # The agent reports its own cost, computed inside the container from
+        # litellm's table. On a non-Anthropic route (Z.ai/GLM) that table has no
+        # entry, so the agent reports 0 or nothing -- price it here instead
+        # rather than sending a zero that reads as "this run was free".
+        "trajectory_cost_usd": metrics.cost_usd
+        or _price_from_table(
+            identity.model_name,
+            # harbor's total_prompt_tokens is cache-INCLUSIVE, unlike the
+            # Anthropic judge usage block whose input_tokens excludes cache.
+            # Passing it whole would bill the cached tokens twice -- once at the
+            # full input rate and again at the cache rate.
+            _fresh_input_tokens(
+                metrics.input_tokens,
+                metrics.cache_read_tokens,
+                metrics.cache_creation_tokens,
+            ),
+            metrics.output_tokens,
+            metrics.cache_read_tokens,
+            metrics.cache_creation_tokens,
+        ),
         "subscription_id": subscription_id,
         "judge_lines": build_judge_lines(trial_dir),
     }
@@ -356,7 +533,10 @@ def build_records(
             kept.append(t)
         trials = kept
 
-    stamp = generated_at or _now_iso()
+    # Deliberately not defaulted to now here: leaving it None lets each record
+    # resolve its own trial's start time. An explicit caller-supplied stamp
+    # still pins every record, which is what a re-send wants.
+    stamp = generated_at
     return [
         build_record(
             t,
