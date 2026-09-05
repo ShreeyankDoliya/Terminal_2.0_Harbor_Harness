@@ -99,6 +99,33 @@ def _batch_date(job: Path) -> str:
     return "undated"
 
 
+def _model_dirs(bundle: Path) -> set[str]:
+    """Model names under ``<bundle>/trajectory/``, empty if not restructured."""
+    traj = bundle / "trajectory"
+    if not traj.is_dir():
+        return set()
+    return {d.name for d in traj.iterdir() if d.is_dir()}
+
+
+def _merge_models(job: Path, target: Path, models: set[str]) -> set[str]:
+    """Move each model subtree from ``job`` into ``target``.
+
+    Only subtrees whose name is absent from the target are moved, so this can
+    never overwrite an existing cohort's runs.
+    """
+    dest_traj = target / "trajectory"
+    dest_traj.mkdir(parents=True, exist_ok=True)
+    moved = set()
+    for name in sorted(models):
+        src = job / "trajectory" / name
+        dst = dest_traj / name
+        if dst.exists():
+            continue
+        shutil.move(str(src), str(dst))
+        moved.add(name)
+    return moved
+
+
 def main(argv) -> int:
     args = [a for a in argv[1:] if not a.startswith("--")]
     if not args:
@@ -129,8 +156,25 @@ def main(argv) -> int:
         return 0
 
     if target.exists():
-        # Batches are never merged. The previous batch moves aside, date stamped
-        # from its own recorded start time so the archive stays meaningful.
+        # A bundle holds one trajectory/<model>/ subtree per model that has run
+        # the task, so two cohorts of DIFFERENT models belong in the same bundle
+        # side by side. Only a re-run of a model already present is a genuine
+        # collision: mixing two batches of one model under a single
+        # pass_summary would silently average unrelated runs.
+        incoming = _model_dirs(job)
+        existing = _model_dirs(target)
+        clash = incoming & existing
+
+        if incoming and not clash:
+            moved = _merge_models(job, target, incoming)
+            print(f"[name_job] merged {', '.join(sorted(moved))} into existing {slug}")
+            # The source bundle keeps job-level files that already exist in the
+            # target; drop it only once its payload is safely moved.
+            shutil.rmtree(job)
+            return 0
+
+        # Same model re-running, or a layout we do not recognise: fall back to
+        # the original archive-and-replace so nothing is ever merged blindly.
         archive = job.parent / "_archive" / f"{slug}-{_batch_date(target)}"
         archive.parent.mkdir(parents=True, exist_ok=True)
         n, dest = 1, archive
@@ -138,7 +182,8 @@ def main(argv) -> int:
             n += 1
             dest = archive.parent / f"{archive.name}-{n}"
         shutil.move(str(target), str(dest))
-        print(f"[name_job] archived previous batch to {dest.relative_to(job.parent)}")
+        why = f"model(s) {', '.join(sorted(clash))} already present" if clash else "unrecognised layout"
+        print(f"[name_job] archived previous batch to {dest.relative_to(job.parent)} ({why})")
 
     job.rename(target)
     return 0

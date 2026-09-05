@@ -30,6 +30,21 @@ set -euo pipefail
 _dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 _root="$(cd "$_dir/.." && pwd)"
 
+# Output root. A second model run against the same task would otherwise
+# land in the same job dir and REPLACE the first model's deliverable:
+# finalize renames the job by task name, so Output/<task>/ collides.
+# Keeping cohorts in separate roots is what makes them comparable later.
+OUT_ROOT="$_root/Output"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o|--output) OUT_ROOT="$2"; shift 2 ;;
+        -o=*|--output=*) OUT_ROOT="${1#*=}"; shift ;;
+        *) break ;;
+    esac
+done
+mkdir -p "$OUT_ROOT"
+OUT_ROOT="$(cd "$OUT_ROOT" && pwd)"
+
 _err() { printf '\033[31m[anubis-run]\033[0m %s\n' "$*" >&2; }
 _ok()  { printf '\033[32m[anubis-run]\033[0m %s\n' "$*"; }
 
@@ -121,7 +136,7 @@ fi
 : "${ANUBIS_CC_HEADROOM:=1}"
 export ANUBIS_CC_HEADROOM
 if [ -z "${ANUBIS_CC_HEADROOM_LOG_PATH:-}" ]; then
-    export ANUBIS_CC_HEADROOM_LOG_PATH="$_root/Output/${JOB_NAME}/logs/headroom.jsonl"
+    export ANUBIS_CC_HEADROOM_LOG_PATH="$OUT_ROOT/${JOB_NAME}/logs/headroom.jsonl"
     mkdir -p "$(dirname "$ANUBIS_CC_HEADROOM_LOG_PATH")"
 fi
 
@@ -143,7 +158,7 @@ if [ -z "${HARBOR_HEADROOM_LOG_PATH:-}" ]; then
     # different schemas (the bridge records call_type, the in-process path
     # records transforms_count) and are produced by different processes.
     # Merging them would make both unreadable.
-    export HARBOR_HEADROOM_LOG_PATH="$_root/Output/${JOB_NAME}/logs/headroom-inprocess.jsonl"
+    export HARBOR_HEADROOM_LOG_PATH="$OUT_ROOT/${JOB_NAME}/logs/headroom-inprocess.jsonl"
     mkdir -p "$(dirname "$HARBOR_HEADROOM_LOG_PATH")"
 fi
 
@@ -198,7 +213,7 @@ esac
 
 exec "$_dir/run-with-subscription.sh" \
     -p "$TASK_DIR" \
-    -o "$_root/Output" \
+    -o "$OUT_ROOT" \
     -k "$K" \
     --job-name "$JOB_NAME" \
     --judge-with \
