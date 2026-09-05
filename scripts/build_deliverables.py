@@ -161,8 +161,12 @@ def build_bundle(bundle: Path, deliverables_root: Path, *, force: bool = False) 
         logger.info("%s: skip, not finalized (no pass_summary.json)", bundle.name)
         return False
 
-    model_dir = layout.model_dir(bundle)
-    if model_dir is None:
+    # Every model that has run this task, not just one. A bundle measured by
+    # two cohorts holds two trajectory/<model>/ subtrees, and layout.model_dir()
+    # returns a single one -- shipping that would silently drop a whole cohort
+    # from the deliverable while still reporting success.
+    model_dirs = layout.model_dirs(bundle)
+    if not model_dirs:
         logger.info("%s: skip, no trajectory/<model>/ directory", bundle.name)
         return False
 
@@ -177,19 +181,25 @@ def build_bundle(bundle: Path, deliverables_root: Path, *, force: bool = False) 
     if target.exists():
         shutil.rmtree(target)
 
-    dst_model = target / "trajectory" / model_dir.name
-    dst_model.mkdir(parents=True)
+    n_runs, built_models = 0, []
+    for model_dir in model_dirs:
+        dst_model = target / "trajectory" / model_dir.name
+        dst_model.mkdir(parents=True)
 
-    # Built from the model directory outwards, which is why the bundle's
-    # top-level logs/ never appears here: it simply is not on this path.
-    for item in sorted(model_dir.iterdir()):
-        if layout.is_run_dir(item):
-            _copy_run(item, dst_model / item.name)
-        elif item.is_file():
-            shutil.copy2(item, dst_model / item.name)
+        # Built from the model directory outwards, which is why the bundle's
+        # top-level logs/ never appears here: it simply is not on this path.
+        for item in sorted(model_dir.iterdir()):
+            if layout.is_run_dir(item):
+                _copy_run(item, dst_model / item.name)
+            elif item.is_file():
+                shutil.copy2(item, dst_model / item.name)
 
-    n_runs = len(layout.list_run_dirs(dst_model))
-    logger.info("%s: built %d run(s) -> %s", bundle.name, n_runs, target)
+        runs = len(layout.list_run_dirs(dst_model))
+        n_runs += runs
+        built_models.append(f"{model_dir.name}={runs}")
+
+    logger.info("%s: built %d run(s) across %d model(s) [%s] -> %s",
+                bundle.name, n_runs, len(model_dirs), ", ".join(built_models), target)
     return True
 
 

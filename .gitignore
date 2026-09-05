@@ -246,3 +246,8 @@ apps/*
 
 # Generated Python virtualenvs inside bundle-generator outputs
 _gen_venv/
+
+# Pilot run artifacts: outputs, not source.
+Output/
+Output_Deliverables/
+Output_RFP/

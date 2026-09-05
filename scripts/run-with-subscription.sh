@@ -791,6 +791,20 @@ if [ -d "$_jobs_root" ] && [ -x "$_script_dir/build_deliverables.py" ]; then
         || _warn "build_deliverables.py exited non-zero (the bundle itself is unaffected)"
 fi
 
+# Then the hand-off format, which is a different consumer and so a different
+# tree: one directory per task uuid holding the task definition alongside every
+# model's trajectories, per scripts/STRUCTURE.md. It keeps the evidence
+# build_deliverables.py strips (report.json, reward.json, test-stdout.txt),
+# so neither output can be derived from the other and both are produced.
+#
+# Reads forge_tasks/ for the task side and declines quietly when that is absent,
+# which is the normal case on a branch that carries only the harness.
+# Non-fatal on the same terms as above.
+if [ -d "$_jobs_root" ] && [ -x "$_script_dir/package_rfp_bundles.py" ]; then
+    "$PYTHON" "$_script_dir/package_rfp_bundles.py" --jobs "$_jobs_root" \
+        || _warn "package_rfp_bundles.py exited non-zero (the bundle itself is unaffected)"
+fi
+
 exit "$_run_status"
 }
 
