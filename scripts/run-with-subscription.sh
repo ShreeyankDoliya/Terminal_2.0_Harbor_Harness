@@ -551,6 +551,35 @@ fi
 
 CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- ${CODEX_LAUNCHER_PREFIX[@]+"${CODEX_LAUNCHER_PREFIX[@]}"} ${AGENT_ENV_PREFIX[@]+"${AGENT_ENV_PREFIX[@]}"} "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
 
+# --- pre-flight: will this run's usage reach Odoo? ------------------------
+# Every trajectory spends real subscription quota, and that spend is only
+# recoverable as a billing record if the usage wiring is correct. It is not
+# self-announcing when it is wrong: an unset ANUBIS_USAGE_API_URL means the
+# record is written locally and silently never sent, and a wrong
+# ANUBIS_PROJECT_ID books the spend against the wrong project just as quietly.
+# Either way the run succeeds and looks fine.
+#
+# So this is a hard gate on a real run, with no bypass flag: a run whose cost
+# cannot be attributed is not worth starting, and an override would be reached
+# for by exactly the person who most needs the check.
+#
+# A --dry-run spends nothing, so gating it would protect nothing. There the
+# result is reported and the run continues, which also makes --dry-run the way
+# to inspect the wiring without committing to a trial.
+if [ ! -x "$_script_dir/preflight_usage.py" ]; then
+    _err "preflight_usage.py is missing from $_script_dir."
+    _err "The usage wiring cannot be verified, so the run is refused."
+    exit 5
+fi
+if [ "$DRY_RUN" -eq 1 ]; then
+    "$PYTHON" "$_script_dir/preflight_usage.py" --no-probe \
+        || _warn "usage wiring is incomplete; a real run would be refused here"
+elif ! "$PYTHON" "$_script_dir/preflight_usage.py"; then
+    _err "Usage reporting is not wired, so this run's cost could not be booked."
+    _err "Fix the configuration above, then run again."
+    exit 5
+fi
+
 if [ "$DRY_RUN" -eq 1 ]; then
     _ok "would run:"
     printf '  %q' "${CMD[@]}"; printf '\n'
