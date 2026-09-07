@@ -1330,8 +1330,35 @@ def check_declared_difficulty(bundle: Path, arms: list[Path], rep: BundleReport)
     model attempt it. The trajectories are the first real evidence, so this is
     the one place the original estimate can be tested rather than trusted.
 
-    The observed figure is the mean of each arm's `average_combined_score`, so
-    both models weigh equally regardless of how many runs each contributed.
+    HOW THE OBSERVED FIGURE IS DERIVED -- read this before changing it.
+
+    pass_summary.json holds two levels of score, and it matters which one is
+    used:
+
+        per_run[].combined_score    one value per run
+        average_combined_score      the mean of those, already computed
+
+    This check reads `average_combined_score` and NOTHING ELSE. It does not sum
+    per_run and divide, even though that would usually give the same answer.
+    Two reasons:
+
+    1. Re-deriving a number the file already states invites the two to disagree,
+       and then nothing says which is authoritative. A1 already verifies that
+       the stored average matches its runs; that is A1's job, not this one's.
+    2. The per-run values are themselves rounded to 2dp, so re-averaging them
+       rounds a second time. Averaging 8 values whose sum lands on a .xx5
+       boundary can shift the result by 0.01 purely through float
+       representation -- observed in real data at 215.56/8 = 26.945, which reads
+       as 26.94 or 26.95 depending on accumulation order.
+
+    With both arms present, the two arm averages are averaged again to pool
+    them. That weighs each MODEL equally rather than each RUN, which is what is
+    wanted: the question is how hard the task is, not which model supplied more
+    samples. The two only differ when arms have unequal run counts.
+
+    The pooled figure is rounded to 2dp to match the precision the file already
+    uses. This cannot change a verdict in practice -- the closest any observed
+    pooled score sits to a band boundary is 0.44, far outside a 0.01 wobble.
 
     Blocking by instruction. This is the one FAIL in the file that was NOT
     promoted after measuring green -- most of the cohort disagreed with its own
