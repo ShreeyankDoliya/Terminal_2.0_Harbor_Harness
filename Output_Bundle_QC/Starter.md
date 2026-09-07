@@ -92,7 +92,29 @@ folder · **`A4` every graded criterion matches `tests/rubric.json` on text,
 score, polarity, type, target and importance — not just count** · `A5` test
 names match `test_weights.json` in both directions · `A6` runs are distinct
 trials · **`A7` every score recomputes from its own rubric verdicts and pytest
-results** · `A8` each criterion's score sign matches its `is_positive`.
+results** · `A8` each criterion's score sign matches its `is_positive` ·
+**`A9` the declared difficulty matches the band the pooled score falls in**.
+
+`A9` uses fixed bands, pooling the arm means so both models weigh equally:
+
+| Band | Pooled score |
+|---|---|
+| `easy` | 50 – 87.5 |
+| `medium` | 37.5 – 50 |
+| `hard` | 25 – 37.5 |
+| `expert` | 0 – 25 |
+
+It blocks. A difficulty label is what a customer selects a task by, so a wrong
+one misrepresents the work even when every number in the bundle is correct.
+
+**The score is the evidence and the label follows it.** On a mismatch, restate
+the difficulty as the observed band everywhere it appears — `task.toml`, the
+`README.md` bullet, and any claim in `solution/TRUTH.md` — and rewrite the
+`## Difficulty explanation` so its argument matches. Unlike the other blockers
+this needs no re-run.
+
+Read `B4`, `B5` and `B7` first. If the score was depressed by an outage or a
+broken judge, relabelling to match it would bake in a wrong label permanently.
 
 **B — grading integrity.** `B1` judge recorded and equal to `gpt-5.6-sol` ·
 `B2` one judge across the whole bundle · `B3` the judge actually ran ·
@@ -180,7 +202,8 @@ first. `Top issue` is one short phrase, not a check ID.
 Group by bundle. For each: the check ID, the run it came from, the finding as
 the script phrased it, and **the required fix**. Use the correct remedy — a
 re-judge for `B3`/`B7`, a re-run for `B4`/`B5`/`B6`, a regenerate-from-report
-for `A2`/`C5`/`C6`, a one-line edit for `E2`.
+for `A2`/`C5`/`C6`, a one-line edit for `E2`, and for `A9` a relabel across
+`task.toml` / `README.md` / `solution/TRUTH.md`.
 
 ### 4. Warnings worth a sentence
 
