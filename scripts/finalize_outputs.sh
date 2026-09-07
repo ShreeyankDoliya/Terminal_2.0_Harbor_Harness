@@ -222,16 +222,6 @@ echo "[finalize] step 4/5: generate_pass_summary.py"
 #
 # Non-fatal: it only annotates usage metrics, never grading, so a failure here
 # must not turn a graded bundle into a failed one.
-# Record which provider served the run. A GLM run is driven by the Claude Code
-# CLI against Z.ai's Anthropic-compatible endpoint, so agent.name reads
-# "claude-code" on every route and nothing in the bundle says Z.ai was involved.
-# Non-fatal: it annotates, it does not grade.
-if [ -x "${SCRIPT_DIR}/annotate_agent_provider.py" ]; then
-    echo "[finalize] step 4.4/5: annotate_agent_provider.py"
-    "$PYTHON" "${SCRIPT_DIR}/annotate_agent_provider.py" "$JOBS_DIR" \
-        || echo "[finalize] annotate_agent_provider.py exited non-zero (bundle unaffected)"
-fi
-
 if [ -x "${SCRIPT_DIR}/backfill_thinking_tokens.py" ]; then
     echo "[finalize] step 4.5/5: backfill_thinking_tokens.py"
     "$PYTHON" "${SCRIPT_DIR}/backfill_thinking_tokens.py" "$JOBS_DIR" \
