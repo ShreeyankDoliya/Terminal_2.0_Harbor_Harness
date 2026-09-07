@@ -7,7 +7,7 @@ trajectories, rather than the split input/output trees this harness produces
 internally.
 
   <uuid>/
-    README.md STRUCTURE.md instruction.md task.toml
+    README.md instruction.md task.toml
     environment/  solution/  tests/
     trajectories/<model>/pass_summary.json + run_1 .. run_8/
 
@@ -20,7 +20,12 @@ lookup in --corpus, and reported rather than passed over in silence.
 Differences from build_deliverables.py, which serves a different consumer:
 this keeps report.json, reward.json and test-stdout.txt (the convention lists
 them as required evidence), renames "Run N" to "run_N", and writes score.json
-in the exact field order STRUCTURE.md section 6 specifies.
+in the exact field order scripts/STRUCTURE.md section 6 specifies.
+
+STRUCTURE.md itself is not copied into the bundles. It documents the layout for
+whoever maintains this packager; the delivered corpus does not carry it, and
+shipping a spec alongside the artefacts it describes only invites the two to
+drift apart.
 
 Nothing is copied out of artifacts/ selectively -- section 5 is explicit that
 the subtree is evidence and must not be edited, so it is copied verbatim.
@@ -38,9 +43,6 @@ HARNESS = Path(__file__).resolve().parent.parent
 CORPUS_DEFAULT = HARNESS.parent / "forge_tasks"
 JOBS_DEFAULT = HARNESS / "Output"
 OUT_DEFAULT = HARNESS / "Output_RFP"
-#: Shipped in-repo so a fresh clone reproduces the convention without being
-#: handed the reference bundle out of band.
-STRUCTURE_DEFAULT = Path(__file__).resolve().parent / "STRUCTURE.md"
 
 #: STRUCTURE.md section 6, top-level order. Copied verbatim from report.json.
 SCORE_ORDER = ("model", "run_index", "rubric", "rubric_weights_percentage",
@@ -170,8 +172,7 @@ def _task_name(task_toml: Path) -> str | None:
     return m.group(1).split("/")[-1] if m else None
 
 
-def package(task_src: Path, bundles: list[Path], out_root: Path,
-            structure_md: Path | None) -> bool:
+def package(task_src: Path, bundles: list[Path], out_root: Path) -> bool:
     """One <uuid>/ bundle: the task definition plus every model's trajectories."""
     dst = out_root / task_src.name
     if dst.exists():
@@ -181,9 +182,6 @@ def package(task_src: Path, bundles: list[Path], out_root: Path,
     for f in ("README.md", "instruction.md", "task.toml"):
         if (task_src / f).is_file():
             shutil.copy2(task_src / f, dst / f)
-    if structure_md and structure_md.is_file():
-        shutil.copy2(structure_md, dst / "STRUCTURE.md")
-
     for d in ("environment", "solution", "tests"):
         if (task_src / d).is_dir():
             shutil.copytree(task_src / d, dst / d)
@@ -229,8 +227,6 @@ def main(argv=None) -> int:
     ap.add_argument("--corpus", type=Path, default=CORPUS_DEFAULT,
                     help="fallback lookup for jobs with no task.path")
     ap.add_argument("--jobs", type=Path, default=JOBS_DEFAULT)
-    ap.add_argument("--structure", type=Path, default=STRUCTURE_DEFAULT,
-                    help="STRUCTURE.md to copy into every bundle")
     a = ap.parse_args(argv)
 
     if not a.jobs.is_dir():
@@ -245,7 +241,7 @@ def main(argv=None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     built = 0
     for task_src in sorted(found):
-        built += package(task_src, found[task_src], a.out, a.structure)
+        built += package(task_src, found[task_src], a.out)
     print(f"\n  packaged {built} bundle(s) -> {a.out}")
     return 0
 
