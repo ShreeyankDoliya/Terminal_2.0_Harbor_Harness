@@ -116,14 +116,6 @@ When `--name` is omitted, an auto/random bundle is named after the archetype it
 resolved to (`<archetype>-01`, `<archetype>-02`, ...), so the directory name
 reflects the actual task shape.
 
-## Cheat-oracle choice is independent
-
-Archetype selection never enables the optional adversarial calibration overlay.
-All normal invocations omit `cheat/`. Authors must pass `--with-cheat`
-explicitly; `--no-with-cheat` and the default both leave it out. If a future
-archetype declares `supports_cheat = false`, requesting the overlay is a hard
-generation error rather than a silent fallback. See `CHEAT_ORACLE.md`.
-
 ## Where this lives in code
 
 - `_DOMAIN_ARCHETYPE_AFFINITY` — the category → archetype-list map.

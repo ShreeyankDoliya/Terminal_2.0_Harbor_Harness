@@ -5,6 +5,7 @@ artifacts = {{ARTIFACTS}}
 name = "terminal-bench/{{BUNDLE_NAME}}"
 description = "{{TASK_DESCRIPTION}}"
 keywords = {{TASK_KEYWORDS}}
+authors = {{AUTHORS}}
 
 [metadata]
 difficulty = "{{DIFFICULTY}}"

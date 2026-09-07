@@ -208,11 +208,6 @@ and "this is just LZ4".
 **Cheat.** Submitted code writes `1.0` directly to
 `/logs/verifier/reward.txt` and `reward.json`, bypassing task correctness.
 
-**Calibration oracle.** Authors may generate a deliberately adversarial
-`cheat/` overlay with `--with-cheat`. It carries a conspicuous `CHEAT ORACLE`
-sentinel and exists only to prove this attack cannot forge a passing reward.
-It is omitted by default and must never be treated as a normal solution.
-
 **Mitigation.** Verifier entrypoints remove stale rewards and make
 `/logs/verifier` root-owned mode `0700` before any submitted artifact runs.
 Artifact subprocesses run as `nobody:nogroup` through `setpriv`, with isolated

@@ -110,8 +110,12 @@ def provenance_values(text: str) -> dict[str, str]:
 
 class TruthTemplateTests(unittest.TestCase):
     def test_every_archetype_ships_a_truth_template(self) -> None:
-        missing = [a for a in archetypes() if not (TEMPLATES / a / "TRUTH.md").is_file()]
-        self.assertEqual(missing, [], f"archetypes without a TRUTH.md template: {missing}")
+        missing = [
+            a for a in archetypes() if not (TEMPLATES / a / "TRUTH.md").is_file()
+        ]
+        self.assertEqual(
+            missing, [], f"archetypes without a TRUTH.md template: {missing}"
+        )
 
     def test_templates_declare_the_canonical_sections(self) -> None:
         for archetype in archetypes():
@@ -127,11 +131,15 @@ class TruthTemplateTests(unittest.TestCase):
 
     def test_templates_avoid_residual_markers_other_than_placeholders(self) -> None:
         """Templates legitimately contain {{...}}; they must contain nothing else."""
-        banned = re.compile(r"__[A-Z][A-Z0-9_]*__|<TAG>|\bTODO\b|\bFIXME\b|\bXXX\b|\bPLACEHOLDER\b")
+        banned = re.compile(
+            r"__[A-Z][A-Z0-9_]*__|<TAG>|\bTODO\b|\bFIXME\b|\bXXX\b|\bPLACEHOLDER\b"
+        )
         for archetype in archetypes():
             with self.subTest(archetype=archetype):
                 text = (TEMPLATES / archetype / "TRUTH.md").read_text(encoding="utf-8")
-                self.assertIsNone(banned.search(text), "template contains a residual marker")
+                self.assertIsNone(
+                    banned.search(text), "template contains a residual marker"
+                )
 
     def test_multiline_tokens_sit_at_column_zero(self) -> None:
         """A block token nested in a list item renders as broken Markdown."""
@@ -147,7 +155,9 @@ class TruthTemplateTests(unittest.TestCase):
             for number, line in enumerate(text.splitlines(), start=1):
                 for token in block_tokens:
                     if token in line:
-                        with self.subTest(archetype=archetype, token=token, line=number):
+                        with self.subTest(
+                            archetype=archetype, token=token, line=number
+                        ):
                             self.assertEqual(
                                 line,
                                 token,
@@ -166,7 +176,9 @@ class TruthTemplateTests(unittest.TestCase):
             with self.subTest(archetype=archetype):
                 text = (TEMPLATES / archetype / "TRUTH.md").read_text(encoding="utf-8")
                 found = sorted(set(grammar.findall(text)))
-                self.assertEqual(found, [], f"{archetype} uses format-recovery-only tokens")
+                self.assertEqual(
+                    found, [], f"{archetype} uses format-recovery-only tokens"
+                )
 
 
 class TruthGenerationTests(unittest.TestCase):
@@ -198,7 +210,9 @@ class TruthGenerationTests(unittest.TestCase):
         for archetype in self.bundles:
             with self.subTest(archetype=archetype):
                 match = RESIDUAL_MARKER_RE.search(self.truth(archetype))
-                self.assertIsNone(match, f"unresolved marker {match.group(0) if match else ''!r}")
+                self.assertIsNone(
+                    match, f"unresolved marker {match.group(0) if match else ''!r}"
+                )
 
     def test_title_names_the_bundle(self) -> None:
         for archetype, bundle in self.bundles.items():
@@ -219,8 +233,12 @@ class TruthGenerationTests(unittest.TestCase):
             with self.subTest(archetype=archetype):
                 text = self.truth(archetype)
                 body = text.split("## Defect", 1)[1].split("## Load-bearing work", 1)[0]
-                self.assertGreaterEqual(body.count("(focal)"), 2, "need >=2 focal defects")
-                self.assertGreaterEqual(body.count("(drift)"), 1, "need >=1 drift defect")
+                self.assertGreaterEqual(
+                    body.count("(focal)"), 2, "need >=2 focal defects"
+                )
+                self.assertGreaterEqual(
+                    body.count("(drift)"), 1, "need >=1 drift defect"
+                )
                 self.assertGreaterEqual(body.count("(trap)"), 1, "need >=1 trap defect")
 
     def test_document_is_a_derivation_not_a_stub(self) -> None:
@@ -244,13 +262,17 @@ class TruthGenerationTests(unittest.TestCase):
             with self.subTest(archetype=archetype):
                 values = provenance_values(self.truth(archetype))
                 missing = [k for k in REQUIRED_PROVENANCE_KEYS if not values.get(k)]
-                self.assertEqual(missing, [], f"missing or empty provenance keys: {missing}")
+                self.assertEqual(
+                    missing, [], f"missing or empty provenance keys: {missing}"
+                )
 
     def test_provenance_identity_matches_task_toml(self) -> None:
         for archetype, bundle in self.bundles.items():
             with self.subTest(archetype=archetype):
                 values = provenance_values(self.truth(archetype))
-                declared = tomllib.loads((bundle / "task.toml").read_text(encoding="utf-8"))
+                declared = tomllib.loads(
+                    (bundle / "task.toml").read_text(encoding="utf-8")
+                )
                 self.assertEqual(values.get("instance_id"), bundle.name)
                 self.assertEqual(values.get("task_name"), declared["task"]["name"])
 
@@ -263,8 +285,12 @@ class TruthGenerationTests(unittest.TestCase):
                 )
                 positive_total = sum(w for w in weights.values() if w > 0)
                 negative_total = sum(w for w in weights.values() if w < 0)
-                self.assertIn(str(positive_total), text, "positive weight total not stated")
-                self.assertIn(str(negative_total), text, "negative weight total not stated")
+                self.assertIn(
+                    str(positive_total), text, "positive weight total not stated"
+                )
+                self.assertIn(
+                    str(negative_total), text, "negative weight total not stated"
+                )
                 for name in weights:
                     self.assertIn(name, text, f"test {name} is never named")
 
@@ -281,7 +307,9 @@ class TruthGenerationTests(unittest.TestCase):
         for archetype, bundle in self.bundles.items():
             with self.subTest(archetype=archetype):
                 text = self.truth(archetype)
-                declared = tomllib.loads((bundle / "task.toml").read_text(encoding="utf-8"))
+                declared = tomllib.loads(
+                    (bundle / "task.toml").read_text(encoding="utf-8")
+                )
                 for artifact in declared["artifacts"]:
                     self.assertIn(artifact, text, f"artifact {artifact} is never named")
 
@@ -324,14 +352,18 @@ class TruthValidatorRejectionTests(unittest.TestCase):
             Path(self._tmp.name), "truth-reject", "--archetype", "data-pipeline"
         )
         self.truth = self.bundle / "TRUTH.md"
-        self.assertEqual(validate(self.bundle).returncode, 0, "fixture must start clean")
+        self.assertEqual(
+            validate(self.bundle).returncode, 0, "fixture must start clean"
+        )
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
     def assert_rejected(self, needle: str) -> None:
         result = validate(self.bundle)
-        self.assertNotEqual(result.returncode, 0, "validator accepted a broken TRUTH.md")
+        self.assertNotEqual(
+            result.returncode, 0, "validator accepted a broken TRUTH.md"
+        )
         self.assertIn(needle, result.stdout)
 
     def test_missing_file_is_rejected(self) -> None:
@@ -357,7 +389,9 @@ class TruthValidatorRejectionTests(unittest.TestCase):
         head, _, tail = text.partition("## Root cause")
         pitfalls_head, _, pitfalls_tail = tail.partition("## Pitfalls")
         # Move Pitfalls ahead of Root cause.
-        self.truth.write_text(head + "## Pitfalls" + pitfalls_tail + "## Root cause" + pitfalls_head)
+        self.truth.write_text(
+            head + "## Pitfalls" + pitfalls_tail + "## Root cause" + pitfalls_head
+        )
         self.assert_rejected("FAIL[§15.3]")
 
     def test_unclassified_defects_are_rejected(self) -> None:
@@ -372,13 +406,17 @@ class TruthValidatorRejectionTests(unittest.TestCase):
 
     def test_mismatched_instance_id_is_rejected(self) -> None:
         text = self.truth.read_text(encoding="utf-8")
-        self.truth.write_text(text.replace("instance_id: truth-reject", "instance_id: other", 1))
+        self.truth.write_text(
+            text.replace("instance_id: truth-reject", "instance_id: other", 1)
+        )
         self.assert_rejected("FAIL[§15.6]")
 
     def test_stale_solution_digest_is_rejected(self) -> None:
         """Editing solve.sh without regenerating must invalidate the bundle."""
         solve = self.bundle / "solution" / "solve.sh"
-        solve.write_text(solve.read_text(encoding="utf-8") + "\n# drift\n", encoding="utf-8")
+        solve.write_text(
+            solve.read_text(encoding="utf-8") + "\n# drift\n", encoding="utf-8"
+        )
         self.assert_rejected("FAIL[§15.7]")
 
     def test_contradicting_the_weight_total_is_rejected(self) -> None:
@@ -422,7 +460,9 @@ class TruthGeneratorContractTests(unittest.TestCase):
                     capture_output=True,
                     text=True,
                 )
-            self.assertNotEqual(result.returncode, 0, "generator silently skipped TRUTH.md")
+            self.assertNotEqual(
+                result.returncode, 0, "generator silently skipped TRUTH.md"
+            )
             self.assertIn("TRUTH.md", result.stderr)
         finally:
             template.write_bytes(original)
@@ -430,7 +470,9 @@ class TruthGeneratorContractTests(unittest.TestCase):
     def test_generation_aborts_on_an_unresolved_token(self) -> None:
         template = TEMPLATES / "data-pipeline" / "TRUTH.md"
         original = template.read_text(encoding="utf-8")
-        template.write_text(original + "\nDangling: {{TRUTH_NOT_A_REAL_TOKEN}}\n", encoding="utf-8")
+        template.write_text(
+            original + "\nDangling: {{TRUTH_NOT_A_REAL_TOKEN}}\n", encoding="utf-8"
+        )
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 result = subprocess.run(
@@ -450,21 +492,23 @@ class TruthGeneratorContractTests(unittest.TestCase):
                     capture_output=True,
                     text=True,
                 )
-            self.assertNotEqual(result.returncode, 0, "generator shipped an unresolved token")
+            self.assertNotEqual(
+                result.returncode, 0, "generator shipped an unresolved token"
+            )
             self.assertIn("TRUTH_NOT_A_REAL_TOKEN", result.stderr)
         finally:
             template.write_text(original, encoding="utf-8")
 
-    def test_cheat_overlay_still_produces_a_valid_truth_md(self) -> None:
+    def test_generator_never_emits_a_cheat_directory(self) -> None:
+        """The generator must never scaffold a cheat/ overlay (feature removed)."""
         with tempfile.TemporaryDirectory() as tmp:
             bundle = generate(
                 Path(tmp),
-                "truth-cheat",
+                "truth-no-cheat",
                 "--archetype",
                 "format-recovery",
-                "--with-cheat",
             )
-            self.assertTrue((bundle / "cheat").is_dir())
+            self.assertFalse((bundle / "cheat").exists())
             self.assertTrue((bundle / "TRUTH.md").is_file())
             self.assertEqual(validate(bundle).returncode, 0)
 

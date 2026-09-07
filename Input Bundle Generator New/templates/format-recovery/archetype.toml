@@ -4,6 +4,5 @@ artifacts = ["/app/decode.py", "/app/encode.py", "/app/out/decoded_examples.json
 min_inputs = 6
 min_outputs = 6
 allow_internet = true
-supports_cheat = true
 default_description = "Implement a decoder and byte-exact encoder for a seeded binary container format from its complete written specification; validated against a hidden capture corpus."
 default_keywords = ["python", "binary-format", "decoder", "encoder", "stdlib"]

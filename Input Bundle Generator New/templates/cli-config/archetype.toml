@@ -4,7 +4,6 @@ artifacts = ["/app/out/config.json", "/app/out/report.json", "/app/out/tool.zip"
 min_inputs = 6
 min_outputs = 6
 allow_internet = true
-supports_cheat = true
 default_description = "Repair a local Python CLI, configure it offline for deterministic operation, and emit flat JSON configuration plus a truthful command report."
 default_keywords = ["python", "cli", "configuration", "debugging", "stdlib"]
 

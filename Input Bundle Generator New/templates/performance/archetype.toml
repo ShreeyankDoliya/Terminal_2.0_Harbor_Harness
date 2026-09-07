@@ -4,6 +4,5 @@ artifacts = ["/app/out/optimize.py", "/app/out/scenario_visible.json", "/app/out
 min_inputs = 10
 min_outputs = 10
 allow_internet = true
-supports_cheat = true
 default_description = "Optimize deterministic Python event aggregation workloads, preserve exact outputs across benchmark scenarios, and document stable relative speedup plus analysis artifacts."
 default_keywords = ["python", "performance", "optimization", "stdlib", "benchmarking"]
