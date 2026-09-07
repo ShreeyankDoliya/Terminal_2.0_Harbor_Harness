@@ -95,7 +95,14 @@ trials · **`A7` every score recomputes from its own rubric verdicts and pytest
 results** · `A8` each criterion's score sign matches its `is_positive` ·
 **`A9` the declared difficulty matches the band the pooled score falls in**.
 
-`A9` uses fixed bands, pooling the arm means so both models weigh equally:
+**Where the score comes from.** `A9` reads each arm's
+`average_combined_score` from `pass_summary.json` as it stands. It does not
+re-average `per_run[]` — those are already rounded, so averaging them rounds
+twice and can shift the result by 0.01. `A1` owns checking that the stored
+average matches its runs. The two arm averages are then averaged, which weighs
+each **model** equally rather than each **run**.
+
+`A9` uses fixed bands:
 
 | Band | Pooled score |
 |---|---|
