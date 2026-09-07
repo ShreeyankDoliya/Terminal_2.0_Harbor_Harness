@@ -276,10 +276,25 @@ class TaskOS(str, Enum):
 
 
 class Author(BaseModel):
-    """Author information for a package or dataset."""
+    """Author information for a package or dataset.
 
-    name: str = Field(..., description="Author name")
+    Either field identifies an author on its own. An email alone is a complete
+    attribution -- it is the addressable half -- so requiring a display name
+    beside it rejects bundles that are correctly credited. Both stay optional
+    and a validator requires at least one, so an empty entry is still refused.
+    """
+
+    name: str | None = Field(default=None, description="Author name")
     email: str | None = Field(default=None, description="Author email address")
+
+    @model_validator(mode="after")
+    def _requires_an_identifier(self) -> "Author":
+        if not (self.name or self.email):
+            raise ValueError(
+                "author entry must carry a name, an email, or both; "
+                "an entry with neither credits no one"
+            )
+        return self
 
 
 class PackageInfo(BaseModel):
