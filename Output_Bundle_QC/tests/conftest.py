@@ -232,9 +232,9 @@ def build_bundle(
         'artifacts = ["/app/out"]\n\n'
         "[task]\n"
         'name = "synthetic"\n'
-        'difficulty = "hard"\n'
         'authors = [{ role = "Task creator", email = "someone@example.com" }]\n\n'
         "[metadata]\n"
+        'difficulty = "easy"\n'
         'tags = ["synthetic"]\n\n'
         "[verifier]\n"
         'environment_mode = "separate"\n\n'

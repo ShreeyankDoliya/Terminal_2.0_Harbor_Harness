@@ -90,9 +90,8 @@ from typing import Any
 # --------------------------------------------------------------------------
 # Canonical shapes.
 #
-# These come from the reference bundle the team designated as ideal
-# (terminal-bench/sealed-evidence-adjudication) cross-checked against every
-# other bundle in the cohort, not from a written spec.
+# These come from the packaging step that generates these files, cross-checked
+# against delivered bundles -- not from a written spec.
 # --------------------------------------------------------------------------
 
 # Files every run directory must carry. artifacts/ is a directory whose contents
@@ -269,6 +268,7 @@ CATALOG: tuple[CheckSpec, ...] = (
     CheckSpec("A6", "arm", "every run in the arm is a distinct trial"),
     CheckSpec("A7", "run", "every score recomputes from its own rubric and test results"),
     CheckSpec("A8", "bundle", "each rubric criterion's score sign matches is_positive"),
+    CheckSpec("A9", "bundle", "declared difficulty matches the band the pooled score falls in"),
     CheckSpec("B1", "run", f"judge_model is recorded in both files and is {REQUIRED_JUDGE}"),
     CheckSpec("B2", "bundle", "one judge graded every run in every arm"),
     CheckSpec("B3", "run", "the judge actually evaluated the trajectory"),
@@ -1299,6 +1299,105 @@ def check_criterion_semantics(bundle: Path, rep: BundleReport) -> None:
             )
 
 
+DIFFICULTY_BANDS = (
+    ("expert", 0.0, 25.0),
+    ("hard", 25.0, 37.5),
+    ("medium", 37.5, 50.0),
+    ("easy", 50.0, 87.5),
+)
+
+
+def difficulty_for_score(score: float) -> str | None:
+    """The difficulty band a pooled score falls in, or None if above the table.
+
+    Bands are lower-inclusive and upper-exclusive, except the top of `easy`.
+    A score above 87.5 has no band: the task was solved so comfortably that it
+    no longer separates models, which is a different problem from being
+    mislabelled and is reported as such.
+    """
+    if score < 0:
+        return DIFFICULTY_BANDS[0][0]
+    for name, low, high in DIFFICULTY_BANDS:
+        if low <= score < high:
+            return name
+    return "easy" if score <= 87.5 else None
+
+
+def check_declared_difficulty(bundle: Path, arms: list[Path], rep: BundleReport) -> None:
+    """A9: the difficulty in task.toml matches what the runs actually show.
+
+    Difficulty is assigned when the task is written, before anyone has watched a
+    model attempt it. The trajectories are the first real evidence, so this is
+    the one place the original estimate can be tested rather than trusted.
+
+    The observed figure is the mean of each arm's `average_combined_score`, so
+    both models weigh equally regardless of how many runs each contributed.
+
+    Blocking by instruction. This is the one FAIL in the file that was NOT
+    promoted after measuring green -- most of the cohort disagreed with its own
+    results when it was added, so it red-lights bundles on contact. That is
+    deliberate: a difficulty label is what a customer selects a task by, so a
+    wrong one misrepresents the product even though every number in the bundle
+    is correct.
+
+    The score is the evidence and the label follows it. On a mismatch the fix is
+    to restate the declared difficulty as the observed band in all three places
+    it appears -- task.toml, README.md and solution/TRUTH.md -- not to argue the
+    number down. The one exception is a score depressed by infrastructure rather
+    than by the task, which is why B4, B5 and B7 should be read first.
+    """
+    path = bundle / "task.toml"
+    if not path.is_file():
+        return
+    try:
+        config = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return
+    declared = config.get("metadata", {}).get("difficulty")
+
+    labelled: list[tuple[str, float]] = []
+    for arm in arms:
+        summary = load_json(arm / "pass_summary.json")
+        if not isinstance(summary, dict):
+            continue
+        mean = summary.get("average_combined_score")
+        if isinstance(mean, (int, float)) and not isinstance(mean, bool):
+            labelled.append((arm.name, float(mean)))
+
+    if not labelled:
+        rep.skip("A9", "no arm reported an average score, difficulty not checkable")
+        return
+    if not isinstance(declared, str):
+        rep.skip(
+            "A9",
+            "task.toml declares no [metadata] difficulty, so there is nothing to "
+            "compare the results against (Input_Bundle_QC owns requiring it)",
+        )
+        return
+    rep.ran("A9")
+
+    pooled = round(sum(mean for _, mean in labelled) / len(labelled), 2)
+    implied = difficulty_for_score(pooled)
+    detail = ", ".join(f"{name} {mean}" for name, mean in labelled)
+
+    if implied is None:
+        rep.add(
+            FAIL,
+            "A9",
+            f"pooled score {pooled} is above 87.5 ({detail}) -- the task no "
+            f"longer separates models, whatever difficulty it claims",
+        )
+    elif implied != declared.strip().lower():
+        rep.add(
+            FAIL,
+            "A9",
+            f"task.toml declares difficulty '{declared}' but the pooled score "
+            f"{pooled} ({detail}) falls in the '{implied}' band -- change the "
+            f"declared difficulty to '{implied}' in task.toml, README.md and "
+            f"solution/TRUTH.md",
+        )
+
+
 def check_unique_trials(
     arm: Path, runs: list[tuple[int, Path]], rep: BundleReport
 ) -> None:
@@ -1790,9 +1889,8 @@ def check_provenance(bundle: Path, rep: BundleReport) -> None:
     generated tasks" is not. A check that passes on a paraphrase is worse than
     no check, because the pass gets trusted.
 
-    Note the official packager re-adds STRUCTURE.md on every repackage
-    (anubis-harness/scripts/package_rfp_bundles.py:185), so this can reappear in
-    a bundle that was previously clean.
+    Note the packaging step re-adds STRUCTURE.md on every repackage, so this can
+    reappear in a bundle that was previously clean.
     """
     rep.ran("D2")
     if (bundle / "STRUCTURE.md").exists():
@@ -2131,9 +2229,9 @@ def build_raw_index(root: Path) -> dict[str, Path]:
     """Index every raw graded trial under `root` by its trial id.
 
     Matching is by the trial id recorded in result.json, never by directory
-    name. Directory names are unreliable here by demonstration: a job directory
-    named `modulus-sieve-replay__r04` was found to contain the trial whose own
-    job-config recorded it as `r02`. The id is the only stable identity.
+    name. Directory names are unreliable by demonstration: a job directory
+    suffixed `__r04` was found to hold the trial its own job-config recorded as
+    `r02`. The id is the only stable identity.
     """
     index: dict[str, Path] = {}
     for result in root.rglob("result.json"):
@@ -2248,6 +2346,7 @@ def check_bundle(
     check_authors(bundle, rep)
     check_criterion_semantics(bundle, rep)
     check_lfs_pointers(bundle, rep)
+
     check_placeholder_markers(bundle, rep)
 
     traj = find_trajectories_dir(bundle)
@@ -2263,6 +2362,7 @@ def check_bundle(
         return rep
 
     check_judge_consistency(bundle, arms, rep)
+    check_declared_difficulty(bundle, arms, rep)
 
     shape_parts: list[str] = []
     for arm in arms:

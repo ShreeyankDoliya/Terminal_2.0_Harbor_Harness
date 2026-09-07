@@ -34,6 +34,10 @@ Then paste everything from **"Begin prompt"** to the end of this document.
 For `L4`, also sample rubric justifications from
 `trajectories/<model>/run_N/report.json`.
 
+For `L5`, also supply every `trajectories/<model>/pass_summary.json`, and the
+script's findings for this bundle so you can tell a genuinely hard task from one
+whose runs were broken.
+
 Do **not** paste `environment/data/` wholesale. It is often large, and it is
 where the false-positive trap in `L1` lives.
 
@@ -178,6 +182,91 @@ substanceless prose. That is what you are for.
 
 ---
 
+### L5 — Declared difficulty matches observed difficulty
+
+A task is assigned a difficulty when it is written, before anyone has seen a
+model attempt it. The trajectories are the first real evidence. This check asks
+whether that original guess survived contact with the results.
+
+**The script already does the arithmetic.** `A9` compares `task.toml`'s declared
+difficulty against the band the pooled score falls in:
+
+| Band | Pooled score |
+|---|---|
+| `easy` | 50 – 87.5 |
+| `medium` | 37.5 – 50 |
+| `hard` | 25 – 37.5 |
+| `expert` | 0 – 25 |
+
+Do not recompute that. Read `A9`'s finding and cover the two things it cannot
+reach: whether the **other two declarations** agree with `task.toml`, and whether
+the **prose argument** for the difficulty survives the numbers.
+
+**Step 1 — collect what the bundle declares.** Difficulty is stated in up to
+three places, and they must agree with each other:
+
+| Where | Form |
+|---|---|
+| `task.toml` | `[metadata]` → `difficulty = "hard"` |
+| `README.md` | a `- **Difficulty:** \`hard\`` bullet, and usually a `## Difficulty explanation` section |
+| `solution/TRUTH.md` | prose claims about how hard the task is, where present |
+
+Vocabulary is `easy` · `medium` · `hard` · `expert`.
+
+Two declarations disagreeing with each other is a finding on its own, regardless
+of the scores.
+
+**Step 2 — take the observed number from the script.** `A9` reports the pooled
+score and the band it falls in. Use that figure rather than recomputing it, so
+the two passes cannot disagree with each other. Worth quoting the per-arm means
+alongside it — a wide split between `claude-opus-5` and `glm-5.3` is itself
+informative, and the script does not comment on it.
+
+**Step 3 — check the reading is trustworthy before using it.** Run the script
+first. If it reported `B4` (runs zeroed by infrastructure), `B5` (degenerate
+scores) or `B7` (truncated judge) on this bundle, **the mean does not measure
+difficulty** — it measures a network outage or a broken judge. Say so and stop,
+rather than concluding the task is harder than declared.
+
+**Step 4 — check the prose argument against the number.**
+
+`A9` has already decided whether the label matches the band, and blocks if it
+does not. Do not re-derive that verdict and do not soften it — the bands are
+fixed.
+
+What is left for you is the writing around the label:
+
+- a `## Difficulty explanation` that argues for a level the results contradict.
+  Quote the sentence and the pooled score side by side. This is the most common
+  finding, because the explanation was written from intent and never revisited
+  after the runs came back.
+- an explanation that argues for a level **other than the one `task.toml`
+  declares** — the prose and the metadata disagreeing with each other, before
+  the scores are even considered.
+- `README.md` or `TRUTH.md` describing the task as routine, straightforward or
+  similar when models scored near zero, or as near-impossible when they solved
+  it comfortably.
+
+**The fix direction is fixed.** The score is the evidence; the label follows it.
+When `A9` blocks, the remedy is to restate the difficulty as the observed band in
+**all three places** — `task.toml`, the `README.md` bullet, and any claim in
+`solution/TRUTH.md` — and to rewrite the `## Difficulty explanation` so its
+argument matches the new level. Do not argue the number down to protect the
+label.
+
+Your job is the part a find-and-replace cannot do: the explanation is prose that
+reasons about *why* the task is hard. Relabelling `expert` to `medium` while
+leaving a paragraph arguing that the task defeats frontier models produces a
+bundle that contradicts itself in writing. Quote the sentences that no longer
+hold and say what they need to become.
+
+The one case where the number is not the evidence: if the script reported `B4`,
+`B5` or `B7` on this bundle, the score reflects an outage or a broken judge.
+Fix that first — relabelling to match a broken score would make the label
+permanently wrong.
+
+---
+
 ## Output format
 
 Finish with a table, then a verdict.
@@ -192,7 +281,8 @@ Then one of:
 - **BLOCK** — something ships that must not. Any `L1`, `L2` or `L3` finding you
   are confident about is a block.
 - **REVIEW** — findings that need a human decision: an `L4` justification you
-  suspect is filler, or an `L1` you could not separate from graded data.
+  suspect is filler, an `L5` difficulty that looks wrong, or an `L1` you could
+  not separate from graded data.
 - **PASS** — nothing found. State which checks you ran and what you had to read
   to clear them, so the pass is auditable.
 
