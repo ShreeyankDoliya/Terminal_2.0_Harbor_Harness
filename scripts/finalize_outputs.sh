@@ -213,6 +213,21 @@ fi
 echo "[finalize] step 4/5: generate_pass_summary.py"
 "$PYTHON" "${SCRIPT_DIR}/generate_pass_summary.py" "$JOBS_DIR"
 
+# Attribute reasoning output to thinking_tokens where the provider reports none.
+# Anthropic counts reasoning in output_tokens_details.thinking_tokens; Z.ai's
+# Anthropic-compatible endpoint returns it as reasoning_content and leaves that
+# counter at zero, so a GLM trajectory records 0 thinking tokens while carrying
+# the reasoning text. Runs before build_trajectory_usage.py so the attribution
+# reaches the usage record rather than landing after it.
+#
+# Non-fatal: it only annotates usage metrics, never grading, so a failure here
+# must not turn a graded bundle into a failed one.
+if [ -x "${SCRIPT_DIR}/backfill_thinking_tokens.py" ]; then
+    echo "[finalize] step 4.5/5: backfill_thinking_tokens.py"
+    "$PYTHON" "${SCRIPT_DIR}/backfill_thinking_tokens.py" "$JOBS_DIR" \
+        || echo "[finalize] backfill_thinking_tokens.py exited non-zero (bundle unaffected)"
+fi
+
 # Trajectory-usage records: written into the bundle, and submitted when
 # ANUBIS_USAGE_API_URL is configured. Safe to re-run -- each accepted record is
 # noted in trajectory_usage.sent.json, so a re-finalise (finalize_pending.sh
