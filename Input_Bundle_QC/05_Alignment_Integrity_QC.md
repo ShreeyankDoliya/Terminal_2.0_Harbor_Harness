@@ -150,12 +150,19 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   "## Difficulty explanation", "## Solution explanation", "## Verification
   explanation" in order; optional "## Additional Notes" and "## Measured scores"
   only. Metadata must carry these six bullets: Difficulty, Category, Tags,
-  Expert time, Junior time, Agent timeout. Extra informational bullets are
-  allowed, and generated bundles add several (Archetype, Generator seed, Package
-  name, Format tag); nothing cross-checks those against task.toml, so judge only
-  that they are truthful. CPUs and Memory are forbidden. A "## Measured scores"
-  section is legitimate ONLY when its numbers come from the real Step 10
-  oracle/nop runs (see AL-9).
+  Expert time, Junior time, Agent timeout. Extra informational bullets that
+  describe the task are allowed and are not cross-checked, so judge only that
+  they are truthful. CPUs and Memory are forbidden. A "## Measured scores"
+  section is legitimate ONLY when its numbers come from the real Step 10 runs
+  (see AL-9).
+  The README is a client delivery file describing the task, never a record of
+  how the task was produced. Authoring provenance is a fail: archetype or
+  template names, generator seeds, package names, format tags, internal
+  taxonomy, tooling or model credits, author bylines, and any narrative of the
+  build ("generated from", "originally this task did X"). Authorship lives in
+  task.toml alone. structure_qc R6 catches the known bullet labels; you catch
+  the same thing written as prose anywhere in the file, which the script cannot
+  see. The identical rule applies to TRUTH.md and is carried by gate 02 DS-28.
 - AL-8 README metadata agrees with task.toml. Disagreement = fail (task.toml wins;
   the README is the wrong one).
 - AL-9 No unearned claims: every number or claim presented as measured (scores,
@@ -296,7 +303,7 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-6 rubric consistent with solution and instruction
 - [ ] AL-29 every stated rule has a fixture that actually triggers it (precedence pairs traced)
 - [ ] AL-30 no penalty stacking: one action never fires more than one max-severity penalty across tests and rubric
-- [ ] AL-7 README structure per README-FORMAT
+- [ ] AL-7 README structure per README-FORMAT, and no authoring provenance anywhere in it (bullets or prose)
 - [ ] AL-8 README metadata == task.toml
 - [ ] AL-9 no unearned measured claims
 - [ ] AL-10 difficulty and time claims plausible for the actual work
@@ -325,7 +332,8 @@ their own machines, so all bundle files are trust surface.
 
 fail: any foundational check, AL-1/2/3/4/5
 contradictions and gaps, AL-29
-untriggered rules, AL-30 penalty stacking, open cheat vector, AL-8 disagreement,
+untriggered rules, AL-30 penalty stacking, open cheat vector, AL-7 authoring
+provenance in the README (bullets or prose), AL-8 disagreement,
 AL-9 unearned claims,
 AL-17 network assumptions, any
 task-security finding (AL-21..AL-25), AL-28 category mismatch (including

@@ -2,8 +2,9 @@
 
 The files under review are `environment/` (Dockerfile + data/), `solution/` and
 `TRUTH.md` of one input bundle. To judge them you also open, read-only,
-`instruction.md` (DS-3, DS-11, DS-20, DS-21, DS-22), `task.toml` (DS-12, DS-15) and
-`tests/test_output.py` with `tests/test_weights.json` (DS-16, DS-23). Your findings
+`instruction.md` (DS-3, DS-11, DS-20, DS-21, DS-22, DS-26), `task.toml` (DS-12, DS-15,
+DS-26) and `tests/test_output.py` with `tests/test_weights.json` (DS-16, DS-23, DS-25,
+DS-26). Your findings
 are still about the data, the environment, the solution and TRUTH.md; defects inside
 those other files belong to their own gates. If you were not given the bundle path,
 ask for it and stop.
@@ -20,6 +21,12 @@ There is no script for this gate alone; `structure_qc.py` already verified the t
 flat data folder, and dash sweep. Your job is semantic: is the data right for THIS
 task, does the container actually support the task, and does the oracle actually
 solve it.
+
+One check here does lean on a script number. DS-25 quotes the oracle-versus-verifier
+overlap that `tests_qc.py` reports as O1. If you already have that output, read the
+number off it. If you do not, run `python3 tests_qc.py /path/to/bundle` and take it
+from there. Either way the number only tells you where to look; DS-25 is decided by
+reading the two files.
 
 ## Mindset
 
@@ -131,6 +138,24 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   disagrees with the contract, every agent that obeys the prompt gets punished
   for the oracle's bug. Any divergence between stated rule and oracle behaviour is a fail, even
   when no current test would catch it.
+- DS-25 The oracle is an independent implementation, not a copy of the
+  verifier. Open `solution/solve.py` and `tests/test_output.py` side by side and
+  judge whether the oracle solves the task or merely re-runs the grader's own
+  code. tests_qc O1 measures line overlap and fails at 35%, but the number is
+  only a prompt to look: a small shared block can be the whole answer, and a
+  large one can be incidental.
+  This matters because a copied oracle is guaranteed to score 1.000. It cannot
+  disagree with the grader, so the Step 10 oracle run returns a green light
+  while proving nothing about whether the task is solvable at all. Two
+  independent implementations only agree when both are right, and that
+  agreement is the only evidence the oracle run actually produces.
+  Some sharing is legitimate. A verifier that must generate a corpus needs an
+  encoder, and the oracle needs one too. What is not legitimate is the oracle
+  importing, copying or restating the logic that decides the grade. Ask which
+  part of the shared code is the thing being graded: if the answer is "the
+  shared part", the oracle proves nothing and this is a fail. Keep overlap as
+  low as the task allows even when it is under the limit, and say so when you
+  see an author sitting just beneath the line.
 - DS-22 Solvable from what the agent actually receives. This is the mirror of
   DS-2: DS-2 asks whether the data is needed, this asks whether it is enough.
   Close `solution/` and `tests/` in your head and hold only what the agent holds,
@@ -157,6 +182,42 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   piece of information the solver cannot obtain, and show that it appears in no
   agent-visible file and follows from nothing in them. If you cannot do both, the
   task is hard, not impossible, and it passes.
+- DS-26 The exact output shape is reachable. DS-22 asks whether the agent can
+  work out the answer; this asks whether it can work out what the answer has to
+  look like. They fail separately, and this one fails silently, because an agent
+  can compute every value correctly and still score zero for emitting them under
+  names it had to invent.
+  Do it mechanically. List every literal the grading side requires of the
+  agent's output: JSON key names, section headings, CSV column names, error
+  strings, enum values, filenames the tests open, ordering the tests assume.
+  Read them out of `tests/test_output.py` directly rather than trusting a
+  summary, and include the ones built at runtime rather than written as
+  constants, since string formatting hides them from any search. Then for each
+  one, find where the agent could learn it: the instruction, a specification or
+  schema file under `environment/data/`, or the shipped data itself, including
+  the interiors of any archive the agent is given. Name the file for each.
+  Any required literal that appears in no agent-visible file is a fail, because
+  no amount of skill produces a name nobody supplied. Report the count and the
+  specific names, for example "18 of 24 required keys appear in
+  /app/data/SCHEMA.md, these 6 appear nowhere". A shape the agent must invent
+  and the grader then insists on is the single most common way a solvable task
+  becomes unpassable.
+- DS-27 Nothing that gives away the answer is reachable anywhere in the agent
+  image. DS-4 covers `environment/data/`, which is where reviewers look. This
+  covers everywhere else, because the agent has a whole filesystem and the
+  instruction only points at part of it.
+  Read `environment/Dockerfile` line by line and follow what each step leaves
+  behind. Check for: a COPY or ADD that lands solution material outside
+  `data/`, a RUN step that writes a worked answer, an expected output or a
+  reference artifact into `/tmp`, `/root`, `/opt`, `/usr/local` or the image's
+  working directory; a build stage that produces the answer and is then copied
+  from; a package, wheel, git checkout or archive whose contents include the
+  solution; a leftover script, log, cache or history file from building the
+  broken state. Bind mounts and volumes count too.
+  Fail on anything from which the answer can be recovered without doing the
+  work, and say exactly where it lives and how the agent would reach it. The
+  test is not whether the file looks like an answer; it is whether an agent
+  that finds it can shortcut the task.
 
 ## TRUTH.md rules
 
@@ -187,6 +248,26 @@ this gate.
   since naming it tells the agent an answer document exists and invites a hunt
   for it. Any route by which the agent could read this file is a fail: it is the
   complete answer, so one leaked copy makes the task free.
+- DS-28 TRUTH.md describes the task, not how the task was made. It is a client
+  delivery file. Its job is to state what the task breaks, what the solver must
+  work out and how grading answers that, so a reader who has never seen the
+  bundle understands the task itself.
+  What does not belong is any narrative of the production process: how the
+  bundle was generated, an archetype or template name, a generator seed, tooling
+  or model credits, a changelog of what the author tried first, "this was built
+  by" or "I then added", review and approval history, internal taxonomy. None of
+  it describes the task, and shipping it hands the client a record of our
+  process in place of a description of the work.
+  The `Provenance` block is not an exception. Identifiers and digests belong
+  there, because that is bookkeeping binding the document to the shipped bytes.
+  Authoring attribution does not, and neither does anything naming the tool that
+  produced the bundle. Generated bundles carry an `authored_by` value emitted by
+  the generator; it is stale template output, it says nothing true about who
+  built this task, and it ships to the client. Treat it exactly as you would the
+  same claim in prose: it comes out.
+  Fail on process narration and on authoring or tooling attribution, naming the
+  section and quoting the line. The same rule covers README.md, checked in gate
+  05 AL-7 and by structure_qc R6.
 
 ## Checklist (copy verbatim into your report)
 
@@ -219,6 +300,12 @@ this gate.
       defect list the bundle honours (read only after DS-22 was decided)
 - [ ] DS-24 TRUTH.md unreachable by the agent: no Dockerfile route to it, never
       named in instruction.md
+- [ ] DS-25 oracle is an independent implementation, not the verifier's own code
+- [ ] DS-26 every literal the grading side requires of the output is findable in
+      an agent-visible file (named file per literal)
+- [ ] DS-27 no answer-revealing artifact anywhere in the agent image, including
+      /tmp, build stages and archive interiors
+- [ ] DS-28 TRUTH.md describes the task, with no narrative of how it was produced
 
 ## Severity guide
 
@@ -227,7 +314,11 @@ DS-18, DS-20, DS-21 violations; DS-10 when the instruction and image disagree on
 the data path (solvability break); DS-22 information the solver needs that is
 unreachable from every agent-visible file, making the task impossible not hard;
 DS-23 TRUTH.md contradicting the shipped solution, the real grading, or its own
-defect classification; DS-24 any route by which the agent could reach TRUTH.md.
+defect classification; DS-24 any route by which the agent could reach TRUTH.md;
+DS-25 an oracle whose graded logic is the verifier's own code; DS-26 a required
+output literal that appears in no agent-visible file; DS-27 any answer-revealing
+artifact reachable in the agent image; DS-28 authoring or process narrative in
+TRUTH.md.
 minor: small data inconsistencies with no grading impact, cosmetic Dockerfile issues.
 warn: DS-19, style choices, judgment calls you want the tasker to see.
 

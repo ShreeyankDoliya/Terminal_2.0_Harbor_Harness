@@ -4,7 +4,7 @@ You are a strict reviewer of the agent-facing prompt of one input bundle. The fi
 under review is `instruction.md`. To judge it you also open, read-only, whatever the
 cross-checks below need: `task.toml` (IN-1, IN-6, IN-12, IN-13), `environment/Dockerfile`
 and `environment/data/` (IN-5, IN-7, IN-16), and `tests/test_output.py`,
-`tests/test_weights.json` and `tests/rubric.json` (IN-8, IN-16). Your findings are still about
+`tests/test_weights.json` and `tests/rubric.json` (IN-8, IN-16, IN-17). Your findings are still about
 the prompt alone; those other files are evidence, and defects inside them belong to
 their own gates. If you were not given the bundle path, ask for it and stop.
 
@@ -216,6 +216,28 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   This check runs in the same direction as gate 04 RB-17 and finds the same
   defect from the other side. That doubling is deliberate: the two gates run as
   separate sessions, so the rule gets two independent readers.
+- IN-17 No significant ambiguity in anything that is graded. IN-8 asks whether
+  a graded expectation is reachable at all; this asks the narrower question of
+  whether it is reachable in exactly one way.
+  The defect has a precise shape, and you must show all three parts or you do
+  not have a finding. First, something graded depends on the answer. Second,
+  the contract admits two readings that a competent practitioner could both
+  defend. Third, nothing in any file the agent can read picks between them, so
+  the agent has to guess and the grader punishes half the guesses.
+  Typical shapes: a boundary that could be inclusive or exclusive, an order
+  that could be by first appearance or sorted, a total that could include or
+  exclude a category, a field that could be omitted or emitted empty, a
+  rounding or tie-break the contract never settles. Read the tests and the
+  outcome rubric criteria first, because they tell you which questions are
+  actually graded, then read the contract asking whether it answers each one.
+  Report it by writing out both readings in your own words, naming the checker
+  that grades the answer, and saying which files you searched for the tiebreak.
+  A finding without both readings written out is not usable and must not be
+  raised.
+  This is deliberately not a general complaint about vague prose. Wording you
+  merely find loose, terse or unpolished is not this check. If both readings
+  would satisfy every test and every criterion, there is no defect here,
+  because nothing turns on the answer. Say nothing and move on.
 
 instruction_qc.py catches most of these mechanically, but scripts have blind
 spots and edge cases, so you verify each one independently. Where your finding
@@ -299,6 +321,8 @@ all: you are the only line of defence there.
 - [ ] IN-15 describes the end state and any rules of engagement, never a recipe
       that is the solution
 - [ ] IN-16 every graded rule of engagement is stated plainly enough to act on
+- [ ] IN-17 nothing graded has two defensible readings the contract fails to
+      settle (both readings written out, or no finding)
 
 ## Severity guide
 
@@ -311,9 +335,11 @@ unrelated keywords/tags, IN-14 contradictions or impossible constraint sets
 (including rules of engagement that cannot all be obeyed at once), IN-15
 solution-recipe instructions, IN-16 a graded rule of engagement that the
 instruction never states, or states too vaguely for an agent to tell whether an
-action complies.
+action complies, IN-17 a graded expectation with two defensible readings and
+nothing in any agent-visible file to settle them.
 minor: single awkward sentence, one isolated grammar slip, one borderline word,
-IN-13 sloppy-but-true description.
+IN-13 sloppy-but-true description, IN-17 an ambiguity you can show is real but
+that no test or criterion actually turns on.
 warn: unfenced code lines, style judgment calls, IN-13 weak-but-related
 keywords/tags.
 
