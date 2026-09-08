@@ -247,3 +247,9 @@ model pass. A reader must be able to tell what this report does not cover.
   justification on a passed item is correct and is not a defect.
 - **An empty `artifacts/logs/` is normal.** Every run has one — it is the
   `/logs/artifacts` convention directory the harness always injects.
+- **Absolute paths in `config.json` and `result.json` are machine-specific and
+  not a defect.** They record where the run was graded, so they name whatever
+  box did the grading and will not exist on yours. Different arms are often
+  graded on different machines, so the two arms disagreeing is also normal. Do
+  not report them, and never rewrite them to match your own layout — that edits
+  the record of what happened.
