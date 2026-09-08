@@ -89,6 +89,13 @@ Report any of the following:
 Paraphrase counts. "One of a set of interacting-chain recompute problems" is a
 leak even though it uses none of the words above.
 
+**Not a leak: machine paths in run metadata.** `config.json` and `result.json`
+record absolute paths from the machine that graded the run, so they name a home
+directory and a checkout location that will not exist anywhere else. Two arms
+graded on different machines will disagree. That is a record of where the work
+happened, not authoring provenance — do not report it, and do not suggest
+rewriting it.
+
 > **CRITICAL — do not flag these.** Some `harbor:` strings are **graded data,
 > not metadata**. In several tasks the agent must read a trailer token from
 > `environment/data/` and emit it, and `tests/test_output.py` asserts the exact
