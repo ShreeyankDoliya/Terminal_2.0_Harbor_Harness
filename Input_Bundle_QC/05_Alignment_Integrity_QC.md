@@ -303,7 +303,7 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-6 rubric consistent with solution and instruction
 - [ ] AL-29 every stated rule has a fixture that actually triggers it (precedence pairs traced)
 - [ ] AL-30 no penalty stacking: one action never fires more than one max-severity penalty across tests and rubric
-- [ ] AL-7 README structure per README-FORMAT
+- [ ] AL-7 README structure per README-FORMAT, and no authoring provenance anywhere in it (bullets or prose)
 - [ ] AL-8 README metadata == task.toml
 - [ ] AL-9 no unearned measured claims
 - [ ] AL-10 difficulty and time claims plausible for the actual work
@@ -332,7 +332,8 @@ their own machines, so all bundle files are trust surface.
 
 fail: any foundational check, AL-1/2/3/4/5
 contradictions and gaps, AL-29
-untriggered rules, AL-30 penalty stacking, open cheat vector, AL-8 disagreement,
+untriggered rules, AL-30 penalty stacking, open cheat vector, AL-7 authoring
+provenance in the README (bullets or prose), AL-8 disagreement,
 AL-9 unearned claims,
 AL-17 network assumptions, any
 task-security finding (AL-21..AL-25), AL-28 category mismatch (including

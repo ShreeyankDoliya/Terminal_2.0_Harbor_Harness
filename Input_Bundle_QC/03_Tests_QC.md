@@ -239,12 +239,13 @@ grading process if it is imported in-process.
   Decide by asking one question: does grading execute agent-produced code at
   all? If it does, all four are load-bearing and a missing one is a fail, so
   name the hole and the attack it opens. If grading only reads files the agent
-  wrote and never executes them, privilege dropping is not required, and the
-  script's H1 and H3 warns are correctly ignored; say so explicitly rather than
-  leaving it unaddressed. Clearing stale reward files and locking the log
-  directory matter either way.
-  A tool the scripts call but the image never installs is always a fail, whatever
-  the threat model, because grading cannot run at all.
+  wrote and never executes them, privilege dropping is not required and the
+  script's H3 warn about `/tests` permissions can be dismissed; say so explicitly
+  rather than leaving it unaddressed. Clearing stale reward files and locking the
+  log directory (H4, H5) matter either way.
+  H1 and H2 are outside that judgement entirely. They fire only when the scripts
+  call a tool the image never installs, which breaks grading whatever the threat
+  model, so they are fails and the reasoning above never excuses them.
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
 

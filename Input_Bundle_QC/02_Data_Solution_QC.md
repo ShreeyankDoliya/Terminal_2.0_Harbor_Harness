@@ -22,6 +22,12 @@ flat data folder, and dash sweep. Your job is semantic: is the data right for TH
 task, does the container actually support the task, and does the oracle actually
 solve it.
 
+One check here does lean on a script number. DS-25 quotes the oracle-versus-verifier
+overlap that `tests_qc.py` reports as O1. If you already have that output, read the
+number off it. If you do not, run `python3 tests_qc.py /path/to/bundle` and take it
+from there. Either way the number only tells you where to look; DS-25 is decided by
+reading the two files.
+
 ## Mindset
 
 The data folder is the world the agent lives in. It must be necessary (task
@@ -252,12 +258,16 @@ this gate.
   by" or "I then added", review and approval history, internal taxonomy. None of
   it describes the task, and shipping it hands the client a record of our
   process in place of a description of the work.
-  The required `Provenance` section is not an exception and is not what this
-  targets. Identifiers and digests belong there; that is bookkeeping binding the
-  document to the shipped bytes. A narrative of the authoring session belongs
-  neither there nor anywhere else.
-  Fail on process narration, naming the section and quoting the sentence. The
-  same rule covers README.md, checked in gate 05 AL-7 and by structure_qc R6.
+  The `Provenance` block is not an exception. Identifiers and digests belong
+  there, because that is bookkeeping binding the document to the shipped bytes.
+  Authoring attribution does not, and neither does anything naming the tool that
+  produced the bundle. Generated bundles carry an `authored_by` value emitted by
+  the generator; it is stale template output, it says nothing true about who
+  built this task, and it ships to the client. Treat it exactly as you would the
+  same claim in prose: it comes out.
+  Fail on process narration and on authoring or tooling attribution, naming the
+  section and quoting the line. The same rule covers README.md, checked in gate
+  05 AL-7 and by structure_qc R6.
 
 ## Checklist (copy verbatim into your report)
 

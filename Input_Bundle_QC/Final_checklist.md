@@ -3,8 +3,8 @@
 This folder is the complete quality-control process for one input bundle (one task
 directory). It checks ONLY the input bundle: the files a task author wrote. It never
 looks at model runs or output bundles. The single exception is step 10, the
-oracle/nop execution gate, which runs the harness with the two utility agents
-(no model involved) to prove the bundle actually grades correctly.
+execution gate, which runs the harness with the utility agents and a hand-built
+stub (no model involved) to prove the bundle actually grades correctly.
 
 If you were not given a bundle path, STOP and ask the user for the absolute path to
 the task directory before doing anything else.
@@ -126,8 +126,8 @@ Rules the template encodes:
 
 ## How to run the QC
 
-Run the four scripts first, then the five model gates, then the oracle/nop execution
-gate, then the final fresh-eyes re-check, in this order. Use a fresh session (no
+Run the four scripts first, then the five model gates, then the execution gate,
+then the final fresh-eyes re-check, in this order. Use a fresh session (no
 carried context) for each numbered gate. Scripts take the bundle path as their only
 argument and exit 0 = pass, 1 = fail, 2 = usage error.
 
@@ -142,7 +142,7 @@ argument and exit 0 = pass, 1 = fail, 2 = usage error.
 | 7 | `03_Tests_QC.md` | same |
 | 8 | `04_Rubric_QC.md` | same |
 | 9 | `05_Alignment_Integrity_QC.md` | same (this one reads the whole bundle) |
-| 10 | Oracle/nop execution gate | run the two harbor commands below, verbatim |
+| 10 | Execution gate | run the harbor commands below, verbatim: five oracle runs, one nop run, one stub run |
 | 11 | Final fresh-eyes coverage and overlap re-check | Model redoes coverage and overlap from disk, ignoring earlier conclusions |
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
@@ -380,11 +380,53 @@ earned by *looking* like the work was done, and that is the gap real bundles
 fall through: an agent that creates the expected files, empty, with the expected
 names, and stops.
 
-Build the stub by hand from `task.toml` alone. Take each path in `artifacts`,
-create it empty (or as an empty JSON object where the contract requires JSON),
-and add nothing else. No logic, no values, no copying from the oracle. Then run
-it the way you ran the others, against a scratch copy of the bundle whose
-`solution/` contains only that stub, and record the score.
+Build the stub by hand from `task.toml` alone. The harness runs
+`solution/solve.sh`, so the stub IS a `solve.sh`: one script that creates each
+path listed in `artifacts` as an empty file, or as an empty JSON object where the
+contract requires JSON, and does nothing else. No logic, no values, no copying
+from the oracle, no `solve.py`.
+
+Run it against a scratch copy so the shipped bundle is never touched. Replace the
+`/app/...` paths below with the real entries from this bundle's `artifacts`:
+
+```
+rm -rf /tmp/stubrun && cp -r "/path/to/bundle" /tmp/stubrun
+rm -rf /tmp/stubrun/solution && mkdir -p /tmp/stubrun/solution
+cat > /tmp/stubrun/solution/solve.sh <<'EOF'
+#!/bin/bash
+set -euo pipefail
+mkdir -p /app
+: > /app/first_artifact.py
+echo '{}' > /app/second_artifact.json
+EOF
+chmod +x /tmp/stubrun/solution/solve.sh
+harbor run --path /tmp/stubrun --agent oracle --env docker --job-name stub-1
+```
+
+On Windows, from PowerShell:
+
+```
+Remove-Item -Recurse -Force "$env:TEMP\stubrun" -ErrorAction SilentlyContinue
+Copy-Item -Recurse "C:/path/to/bundle" "$env:TEMP\stubrun"
+Remove-Item -Recurse -Force "$env:TEMP\stubrun\solution"
+New-Item -ItemType Directory "$env:TEMP\stubrun\solution" | Out-Null
+Set-Content -NoNewline -Path "$env:TEMP\stubrun\solution\solve.sh" -Value @"
+#!/bin/bash
+set -euo pipefail
+mkdir -p /app
+: > /app/first_artifact.py
+echo '{}' > /app/second_artifact.json
+"@
+harbor run --path "$env:TEMP/stubrun" --agent oracle --env docker --job-name stub-1
+```
+
+The agent is `oracle` because that is the agent that uploads `solution/` and
+executes `solve.sh`; what makes this the stub run is that `solution/` now holds the
+stub instead of the reference solution. The harness chmods the script itself, so
+its permissions do not matter. Read the score from the same place as the other
+runs. If the run errors rather than scoring, the stub script is broken rather than
+the bundle: usually a write into a directory that does not exist yet, or an
+`artifacts` path the stub never creates. Fix the stub and run it again.
 
 There is no fixed number to hit. Judge it. A stub earning close to zero is
 correct. A stub earning a substantial share of the reward means the tests are
@@ -505,7 +547,7 @@ a per-gate summary table between the verdict line and Findings:
 | Step | Gate | Verdict | Fails | Minors | Warns |
 |------|------|---------|-------|--------|-------|
 | 1 | structure_qc.py | ❌ fail | 2 | 0 | 1 |
-| 10 | Oracle/nop execution gate | ⏸️ not run | 0 | 0 | 0 |
+| 10 | Execution gate | ⏸️ not run | 0 | 0 | 0 |
 | ... | ... | ... | ... | ... | ... |
 
 with one row per script, one per model gate, one for Step 10 and one for
@@ -560,8 +602,8 @@ until that gate is run for real.
 - [ ] Step 10 nop run executed for real: reward exactly 0.000 (evidence pasted)
 - [ ] Step 10 stub run executed for real: score reported, tests that paid named,
       judgement given with reasons (evidence pasted)
-      (when the preflight showed this machine cannot run the harness, mark both
-      run lines ⏸️ rather than ✅ or ❌, keep the preflight line ✅ because
+       (when the preflight showed this machine cannot run the harness, mark all
+       three run lines ⏸️ rather than ✅ or ❌, keep the preflight line ✅ because
       it was attempted and reported, and state plainly that the bundle is not
       cleared to ship until the runs happen elsewhere)
 - [ ] Step 11: re-check done from disk, coverage mapping complete both
