@@ -115,19 +115,22 @@ For every gate, without exception:
   never assert from memory of how similar bundles usually look.
 - Thoroughness beats speed. A missed defect costs far more than a slow pass.
 
-## Step 10: oracle/nop execution gate
+## Step 10: execution gate
 
 Follow the "Step 10" section of `Final_checklist.md` exactly. Start with the
 preflight it specifies (`harbor --version`, `docker ps`, and listing the bundle
 path) and paste that output. Never install or start anything: if harbor is
 missing, Docker is not running, or WSL is not set up, do not fix it, because
-provisioning the machine is not part of reviewing a bundle. Then run the two
-harbor commands against the exact bytes under review. Oracle must score exactly
-1.000 and nop must score exactly 0.000, read from the trial directory's
-`result.json` or `verifier/reward.txt` rather than guessed from console output.
-A trial that errored produced no score at all and does not count. Those two runs
-are the only ones: quote every path, since project paths contain spaces, and on
-Windows use the PowerShell forms given in that section.
+provisioning the machine is not part of reviewing a bundle. Then run the harbor
+commands against the exact bytes under review. The oracle runs five times and
+every one must read exactly 1.000, reported individually, because a single run
+cannot distinguish a correct verifier from a flaky one. nop must score exactly
+0.000. Read each number from the trial directory's `result.json` or
+`verifier/reward.txt` rather than guessing from console output; a trial that
+errored produced no score at all and does not count. Then build the stub
+described in that section from `task.toml` alone, run it, and report its score
+with the tests that paid and your judgement. Quote every path, since project
+paths contain spaces, and on Windows use the PowerShell forms given there.
 
 When the preflight fails, mark Step 10 `⏸️ NOT RUN`, name the preflight command
 that failed, quote its exact error, and state what the machine is missing. NOT RUN

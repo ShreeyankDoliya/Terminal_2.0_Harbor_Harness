@@ -81,9 +81,22 @@ Therefore:
 
 ## test_output.py rules
 
-- TS-11 Deterministic: same inputs, same verdict, every run. No wall-clock
-  dependence, no unseeded randomness, no network, no ordering assumptions on dict/fs
-  iteration that could flip results.
+- TS-11 Deterministic: the same submission must earn the same score every run.
+  Step 10 runs the oracle five times and requires 1.000 each time, but that only
+  catches drift that happens to show up in five tries. Reading catches the rest,
+  so walk the tests hunting for each of these by name:
+  wall-clock or date values in an assertion, including "today" and elapsed-time
+  bounds; unseeded `random` or `uuid`; iteration over a `set`, or over a `dict`
+  built from a `set`; `glob`, `os.listdir`, `os.walk` or `Path.iterdir` consumed
+  without sorting; tests that depend on running in a particular order or that
+  mutate state a later test reads; timing margins tight enough to lose on a slow
+  machine; locale, timezone or default-encoding dependence; hash-order effects;
+  any network call at all.
+  Because reward here is weighted rather than pass/fail, a single flaky test
+  worth 3 of 53 points does not flip the verdict, it just moves the number a
+  little on every run. That is invisible in one run and it is exactly the noise
+  that ruins a training signal, since the agent is scored for something it did
+  not do. Name the specific line, not the general worry.
 - TS-12 Outcome-driven: tests grade the final state and artifact behaviour, never the
   agent's command history or console output. This holds for stated rules of
   engagement too, and it decides which of them a test may own. A scope rule is fair
@@ -96,6 +109,25 @@ Therefore:
   or scope rule left entirely to the rubric is a real finding. Gate 04 RB-17 raises
   it, because deciding it needs the rubric in front of you; note it here if you spot
   it and leave the verdict to that gate.
+- TS-28 Reading the agent's source is not proof the agent did the work. Any
+  assertion whose subject is the text of a file the agent wrote, rather than
+  what that file does when run, grades appearance instead of behaviour. The
+  shapes to look for are `assert "token" in source`, a regex over source text,
+  a check that some identifier or import is present, a line count, or a diff
+  size. Names like `test_x_was_repaired_not_bypassed` are a strong hint, since a
+  test that has to claim it is not being fooled usually is.
+  These pay out for typing the right words. An agent that writes a stub doing
+  nothing and mentions the expected identifiers in a comment passes every one of
+  them, which is not a hypothetical: a stub with no working code has been
+  measured scoring most of the available reward on a bundle built this way.
+  Rewrite the check to run the thing and assert on the result: import the module
+  and call it, execute the binary and compare output, feed an input that only
+  works if the repair is real. Where the property genuinely cannot be observed
+  by running (a licence header, a required file being present at all), keep the
+  text check but weight it as the existence check it is, never as evidence the
+  task was completed.
+  A positive test that pays for source tokens is a fail. Say what a stub would
+  score against it.
 - TS-13 One property per test. A test asserting two unrelated properties hides which
   one failed and skews the weight; flag it.
 - TS-14 Test names state the property (`test_<property>` positives,
@@ -192,6 +224,27 @@ grading process if it is imported in-process.
     the answer is yes and nothing in test.sh mitigates it (e.g. killing the
     process group, writing the reward last so nothing runs after it), fail and
     describe the attack step by step.
+- TS-29 The verifier image is actually hardened, not just assumed to be. TS-25
+  asks you to reason about the attack; this asks you to confirm the defences
+  exist. tests_qc H1-H5 checks the mechanics and warns where it cannot tell
+  whether a defence is needed; you decide whether it is needed here.
+  The reference verifier does four things, and each one closes a specific hole:
+  it installs `util-linux` so grading can drop privileges with `setpriv`; it
+  makes `/tests` unreadable to that unprivileged user (`chmod -R go-rwx /tests`)
+  so agent code cannot read the answer key it is being graded against; it
+  removes any pre-existing reward file before grading begins, so an abort cannot
+  leave a stale score standing as the result; and it locks the verifier log
+  directory to root (`chown root:root` plus `chmod 700`) so nothing the agent
+  spawned can write a reward into it.
+  Decide by asking one question: does grading execute agent-produced code at
+  all? If it does, all four are load-bearing and a missing one is a fail, so
+  name the hole and the attack it opens. If grading only reads files the agent
+  wrote and never executes them, privilege dropping is not required, and the
+  script's H1 and H3 warns are correctly ignored; say so explicitly rather than
+  leaving it unaddressed. Clearing stale reward files and locking the log
+  directory matter either way.
+  A tool the scripts call but the image never installs is always a fail, whatever
+  the threat model, because grading cannot run at all.
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
 
@@ -243,6 +296,17 @@ the script's disagree, investigate until you know which one is wrong.
   missing dependency crashes the verifier at import time. The mkdir for /app is
   reference convention only; its absence is a warn, the harness creates
   artifact parent directories itself.
+- TS-S14 The oracle is not the verifier's own code wearing a different name.
+  The script measures how much of solve.py reappears in test_output.py and
+  fails at 35%, warning from 20%. Judge the shared block yourself: a small one
+  can still be the entire graded mechanism, and a large one can be an encoder
+  both sides legitimately need. Gate 02 DS-25 carries the full reasoning.
+- TS-S15 The verifier image installs every tool the grading scripts invoke, and
+  carries the hardening the threat model requires. Missing tools are always a
+  fail because grading cannot run. The protection warns (restricting /tests,
+  clearing stale reward files, locking the log directory) are warns only
+  because the script cannot tell whether grading executes agent code; you can,
+  so convert them under TS-29.
 
 Everything else in this gate (semantic determinism, one property per test,
 negative-test polarity actually verified, instruction/test contradictions,
@@ -254,7 +318,7 @@ coverage at all: you are the only line of defence there.
 ## Checklist (copy verbatim into your report)
 
 - [ ] TS-0 tests_qc.py run, exit code and findings reported
-- [ ] TS-S1..TS-S13 script-covered checks independently verified
+- [ ] TS-S1..TS-S15 script-covered checks independently verified
 - [ ] TS-1 no unconditional /app/data reads under tests/ (guarded reads are fine)
 - [ ] TS-2 tests/Dockerfile has COPY . /tests/
 - [ ] TS-3 tests/Dockerfile has RUN mkdir -p /app (warn if absent)
@@ -284,6 +348,9 @@ coverage at all: you are the only line of defence there.
 - [ ] TS-23 weights within {1,3,5,-1,-3,-5}
 - [ ] TS-24 counts: >=10 tests, >=1 negative, <=35 (warn)
 - [ ] TS-25 verifier execution isolation (reward not forgeable by executed agent code)
+- [ ] TS-28 no positive test paying for source tokens instead of behaviour
+- [ ] TS-29 verifier hardening present where grading executes agent code, or
+      explicitly reasoned as not needed
 
 ## Severity guide
 
@@ -293,7 +360,9 @@ could trip, TS-18/19 honest-agent-loses cases, TS-20 contradictions, TS-21
 core-vs-minor weight inversions and ordering contradictions, TS-22/TS-23
 violations, TS-24 minimums (fewer than 10 tests, zero negatives), TS-25 any
 isolation miss, TS-26 absence-grading positive tests, TS-27 double payment
-across any test pair.
+across any test pair, TS-28 positive tests paying for source tokens rather
+than behaviour, TS-29 a missing hardening step where grading executes agent
+code or any tool the scripts invoke that the image never installs.
 minor: TS-13 doubled asserts with same observable, mild TS-21 imbalance within
 the correct ordering.
 warn: TS-3 missing mkdir, TS-17 ordinal coupling, TS-24 cap above 35, judgment calls.

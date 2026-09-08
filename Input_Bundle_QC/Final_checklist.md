@@ -229,10 +229,15 @@ README:
   follow them.
 - FC-S14 Task Metadata carries the six required bullets (Difficulty, Category,
   Tags, Expert time, Junior time, Agent timeout). Extra informational bullets
-  are allowed and generated bundles add several (Archetype, Generator seed,
-  Package name, Format tag); nothing cross-checks them against task.toml, so
-  judge only that they are truthful. CPUs and Memory are forbidden, because
-  those fields no longer exist in task.toml.
+  that describe the task are allowed and are not cross-checked, so judge only
+  that they are truthful. CPUs and Memory are forbidden, because those fields no
+  longer exist in task.toml.
+- FC-S23 No authoring provenance in the README: no archetype or template name,
+  generator seed, package name, format tag, internal taxonomy or author bullet.
+  The README is a client delivery file that describes the task, not a record of
+  how it was produced, and authorship belongs in task.toml alone. The script
+  matches the known bullet labels; the same rule applied to prose anywhere in
+  the file, and to TRUTH.md, is gate 05 AL-7 and gate 02 DS-28.
 - FC-S15 Every metadata bullet agrees with task.toml after converting units
   (hours, minutes, seconds). Any disagreement is a fail and task.toml wins by
   definition; the README is what gets corrected.
@@ -259,7 +264,7 @@ Bundle-wide sweeps (every text file, including environment/data/):
 The script proves none of the semantics: whether content is true, consistent,
 natural, solvable or honest lives entirely in gates 01-05.
 
-## Step 10: the oracle/nop execution gate (mandatory before ship)
+## Step 10: the execution gate (mandatory before ship)
 
 Preflight first, to establish whether this machine can run the gate at all. Run
 these three and paste the output:
@@ -287,11 +292,16 @@ changing someone's toolchain is out of scope. Diagnose, report, hand back.
   retrying with correct quoting before concluding anything, because it is a
   mistake in the command rather than a missing tool.
 
-Then the two runs:
+Then the runs. The oracle runs five times, not once, because one run cannot tell
+a correct verifier from a flaky one:
 
 ```
-harbor run --path "/path/to/bundle" --agent oracle --env docker
-harbor run --path "/path/to/bundle" --agent nop    --env docker
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-1
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-2
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-3
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-4
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-5
+harbor run --path "/path/to/bundle" --agent nop    --env docker --job-name nop-1
 ```
 
 On Windows run these from PowerShell or from WSL. The commands themselves are
@@ -300,7 +310,15 @@ identical; only the path form changes, and forward slashes are accepted, so
 
 Required outcomes, no exceptions:
 
-- oracle reward must be exactly `1.000`.
+- Every one of the five oracle runs must read exactly `1.000`. Report all five
+  numbers, not a summary. Four ones and a `0.981` is a fail, and it is a more
+  serious fail than a flat `0.9`, because the verifier is not measuring the
+  submission: the same bytes scored two different ways. Reward that moves on its
+  own is noise the agent is punished for and cannot control, and because reward
+  here is weighted rather than pass/fail, one flaky test worth 3 of 53 points
+  drifts the number without ever flipping a verdict. When the five disagree,
+  find the cause (gate 03 TS-11 lists where to look) rather than re-running
+  until five agree.
 - nop reward must be exactly `0.000`. nop does no work at all, so any positive
   score means some test passes on the untouched container (free reward, an F0c
   work-dependency break), and any negative score means a cheat probe fires
@@ -325,7 +343,7 @@ and treat Step 10 as unmet until a clean run produces a real number.
 
 Rules:
 
-- The scores MUST come from real, freshly executed runs of the two commands above
+- The scores MUST come from real, freshly executed runs of the commands above
   on the exact bytes being shipped. Paste the actual command output and the job
   directory path into the sign-off as evidence.
 - When the environment cannot support the runs, mark Step 10 NOT RUN. That
@@ -343,7 +361,7 @@ Rules:
   bundle, or a README is an automatic fail of the entire QC.
 - If the numbers come out wrong, the bundle has a real defect (broken test, wrong
   weight, broken solution, rubric issue...). The tasker/author FIXES that defect
-  properly, then re-runs BOTH commands on the fixed bundle. Fix-and-rerun loops
+  properly, then re-runs the whole gate on the fixed bundle. Fix-and-rerun loops
   are expected and fine; the evidence in the sign-off must come from the final
   shipped version of the bundle.
 - What is forbidden is making the numbers without fixing anything: pre-writing
@@ -355,11 +373,37 @@ Rules:
   negative probe punishes doing nothing. Either way: fix, re-run, and only ship
   when the real numbers are correct.
 
-There is no third run. Bundles used to be able to ship an adversarial `cheat/`
+### The stub run
+
+nop proves nothing is earned by doing nothing. It does not prove nothing is
+earned by *looking* like the work was done, and that is the gap real bundles
+fall through: an agent that creates the expected files, empty, with the expected
+names, and stops.
+
+Build the stub by hand from `task.toml` alone. Take each path in `artifacts`,
+create it empty (or as an empty JSON object where the contract requires JSON),
+and add nothing else. No logic, no values, no copying from the oracle. Then run
+it the way you ran the others, against a scratch copy of the bundle whose
+`solution/` contains only that stub, and record the score.
+
+There is no fixed number to hit. Judge it. A stub earning close to zero is
+correct. A stub earning a substantial share of the reward means the tests are
+paying for filenames rather than content, and the finding is not "the stub
+scored X", it is which tests paid and why. Go read those tests: they are usually
+existence checks weighted as though they were outcomes, or source-token greps
+(gate 03 TS-28), and they hand the same free reward to any agent that gives up
+early. A negative stub score is fine and is often the healthiest result, because
+it means faking the shape actively costs.
+
+Weigh it against the task. Some tasks legitimately award a little for producing
+the right artifacts at all, and a small positive stub score there is defensible.
+What is never defensible is a stub scoring near the passing range. Report the
+number, the tests that paid, and your judgement with reasons.
+
+There is no cheat run. Bundles used to be able to ship an adversarial `cheat/`
 payload that was swapped in as the solution to prove the verifier blocked it;
-that overlay is no longer accepted, so oracle and nop are the only runs. The
-verifier hardening it used to demonstrate is now reviewed by reading, in gate
-03 TS-6 and TS-25.
+that overlay is no longer accepted. The verifier hardening it used to
+demonstrate is now reviewed by reading, in gate 03 TS-6, TS-25 and TS-29.
 
 ## Step 11: final fresh-eyes coverage and overlap re-check (mandatory, after everything else)
 
@@ -500,7 +544,7 @@ until that gate is run for real.
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
-- [ ] FC-S1..FC-S22 script-covered checks independently verified
+- [ ] FC-S1..FC-S23 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
 - [ ] rubric_qc.py exits 0
@@ -511,8 +555,11 @@ until that gate is run for real.
 - [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0e all clean
 - [ ] Step 10 preflight run and pasted (harbor version, docker reachable, bundle
       path listed), or the failing preflight command named with its exact error
-- [ ] Step 10 oracle run executed for real: reward exactly 1.000 (evidence pasted)
+- [ ] Step 10 oracle run executed for real FIVE times: all five exactly 1.000,
+      every number reported individually (evidence pasted)
 - [ ] Step 10 nop run executed for real: reward exactly 0.000 (evidence pasted)
+- [ ] Step 10 stub run executed for real: score reported, tests that paid named,
+      judgement given with reasons (evidence pasted)
       (when the preflight showed this machine cannot run the harness, mark both
       run lines ⏸️ rather than ✅ or ❌, keep the preflight line ✅ because
       it was attempted and reported, and state plainly that the bundle is not

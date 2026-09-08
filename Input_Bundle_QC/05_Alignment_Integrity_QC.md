@@ -150,12 +150,19 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   "## Difficulty explanation", "## Solution explanation", "## Verification
   explanation" in order; optional "## Additional Notes" and "## Measured scores"
   only. Metadata must carry these six bullets: Difficulty, Category, Tags,
-  Expert time, Junior time, Agent timeout. Extra informational bullets are
-  allowed, and generated bundles add several (Archetype, Generator seed, Package
-  name, Format tag); nothing cross-checks those against task.toml, so judge only
-  that they are truthful. CPUs and Memory are forbidden. A "## Measured scores"
-  section is legitimate ONLY when its numbers come from the real Step 10
-  oracle/nop runs (see AL-9).
+  Expert time, Junior time, Agent timeout. Extra informational bullets that
+  describe the task are allowed and are not cross-checked, so judge only that
+  they are truthful. CPUs and Memory are forbidden. A "## Measured scores"
+  section is legitimate ONLY when its numbers come from the real Step 10 runs
+  (see AL-9).
+  The README is a client delivery file describing the task, never a record of
+  how the task was produced. Authoring provenance is a fail: archetype or
+  template names, generator seeds, package names, format tags, internal
+  taxonomy, tooling or model credits, author bylines, and any narrative of the
+  build ("generated from", "originally this task did X"). Authorship lives in
+  task.toml alone. structure_qc R6 catches the known bullet labels; you catch
+  the same thing written as prose anywhere in the file, which the script cannot
+  see. The identical rule applies to TRUTH.md and is carried by gate 02 DS-28.
 - AL-8 README metadata agrees with task.toml. Disagreement = fail (task.toml wins;
   the README is the wrong one).
 - AL-9 No unearned claims: every number or claim presented as measured (scores,

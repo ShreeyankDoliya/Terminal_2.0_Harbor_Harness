@@ -21,6 +21,11 @@ What this script enforces:
          pre-existing reward file, formula and clamp present.
   K1-K4  tests/Dockerfile: FROM present, COPY . /tests/, mkdir -p /app
          convention, every third-party import installed in THIS image.
+  O1     solve.py is an independent implementation, not a copy of the
+         verifier. A pasted oracle scores 1.000 while proving nothing.
+  H1-H5  verifier hardening: tools the grader invokes are installed, /tests
+         is unreadable to unprivileged agent code, stale reward files are
+         cleared, and the reward directory is locked to root.
 
 Usage: python3 tests_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -345,6 +350,119 @@ def check_dockerfile(bundle: Path, imports: set[str]) -> None:
         ok("K4", "no third-party imports beyond stdlib")
 
 
+def _substantive_lines(text: str) -> list[str]:
+    """Code lines worth comparing: no blanks, comments, imports or short noise.
+
+    Lines under 12 characters are dropped because `else:`, `return`, `pass`
+    and closing brackets collide between any two Python files and would
+    manufacture overlap that means nothing.
+    """
+    out = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if len(line) < 12 or line.startswith("#"):
+            continue
+        if re.match(r"(import|from)\s+\w", line):
+            continue
+        out.append(line)
+    return out
+
+
+def check_oracle_independence(bundle: Path) -> None:
+    """O1: solution/solve.py must not be a copy of tests/test_output.py.
+
+    An oracle lifted out of the verifier is guaranteed to score 1.000, so the
+    Step 10 oracle run returns a green light while proving nothing about
+    whether the task is solvable. Two independent implementations disagree
+    when either one is wrong, which is the entire value of having an oracle.
+
+    Some overlap is legitimate (a mirror encoder used to build the corpus),
+    so the bar is deliberately not zero: fail at 35% of substantive lines,
+    warn from 20% so authors drive it lower rather than sitting just under
+    the line.
+    """
+    solve = bundle / "solution" / "solve.py"
+    tout = bundle / "tests" / "test_output.py"
+    if not solve.is_file() or not tout.is_file():
+        return  # solve.py is optional (DS-14); nothing to compare.
+
+    s_lines = _substantive_lines(solve.read_text(encoding="utf-8", errors="replace"))
+    t_set = set(_substantive_lines(tout.read_text(encoding="utf-8", errors="replace")))
+    if len(s_lines) < 30:
+        ok("O1", f"solve.py too small to measure overlap ({len(s_lines)} lines); judge by reading")
+        return
+
+    shared = sum(1 for ln in s_lines if ln in t_set)
+    pct = 100.0 * shared / len(s_lines)
+    detail = f"{pct:.0f}% of solve.py's {len(s_lines)} substantive lines also appear in test_output.py"
+    if pct >= 35:
+        fail("O1", f"oracle is not independent: {detail}. An oracle copied out of the "
+             "verifier always scores 1.000 and proves nothing about solvability. "
+             "Rewrite solve.py from the task contract, not from the tests")
+    elif pct >= 20:
+        warn("O1", f"oracle overlaps the verifier: {detail}. Under the 35% limit but "
+             "reduce it further; shared lines cannot catch each other's bugs")
+    else:
+        ok("O1", f"oracle independent of the verifier ({detail})")
+
+
+def check_hardening(bundle: Path) -> None:
+    """H1-H5: the verifier must survive executing hostile agent code.
+
+    Grading runs as root and most bundles execute the agent's artifacts. The
+    reference verifier installs util-linux so it can drop privileges with
+    setpriv, makes /tests unreadable to the unprivileged user, clears any
+    stale reward file before grading, and locks the reward directory to root.
+
+    H1 and H2 are fails because they are guaranteed runtime breakage: a
+    script calling a binary the image never installed cannot grade anything.
+    H3-H5 are warns because whether they matter depends on whether agent code
+    runs unprivileged at all, which only a reader can determine (gate 03
+    TS-29 carries the fail-level judgement).
+    """
+    dockerfile = bundle / "tests" / "Dockerfile"
+    test_sh = bundle / "tests" / "test.sh"
+    if not dockerfile.is_file():
+        return
+    dtext = dockerfile.read_text(encoding="utf-8", errors="replace")
+    stext = test_sh.read_text(encoding="utf-8", errors="replace") if test_sh.is_file() else ""
+    combined = dtext + "\n" + stext
+
+    droppers = [t for t in ("setpriv", "runuser") if re.search(rf"\b{t}\b", stext)]
+    if droppers:
+        if re.search(r"\butil-linux\b", dtext):
+            ok("H1", f"util-linux installed for {', '.join(droppers)}")
+        else:
+            fail("H1", f"test.sh calls {', '.join(droppers)} but tests/Dockerfile never installs "
+                 "util-linux, so the binary is absent and grading aborts")
+
+    if re.search(r"\bpytest\b", stext):
+        if re.search(r"pip\s+install[^\n]*pytest", dtext):
+            ok("H2", "pytest installed in the verifier image")
+        else:
+            fail("H2", "test.sh invokes pytest but tests/Dockerfile never pip-installs it")
+
+    if re.search(r"chmod[^\n]*go-rwx[^\n]*/tests|chmod\s+-R\s+700\s+/tests", combined):
+        ok("H3", "/tests restricted from unprivileged readers")
+    else:
+        warn("H3", "neither tests/Dockerfile nor test.sh restricts /tests (reference uses "
+             "'chmod -R go-rwx /tests'); matters whenever agent code runs as a non-root user")
+
+    if stext:
+        if re.search(r"rm\s+-f[^\n]*reward", stext):
+            ok("H4", "stale reward files cleared before grading")
+        else:
+            warn("H4", "test.sh never removes a pre-existing reward file; if grading aborts "
+                 "early a stale value is what the harness reads")
+
+    if stext:
+        if re.search(r"chmod\s+(-R\s+)?700[^\n]*(/logs|LOGS)", stext):
+            ok("H5", "reward directory locked to its owner")
+        else:
+            warn("H5", "test.sh never restricts the verifier log directory (reference uses "
+                 "chown root:root plus chmod 700); a daemonized child could rewrite the reward")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
@@ -359,6 +477,8 @@ def main() -> int:
     check_app_data_reads(bundle)
     check_test_sh(bundle)
     check_dockerfile(bundle, imports)
+    check_oracle_independence(bundle)
+    check_hardening(bundle)
 
     print(f"tests_qc: {bundle.name}")
     print("=" * 60)
