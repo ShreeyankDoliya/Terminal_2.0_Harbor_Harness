@@ -252,7 +252,7 @@ def c_1_solution_exact(ctx: Context) -> tuple[bool, str]:
     entries = sorted(p.name for p in sol.iterdir())
     return (
         ok("solution entries exact")
-        if entries == ["solve.py", "solve.sh"]
+        if entries == ["TRUTH.md", "solve.py", "solve.sh"]
         else fail(f"solution entries are {entries}")
     )
 
@@ -1326,10 +1326,10 @@ TRUTH_YAML_KEY_RE = re.compile(r"^([a-z_][a-z0-9_]*):(?:\s+(.*))?$")
 
 
 def truth_text(ctx: Context) -> tuple[str | None, str]:
-    if not exists_file(ctx, "TRUTH.md"):
-        return None, "TRUTH.md is missing from the bundle root"
+    if not exists_file(ctx, "solution/TRUTH.md"):
+        return None, "TRUTH.md is missing from solution/"
     try:
-        return ctx.text("TRUTH.md"), ""
+        return ctx.text("solution/TRUTH.md"), ""
     except OSError as exc:
         return None, f"TRUTH.md is unreadable: {exc}"
 

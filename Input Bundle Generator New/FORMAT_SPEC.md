@@ -28,13 +28,13 @@ and contains exactly these entries:
 ├── instruction.md              [file, required]
 ├── task.toml                   [file, required]
 ├── README.md                   [file, required]
-├── TRUTH.md                    [file, required; author-side golden trajectory, see §15]
 ├── environment/
 │   ├── Dockerfile              [file, required]
 │   └── data/                   [dir,  required, must be non-empty after `python3 tests/test_output.py environment`]
 ├── solution/
 │   ├── solve.sh                [file, required, chmod +x]
-│   └── solve.py                [file, required]
+│   ├── solve.py                [file, required]
+│   └── TRUTH.md                [file, required; author-side golden trajectory, see §15]
 └── tests/
     ├── Dockerfile              [file, required]
     ├── test.sh                 [file, required, chmod +x]
@@ -595,8 +595,8 @@ the reference runs `governing-coefficient-recovery-20260807-122208`
 
 ## §15. `TRUTH.md` (author-side golden trajectory)
 
-`TRUTH.md` sits at the bundle root beside `instruction.md` and is **required in
-every bundle**. It is the author-and-reviewer counterpart to the agent-visible
+`TRUTH.md` sits in `solution/` beside the oracle it describes and is **required
+in every bundle**. It is the author-and-reviewer counterpart to the agent-visible
 instruction: `instruction.md` states the task, `TRUTH.md` records the golden
 trajectory that answers it.
 
@@ -714,7 +714,8 @@ keeps this agreement true by construction.
 
 ### §15.7 Generation
 
-`TRUTH.md` is authored once per archetype at `templates/<archetype>/TRUTH.md`
+`TRUTH.md` is authored once per archetype at
+`templates/<archetype>/solution/TRUTH.md`
 and rendered in two passes:
 
 1. `scaffold_bundle()` applies the ordinary `{{...}}` substitutions while
@@ -748,7 +749,8 @@ no `TRUTH.md` template, or when any `{{...}}` token survives both passes.
 
 ### §15.8 Authoring a new archetype's TRUTH.md
 
-A new archetype under `templates/` must ship a `TRUTH.md` or `generate_bundle.py`
+A new archetype under `templates/` must ship a `solution/TRUTH.md` or
+`generate_bundle.py`
 aborts. Copy the nearest existing one and rewrite the prose against that
 archetype's real `instruction.md`, `solution/solve.py`, `tests/test_output.py`
 and `tests/rubric.json`. Two mechanical rules:

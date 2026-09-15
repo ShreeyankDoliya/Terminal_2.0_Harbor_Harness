@@ -1,6 +1,6 @@
 """Contract tests for the TRUTH.md golden-trajectory artifact (FORMAT_SPEC.md §15).
 
-Every generated bundle must carry a TRUTH.md at its root that documents the
+Every generated bundle must carry a solution/TRUTH.md that documents the
 derivation answering instruction.md. These tests cover three things:
 
 1. Every archetype ships a TRUTH.md template and renders it cleanly.
@@ -111,7 +111,9 @@ def provenance_values(text: str) -> dict[str, str]:
 class TruthTemplateTests(unittest.TestCase):
     def test_every_archetype_ships_a_truth_template(self) -> None:
         missing = [
-            a for a in archetypes() if not (TEMPLATES / a / "TRUTH.md").is_file()
+            a
+            for a in archetypes()
+            if not (TEMPLATES / a / "solution" / "TRUTH.md").is_file()
         ]
         self.assertEqual(
             missing, [], f"archetypes without a TRUTH.md template: {missing}"
@@ -120,7 +122,9 @@ class TruthTemplateTests(unittest.TestCase):
     def test_templates_declare_the_canonical_sections(self) -> None:
         for archetype in archetypes():
             with self.subTest(archetype=archetype):
-                text = (TEMPLATES / archetype / "TRUTH.md").read_text(encoding="utf-8")
+                text = (TEMPLATES / archetype / "solution" / "TRUTH.md").read_text(
+                    encoding="utf-8"
+                )
                 positions = [text.find(f"\n{section}\n") for section in TRUTH_SECTIONS]
                 self.assertNotIn(-1, positions, "a canonical section is missing")
                 self.assertEqual(
@@ -136,7 +140,9 @@ class TruthTemplateTests(unittest.TestCase):
         )
         for archetype in archetypes():
             with self.subTest(archetype=archetype):
-                text = (TEMPLATES / archetype / "TRUTH.md").read_text(encoding="utf-8")
+                text = (TEMPLATES / archetype / "solution" / "TRUTH.md").read_text(
+                    encoding="utf-8"
+                )
                 self.assertIsNone(
                     banned.search(text), "template contains a residual marker"
                 )
@@ -151,7 +157,9 @@ class TruthTemplateTests(unittest.TestCase):
             "{{TRUTH_PROVENANCE_BLOCK}}",
         )
         for archetype in archetypes():
-            text = (TEMPLATES / archetype / "TRUTH.md").read_text(encoding="utf-8")
+            text = (TEMPLATES / archetype / "solution" / "TRUTH.md").read_text(
+                encoding="utf-8"
+            )
             for number, line in enumerate(text.splitlines(), start=1):
                 for token in block_tokens:
                     if token in line:
@@ -174,7 +182,9 @@ class TruthTemplateTests(unittest.TestCase):
             if archetype == "format-recovery":
                 continue
             with self.subTest(archetype=archetype):
-                text = (TEMPLATES / archetype / "TRUTH.md").read_text(encoding="utf-8")
+                text = (TEMPLATES / archetype / "solution" / "TRUTH.md").read_text(
+                    encoding="utf-8"
+                )
                 found = sorted(set(grammar.findall(text)))
                 self.assertEqual(
                     found, [], f"{archetype} uses format-recovery-only tokens"
@@ -199,12 +209,14 @@ class TruthGenerationTests(unittest.TestCase):
         cls._tmp.cleanup()
 
     def truth(self, archetype: str) -> str:
-        return (self.bundles[archetype] / "TRUTH.md").read_text(encoding="utf-8")
+        return (self.bundles[archetype] / "solution" / "TRUTH.md").read_text(
+            encoding="utf-8"
+        )
 
-    def test_truth_md_is_written_to_every_bundle_root(self) -> None:
+    def test_truth_md_is_written_into_every_bundle_solution_dir(self) -> None:
         for archetype, bundle in self.bundles.items():
             with self.subTest(archetype=archetype):
-                self.assertTrue((bundle / "TRUTH.md").is_file())
+                self.assertTrue((bundle / "solution" / "TRUTH.md").is_file())
 
     def test_no_placeholder_survives_either_pass(self) -> None:
         for archetype in self.bundles:
@@ -333,8 +345,10 @@ class TruthGenerationTests(unittest.TestCase):
                 Path(tmp), "truth-format-recovery", "--archetype", "format-recovery"
             )
             self.assertEqual(
-                (repeat / "TRUTH.md").read_bytes(),
-                (self.bundles["format-recovery"] / "TRUTH.md").read_bytes(),
+                (repeat / "solution" / "TRUTH.md").read_bytes(),
+                (
+                    self.bundles["format-recovery"] / "solution" / "TRUTH.md"
+                ).read_bytes(),
             )
 
     def test_every_generated_bundle_passes_the_validator(self) -> None:
@@ -351,7 +365,7 @@ class TruthValidatorRejectionTests(unittest.TestCase):
         self.bundle = generate(
             Path(self._tmp.name), "truth-reject", "--archetype", "data-pipeline"
         )
-        self.truth = self.bundle / "TRUTH.md"
+        self.truth = self.bundle / "solution" / "TRUTH.md"
         self.assertEqual(
             validate(self.bundle).returncode, 0, "fixture must start clean"
         )
@@ -438,7 +452,7 @@ class TruthValidatorRejectionTests(unittest.TestCase):
 
 class TruthGeneratorContractTests(unittest.TestCase):
     def test_generation_aborts_when_the_template_is_absent(self) -> None:
-        template = TEMPLATES / "data-pipeline" / "TRUTH.md"
+        template = TEMPLATES / "data-pipeline" / "solution" / "TRUTH.md"
         original = template.read_bytes()
         template.unlink()
         try:
@@ -468,7 +482,7 @@ class TruthGeneratorContractTests(unittest.TestCase):
             template.write_bytes(original)
 
     def test_generation_aborts_on_an_unresolved_token(self) -> None:
-        template = TEMPLATES / "data-pipeline" / "TRUTH.md"
+        template = TEMPLATES / "data-pipeline" / "solution" / "TRUTH.md"
         original = template.read_text(encoding="utf-8")
         template.write_text(
             original + "\nDangling: {{TRUTH_NOT_A_REAL_TOKEN}}\n", encoding="utf-8"
@@ -509,7 +523,7 @@ class TruthGeneratorContractTests(unittest.TestCase):
                 "format-recovery",
             )
             self.assertFalse((bundle / "cheat").exists())
-            self.assertTrue((bundle / "TRUTH.md").is_file())
+            self.assertTrue((bundle / "solution" / "TRUTH.md").is_file())
             self.assertEqual(validate(bundle).returncode, 0)
 
     def test_auto_selected_archetype_still_produces_a_valid_truth_md(self) -> None:
@@ -535,7 +549,7 @@ class TruthGeneratorContractTests(unittest.TestCase):
                 )
                 with self.subTest(seed=seed):
                     bundle = out / name
-                    self.assertTrue((bundle / "TRUTH.md").is_file())
+                    self.assertTrue((bundle / "solution" / "TRUTH.md").is_file())
                     result = validate(bundle)
                     self.assertEqual(result.returncode, 0, result.stdout[-3000:])
 
