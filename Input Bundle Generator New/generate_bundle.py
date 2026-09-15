@@ -1817,11 +1817,12 @@ def _validate_args(args: argparse.Namespace) -> None:
 # planted defects, the load-bearing deliverables, the grading contract, the root
 # cause, the reference solution shape, the recommended agent trajectory, the
 # pitfalls, and the provenance of the instance.  Every generated bundle carries
-# one at its root, next to instruction.md / task.toml / README.md, exactly as
-# the hand-authored reference bundles do.
+# one at solution/TRUTH.md, next to the oracle it describes, exactly as the
+# hand-authored reference bundles do.
 #
-# The narrative lives in ``templates/<archetype>/TRUTH.md`` and is filled by the
-# ordinary first-pass substitution table.  A handful of facts, however, are only
+# The narrative lives in ``templates/<archetype>/solution/TRUTH.md`` and is
+# filled by the ordinary first-pass substitution table.  A handful of facts,
+# however, are only
 # knowable *after* the bundle tree exists on disk -- the sha256 of the emitted
 # solution/solve.sh, the Channel A weight totals, the rubric shape, the declared
 # artifact list.  Those are resolved here, in a second pass, from the generated
@@ -2129,11 +2130,11 @@ def _truth_provenance_block(
 
 def _write_truth_md(target: Path, args: argparse.Namespace) -> None:
     """Resolve the second-pass ``{{TRUTH_*}}`` tokens in the emitted TRUTH.md."""
-    truth = target / _TRUTH_FILENAME
+    truth = target / "solution" / _TRUTH_FILENAME
     if not truth.is_file():
         _die(
             f"archetype '{args.archetype}' does not ship a {_TRUTH_FILENAME} template; "
-            f"every bundle must carry one at templates/{args.archetype}/"
+            f"every bundle must carry one at templates/{args.archetype}/solution/"
             f"{_TRUTH_FILENAME}"
         )
 

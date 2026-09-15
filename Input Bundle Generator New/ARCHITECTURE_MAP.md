@@ -198,13 +198,13 @@ Every generated bundle has this exact structure:
 ├── instruction.md              # Agent-visible task description (<1500 tokens)
 ├── task.toml                   # Harbor + frontier-bench dual-schema config
 ├── README.md                   # Human-visible prose (metadata, explanations)
-├── TRUTH.md                    # Author-side golden trajectory (never shipped to the agent)
 ├── environment/
 │   ├── Dockerfile              # Agent image (digest-pinned public.ecr.aws base)
 │   └── data/                   # Archetype input data; no hidden answers
 ├── solution/
 │   ├── solve.sh                # Oracle dispatcher (chmod +x)
-│   └── solve.py                # Oracle reference implementation
+│   ├── solve.py                # Oracle reference implementation
+│   └── TRUTH.md                # Author-side golden trajectory (never shipped to the agent)
 └── tests/
     ├── Dockerfile              # Verifier image (pytest deps pinned)
     ├── test.sh                 # Verifier entrypoint (chmod +x)
@@ -283,7 +283,7 @@ Located in `templates/<archetype>/`:
 | `tests/test_output.py` | `{{MAGIC_ASCII}}`, `{{GRAMMAR_PY_LITERAL}}`, `{{SAMPLE_SEED}}`, `{{CHALLENGE_SEED}}`, `{{EVAL_SEED}}`, etc. | Verifier logic + corpus generation |
 | `tests/test_weights.json` | None (static) | Test weight declarations |
 | `tests/rubric.json` | None (static) | LLM-judged behavior criteria |
-| `TRUTH.md` | `{{BUNDLE_NAME}}`, `{{SEED_HEX}}`, `{{EVAL_SEED}}`, plus the second-pass `{{TRUTH_*}}` family | Author-side golden trajectory; see FORMAT_SPEC.md §15 |
+| `solution/TRUTH.md` | `{{BUNDLE_NAME}}`, `{{SEED_HEX}}`, `{{EVAL_SEED}}`, plus the second-pass `{{TRUTH_*}}` family | Author-side golden trajectory; see FORMAT_SPEC.md §15 |
 | `environment/data/*` | Varies (e.g., `{{FORMAT_TAG}}-v1.0-DRAFT.md`) | Archetype-specific input data |
 
 ### Archetype Manifest (`archetype.toml`)

@@ -159,23 +159,20 @@ Input Bundle Generator/
     ├── format-recovery/
     │   ├── archetype.toml
     │   ├── instruction.md
-    │   ├── TRUTH.md               golden-trajectory source; mandatory for every archetype
     │   ├── environment/
-    │   ├── solution/
+    │   ├── solution/             includes TRUTH.md; mandatory for every archetype
     │   └── tests/
     ├── build-repair/
         ├── archetype.toml
         ├── instruction.md
-        ├── TRUTH.md
         ├── environment/
-        ├── solution/
+        ├── solution/              includes TRUTH.md
     │   └── tests/
     └── <additional-archetype>/
         ├── archetype.toml
         ├── instruction.md
-        ├── TRUTH.md
         ├── environment/
-        ├── solution/
+        ├── solution/              includes TRUTH.md
         └── tests/
 ```
 
@@ -190,13 +187,13 @@ Full directory shape (every entry is mandatory unless noted `optional`):
 ├── instruction.md              agent-visible task description (<1500 tokens)
 ├── task.toml                   Harbor + guide dual-schema configuration
 ├── README.md                   human-visible prose (difficulty / solution / verification explanations)
-├── TRUTH.md                    author-side golden trajectory: the derivation that answers instruction.md
 ├── environment/
 │   ├── Dockerfile              agent image (digest-pinned public.ecr.aws base)
 │   └── data/                   archetype input data; no hidden answers
 └── solution/
     ├── solve.sh                oracle dispatcher (chmod +x)
-    └── solve.py                oracle reference implementation
+    ├── solve.py                oracle reference implementation
+    └── TRUTH.md                author-side golden trajectory: the derivation that answers instruction.md
 └── tests/
     ├── Dockerfile              verifier image (pytest deps pinned)
     ├── test.sh                 verifier entrypoint; writes reward.json + reward.txt + ctrf.json (chmod +x)
@@ -211,7 +208,7 @@ See `FORMAT_SPEC.md` for the exact contents required in each file.
 
 ## TRUTH.md — the golden trajectory
 
-Every generated bundle carries a `TRUTH.md` at its root. It is the author-side
+Every generated bundle carries a `solution/TRUTH.md`. It is the author-side
 companion to `instruction.md`: where `instruction.md` states the task an agent is
 given, `TRUTH.md` records the golden trajectory that answers it — what is actually
 broken, which deliverables are load-bearing, how the grader scores the work, the
@@ -248,7 +245,8 @@ Defect items are classified so a reviewer can see the difficulty budget at a gla
 
 ### How it is generated
 
-`TRUTH.md` is authored once per archetype at `templates/<archetype>/TRUTH.md` and
+`TRUTH.md` is authored once per archetype at
+`templates/<archetype>/solution/TRUTH.md` and
 rendered in two passes:
 
 1. **First pass** — `scaffold_bundle()` walks the template tree and applies the
@@ -283,7 +281,7 @@ Generation fails loudly rather than silently degrading: if an archetype has no
 
 ### Adding TRUTH.md to a new archetype
 
-A new archetype under `templates/` **must** ship a `TRUTH.md` or generation will
+A new archetype under `templates/` **must** ship a `solution/TRUTH.md` or generation will
 abort. Copy the closest existing one as a skeleton, then rewrite the prose against
 that archetype's real `instruction.md`, `solution/solve.py`, `tests/test_output.py`
 and `tests/rubric.json`. Two mechanical rules:
