@@ -58,7 +58,7 @@ AI_TELLS = [
 # ordinary polite Indian workplace English. The model gate judges register in context.
 TESTS_SOLUTION_TOKENS = [
     "test.sh", "test_output.py", "test_weights.json", "rubric.json",
-    "solve.sh", "solve.py", "/logs/verifier", "tests/", "solution/",
+    "solve.sh", "solve.py", "TRUTH.md", "/logs/verifier", "tests/", "solution/",
     "reward.txt", "reward.json", "ctrf.json",
 ]
 CANARY_RE = re.compile(r"canary|BENCHMARK DATA SHOULD NEVER", re.I)
@@ -126,7 +126,9 @@ def check_content(text: str, bundle: Path) -> None:
         and N must equal [agent] timeout_sec in task.toml.
     C2  the instruction must never name the grading/solution surface: no
         test.sh, test_output.py, test_weights.json, rubric.json, solve.sh,
-        solve.py, tests/, solution/, /logs/verifier, reward files. Stating
+        solve.py, TRUTH.md, tests/, solution/, /logs/verifier, reward files.
+        TRUTH.md is the whole worked answer, so naming it tells the agent an
+        answer document exists and invites a hunt for it. Stating
         WHAT the work is judged on (the acceptance surface) is fine and
         expected; describing the machinery that checks it is the fail.
     C3  the word "reward" is banned - the agent must not be told a reward

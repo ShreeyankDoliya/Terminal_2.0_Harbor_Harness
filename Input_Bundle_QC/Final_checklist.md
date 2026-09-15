@@ -16,13 +16,13 @@ the task directory before doing anything else.
 ├── instruction.md               # prompt shown to the agent
 ├── README.md                    # metadata & maintainer notes (never seen by agent)
 ├── task.toml                    # config manifest
-├── TRUTH.md                     # author-side golden trajectory (the worked answer, never seen by agent)
 ├── environment/
 │   ├── Dockerfile               # agent-facing container
 │   └── data/                    # ALL input artifacts the agent works on (flat, no subfolders)
 ├── solution/
 │   ├── solve.sh                 # oracle entrypoint (must score 1.0)
-│   └── solve.py                 # reference impl (OPTIONAL)
+│   ├── solve.py                 # reference impl (OPTIONAL)
+│   └── TRUTH.md                 # author-side golden trajectory (the worked answer, never seen by agent)
 └── tests/                       # the reward function
     ├── Dockerfile               # verifier image (built from tests/ as context)
     ├── test.sh                  # computes reward, writes /logs/verifier/reward.txt
@@ -176,13 +176,13 @@ Tree and files:
   its own grader. The script names this case explicitly rather than lumping it
   in with other stray entries, so the author knows it is a policy change and
   not a typo.
-- FC-S21 The agent image copies nothing that lives at the bundle root. The
-  Docker build context for environment/Dockerfile is environment/, so a correct
-  bundle only ever reaches data/. A COPY or ADD of the whole context, a source
-  path escaping upward with .., or a path naming TRUTH.md, README.md, task.toml,
-  solution or tests, all fail. This is the guard that keeps TRUTH.md out of the
-  agent's filesystem, and TRUTH.md is the complete worked answer, so a widened
-  build context turns a hard task into a free one.
+- FC-S21 The agent image copies nothing from outside environment/. The Docker
+  build context for environment/Dockerfile is environment/, so a correct bundle
+  only ever reaches data/. A COPY or ADD of the whole context, a source path
+  escaping upward with .., or a path naming TRUTH.md, README.md, task.toml,
+  solution or tests, all fail. This is the guard that keeps solution/TRUTH.md
+  out of the agent's filesystem, and TRUTH.md is the complete worked answer, so
+  a widened build context turns a hard task into a free one.
 
 task.toml:
 

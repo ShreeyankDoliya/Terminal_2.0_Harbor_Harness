@@ -3,9 +3,9 @@
 
 What this script enforces (each check ID maps to a rule in the MD gates):
 
-  S1-S9  bundle tree: naming, required files (TRUTH.md included), no extras,
-         flat non-empty data/, forbidden files, CRLF line endings, and the
-         agent image copying nothing from the bundle root.
+  S1-S9  bundle tree: naming, required files (solution/TRUTH.md included), no
+         extras, flat non-empty data/, forbidden files, CRLF line endings, and
+         the agent image copying nothing from outside environment/.
   T1-T16 task.toml: parses, exact key ORDER per the authoritative template,
          schema_version "1.1", absolute artifact paths, name matches directory,
          description/keywords/tags limits, difficulty and category enums,
@@ -98,9 +98,10 @@ def check_tree(bundle: Path) -> None:
 
     S1  directory name matches ^[a-z0-9][a-z0-9-]{2,63}$ (lowercase kebab).
     S2  every required file exists: instruction.md, README.md, task.toml,
-        TRUTH.md, environment/Dockerfile, environment/data/, solution/solve.sh,
-        tests/{Dockerfile, test.sh, test_output.py, test_weights.json,
-        rubric.json}. solution/solve.py is the only optional file.
+        environment/Dockerfile, environment/data/, solution/solve.sh,
+        solution/TRUTH.md, tests/{Dockerfile, test.sh, test_output.py,
+        test_weights.json, rubric.json}. solution/solve.py is the only
+        optional file.
     S3  nothing else exists: exact allowed sets at bundle root, environment/,
         solution/ and tests/. Anything extra (notes, scratch files) is a fail
         because the whole tree ships to the harness. A cheat/ directory is
@@ -125,8 +126,8 @@ def check_tree(bundle: Path) -> None:
     else:
         ok("S1", "bundle name format")
 
-    required = ["instruction.md", "README.md", "task.toml", "TRUTH.md",
-                "environment/Dockerfile", "solution/solve.sh",
+    required = ["instruction.md", "README.md", "task.toml",
+                "environment/Dockerfile", "solution/solve.sh", "solution/TRUTH.md",
                 "tests/Dockerfile", "tests/test.sh", "tests/test_output.py",
                 "tests/test_weights.json", "tests/rubric.json"]
     s2_before = len(FAILS)
@@ -138,9 +139,9 @@ def check_tree(bundle: Path) -> None:
     if len(FAILS) == s2_before:
         ok("S2", "all required files present")
 
-    # Allowed exact contents per directory. TRUTH.md carries the full worked
-    # answer, so S9 is what keeps it out of the agent image.
-    allowed_root = {"instruction.md", "README.md", "task.toml", "TRUTH.md",
+    # Allowed exact contents per directory. solution/TRUTH.md carries the full
+    # worked answer, so S9 is what keeps it out of the agent image.
+    allowed_root = {"instruction.md", "README.md", "task.toml",
                     "environment", "solution", "tests"}
     extras = {p.name for p in bundle.iterdir()} - allowed_root
     for e in sorted(extras):
@@ -160,7 +161,7 @@ def check_tree(bundle: Path) -> None:
     sol = bundle / "solution"
     if sol.is_dir():
         for p in sol.iterdir():
-            if p.name not in {"solve.sh", "solve.py"}:
+            if p.name not in {"solve.sh", "solve.py", "TRUTH.md"}:
                 fail("S3", f"unexpected entry in solution/: {p.name}")
 
     tests = bundle / "tests"
@@ -196,17 +197,17 @@ def check_tree(bundle: Path) -> None:
             warn("S7", f"CRLF line endings in {p.relative_to(bundle)} (hygiene; parsers tolerate it)")
 
 
-ROOT_ONLY_NAMES = ("TRUTH.md", "README.md", "task.toml", "solution", "tests")
+AGENT_FORBIDDEN_NAMES = ("TRUTH.md", "README.md", "task.toml", "solution", "tests")
 
 
 def check_agent_image_scope(bundle: Path) -> None:
-    """S9: the agent image must not copy anything that lives at the bundle root.
+    """S9: the agent image must not copy anything from outside environment/.
 
     The Docker build context for environment/Dockerfile is environment/, so a
     correct bundle can only reach data/. Authors sometimes widen this by hand,
-    and a widened context is how TRUTH.md, the oracle or the tests would land in
-    the agent's filesystem. TRUTH.md is the whole worked answer, so this is the
-    difference between a hard task and a free one.
+    and a widened context is how solution/TRUTH.md, the oracle or the tests
+    would land in the agent's filesystem. TRUTH.md is the whole worked answer,
+    so this is the difference between a hard task and a free one.
     """
     df = bundle / "environment" / "Dockerfile"
     if not df.is_file():
@@ -233,13 +234,13 @@ def check_agent_image_scope(bundle: Path) -> None:
                            f"({line!r}); narrow it to the exact paths the agent needs")
             elif src == ".." or src.startswith("../"):
                 fail("S9", f"environment/Dockerfile:{i} reaches outside environment/ "
-                           f"({line!r}); the bundle root holds TRUTH.md, solution/ and "
-                           f"tests/ and none of it may reach the agent")
-            elif any(src.lstrip("./").split("/")[0] == n for n in ROOT_ONLY_NAMES):
-                fail("S9", f"environment/Dockerfile:{i} copies {src!r}, which belongs "
-                           f"to the bundle root and must never reach the agent")
+                           f"({line!r}); solution/ holds the oracle and TRUTH.md, "
+                           f"tests/ holds the grader, and none of it may reach the agent")
+            elif any(src.lstrip("./").split("/")[0] == n for n in AGENT_FORBIDDEN_NAMES):
+                fail("S9", f"environment/Dockerfile:{i} copies {src!r}, which lives "
+                           f"outside environment/ and must never reach the agent")
     if len(FAILS) == s9_before:
-        ok("S9", "agent image copies nothing from the bundle root")
+        ok("S9", "agent image copies nothing from outside environment/")
 
 
 def check_authors(authors: object) -> None:

@@ -1,11 +1,11 @@
 # Gate 02 - Data, Environment & Solution QC
 
-The files under review are `environment/` (Dockerfile + data/), `solution/` and
-`TRUTH.md` of one input bundle. To judge them you also open, read-only,
+The files under review are `environment/` (Dockerfile + data/) and `solution/`
+(solve.sh, solve.py, TRUTH.md) of one input bundle. To judge them you also open, read-only,
 `instruction.md` (DS-3, DS-11, DS-20, DS-21, DS-22, DS-26), `task.toml` (DS-12, DS-15,
 DS-26) and `tests/test_output.py` with `tests/test_weights.json` (DS-16, DS-23, DS-25,
 DS-26). Your findings
-are still about the data, the environment, the solution and TRUTH.md; defects inside
+are still about the data, the environment and the solution (TRUTH.md included); defects inside
 those other files belong to their own gates. If you were not given the bundle path,
 ask for it and stop.
 
@@ -221,7 +221,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 
 ## TRUTH.md rules
 
-`TRUTH.md` sits at the bundle root and is required. It is the author-side golden
+`solution/TRUTH.md` is required. It is the author-side golden
 trajectory: eight sections (Defect, Load-bearing work, Verification, Root cause,
 Solution shape, Ordered plan, Pitfalls, Provenance) that record what the task
 breaks, what the solver must work out, and how grading answers it. It is never
@@ -242,9 +242,11 @@ this gate.
   that does not exist is worse than none, because reviewers after you will trust
   it. Fail, and name the section and the contradiction.
 - DS-24 TRUTH.md is invisible to the agent. Confirm `environment/Dockerfile`
-  copies only what the agent needs and never the bundle root (structure_qc S9
-  checks the mechanics; you check intent, including a copy that reaches it by a
-  wildcard or a build stage). Confirm `instruction.md` never mentions TRUTH.md,
+  copies only what the agent needs and never reaches outside `environment/`
+  (structure_qc S9 checks the mechanics; you check intent, including a copy that
+  reaches it by a wildcard or a build stage). Note that `solution/` now carries
+  the whole answer twice, the oracle and TRUTH.md, so any route into it is a
+  double leak. Confirm `instruction.md` never mentions TRUTH.md,
   since naming it tells the agent an answer document exists and invites a hunt
   for it. Any route by which the agent could read this file is a fail: it is the
   complete answer, so one leaked copy makes the task free.

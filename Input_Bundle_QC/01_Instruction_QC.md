@@ -58,7 +58,9 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   `[agent] timeout_sec` in task.toml.
 - IN-2 The instruction must never name anything under `tests/` or `solution/`:
   no test.sh, test_output.py, test_weights.json, rubric.json, solve.sh, solve.py,
-  no "the grader", no `/logs/verifier`, no reward file. The bare word "cheat" is
+  no TRUTH.md, no "the grader", no `/logs/verifier`, no reward file. TRUTH.md
+  matters most of the set: it is the complete worked answer, so naming it tells
+  the agent an answer document exists and invites a hunt for it (gate 02 DS-24). The bare word "cheat" is
   fine in prose (for example a sentence forbidding cheating) and is not scanned
   at all. The agent must not learn how it is scored from the prompt. The instruction
   MAY state WHAT the work will be judged on: the properties the deliverable must
@@ -264,8 +266,8 @@ and the script's disagree, investigate until you know which one is wrong.
   eye as well: a formatted variant like a comma-separated thousand reads as
   missing to the script but is still valid for you to match.
 - IN-S7 The prompt never names any part of the grading or solution machinery:
-  test files, weight files, the rubric, the solve scripts, verifier log paths or
-  reward files. The script only matches those literal path spellings, and it
+  test files, weight files, the rubric, the solve scripts, TRUTH.md, verifier
+  log paths or reward files. The script only matches those literal path spellings, and it
   matches them as plain substrings, which leaves two cases entirely to you. Prose
   that names the machinery without spelling a path ("the grader will check your
   output", "the checker expects...") is invisible to the script and is still an
