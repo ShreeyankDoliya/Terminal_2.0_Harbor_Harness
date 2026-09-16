@@ -1,9 +1,0 @@
-id,account,region,kind,amount,units,latency_ms,flag
-e0101,A01,north,alpha,91,8,42,ok
-e0102,A06,south,beta,74,11,57,review
-e0103,A07,west,gamma,63,9,83,ok
-e0104,A01,north,beta,88,7,39,ok
-e0105,A08,east,alpha,52,12,66,hold
-e0106,A09,south,gamma,79,6,71,ok
-e0107,A06,west,alpha,95,5,48,ok
-e0108,A10,north,beta,69,10,52,review

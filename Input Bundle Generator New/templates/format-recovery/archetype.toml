@@ -1,8 +1,0 @@
-name = "format-recovery"
-summary = "Implement a decoder and a byte-exact encoder for a seeded binary container format from its complete written specification."
-artifacts = ["/app/decode.py", "/app/encode.py", "/app/out/decoded_examples.jsonl", "/app/out/format_report.json", "/app/out/roundtrip_report.json", "/app/out/error_analysis.json"]
-min_inputs = 6
-min_outputs = 6
-allow_internet = true
-default_description = "Implement a decoder and byte-exact encoder for a seeded binary container format from its complete written specification; validated against a hidden capture corpus."
-default_keywords = ["python", "binary-format", "decoder", "encoder", "stdlib"]

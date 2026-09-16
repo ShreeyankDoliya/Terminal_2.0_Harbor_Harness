@@ -1,4 +1,0 @@
-event_id,date,customer_id,sku,quantity,refund_amount,currency,reason
-R-400,2025-01-05,C001,SKU-RED,1,12.50,USD,customer_return
-R-401,2025-01-08,C004,SKU-YELLOW,2,5.00,GBP,damaged
-R-402,2025-01-09,C007,SKU-GREEN,1,7.25,EUR,late_delivery

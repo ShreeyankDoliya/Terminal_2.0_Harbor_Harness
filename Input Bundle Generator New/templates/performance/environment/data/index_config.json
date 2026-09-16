@@ -1,1 +1,0 @@
-{"recommended_group_keys":["account","region","kind","flag"],"top_accounts_order":["score_desc","account_asc"],"checksum_order":"csv_file_order","materialized_outputs":["scenario_visible","scenario_peak","scenario_steady","scenario_burst","scenario_latency"]}

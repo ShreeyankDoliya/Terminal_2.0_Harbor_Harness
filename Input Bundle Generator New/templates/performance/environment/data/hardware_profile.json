@@ -1,1 +1,0 @@
-{"profile":"standard-ci-small","python":"3.x-stdlib","cpu":"shared-2-vcpu","memory_mb":2048,"storage":"ephemeral-ssd","notes":"Use relative repeated medians; do not depend on absolute host speed."}

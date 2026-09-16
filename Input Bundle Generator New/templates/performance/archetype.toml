@@ -1,8 +1,0 @@
-name = "performance"
-summary = "Optimize and analyze stdlib-only event workloads across benchmark scenarios."
-artifacts = ["/app/out/optimize.py", "/app/out/scenario_visible.json", "/app/out/scenario_peak.json", "/app/out/scenario_steady.json", "/app/out/scenario_burst.json", "/app/out/scenario_latency.json", "/app/out/perf_report.json", "/app/out/bottleneck_analysis.json", "/app/out/recommendations.json", "/app/out/data_quality.json"]
-min_inputs = 10
-min_outputs = 10
-allow_internet = true
-default_description = "Optimize deterministic Python event aggregation workloads, preserve exact outputs across benchmark scenarios, and document stable relative speedup plus analysis artifacts."
-default_keywords = ["python", "performance", "optimization", "stdlib", "benchmarking"]

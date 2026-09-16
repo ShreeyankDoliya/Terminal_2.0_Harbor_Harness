@@ -1,7 +1,0 @@
-customer_id,customer_name,segment,discount_code
-c001,Aster Clinic,commercial,standard
-c002,Boreal Labs,public,exempt
-c003,Cascade Care,commercial,high_volume
-c004,Delta Rehab,public,standard
-c005,Eastfield Health,commercial,standard
-c006,Fairview Trust,public,exempt
