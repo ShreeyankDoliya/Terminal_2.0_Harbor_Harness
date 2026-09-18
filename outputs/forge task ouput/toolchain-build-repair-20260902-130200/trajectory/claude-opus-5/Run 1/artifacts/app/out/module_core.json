@@ -1,0 +1,81 @@
+{
+  "entry_shape": {
+    "bucket": "str",
+    "label": "str",
+    "name": "str",
+    "score": "int"
+  },
+  "exports_from_core": [
+    "load_manifest",
+    "score_entry",
+    "score_batch",
+    "summarize",
+    "DEFAULT_LABEL",
+    "EXPECTED_VERSION"
+  ],
+  "module": "task.core",
+  "path": "src/task/core.py",
+  "public_api": [
+    "load_manifest",
+    "score_entry",
+    "score_batch",
+    "summarize",
+    "render_report"
+  ],
+  "repairs": [
+    {
+      "after": "import tomllib",
+      "before": "import tomli",
+      "category": "dependency_removal",
+      "detail": "tomli is a forbidden third-party dependency and is not installed; the stdlib tomllib (Python 3.11+) is a drop-in replacement for load()."
+    },
+    {
+      "after": "DEFAULT_LABEL = \"/\" defined in core; reports imports it from core",
+      "before": "from .reports import DEFAULT_LABEL",
+      "category": "circular_import",
+      "detail": "core -> reports -> core was an import cycle that made 'import task' fail."
+    },
+    {
+      "after": "score = min(100, max(0, 100 - penalty))",
+      "before": "score = min(100, max(0, 100 + penalty))",
+      "category": "scoring_logic",
+      "detail": "Penalties were added instead of subtracted, so the clamp pinned every score to 100 and no entry could ever leave the 'ok' bucket."
+    }
+  ],
+  "sample": {
+    "average": 66.5,
+    "count": 2,
+    "items": [
+      {
+        "bucket": "ok",
+        "label": "/",
+        "name": "alpha",
+        "score": 100
+      },
+      {
+        "bucket": "critical",
+        "label": "/",
+        "name": "beta",
+        "score": 33
+      }
+    ]
+  },
+  "scoring_rules": {
+    "base_score": 100,
+    "clamp": [
+      0,
+      100
+    ],
+    "critical_penalty": {
+      "applies_when": "critical and misses",
+      "penalty": 15
+    },
+    "misses": "floor(abs(observed - expected) / tolerance)",
+    "penalty_per_miss": 7,
+    "slow_penalty": {
+      "penalty": 10,
+      "threshold_seconds": 30
+    },
+    "tolerance": "max(1.0, abs(expected) * 0.05)"
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "contract": {
+    "exit_code": 0,
+    "on_damage": "a single JSON error object with no other keys",
+    "stdout": "exactly one JSON object"
+  },
+  "errors": [
+    {
+      "condition": "file[0:5] is not 53 45 41 4c 42",
+      "extra_keys": [],
+      "json": {
+        "error": "bad_magic"
+      },
+      "name": "bad_magic",
+      "outranks": [
+        "unsupported_version",
+        "trailer_crc_mismatch",
+        "truncated_record"
+      ],
+      "rank": 1,
+      "spec_reference": "7.1"
+    },
+    {
+      "condition": "magic is correct but file[6] != 5",
+      "extra_keys": [
+        "version"
+      ],
+      "json": {
+        "error": "unsupported_version",
+        "version": "<observed u8>"
+      },
+      "name": "unsupported_version",
+      "outranks": [
+        "trailer_crc_mismatch",
+        "truncated_record"
+      ],
+      "rank": 2,
+      "spec_reference": "7.2"
+    },
+    {
+      "condition": "magic and version are correct but the u32le trailer does not equal zlib.crc32(file[5:-4]); also used when the file is too short to hold a 16-byte header and a 4-byte trailer",
+      "extra_keys": [],
+      "json": {
+        "error": "trailer_crc_mismatch"
+      },
+      "name": "trailer_crc_mismatch",
+      "outranks": [
+        "truncated_record"
+      ],
+      "rank": 3,
+      "spec_reference": "7.3, 8"
+    },
+    {
+      "condition": "header and trailer are valid but the body cannot be parsed",
+      "extra_keys": [],
+      "json": {
+        "error": "truncated_record"
+      },
+      "name": "truncated_record",
+      "outranks": [],
+      "rank": 4,
+      "spec_reference": "7 (final paragraph)",
+      "triggers": [
+        "a record field runs past the end of the body",
+        "fewer records present than record_count declares",
+        "a selector whose mode number is unassigned (3)",
+        "a selector that sets one of the must-be-zero bits 0, 2, 4, 6",
+        "a long key whose declared length runs past the body",
+        "a long key whose bytes are not valid UTF-8",
+        "a dictionary payload index outside the dictionary built so far",
+        "bytes left between the last record and the trailer"
+      ]
+    }
+  ],
+  "format": "NONCE",
+  "notes": [
+    "Damaged captures never raise: the decoder always exits 0 with one JSON object.",
+    "Header and trailer checks run before any record is parsed, so a body error is only reported when the CRC already matched.",
+    "The dictionary bound check is (len(dictionary) - 1) - dict_index in [0, len(dictionary))."
+  ],
+  "precedence": [
+    "bad_magic",
+    "unsupported_version",
+    "trailer_crc_mismatch",
+    "truncated_record"
+  ]
+}

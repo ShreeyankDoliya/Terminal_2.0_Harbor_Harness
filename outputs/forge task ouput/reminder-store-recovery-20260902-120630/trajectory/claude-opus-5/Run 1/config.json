@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/reminder-store-recovery"
+    },
+    "trial_name": "reminder-store-recovery__5iHUcuj",
+    "trials_dir": "Output/reminder-store-recovery-20260902-120630",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "3800f4f1-461c-4de7-a274-bad2c8266a99"
+}

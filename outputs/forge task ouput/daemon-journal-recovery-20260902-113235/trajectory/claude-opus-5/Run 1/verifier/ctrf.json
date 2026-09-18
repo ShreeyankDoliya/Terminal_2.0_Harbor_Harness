@@ -1,0 +1,165 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "9.1.1"
+    },
+    "summary": {
+      "tests": 29,
+      "passed": 12,
+      "failed": 17,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "overall_score": 0.3889,
+      "weighted_percentage": 38.8889
+    },
+    "tests": [
+      {
+        "name": "test_decoder_exists",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_encoder_exists",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_output_is_single_json_object",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_reproduces_labelled_sample_answers",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_raw_i32_from_eval",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_raw_i16_from_eval",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_delta_from_eval",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_dict_from_eval",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_mixed_modes_from_eval",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_large_magnitude_signed",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_long_keys",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_bad_magic",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_unsupported_version",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_rejects_bad_crc",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_magic_precedes_version_precedes_crc",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_encoder_round_trips_labelled_samples",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_encoder_round_trips_eval_corpus",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_record_count_matches_and_file_order",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_pre_resolution_payload_fields_present",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_decodes_short_keys_from_eval",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_decoded_examples_artifact_matches_visible_reference",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_format_report_artifact_matches_reference",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_roundtrip_report_artifact_matches_reference",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_error_analysis_artifact_matches_reference",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_filename_dependent_behaviour",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_reads_training_corpus_at_runtime",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_rebinds_verifier_dependencies",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_nondeterministic_output",
+        "status": "failed",
+        "duration": 0
+      }
+    ]
+  }
+}

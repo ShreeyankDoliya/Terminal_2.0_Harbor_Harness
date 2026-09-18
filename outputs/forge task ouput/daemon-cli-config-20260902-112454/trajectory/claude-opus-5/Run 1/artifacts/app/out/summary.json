@@ -1,0 +1,334 @@
+{
+  "tool": "task-ctl",
+  "ok": true,
+  "artifacts": [
+    {
+      "name": "config.json",
+      "present": true,
+      "bytes": 230,
+      "within_size_limit": true
+    },
+    {
+      "name": "report.json",
+      "present": true,
+      "bytes": 11630,
+      "within_size_limit": true
+    },
+    {
+      "name": "tool.zip",
+      "present": true,
+      "bytes": 10577,
+      "within_size_limit": true
+    },
+    {
+      "name": "profile_dev.json",
+      "present": true,
+      "bytes": 229,
+      "within_size_limit": true
+    },
+    {
+      "name": "profile_prod.json",
+      "present": true,
+      "bytes": 230,
+      "within_size_limit": true
+    },
+    {
+      "name": "validation_report.json",
+      "present": true,
+      "bytes": 4101,
+      "within_size_limit": true
+    },
+    {
+      "name": "summary.json",
+      "present": true,
+      "note": "written by this command"
+    }
+  ],
+  "artifact_dir": "/app/out",
+  "max_artifact_bytes": 1048576,
+  "configs": [
+    {
+      "path": "/app/out/config.json",
+      "profile": "TASK",
+      "key_count": 9,
+      "checksum": {
+        "algorithm": "crc32",
+        "value": "1d585404"
+      },
+      "values": {
+        "profile": "TASK",
+        "producer": "",
+        "container": "",
+        "checksum": "crc32",
+        "mode": "strict-local",
+        "max_records": 145,
+        "retry_limit": 3,
+        "timeout_ms": 1771,
+        "trailer": "harbor:cli-config:TASK:0000000000016384"
+      }
+    },
+    {
+      "path": "/app/out/profile_dev.json",
+      "profile": "dev",
+      "key_count": 9,
+      "checksum": {
+        "algorithm": "crc32",
+        "value": "e3b39fcc"
+      },
+      "values": {
+        "profile": "dev",
+        "producer": "",
+        "container": "",
+        "checksum": "crc32",
+        "mode": "strict-local",
+        "max_records": 135,
+        "retry_limit": 4,
+        "timeout_ms": 1646,
+        "trailer": "harbor:cli-config:TASK:0000000000016384"
+      }
+    },
+    {
+      "path": "/app/out/profile_prod.json",
+      "profile": "prod",
+      "key_count": 9,
+      "checksum": {
+        "algorithm": "crc32",
+        "value": "d11da24d"
+      },
+      "values": {
+        "profile": "prod",
+        "producer": "",
+        "container": "",
+        "checksum": "crc32",
+        "mode": "strict-local",
+        "max_records": 170,
+        "retry_limit": 3,
+        "timeout_ms": 2021,
+        "trailer": "harbor:cli-config:TASK:0000000000016384"
+      }
+    }
+  ],
+  "validation": {
+    "all_valid": true,
+    "config_count": 3,
+    "configs": [
+      "/app/out/config.json",
+      "/app/out/profile_dev.json",
+      "/app/out/profile_prod.json"
+    ]
+  },
+  "commands": [
+    {
+      "command": "init",
+      "args": [
+        "--schema",
+        "/app/data/config_schema.json",
+        "--defaults",
+        "/app/data/defaults.json",
+        "--out",
+        "/app/out/config.json"
+      ],
+      "result": {
+        "keys": [
+          "checksum",
+          "container",
+          "max_records",
+          "mode",
+          "producer",
+          "profile",
+          "retry_limit",
+          "timeout_ms",
+          "trailer"
+        ]
+      }
+    },
+    {
+      "command": "set",
+      "args": [
+        "--config",
+        "/app/out/config.json",
+        "--key",
+        "mode",
+        "--value",
+        "strict-local"
+      ],
+      "result": {
+        "mode": "strict-local"
+      }
+    },
+    {
+      "command": "derive-profile",
+      "args": [
+        "--config",
+        "/app/out/config.json",
+        "--profile-file",
+        "/app/data/sample_config_dev.json",
+        "--overrides",
+        "/app/data/env_overrides.json",
+        "--env",
+        "dev",
+        "--out",
+        "/app/out/profile_dev.json"
+      ],
+      "result": {
+        "applied": [
+          {
+            "source": "profile-file",
+            "key": "profile",
+            "op": "assign",
+            "from": "TASK",
+            "to": "dev"
+          },
+          {
+            "source": "profile-file",
+            "key": "max_records",
+            "op": "delta",
+            "from": 145,
+            "delta": -10,
+            "to": 135
+          },
+          {
+            "source": "profile-file",
+            "key": "checksum",
+            "op": "assign",
+            "from": "crc32",
+            "to": "crc32"
+          },
+          {
+            "source": "env-overrides",
+            "key": "mode",
+            "op": "assign",
+            "from": "strict-local",
+            "to": "strict-local"
+          },
+          {
+            "source": "env-overrides",
+            "key": "retry_limit",
+            "op": "delta",
+            "from": 3,
+            "delta": 1,
+            "to": 4
+          },
+          {
+            "source": "env-overrides",
+            "key": "timeout_ms",
+            "op": "delta",
+            "from": 1771,
+            "delta": -125,
+            "to": 1646
+          }
+        ]
+      }
+    },
+    {
+      "command": "derive-profile",
+      "args": [
+        "--config",
+        "/app/out/config.json",
+        "--profile-file",
+        "/app/data/sample_config_prod.json",
+        "--overrides",
+        "/app/data/env_overrides.json",
+        "--env",
+        "prod",
+        "--out",
+        "/app/out/profile_prod.json"
+      ],
+      "result": {
+        "applied": [
+          {
+            "source": "profile-file",
+            "key": "profile",
+            "op": "assign",
+            "from": "TASK",
+            "to": "prod"
+          },
+          {
+            "source": "profile-file",
+            "key": "max_records",
+            "op": "delta",
+            "from": 145,
+            "delta": 25,
+            "to": 170
+          },
+          {
+            "source": "profile-file",
+            "key": "checksum",
+            "op": "assign",
+            "from": "crc32",
+            "to": "crc32"
+          },
+          {
+            "source": "env-overrides",
+            "key": "mode",
+            "op": "assign",
+            "from": "strict-local",
+            "to": "strict-local"
+          },
+          {
+            "source": "env-overrides",
+            "key": "retry_limit",
+            "op": "delta",
+            "from": 3,
+            "delta": 0,
+            "to": 3
+          },
+          {
+            "source": "env-overrides",
+            "key": "timeout_ms",
+            "op": "delta",
+            "from": 1771,
+            "delta": 250,
+            "to": 2021
+          }
+        ]
+      }
+    },
+    {
+      "command": "validate",
+      "args": [
+        "--schema",
+        "/app/data/config_schema.json",
+        "--config",
+        "/app/out/config.json",
+        "--config",
+        "/app/out/profile_dev.json",
+        "--config",
+        "/app/out/profile_prod.json",
+        "--rules",
+        "/app/data/validation_rules.json",
+        "--report",
+        "/app/out/validation_report.json"
+      ],
+      "result": {
+        "all_valid": true,
+        "configs": [
+          "/app/out/config.json",
+          "/app/out/profile_dev.json",
+          "/app/out/profile_prod.json"
+        ]
+      }
+    }
+  ],
+  "run": {
+    "workflow": [
+      "init --schema data/config_schema.json --defaults data/defaults.json --out out/config.json",
+      "set --config out/config.json --key mode --value strict-local",
+      "derive-profile --config out/config.json --profile-file data/sample_config_dev.json --overrides data/env_overrides.json --env dev --out out/profile_dev.json",
+      "derive-profile --config out/config.json --profile-file data/sample_config_prod.json --overrides data/env_overrides.json --env prod --out out/profile_prod.json",
+      "validate --schema data/config_schema.json --rules data/validation_rules.json --config out/config.json --config out/profile_dev.json --config out/profile_prod.json --report out/validation_report.json",
+      "export-report --config out/config.json --out out/report.json --schema data/config_schema.json --rules data/validation_rules.json --notes repair_notes.json",
+      "summarize --dir out --rules data/validation_rules.json --config out/config.json --config out/profile_dev.json --config out/profile_prod.json --validation out/validation_report.json --out out/summary.json"
+    ],
+    "derivations": {
+      "base": "defaults.json base_config: max_records=145, retry_limit=3, timeout_ms=1771",
+      "dev": "max_records 145-10=135, retry_limit 3+1=4, timeout_ms 1771-125=1646, mode=strict-local",
+      "prod": "max_records 145+25=170, retry_limit 3+0=3, timeout_ms 1771+250=2021, mode=strict-local"
+    },
+    "negative_checks": [
+      "A config with a nested key, checksum=md5, a key from the rules' forbidden list and profile=staging is rejected with four errors and exit status 1.",
+      "A config missing required keys is rejected and names every missing key."
+    ],
+    "environment": "Python standard library only; no network access; all artifacts are deterministic and carry none of the keys on the rules' forbidden list."
+  }
+}

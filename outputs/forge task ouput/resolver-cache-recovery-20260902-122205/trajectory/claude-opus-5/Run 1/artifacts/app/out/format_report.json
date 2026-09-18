@@ -1,0 +1,176 @@
+{
+  "endianness": "little",
+  "format": "HEXBF",
+  "grammar": {
+    "body": "record{record_count}",
+    "file": "header body trailer",
+    "header": "magic[5] base_value:i32 version:u8 reserved[3] record_count:u16 flags:u8",
+    "key": "short_key:u8 | long_key( length:uvarint utf8_bytes[length] )",
+    "payload": "raw( i16 | i32 ) | delta( sleb128 ) | dict( index:u8 )",
+    "record": "selector:u8 key payload",
+    "trailer": "crc32:u32"
+  },
+  "header": {
+    "field_order": [
+      "magic",
+      "base_value",
+      "version",
+      "reserved",
+      "record_count",
+      "flags"
+    ],
+    "fields": [
+      {
+        "constraint": "== 42 59 54 45 41 else bad_magic",
+        "name": "magic",
+        "offset": 0,
+        "type": "bytes",
+        "width": 5
+      },
+      {
+        "constraint": "initial running value",
+        "name": "base_value",
+        "offset": 5,
+        "type": "i32_le",
+        "width": 4
+      },
+      {
+        "constraint": "== 1 else unsupported_version",
+        "name": "version",
+        "offset": 9,
+        "type": "u8",
+        "width": 1
+      },
+      {
+        "constraint": "00 00 00; covered by the CRC",
+        "name": "reserved",
+        "offset": 10,
+        "type": "bytes",
+        "width": 3
+      },
+      {
+        "constraint": "number of records in the body",
+        "name": "record_count",
+        "offset": 13,
+        "type": "u16_le",
+        "width": 2
+      },
+      {
+        "constraint": "bit 0 = reserved_bit_0; bits 1..7 are 0",
+        "name": "flags",
+        "offset": 15,
+        "type": "u8",
+        "width": 1
+      }
+    ],
+    "size_bytes": 16
+  },
+  "json_document_shape": {
+    "base_value": "int",
+    "flags": {
+      "reserved_bit_0": "bool"
+    },
+    "record_count": "int",
+    "records": [
+      {
+        "key": "int (short key) or str (long UTF-8 key)",
+        "long_key": "bool (selector bit 0)",
+        "mode": "raw | delta | dict",
+        "raw_value | delta_raw | dict_index": "int, mode dependent",
+        "value": "int, fully resolved",
+        "wide_value": "bool (selector bit 1)"
+      }
+    ],
+    "version": "int"
+  },
+  "magic": {
+    "ascii": "BYTEA",
+    "hex": "4259544541",
+    "length": 5
+  },
+  "mode_mapping": [
+    {
+      "id": 0,
+      "name": "raw",
+      "payload": "i32_le when wide_value else i16_le",
+      "pre_resolution_field": "raw_value",
+      "resolution": "value = raw_value; running = value",
+      "selector_bits_set": []
+    },
+    {
+      "id": 1,
+      "name": "delta",
+      "payload": "signed LEB128",
+      "pre_resolution_field": "delta_raw",
+      "resolution": "value = running + delta_raw; running = value",
+      "selector_bits_set": [
+        3
+      ]
+    },
+    {
+      "id": 2,
+      "name": "dict",
+      "payload": "u8 payload index",
+      "pre_resolution_field": "dict_index",
+      "resolution": "value = dictionary[dict_index] (forward); running = value",
+      "selector_bits_set": [
+        7
+      ]
+    },
+    {
+      "id": 3,
+      "name": null,
+      "payload": null,
+      "pre_resolution_field": null,
+      "resolution": "unknown mode -> truncated_record",
+      "selector_bits_set": [
+        3,
+        7
+      ]
+    }
+  ],
+  "selector": {
+    "long_key_bit": 0,
+    "mode_bit_weights": {
+      "3": 1,
+      "7": 2
+    },
+    "mode_bits": [
+      3,
+      7
+    ],
+    "must_be_zero_bits": [
+      2,
+      4,
+      5,
+      6
+    ],
+    "must_be_zero_mask": "0x74",
+    "wide_bit": 1,
+    "width_bytes": 1
+  },
+  "state": {
+    "dictionary_direction": "forward",
+    "dictionary_init": [],
+    "dictionary_source": "resolved_values",
+    "running_value_init": "header base_value",
+    "update_rule": "after each record its resolved value becomes the running value and is appended to the dictionary, so record N (0-based) sees exactly N entries"
+  },
+  "trailer": {
+    "algorithm": "zlib.crc32",
+    "coverage": "prefix",
+    "coverage_range": "bytes [0, len(file) - 4) i.e. magic + header + body",
+    "type": "u32_le",
+    "verified_against_spec_example": {
+      "bytes": "42 59 54 45 41 00 00 00 00 01 00 00 00 00 00 00 84 fd 3a 2e",
+      "matches": true
+    },
+    "width_bytes": 4
+  },
+  "varints": {
+    "delta": "signed LEB128, sign-extended from bit 6 of the final byte",
+    "long_key_length": "unsigned LEB128 (uvarint), 7 bits/byte, high bit = continuation",
+    "zigzag_used": false
+  },
+  "version_supported": 1
+}

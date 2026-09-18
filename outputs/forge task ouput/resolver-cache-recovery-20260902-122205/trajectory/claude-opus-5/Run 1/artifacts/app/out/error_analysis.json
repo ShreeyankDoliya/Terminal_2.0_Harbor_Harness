@@ -1,0 +1,81 @@
+{
+  "contract": "a rejected capture prints exactly one JSON object on stdout and exits 0; no keys beyond those listed below",
+  "errors": [
+    {
+      "condition": "the first five bytes are not 42 59 54 45 41 (including a file shorter than five bytes)",
+      "error": "bad_magic",
+      "example": "err_bad_magic",
+      "extra_keys": [],
+      "json": {
+        "error": "bad_magic"
+      },
+      "rank": 1
+    },
+    {
+      "condition": "magic is correct but the version byte at offset 9 is not 1; the observed integer is reported",
+      "error": "unsupported_version",
+      "example": "err_unsupported_version",
+      "extra_keys": [
+        "version"
+      ],
+      "json": {
+        "error": "unsupported_version",
+        "version": "N (observed)"
+      },
+      "rank": 2
+    },
+    {
+      "condition": "magic and version are accepted but the u32 LE trailer does not equal zlib.crc32 over the file prefix before it; a file too short to hold a 16-byte header plus a 4-byte trailer also fails here",
+      "error": "trailer_crc_mismatch",
+      "examples": [
+        "err_trailer_crc_mismatch",
+        "err_short_file"
+      ],
+      "extra_keys": [],
+      "json": {
+        "error": "trailer_crc_mismatch"
+      },
+      "rank": 3
+    },
+    {
+      "condition": "header and trailer are valid but the body cannot be parsed",
+      "error": "truncated_record",
+      "examples": [
+        "err_truncated_body",
+        "err_unknown_mode",
+        "err_reserved_selector_bit",
+        "err_dict_out_of_range",
+        "err_trailing_body_bytes",
+        "err_bad_utf8_key"
+      ],
+      "extra_keys": [],
+      "json": {
+        "error": "truncated_record"
+      },
+      "rank": 4,
+      "sub_conditions": [
+        "a record field runs past the end of the body",
+        "record_count exceeds the records actually present",
+        "selector mode number 3 (bits 3 and 7 both set) is unknown",
+        "a selector sets one of the must-be-zero bits 2, 4, 5, 6",
+        "a long key length runs past the end of the body",
+        "long key bytes are not valid UTF-8",
+        "a dictionary payload index is >= the entries built so far",
+        "bytes remain in the body after record_count records"
+      ]
+    }
+  ],
+  "exit_code": 0,
+  "not_errors": [
+    "flags bits 1..7 set: the specification defines no rejection path for them, so bit 0 is reported and the record stream is still decoded",
+    "a delta that carries the running value outside the i32 range: the specification does not define wrapping, so resolution is exact",
+    "a non-minimally encoded LEB128 varint: the specification states no minimality rule, so the value is decoded as written (a conforming encoder never emits one, so re-encoding normalizes it)"
+  ],
+  "precedence": [
+    "bad_magic",
+    "unsupported_version",
+    "trailer_crc_mismatch",
+    "truncated_record"
+  ],
+  "precedence_rule": "checks run in this order and the first match is reported; later conditions are never evaluated"
+}

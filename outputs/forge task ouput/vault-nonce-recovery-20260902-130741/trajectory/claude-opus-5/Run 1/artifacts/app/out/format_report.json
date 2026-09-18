@@ -1,0 +1,174 @@
+{
+  "container_version_byte": 5,
+  "endianness": "little",
+  "format": "NONCE",
+  "grammar": {
+    "ebnf": "file        = header body trailer ;\nheader      = magic flags version record_count base_value reserved ;\nmagic       = %x53 %x45 %x41 %x4C %x42 ;            (* 'SEALB' *)\nflags       = u8 ;                                   (* bit0 = reserved_bit_0; bits1..7 = 0 *)\nversion     = u8 ;                                   (* must be 5 *)\nrecord_count= u16le ;\nbase_value  = i32le ;\nreserved    = %x00 %x00 %x00 ;\nbody        = record * record_count ;\nrecord      = selector key payload ;\nselector    = u8 ;                                   (* mode bits 3,5; long_key bit 1; wide bit 7; bits 0,2,4,6 = 0 *)\nkey         = short_key | long_key ;\nshort_key   = u8 ;                                   (* long_key flag = 0 *)\nlong_key    = uvarint utf8_bytes ;                   (* long_key flag = 1; uvarint = byte length *)\npayload     = raw_payload | delta_payload | dict_payload ;\nraw_payload = i32le | i16le ;                        (* i32le when wide flag = 1, else i16le *)\ndelta_payload = sleb128 ;\ndict_payload  = u8 ;                                 (* backward index *)\ntrailer     = u32le ;                                (* zlib.crc32 over header-after-magic + body *)",
+    "notes": [
+      "The body holds exactly record_count records back to back.",
+      "Bytes left over between the last record and the trailer are malformed."
+    ]
+  },
+  "header": {
+    "field_order": [
+      "magic",
+      "flags",
+      "version",
+      "record_count",
+      "base_value",
+      "reserved"
+    ],
+    "fields": [
+      {
+        "ascii": "SEALB",
+        "name": "magic",
+        "note": "any other value is bad_magic",
+        "offset": 0,
+        "type": "bytes",
+        "value_hex": "5345414c42",
+        "width": 5
+      },
+      {
+        "name": "flags",
+        "note": "bit 0 = reserved_bit_0; bits 1..7 must be 0",
+        "offset": 5,
+        "type": "u8",
+        "width": 1
+      },
+      {
+        "name": "version",
+        "note": "must be 5, else unsupported_version",
+        "offset": 6,
+        "type": "u8",
+        "width": 1
+      },
+      {
+        "name": "record_count",
+        "note": "number of records in the body",
+        "offset": 7,
+        "type": "u16le",
+        "width": 2
+      },
+      {
+        "name": "base_value",
+        "note": "initial running value",
+        "offset": 9,
+        "type": "i32le",
+        "width": 4
+      },
+      {
+        "name": "reserved",
+        "note": "must be 00 00 00; covered by the trailer CRC",
+        "offset": 13,
+        "type": "bytes",
+        "width": 3
+      }
+    ],
+    "size_bytes": 16
+  },
+  "json_document_shape": {
+    "key_type": "int for short keys, str (UTF-8) for long keys",
+    "record_keys_common": [
+      "key",
+      "mode",
+      "wide_value",
+      "long_key",
+      "value"
+    ],
+    "record_payload_key_by_mode": {
+      "delta": "delta_raw",
+      "dict": "dict_index",
+      "raw": "raw_value"
+    },
+    "top_level_keys": [
+      "version",
+      "flags",
+      "record_count",
+      "base_value",
+      "records"
+    ]
+  },
+  "modes": [
+    {
+      "mode": "raw",
+      "mode_id": 2,
+      "payload": "i32le when wide_value else i16le",
+      "payload_field": "raw_value",
+      "resolution": "value = raw_value; running = value"
+    },
+    {
+      "mode": "delta",
+      "mode_id": 0,
+      "payload": "signed LEB128 (7 bits per byte, sign-extended from the final byte)",
+      "payload_field": "delta_raw",
+      "resolution": "value = running + delta_raw; running = value"
+    },
+    {
+      "mode": "dict",
+      "mode_id": 1,
+      "payload": "u8 backward index",
+      "payload_field": "dict_index",
+      "resolution": "value = dictionary[(len(dictionary) - 1) - dict_index]; running = value"
+    }
+  ],
+  "selector": {
+    "examples_hex": {
+      "delta_long_key": "02",
+      "delta_short_key": "00",
+      "dict_long_key": "0a",
+      "dict_short_key": "08",
+      "raw_narrow_short_key": "20",
+      "raw_wide_long_key": "a2",
+      "raw_wide_short_key": "a0"
+    },
+    "long_key_bit": 1,
+    "mode_bit_weights": {
+      "3": 1,
+      "5": 2
+    },
+    "mode_bits": [
+      3,
+      5
+    ],
+    "mode_ids": {
+      "delta": 0,
+      "dict": 1,
+      "raw": 2
+    },
+    "must_be_zero_bits": [
+      0,
+      2,
+      4,
+      6
+    ],
+    "unassigned_mode_ids": [
+      3
+    ],
+    "wide_bit": 7,
+    "width_bytes": 1
+  },
+  "spec_version": "1.0",
+  "state": {
+    "dictionary_growth": "after each record resolves, its pre-resolution payload (raw_value / delta_raw / dict_index) is appended, so record N (zero-based) is read against a dictionary of exactly N entries",
+    "dictionary_indexing": "backward from the end of the dictionary built so far",
+    "dictionary_initial": [],
+    "running_value_initial": "header base_value"
+  },
+  "trailer": {
+    "algorithm": "zlib.crc32",
+    "coverage": "header_records",
+    "coverage_bytes": "file[5 : len(file) - 4] (header after the magic, plus the whole body)",
+    "type": "u32le",
+    "verified_against": "spec 9 empty-container reference bytes 53 45 41 4c 42 00 05 00 00 00 00 00 00 00 00 00 a8 7a ae 8d",
+    "width_bytes": 4
+  },
+  "varints": {
+    "delta_encoding": "signed_leb128",
+    "example": {
+      "delta_300": "ac02",
+      "delta_minus_3": "7d"
+    },
+    "unsigned": "LEB128, 7 payload bits per byte, high bit means another byte follows",
+    "zigzag_used": false
+  }
+}

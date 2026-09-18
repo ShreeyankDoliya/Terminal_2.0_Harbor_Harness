@@ -1,0 +1,37 @@
+{
+  "archive": "/app/out/package.zip",
+  "checks": {
+    "bytecode_compile": {
+      "ok": true
+    },
+    "import": {
+      "ok": true,
+      "reported_version": "1.0.0",
+      "seconds": 0.0271
+    },
+    "public_api_call": {
+      "ok": true,
+      "result": "{\"count\": 2, \"average\": 66.5, \"items\": [{\"name\": \"alpha\", \"score\": 100, \"bucket\": \"ok\", \"label\": \"/\"}, {\"name\": \"beta\", \"score\": 33, \"bucket\": \"critical\", \"label\": \"/\"}]}",
+      "seconds": 0.0216
+    },
+    "unittest_discover": {
+      "command": "python -m unittest discover -s tests",
+      "failures": 0,
+      "ok": true,
+      "tail": [
+        "Ran 2 tests in 0.002s",
+        "",
+        "OK"
+      ],
+      "tests_run": 2
+    }
+  },
+  "imports_cleanly": true,
+  "package": "task",
+  "python": "3.12",
+  "selftest_passed": true,
+  "status": "pass",
+  "stdlib_only": true,
+  "version": "1.0.0",
+  "within_five_second_budget": true
+}

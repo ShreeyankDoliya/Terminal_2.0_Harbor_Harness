@@ -1,0 +1,94 @@
+{
+  "contract": {
+    "exit_code": 0,
+    "extra_keys": "none beyond those listed for the error",
+    "output": "exactly one compact JSON object on stdout"
+  },
+  "errors": [
+    {
+      "condition": "the first five bytes are not 54 52 41 43 45 (including a file shorter than five bytes)",
+      "error": "bad_magic",
+      "examples": [
+        "err_bad_magic",
+        "err_magic_beats_version"
+      ],
+      "extra_keys": [],
+      "json": {
+        "error": "bad_magic"
+      },
+      "rank": 1
+    },
+    {
+      "condition": "magic is correct but the version byte at offset 11 is not 4",
+      "error": "unsupported_version",
+      "examples": [
+        "err_bad_version",
+        "err_version_beats_crc"
+      ],
+      "extra_keys": [
+        "version"
+      ],
+      "json": {
+        "error": "unsupported_version",
+        "version": 0
+      },
+      "notes": "version reports the observed integer byte value",
+      "rank": 2
+    },
+    {
+      "condition": "magic and version are accepted but the u32 LE trailer does not equal zlib.crc32 over file[5:-4]; also covers a file too short to hold a 16-byte header and a 4-byte trailer",
+      "error": "trailer_crc_mismatch",
+      "examples": [
+        "err_crc",
+        "err_short_file"
+      ],
+      "extra_keys": [],
+      "json": {
+        "error": "trailer_crc_mismatch"
+      },
+      "rank": 3
+    },
+    {
+      "condition": "the header and trailer are valid but the body cannot be parsed",
+      "error": "truncated_record",
+      "examples": [
+        "err_dict_out_of_range",
+        "err_missing_record",
+        "err_reserved_bit",
+        "err_truncated_payload",
+        "err_unknown_mode"
+      ],
+      "extra_keys": [],
+      "json": {
+        "error": "truncated_record"
+      },
+      "rank": 4,
+      "sub_conditions": [
+        "a record field runs past the end of the body",
+        "fewer records present than record_count promises",
+        "a selector whose mode bits give mode 3 (undefined)",
+        "a selector with any of the must-be-zero bits 0, 3, 4, 6 set",
+        "a long key whose bytes are not valid UTF-8",
+        "a dictionary payload index outside the entries built so far"
+      ]
+    }
+  ],
+  "non_errors": [
+    "trailing bytes in the body after record_count records are ignored",
+    "flags bits 1..7 and the reserved bytes are not separately graded error paths; they are covered by the trailer CRC"
+  ],
+  "observed_counts": {
+    "bad_magic": 2,
+    "trailer_crc_mismatch": 2,
+    "truncated_record": 5,
+    "unsupported_version": 2
+  },
+  "precedence": [
+    "bad_magic",
+    "unsupported_version",
+    "trailer_crc_mismatch",
+    "truncated_record"
+  ],
+  "precedence_rule": "evaluate in the listed order and report the first condition that holds",
+  "scope": "documented error paths only; exercised with self-constructed captures, no corpus captures"
+}

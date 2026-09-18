@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/registry-service-interaction"
+    },
+    "trial_name": "registry-service-interaction__tRwTpQX",
+    "trials_dir": "Output/registry-service-interaction-20260902-120234",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "fdc80f52-9af4-4c60-ba5d-fca3d6e39fd9"
+}

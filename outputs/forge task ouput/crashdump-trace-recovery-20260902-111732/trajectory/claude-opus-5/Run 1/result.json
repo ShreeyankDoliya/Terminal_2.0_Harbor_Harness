@@ -1,0 +1,113 @@
+{
+    "id": "1ee4586e-19f4-4d61-9594-70cd15a1e150",
+    "task_name": "terminal-bench/crashdump-trace-recovery",
+    "trial_name": "crashdump-trace-recovery__887in5g",
+    "trial_uri": "file:///Users/apple/Desktop/trinity-anubis/Terminal_2.0_Harbor_Harness/Output/crashdump-trace-recovery-20260902-111732/crashdump-trace-recovery__887in5g",
+    "task_id": {
+        "path": "seed/batch20/crashdump-trace-recovery"
+    },
+    "source": null,
+    "task_checksum": "ff615133e755c8952825fca4f76966b28a18f9d32c40ec320f7e980cc7249fd4",
+    "config": {
+        "task": {
+            "path": "seed/batch20/crashdump-trace-recovery",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "crashdump-trace-recovery__887in5g",
+        "trials_dir": "Output/crashdump-trace-recovery-20260902-111732",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "claude-code",
+            "import_path": null,
+            "model_name": "claude-opus-5",
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "job_id": "48f60207-b570-4af9-8ee7-a178a125afc7"
+    },
+    "agent_info": {
+        "name": "claude-code",
+        "version": "2.1.258",
+        "model_info": {
+            "name": "claude-opus-5",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 784651,
+        "n_cache_tokens": 732215,
+        "n_output_tokens": 25844,
+        "cost_usd": 1.3398875000000003,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.3888888888888889
+        }
+    },
+    "exception_info": null,
+    "started_at": "2026-09-02T05:47:36.911507Z",
+    "finished_at": "2026-09-02T05:53:40.955975Z",
+    "environment_setup": {
+        "started_at": "2026-09-02T05:47:36.949863Z",
+        "finished_at": "2026-09-02T05:47:39.792752Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-09-02T05:47:39.793261Z",
+        "finished_at": "2026-09-02T05:48:08.084565Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-09-02T05:48:08.085172Z",
+        "finished_at": "2026-09-02T05:53:23.902836Z"
+    },
+    "verifier": {
+        "started_at": "2026-09-02T05:53:28.655224Z",
+        "finished_at": "2026-09-02T05:53:40.955820Z"
+    },
+    "step_results": null
+}

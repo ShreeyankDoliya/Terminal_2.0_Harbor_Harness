@@ -1,0 +1,11 @@
+{
+  "name": "ci-app",
+  "version": "1.0.0",
+  "description": "Sample CI application",
+  "scripts": {
+    "build": "node index.js"
+  },
+  "dependencies": {
+    "lodash": "^4.17.20"
+  }
+}

@@ -1,0 +1,40 @@
+[
+  {
+    "_diagnostics": {
+      "agent_name": "claude-code",
+      "job_id": "5bed69d1-ccb3-4678-8398-456dd12d0bf6",
+      "run_index": 1,
+      "run_label": "Run 1",
+      "task_path": "seed/batch20/toolchain-build-repair",
+      "total_steps": 18,
+      "trajectory_cache_creation_tokens": 44365
+    },
+    "budget_type": "rfp",
+    "generated_at": "2026-09-02T13:07:40+05:30",
+    "is_phase_based": false,
+    "judge_lines": [
+      {
+        "judge_cost_usd": null,
+        "judge_input_cache_tokens": 0,
+        "judge_input_tokens": 3,
+        "judge_output_cache_tokens": 38250,
+        "judge_output_tokens": 3283,
+        "model_name": "claude-sonnet-4-6"
+      }
+    ],
+    "model_name": "claude-opus-5",
+    "production_mode": false,
+    "project_id": "ANUBIS",
+    "project_type": "technical",
+    "rfp_sub_type": "testing",
+    "subscription_id": "05ffeb7e-0641-4e83-9757-afc9cfa6218d",
+    "task_id": "terminal-bench/toolchain-build-repair",
+    "team_type": "projects",
+    "trajectory_cost_usd": 0.9304362500000001,
+    "trajectory_id": "toolchain-build-repair__zzpHcWb",
+    "trajectory_input_cache_tokens": 530370,
+    "trajectory_input_tokens": 574769,
+    "trajectory_output_cache_tokens": 44365,
+    "trajectory_output_tokens": 15512
+  }
+]

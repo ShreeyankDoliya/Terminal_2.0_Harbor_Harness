@@ -1,0 +1,61 @@
+{
+  "bucket_boundaries": [
+    {
+      "bucket": "ok",
+      "condition": "score >= 90",
+      "max_score": 100,
+      "min_score": 90
+    },
+    {
+      "bucket": "watch",
+      "condition": "70 <= score < 90",
+      "max_score": 89,
+      "min_score": 70
+    },
+    {
+      "bucket": "repair",
+      "condition": "40 <= score < 70",
+      "max_score": 69,
+      "min_score": 40
+    },
+    {
+      "bucket": "critical",
+      "condition": "score < 40",
+      "max_score": 39,
+      "min_score": 0
+    }
+  ],
+  "bucket_order": [
+    "ok",
+    "watch",
+    "repair",
+    "critical"
+  ],
+  "module": "task.metrics",
+  "path": "src/task/metrics.py",
+  "public_api": [
+    "bucket_for_score",
+    "BUCKET_ORDER"
+  ],
+  "repairs": [
+    {
+      "after": "uniform four-space indentation",
+      "before": "the first 'return \"ok\"' was indented with a tab among spaces",
+      "category": "syntax_errors",
+      "detail": "Raised TabError: inconsistent use of tabs and spaces in indentation, which broke import of the whole package.",
+      "symbol": "bucket_for_score"
+    },
+    {
+      "after": "BUCKET_ORDER = [\"ok\", \"watch\", \"repair\", \"critical\"]",
+      "before": "BUCKET_ORDER = [\"ok\", \"watch\", \"repair\", \"critical\"",
+      "category": "syntax_errors",
+      "detail": "Unclosed list literal at end of file raised SyntaxError.",
+      "symbol": "BUCKET_ORDER"
+    },
+    {
+      "category": "documentation",
+      "detail": "BUCKET_ORDER moved above bucket_for_score so the declared order reads next to the thresholds that produce it. Behaviour unchanged.",
+      "symbol": "module"
+    }
+  ]
+}

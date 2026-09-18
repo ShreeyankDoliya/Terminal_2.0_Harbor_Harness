@@ -1,0 +1,40 @@
+[
+  {
+    "_diagnostics": {
+      "agent_name": "claude-code",
+      "job_id": "e83f2b85-82f6-40b7-9cb7-9ee18d923e2f",
+      "run_index": 1,
+      "run_label": "Run 1",
+      "task_path": "seed/batch20/daemon-cli-config",
+      "total_steps": 24,
+      "trajectory_cache_creation_tokens": 56504
+    },
+    "budget_type": "rfp",
+    "generated_at": "2026-09-02T11:32:34+05:30",
+    "is_phase_based": false,
+    "judge_lines": [
+      {
+        "judge_cost_usd": null,
+        "judge_input_cache_tokens": 0,
+        "judge_input_tokens": 3,
+        "judge_output_cache_tokens": 62336,
+        "judge_output_tokens": 2707,
+        "model_name": "claude-sonnet-4-6"
+      }
+    ],
+    "model_name": "claude-opus-5",
+    "production_mode": false,
+    "project_id": "ANUBIS",
+    "project_type": "technical",
+    "rfp_sub_type": "testing",
+    "subscription_id": "05ffeb7e-0641-4e83-9757-afc9cfa6218d",
+    "task_id": "terminal-bench/daemon-cli-config",
+    "team_type": "projects",
+    "trajectory_cost_usd": 1.5101790000000002,
+    "trajectory_id": "daemon-cli-config__WV8PfeT",
+    "trajectory_input_cache_tokens": 947148,
+    "trajectory_input_tokens": 1003698,
+    "trajectory_output_cache_tokens": 56504,
+    "trajectory_output_tokens": 27329
+  }
+]

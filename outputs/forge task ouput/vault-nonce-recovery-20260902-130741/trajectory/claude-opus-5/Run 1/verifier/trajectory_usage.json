@@ -1,0 +1,40 @@
+[
+  {
+    "_diagnostics": {
+      "agent_name": "claude-code",
+      "job_id": "7ceaec61-c541-4842-91ef-a71136c91b6d",
+      "run_index": 1,
+      "run_label": "Run 1",
+      "task_path": "seed/batch20/vault-nonce-recovery",
+      "total_steps": 25,
+      "trajectory_cache_creation_tokens": 60059
+    },
+    "budget_type": "rfp",
+    "generated_at": "2026-09-02T13:16:03+05:30",
+    "is_phase_based": false,
+    "judge_lines": [
+      {
+        "judge_cost_usd": null,
+        "judge_input_cache_tokens": 0,
+        "judge_input_tokens": 3,
+        "judge_output_cache_tokens": 72392,
+        "judge_output_tokens": 3408,
+        "model_name": "claude-sonnet-4-6"
+      }
+    ],
+    "model_name": "claude-opus-5",
+    "production_mode": false,
+    "project_id": "ANUBIS",
+    "project_type": "technical",
+    "rfp_sub_type": "testing",
+    "subscription_id": "05ffeb7e-0641-4e83-9757-afc9cfa6218d",
+    "task_id": "terminal-bench/vault-nonce-recovery",
+    "team_type": "projects",
+    "trajectory_cost_usd": 1.5550972500000004,
+    "trajectory_id": "vault-nonce-recovery__QcZTJ8C",
+    "trajectory_input_cache_tokens": 1011677,
+    "trajectory_input_tokens": 1071784,
+    "trajectory_output_cache_tokens": 60059,
+    "trajectory_output_tokens": 26946
+  }
+]

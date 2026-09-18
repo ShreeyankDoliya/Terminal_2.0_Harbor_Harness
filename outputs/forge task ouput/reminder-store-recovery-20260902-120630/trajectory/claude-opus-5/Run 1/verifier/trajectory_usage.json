@@ -1,0 +1,40 @@
+[
+  {
+    "_diagnostics": {
+      "agent_name": "claude-code",
+      "job_id": "3800f4f1-461c-4de7-a274-bad2c8266a99",
+      "run_index": 1,
+      "run_label": "Run 1",
+      "task_path": "seed/batch20/reminder-store-recovery",
+      "total_steps": 18,
+      "trajectory_cache_creation_tokens": 55536
+    },
+    "budget_type": "rfp",
+    "generated_at": "2026-09-02T12:13:47+05:30",
+    "is_phase_based": false,
+    "judge_lines": [
+      {
+        "judge_cost_usd": null,
+        "judge_input_cache_tokens": 0,
+        "judge_input_tokens": 3,
+        "judge_output_cache_tokens": 53084,
+        "judge_output_tokens": 3575,
+        "model_name": "claude-sonnet-4-6"
+      }
+    ],
+    "model_name": "claude-opus-5",
+    "production_mode": false,
+    "project_id": "ANUBIS",
+    "project_type": "technical",
+    "rfp_sub_type": "testing",
+    "subscription_id": "05ffeb7e-0641-4e83-9757-afc9cfa6218d",
+    "task_id": "terminal-bench/reminder-store-recovery",
+    "team_type": "projects",
+    "trajectory_cost_usd": 1.2713165000000002,
+    "trajectory_id": "reminder-store-recovery__5iHUcuj",
+    "trajectory_input_cache_tokens": 642043,
+    "trajectory_input_tokens": 697613,
+    "trajectory_output_cache_tokens": 55536,
+    "trajectory_output_tokens": 24121
+  }
+]

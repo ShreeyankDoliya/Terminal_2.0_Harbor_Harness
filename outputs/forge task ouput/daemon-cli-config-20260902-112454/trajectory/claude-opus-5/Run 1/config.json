@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/daemon-cli-config"
+    },
+    "trial_name": "daemon-cli-config__WV8PfeT",
+    "trials_dir": "Output/daemon-cli-config-20260902-112454",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "e83f2b85-82f6-40b7-9cb7-9ee18d923e2f"
+}

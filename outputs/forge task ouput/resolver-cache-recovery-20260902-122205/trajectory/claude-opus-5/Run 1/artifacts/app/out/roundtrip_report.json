@@ -1,0 +1,147 @@
+{
+  "all_byte_exact": true,
+  "byte_exact_count": 7,
+  "check": "encode(decode(bytes)) == bytes",
+  "examples_encodable": 7,
+  "examples_rejected": 10,
+  "examples_total": 17,
+  "results": [
+    {
+      "byte_exact": true,
+      "encodable": true,
+      "example": "delta_chain",
+      "sha256_input": "e142f3d9dad11957911c7d75c2f23d1ee168b71b9551f9acce007ec4c565479f",
+      "sha256_reencoded": "e142f3d9dad11957911c7d75c2f23d1ee168b71b9551f9acce007ec4c565479f",
+      "size_bytes": 38
+    },
+    {
+      "byte_exact": true,
+      "encodable": true,
+      "example": "dict_forward",
+      "sha256_input": "0dc923cd25aa85927900c0c016030fa5172b688ba4e3e1d10620fe05106d5aae",
+      "sha256_reencoded": "0dc923cd25aa85927900c0c016030fa5172b688ba4e3e1d10620fe05106d5aae",
+      "size_bytes": 44
+    },
+    {
+      "byte_exact": true,
+      "encodable": true,
+      "example": "empty",
+      "sha256_input": "deabbf879e368e8a729038da4533a5fb0f85f8a888c538e0980ae1296db6dfdb",
+      "sha256_reencoded": "deabbf879e368e8a729038da4533a5fb0f85f8a888c538e0980ae1296db6dfdb",
+      "size_bytes": 20
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_bad_magic",
+      "reason": "rejected capture: bad_magic",
+      "sha256_input": "2d1ef3a6fb63dc78c282f4e5f409787558dce2d166c0ad6c572727bf80b5d80f",
+      "size_bytes": 20
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_bad_utf8_key",
+      "reason": "rejected capture: truncated_record",
+      "sha256_input": "39e76a412562872a5ef5435b13c22fd2b27dcb9175b2d6e72d95542317ced20f",
+      "size_bytes": 28
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_dict_out_of_range",
+      "reason": "rejected capture: truncated_record",
+      "sha256_input": "1b62b13b2a0a2df02cb952f3125bd1b2b74f7d42f5bc36109cb504cc6276a63a",
+      "size_bytes": 29
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_reserved_selector_bit",
+      "reason": "rejected capture: truncated_record",
+      "sha256_input": "8c9a499b98143bd45326065a30fbecead4e9077c4a1b692b3d6ccf6cbab28d1d",
+      "size_bytes": 24
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_short_file",
+      "reason": "rejected capture: trailer_crc_mismatch",
+      "sha256_input": "e0acb298e50dc81bcb1f6e4108531f7d380bc5ea308206236e1adcd3354bbed3",
+      "size_bytes": 8
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_trailer_crc_mismatch",
+      "reason": "rejected capture: trailer_crc_mismatch",
+      "sha256_input": "b18d04c94dbf6d783decd059cc44b1181b7a394c4356e32affbf3ea2331df447",
+      "size_bytes": 26
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_trailing_body_bytes",
+      "reason": "rejected capture: truncated_record",
+      "sha256_input": "d8b464a6dc60e41209c5d8b76eecee83677866f0c3bfd80c04d86ed26165dbd4",
+      "size_bytes": 28
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_truncated_body",
+      "reason": "rejected capture: truncated_record",
+      "sha256_input": "0ad754d4d2492ecaa3adcac6fef4a1ef450e76769ac57280e1970063a711e354",
+      "size_bytes": 26
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_unknown_mode",
+      "reason": "rejected capture: truncated_record",
+      "sha256_input": "7aa32a815034c4d4c087b890607a65caa9dca32037e90609006f708a352a2659",
+      "size_bytes": 23
+    },
+    {
+      "byte_exact": null,
+      "encodable": false,
+      "example": "err_unsupported_version",
+      "reason": "rejected capture: unsupported_version",
+      "sha256_input": "37dba0233ab27108edb2e12ad2aed82bf35572627e353c6bb86b5d8a46977c55",
+      "size_bytes": 20
+    },
+    {
+      "byte_exact": true,
+      "encodable": true,
+      "example": "long_keys",
+      "sha256_input": "39f3f1b3665f38caa9545fd049364a0d6f8608e7fc53c9aca81122d6706fe371",
+      "sha256_reencoded": "39f3f1b3665f38caa9545fd049364a0d6f8608e7fc53c9aca81122d6706fe371",
+      "size_bytes": 53
+    },
+    {
+      "byte_exact": true,
+      "encodable": true,
+      "example": "mixed",
+      "sha256_input": "15e2030e4328c766679430a58274c0ece30947235da823510af2424d011306a5",
+      "sha256_reencoded": "15e2030e4328c766679430a58274c0ece30947235da823510af2424d011306a5",
+      "size_bytes": 44
+    },
+    {
+      "byte_exact": true,
+      "encodable": true,
+      "example": "raw_pair",
+      "sha256_input": "22ebfe98cc05c005b2040138bc5a732d8f2aa1ccdc06c77f8d538488e774327e",
+      "sha256_reencoded": "22ebfe98cc05c005b2040138bc5a732d8f2aa1ccdc06c77f8d538488e774327e",
+      "size_bytes": 32
+    },
+    {
+      "byte_exact": true,
+      "encodable": true,
+      "example": "raw_widths",
+      "sha256_input": "42fef79ec80fad5e516c27e234fb3deca66619a0a9056cc8bbeb42629cda6e60",
+      "sha256_reencoded": "42fef79ec80fad5e516c27e234fb3deca66619a0a9056cc8bbeb42629cda6e60",
+      "size_bytes": 40
+    }
+  ],
+  "scope": "locally constructed illustrative examples only"
+}

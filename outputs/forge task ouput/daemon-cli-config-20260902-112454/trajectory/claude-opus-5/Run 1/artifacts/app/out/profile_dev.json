@@ -1,0 +1,11 @@
+{
+  "profile": "dev",
+  "producer": "",
+  "container": "",
+  "checksum": "crc32",
+  "mode": "strict-local",
+  "max_records": 135,
+  "retry_limit": 4,
+  "timeout_ms": 1646,
+  "trailer": "harbor:cli-config:TASK:0000000000016384"
+}

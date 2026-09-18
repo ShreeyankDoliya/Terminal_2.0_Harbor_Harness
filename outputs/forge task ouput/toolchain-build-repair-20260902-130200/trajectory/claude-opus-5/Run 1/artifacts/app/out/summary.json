@@ -1,0 +1,59 @@
+{
+  "archive_members": [
+    "pyproject.toml",
+    "README.md",
+    "src/task/__init__.py",
+    "src/task/core.py",
+    "src/task/metrics.py",
+    "src/task/reports.py",
+    "tests/test_smoke.py"
+  ],
+  "artifacts": [
+    "/app/out/package.zip",
+    "/app/out/selftest.json",
+    "/app/out/build_report.json",
+    "/app/out/module_core.json",
+    "/app/out/module_metrics.json",
+    "/app/out/dependency_resolution.json",
+    "/app/out/summary.json"
+  ],
+  "bucket_boundaries": {
+    "critical": "<40",
+    "ok": ">=90",
+    "repair": "40-69",
+    "watch": "70-89"
+  },
+  "faults_found": 7,
+  "fix_categories": [
+    "packaging_metadata",
+    "missing_package_init",
+    "syntax_errors",
+    "dependency_removal",
+    "circular_import",
+    "scoring_logic",
+    "documentation"
+  ],
+  "imports_cleanly": true,
+  "layout": "src-layout: pyproject.toml + src/task/ + tests/",
+  "package": "task",
+  "public_api": [
+    "load_manifest",
+    "score_entry",
+    "score_batch",
+    "summarize",
+    "render_report"
+  ],
+  "selftest_passed": true,
+  "status": "pass",
+  "stdlib_only": true,
+  "task": "repair broken stdlib-only python package 'task' and deliver installable archive",
+  "tests": {
+    "command": "python -m unittest discover -s tests",
+    "failed": 0,
+    "ok": true,
+    "passed": 2,
+    "run": 2
+  },
+  "version": "1.0.0",
+  "within_five_second_budget": true
+}

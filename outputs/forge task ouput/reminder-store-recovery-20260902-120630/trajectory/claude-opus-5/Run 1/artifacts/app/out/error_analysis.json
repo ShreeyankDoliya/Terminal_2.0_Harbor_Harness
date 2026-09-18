@@ -1,0 +1,82 @@
+{
+  "contract": {
+    "exit_code": 0,
+    "note": "damaged captures still exit 0; no keys beyond those listed",
+    "stdout": "exactly one compact JSON object"
+  },
+  "errors": [
+    {
+      "condition": "bytes[0:5] are not 52 4d 4e 44 52",
+      "error": "bad_magic",
+      "extra_keys": [],
+      "json": {
+        "error": "bad_magic"
+      },
+      "outranks": [
+        "unsupported_version",
+        "trailer_crc_mismatch",
+        "truncated_record"
+      ],
+      "rank": 1
+    },
+    {
+      "condition": "magic is correct but the version byte at offset 9 is not 2",
+      "error": "unsupported_version",
+      "extra_keys": [
+        "version"
+      ],
+      "json": {
+        "error": "unsupported_version",
+        "version": "<observed u8>"
+      },
+      "outranks": [
+        "trailer_crc_mismatch",
+        "truncated_record"
+      ],
+      "rank": 2
+    },
+    {
+      "condition": "magic and version are accepted but zlib.crc32(bytes[5:-4]) does not equal the u32 LE trailer",
+      "error": "trailer_crc_mismatch",
+      "extra_keys": [],
+      "json": {
+        "error": "trailer_crc_mismatch"
+      },
+      "outranks": [
+        "truncated_record"
+      ],
+      "rank": 3
+    },
+    {
+      "condition": "header and trailer are valid but the body does not parse",
+      "error": "truncated_record",
+      "extra_keys": [],
+      "json": {
+        "error": "truncated_record"
+      },
+      "outranks": [],
+      "rank": 4,
+      "triggers": [
+        "a record field runs past the end of the body",
+        "an unknown mode selector (mode 3, both mode bits set)",
+        "a selector with any of bits 0, 2, 4, 7 set",
+        "a dictionary index outside the entries built so far",
+        "a long key whose bytes are not valid UTF-8",
+        "body bytes left over after the final promised record"
+      ]
+    }
+  ],
+  "observed_in_examples": {
+    "bad_magic": 3,
+    "trailer_crc_mismatch": 1,
+    "truncated_record": 6,
+    "unsupported_version": 2
+  },
+  "precedence": [
+    "bad_magic",
+    "unsupported_version",
+    "trailer_crc_mismatch",
+    "truncated_record"
+  ],
+  "source": "RMNDR container format specification \u00a77 and the error-code reference"
+}

@@ -1,0 +1,30 @@
+{
+  "declared_dependencies": [],
+  "forbidden_runtime_dependencies_present": [],
+  "package": "task",
+  "policy": "stdlib-only",
+  "python_runtime": "3.12",
+  "removed_dependencies": [
+    {
+      "name": "tomli",
+      "reason": "tomllib entered the standard library in Python 3.11, so the third-party TOML reader is unnecessary and unavailable offline.",
+      "replaced_by": "tomllib"
+    }
+  ],
+  "resolves_against_stdlib_only": true,
+  "statement": "The repaired 'task' package resolves against the Python 3.12 standard library alone; it declares no runtime dependencies and imports nothing outside the stdlib.",
+  "stdlib_imports": [
+    "math",
+    "pathlib",
+    "tomllib",
+    "tempfile",
+    "unittest"
+  ],
+  "third_party_imports": [],
+  "verified": {
+    "isolated_import": true,
+    "method": "python -I -c 'import task' with PYTHONPATH set to the extracted src tree",
+    "third_party_modules_loaded_after_import": "[]"
+  },
+  "version": "1.0.0"
+}

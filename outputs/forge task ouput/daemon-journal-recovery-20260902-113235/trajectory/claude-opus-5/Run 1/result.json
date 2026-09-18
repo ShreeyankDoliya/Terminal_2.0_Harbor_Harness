@@ -1,0 +1,113 @@
+{
+    "id": "34cf7b17-bcbc-47d1-8652-78fef2186133",
+    "task_name": "terminal-bench/daemon-journal-recovery",
+    "trial_name": "daemon-journal-recovery__nsbibuV",
+    "trial_uri": "file:///Users/apple/Desktop/trinity-anubis/Terminal_2.0_Harbor_Harness/Output/daemon-journal-recovery-20260902-113235/daemon-journal-recovery__nsbibuV",
+    "task_id": {
+        "path": "seed/batch20/daemon-journal-recovery"
+    },
+    "source": null,
+    "task_checksum": "4a406d7b210a05c68a04bb8d9529774ffc55494a537c54152b171e2868c279fe",
+    "config": {
+        "task": {
+            "path": "seed/batch20/daemon-journal-recovery",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "daemon-journal-recovery__nsbibuV",
+        "trials_dir": "Output/daemon-journal-recovery-20260902-113235",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "claude-code",
+            "import_path": null,
+            "model_name": "claude-opus-5",
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "job_id": "4ee94466-925d-4b5c-a7c9-9e13925657b6"
+    },
+    "agent_info": {
+        "name": "claude-code",
+        "version": "2.1.258",
+        "model_info": {
+            "name": "claude-opus-5",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 824858,
+        "n_cache_tokens": 764670,
+        "n_output_tokens": 25082,
+        "cost_usd": 1.3855099999999998,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.3888888888888889
+        }
+    },
+    "exception_info": null,
+    "started_at": "2026-09-02T06:02:40.298980Z",
+    "finished_at": "2026-09-02T06:08:47.029901Z",
+    "environment_setup": {
+        "started_at": "2026-09-02T06:02:40.344427Z",
+        "finished_at": "2026-09-02T06:02:43.206830Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-09-02T06:02:43.207187Z",
+        "finished_at": "2026-09-02T06:03:13.269097Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-09-02T06:03:13.269828Z",
+        "finished_at": "2026-09-02T06:08:30.406095Z"
+    },
+    "verifier": {
+        "started_at": "2026-09-02T06:08:35.045757Z",
+        "finished_at": "2026-09-02T06:08:47.029773Z"
+    },
+    "step_results": null
+}

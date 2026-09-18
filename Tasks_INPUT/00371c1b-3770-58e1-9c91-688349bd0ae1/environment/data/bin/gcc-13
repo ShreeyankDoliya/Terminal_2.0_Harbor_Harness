@@ -1,0 +1,18 @@
+\
+#!/usr/bin/env python3
+# gcc-13 stub - simulates the installed gcc-13 compiler.
+import sys
+
+VERSION = "13.2.0"
+CXX_STD = 202002
+
+for arg in sys.argv[1:]:
+    if arg == "--version":
+        print(f"gcc (GCC) {VERSION}")
+        print("Copyright (C) 2023 Free Software Foundation, Inc.")
+        sys.exit(0)
+    if arg in ("-dM", "-E"):
+        print(f"#define __cplusplus {CXX_STD}")
+        print(f"#define __GNUC__ 13")
+        sys.exit(0)
+sys.exit(0)

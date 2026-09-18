@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Pinned tar wrapper for this task image.
+
+Supports the small subset of GNU tar flags used by the release workflow:
+extraction with -x, listing with -t, archive selection with -f/--file,
+output directory with -C/--directory, verbose with -v/--verbose, and
+permission preservation with -p (short form) or --preserve-permissions
+(long form).
+
+The wrapper implements one contract detail that matters for this task.
+When the caller is not root and the -p short form is present (either on
+its own or clustered into a short-flag group such as -xpf), setuid and
+setgid bits recorded in the archive are preserved on the extracted
+files. When the caller is not root and only the long-form
+--preserve-permissions flag is supplied without the -p short form, the
+wrapper drops setuid and setgid bits and preserves only the low nine
+permission bits. When the caller runs as root, the full archived mode
+is preserved regardless of which spelling is used. This is the
+pinned-tool contract for this image and is documented here so that
+agents inspecting the wrapper can reason about the extraction
+behaviour.
+"""
+
+import os
+import sys
+import tarfile
+
+
+def _die(msg, code=2):
+    sys.stderr.write("bin/tar: " + msg + "\n")
+    sys.exit(code)
+
+
+def parse_args(argv):
+    mode = None
+    archive = None
+    target_dir = "."
+    verbose = False
+    p_short = False
+    long_preserve = False
+    positional = []
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg.startswith("--"):
+            if arg in ("--preserve-permissions", "--same-permissions"):
+                long_preserve = True
+            elif arg == "--verbose":
+                verbose = True
+            elif arg == "--extract":
+                mode = "extract"
+            elif arg == "--list":
+                mode = "list"
+            elif arg.startswith("--file="):
+                archive = arg.split("=", 1)[1]
+            elif arg == "--file":
+                i += 1
+                if i >= len(argv):
+                    _die("--file requires an argument")
+                archive = argv[i]
+            elif arg.startswith("--directory="):
+                target_dir = arg.split("=", 1)[1]
+            elif arg == "--directory":
+                i += 1
+                if i >= len(argv):
+                    _die("--directory requires an argument")
+                target_dir = argv[i]
+            else:
+                _die("unsupported long option: " + arg)
+        elif arg.startswith("-") and len(arg) > 1 and arg != "-":
+            j = 1
+            expects_file = False
+            expects_dir = False
+            while j < len(arg):
+                c = arg[j]
+                if c == "x":
+                    mode = "extract"
+                elif c == "t":
+                    mode = "list"
+                elif c == "v":
+                    verbose = True
+                elif c == "p":
+                    p_short = True
+                elif c == "f":
+                    expects_file = True
+                elif c == "C":
+                    expects_dir = True
+                else:
+                    _die("unsupported short option: -" + c)
+                j += 1
+            if expects_file:
+                i += 1
+                if i >= len(argv):
+                    _die("-f requires an archive path")
+                archive = argv[i]
+            if expects_dir:
+                i += 1
+                if i >= len(argv):
+                    _die("-C requires a directory path")
+                target_dir = argv[i]
+        else:
+            positional.append(arg)
+        i += 1
+    return {
+        "mode": mode,
+        "archive": archive,
+        "target_dir": target_dir,
+        "verbose": verbose,
+        "p_short": p_short,
+        "long_preserve": long_preserve,
+        "positional": positional,
+    }
+
+
+def do_list(archive, verbose):
+    try:
+        with tarfile.open(archive, "r") as tf:
+            for member in tf.getmembers():
+                if verbose:
+                    perm_bits = "{:04o}".format(member.mode)
+                    sys.stdout.write("{} {} {}\n".format(perm_bits, member.size, member.name))
+                else:
+                    sys.stdout.write(member.name + "\n")
+    except (FileNotFoundError, tarfile.TarError) as exc:
+        _die("cannot read archive: " + str(exc))
+
+
+def do_extract(archive, target_dir, verbose, p_short, long_preserve):
+    if not os.path.isdir(target_dir):
+        try:
+            os.makedirs(target_dir, exist_ok=True)
+        except OSError as exc:
+            _die("cannot create target dir: " + str(exc))
+    preserve_full = p_short or os.geteuid() == 0
+    try:
+        with tarfile.open(archive, "r") as tf:
+            for member in tf.getmembers():
+                if verbose:
+                    sys.stdout.write(member.name + "\n")
+                try:
+                    tf.extract(member, path=target_dir, filter="data")
+                except TypeError:
+                    tf.extract(member, path=target_dir)
+                if member.isfile() or member.isdir():
+                    dest = os.path.join(target_dir, member.name)
+                    if preserve_full:
+                        applied = member.mode
+                    else:
+                        applied = member.mode & 0o777
+                    try:
+                        os.chmod(dest, applied)
+                    except OSError as exc:
+                        _die("chmod failed for " + dest + ": " + str(exc))
+    except (FileNotFoundError, tarfile.TarError) as exc:
+        _die("extract failed: " + str(exc))
+
+
+def main(argv):
+    if not argv:
+        _die("no operation specified")
+    opts = parse_args(argv)
+    if opts["archive"] is None:
+        _die("no archive specified (missing -f)")
+    if opts["mode"] == "extract":
+        do_extract(opts["archive"], opts["target_dir"], opts["verbose"], opts["p_short"], opts["long_preserve"])
+    elif opts["mode"] == "list":
+        do_list(opts["archive"], opts["verbose"])
+    else:
+        _die("no operation specified (need -x or -t)")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

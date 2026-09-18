@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/resolver-cache-recovery"
+    },
+    "trial_name": "resolver-cache-recovery__KmxWbA2",
+    "trials_dir": "Output/resolver-cache-recovery-20260902-122205",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "3c04ddad-50cd-4a2c-8e6c-eb4d8a378288"
+}

@@ -1,0 +1,40 @@
+[
+  {
+    "_diagnostics": {
+      "agent_name": "claude-code",
+      "job_id": "48f60207-b570-4af9-8ee7-a178a125afc7",
+      "run_index": 1,
+      "run_label": "Run 1",
+      "task_path": "seed/batch20/crashdump-trace-recovery",
+      "total_steps": 19,
+      "trajectory_cache_creation_tokens": 52400
+    },
+    "budget_type": "rfp",
+    "generated_at": "2026-09-02T11:24:52+05:30",
+    "is_phase_based": false,
+    "judge_lines": [
+      {
+        "judge_cost_usd": null,
+        "judge_input_cache_tokens": 0,
+        "judge_input_tokens": 3,
+        "judge_output_cache_tokens": 59783,
+        "judge_output_tokens": 3522,
+        "model_name": "claude-sonnet-4-6"
+      }
+    ],
+    "model_name": "claude-opus-5",
+    "production_mode": false,
+    "project_id": "ANUBIS",
+    "project_type": "technical",
+    "rfp_sub_type": "testing",
+    "subscription_id": "05ffeb7e-0641-4e83-9757-afc9cfa6218d",
+    "task_id": "terminal-bench/crashdump-trace-recovery",
+    "team_type": "projects",
+    "trajectory_cost_usd": 1.3398875000000003,
+    "trajectory_id": "crashdump-trace-recovery__887in5g",
+    "trajectory_input_cache_tokens": 732215,
+    "trajectory_input_tokens": 784651,
+    "trajectory_output_cache_tokens": 52400,
+    "trajectory_output_tokens": 25844
+  }
+]

@@ -1,0 +1,30 @@
+schema_version = "1.1"
+artifacts = ["/app/out/audit-report.jsonl", "/app/out/network-report.json"]
+
+[task]
+name = "terminal-bench/18cadd55-3fa9-510b-86a5-1e43463a01a5"
+description = "Recognize that --network none does not disable loopback; the etc/hosts.d fixture maps metrics.local to 127.0.0.1, letting the audit tool reach a local listener despite the flag. Remove the hosts fixture (or assert no listener) so the audit report correctly notes 'no loopback listener present'."
+keywords = ["docker", "network-none", "loopback", "etc-hosts", "audit", "isolation", "false-offline"]
+authors = [
+  {name = "EtharaOrion", email = "etharaorion@example.com"}
+]
+
+[metadata]
+difficulty = "medium"
+category = "System Administration"
+tags = ["docker", "network-none", "loopback", "etc-hosts", "audit", "isolation", "false-offline"]
+estimated_duration_sec = 3600.0
+expert_time_estimate_min = 60.0
+junior_time_estimate_min = 180.0
+
+[verifier]
+timeout_sec = 2700.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+allow_internet = false
+mcp_servers = []

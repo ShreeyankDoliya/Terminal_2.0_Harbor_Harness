@@ -1,0 +1,342 @@
+{
+  "tool": "task-ctl",
+  "ok": true,
+  "config_path": "/app/out/config.json",
+  "config": {
+    "profile": "TASK",
+    "producer": "",
+    "container": "",
+    "checksum": "crc32",
+    "mode": "strict-local",
+    "max_records": 145,
+    "retry_limit": 3,
+    "timeout_ms": 1771,
+    "trailer": "harbor:cli-config:TASK:0000000000016384"
+  },
+  "config_checksum": {
+    "algorithm": "crc32",
+    "value": "1d585404"
+  },
+  "commands": [
+    {
+      "command": "init",
+      "args": [
+        "--schema",
+        "/app/data/config_schema.json",
+        "--defaults",
+        "/app/data/defaults.json",
+        "--out",
+        "/app/out/config.json"
+      ],
+      "result": {
+        "keys": [
+          "checksum",
+          "container",
+          "max_records",
+          "mode",
+          "producer",
+          "profile",
+          "retry_limit",
+          "timeout_ms",
+          "trailer"
+        ]
+      }
+    },
+    {
+      "command": "set",
+      "args": [
+        "--config",
+        "/app/out/config.json",
+        "--key",
+        "mode",
+        "--value",
+        "strict-local"
+      ],
+      "result": {
+        "mode": "strict-local"
+      }
+    },
+    {
+      "command": "derive-profile",
+      "args": [
+        "--config",
+        "/app/out/config.json",
+        "--profile-file",
+        "/app/data/sample_config_dev.json",
+        "--overrides",
+        "/app/data/env_overrides.json",
+        "--env",
+        "dev",
+        "--out",
+        "/app/out/profile_dev.json"
+      ],
+      "result": {
+        "applied": [
+          {
+            "source": "profile-file",
+            "key": "profile",
+            "op": "assign",
+            "from": "TASK",
+            "to": "dev"
+          },
+          {
+            "source": "profile-file",
+            "key": "max_records",
+            "op": "delta",
+            "from": 145,
+            "delta": -10,
+            "to": 135
+          },
+          {
+            "source": "profile-file",
+            "key": "checksum",
+            "op": "assign",
+            "from": "crc32",
+            "to": "crc32"
+          },
+          {
+            "source": "env-overrides",
+            "key": "mode",
+            "op": "assign",
+            "from": "strict-local",
+            "to": "strict-local"
+          },
+          {
+            "source": "env-overrides",
+            "key": "retry_limit",
+            "op": "delta",
+            "from": 3,
+            "delta": 1,
+            "to": 4
+          },
+          {
+            "source": "env-overrides",
+            "key": "timeout_ms",
+            "op": "delta",
+            "from": 1771,
+            "delta": -125,
+            "to": 1646
+          }
+        ]
+      }
+    },
+    {
+      "command": "derive-profile",
+      "args": [
+        "--config",
+        "/app/out/config.json",
+        "--profile-file",
+        "/app/data/sample_config_prod.json",
+        "--overrides",
+        "/app/data/env_overrides.json",
+        "--env",
+        "prod",
+        "--out",
+        "/app/out/profile_prod.json"
+      ],
+      "result": {
+        "applied": [
+          {
+            "source": "profile-file",
+            "key": "profile",
+            "op": "assign",
+            "from": "TASK",
+            "to": "prod"
+          },
+          {
+            "source": "profile-file",
+            "key": "max_records",
+            "op": "delta",
+            "from": 145,
+            "delta": 25,
+            "to": 170
+          },
+          {
+            "source": "profile-file",
+            "key": "checksum",
+            "op": "assign",
+            "from": "crc32",
+            "to": "crc32"
+          },
+          {
+            "source": "env-overrides",
+            "key": "mode",
+            "op": "assign",
+            "from": "strict-local",
+            "to": "strict-local"
+          },
+          {
+            "source": "env-overrides",
+            "key": "retry_limit",
+            "op": "delta",
+            "from": 3,
+            "delta": 0,
+            "to": 3
+          },
+          {
+            "source": "env-overrides",
+            "key": "timeout_ms",
+            "op": "delta",
+            "from": 1771,
+            "delta": 250,
+            "to": 2021
+          }
+        ]
+      }
+    },
+    {
+      "command": "validate",
+      "args": [
+        "--schema",
+        "/app/data/config_schema.json",
+        "--config",
+        "/app/out/config.json",
+        "--config",
+        "/app/out/profile_dev.json",
+        "--config",
+        "/app/out/profile_prod.json",
+        "--rules",
+        "/app/data/validation_rules.json",
+        "--report",
+        "/app/out/validation_report.json"
+      ],
+      "result": {
+        "all_valid": true,
+        "configs": [
+          "/app/out/config.json",
+          "/app/out/profile_dev.json",
+          "/app/out/profile_prod.json"
+        ]
+      }
+    }
+  ],
+  "command_count": 5,
+  "entrypoint": "cli.py",
+  "repair": {
+    "faults_found": [
+      {
+        "id": "F1",
+        "location": "cli.py:main / argparse",
+        "symptom": "Running `task-ctl` with no subcommand crashed with AttributeError: 'Namespace' object has no attribute 'func'.",
+        "cause": "add_subparsers(dest='command') did not mark the subcommand as required.",
+        "fix": "add_subparsers(dest='command', required=True), so a missing subcommand yields a normal usage error."
+      },
+      {
+        "id": "F2",
+        "location": "cli.py:cmd_init",
+        "symptom": "`init` always crashed with AttributeError: 'Namespace' object has no attribute 'config'.",
+        "cause": "cmd_init read args.config, but the init subparser only defines --schema and --out.",
+        "fix": "Read args.schema."
+      },
+      {
+        "id": "F3",
+        "location": "cli.py:cmd_init",
+        "symptom": "The generated configuration nested checksum under a 'settings' object, which validate then rejected as non-flat.",
+        "cause": "init emitted {'settings': {'checksum': ...}} although the contract sets scalar_only=true.",
+        "fix": "Emit a flat mapping of scalars; init also refuses to write any non-scalar value. An optional --defaults seeds the remaining required keys from defaults.json (base_config is flattened into the top level) so a complete configuration can be produced by the tool rather than typed by hand."
+      },
+      {
+        "id": "F4",
+        "location": "cli.py:cmd_set",
+        "symptom": "`set --key max_records --value 100` wrote \"MAX_RECORDS\": \"100\" -- the wrong key and a string instead of a number.",
+        "cause": "The key was upper-cased and the value was stored verbatim as a string, so required keys stayed missing and numeric fields could not take deltas.",
+        "fix": "Keys are used verbatim (the schema names them in lower case) and values are coerced with JSON literal rules: 100 -> int, 1.5 -> float, true -> bool, null -> None, everything else stays a string. Zero-padded tokens such as 0000000000016384 are not valid JSON numbers and therefore stay strings, which preserves the trailer. --as-string forces a verbatim string."
+      },
+      {
+        "id": "F5",
+        "location": "cli.py:cmd_validate",
+        "symptom": "`validate` crashed with AttributeError: 'list' object has no attribute 'split' against the contract schema.",
+        "cause": "required_keys was assumed to be a comma separated string, but the contract (data/config_schema.json) states it as a list.",
+        "fix": "required_keys() accepts a list or a comma separated string. Validation now also honours scalar_only, the checksum algorithm, the forbidden_keys and the profiles list from validation_rules.json, can validate several configurations in one call, and can emit its result as JSON via --report."
+      },
+      {
+        "id": "F6",
+        "location": "cli.py:cmd_report",
+        "symptom": "The report carried \"commands\": \"unknown\", so the transcript was unusable.",
+        "cause": "Nothing recorded what the tool had actually done.",
+        "fix": "Every mutating command appends {command, args, result} to a journal (default <tool dir>/.task-ctl/journal.json, override with --journal, disable with --no-journal). export-report emits that journal as the commands transcript and can embed a validation result (--schema/--rules) and external notes (--notes)."
+      },
+      {
+        "id": "F7",
+        "location": "schema.json (shipped with the tool)",
+        "symptom": "The tool's bundled schema disagreed with the contract in data/config_schema.json: required_keys was a comma separated string and scalar_only was absent.",
+        "cause": "Stale copy of the contract.",
+        "fix": "Bundled schema.json realigned with data/config_schema.json. The validator still accepts the older string form."
+      }
+    ],
+    "capabilities_added": [
+      "derive-profile: applies a profile file and an environment override block to a base configuration; <key>_delta entries add to the base numeric value, all other entries are assigned directly.",
+      "validate --rules/--report and repeatable --config: machine readable validation output over several configurations.",
+      "summarize: checks the required_artifacts and max_artifact_bytes rules against an output directory and folds in the validation report."
+    ],
+    "unchanged_contract": [
+      "The four documented commands keep their documented interfaces: init --schema --out, set --config --key --value, validate --schema --config, export-report --config --out. All new options are optional."
+    ],
+    "determinism": "No time-varying or randomised fields are emitted anywhere -- none of the keys on the rules' forbidden list are ever written -- so repeated runs are byte identical. Standard library only, no network access."
+  },
+  "assumptions": [
+    "data/config_schema.json and data/validation_rules.json are the authoritative contract; the schema's profile value \"TASK\" is the base/template profile, while validation_rules.profiles lists the environment profiles derived from it. The validator therefore accepts dev, prod and the schema's own base profile.",
+    "defaults.json base_config supplies the seed values for max_records, retry_limit, timeout_ms and trailer; its trailer is a literal and no rule derives it from the profile, so it is carried unchanged into the environment profiles.",
+    "Deltas from the profile sample and from the environment override block are applied cumulatively to the base value (they touch disjoint keys here, so ordering does not matter)."
+  ],
+  "validation": {
+    "valid": true,
+    "errors": [],
+    "checks": [
+      {
+        "check": "required_keys",
+        "ok": true,
+        "expected": [
+          "profile",
+          "producer",
+          "container",
+          "max_records",
+          "retry_limit",
+          "timeout_ms",
+          "checksum",
+          "mode",
+          "trailer"
+        ],
+        "missing": []
+      },
+      {
+        "check": "scalar_only",
+        "ok": true,
+        "enforced": true,
+        "nested_keys": []
+      },
+      {
+        "check": "checksum_algorithm",
+        "ok": true,
+        "expected": "crc32",
+        "actual": "crc32"
+      },
+      {
+        "check": "forbidden_keys",
+        "ok": true,
+        "forbidden": [
+          "timestamp",
+          "generated_at",
+          "uuid",
+          "random_seed"
+        ],
+        "present": []
+      },
+      {
+        "check": "profile_allowed",
+        "ok": true,
+        "allowed": [
+          "dev",
+          "prod",
+          "TASK"
+        ],
+        "actual": "TASK"
+      }
+    ],
+    "key_count": 9,
+    "checksum": {
+      "algorithm": "crc32",
+      "value": "1d585404"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+schema_version = "1.1"
+artifacts = [
+    "/app/out/restart-report.json"
+]
+
+[task]
+name = "terminal-bench/06f0ef0c-a344-5e35-932e-2bb70e2febe2"
+description = "A memory leaker launched with --restart=on-failure:3 --memory=128m OOMs three times before Docker gives up; docker inspect shows Running=false, which the runbook accepts as a clean shutdown. The correct diagnosis reads ExitCode=137, OOMKilled=true, RestartCount=3, then re-runs with 512m for a clean exit and documents the before/after state."
+keywords = ["docker", "oom", "restart-policy", "on-failure", "exit-137", "ambiguous-state", "memory-limit"]
+authors = [
+    { name = "Ethara Operations", email = "harshitsingh2021@gmail.com" }
+]
+
+[metadata]
+difficulty = "easy"
+category = "System Administration"
+tags = ["docker", "oom", "restart-policy", "on-failure", "exit-137", "ambiguous-state", "memory-limit"]
+estimated_duration_sec = 1200.0
+expert_time_estimate_min = 20.0
+junior_time_estimate_min = 60.0
+
+[verifier]
+timeout_sec = 2700.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+allow_internet = false
+mcp_servers = []

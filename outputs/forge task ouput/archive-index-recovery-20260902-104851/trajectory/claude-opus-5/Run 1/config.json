@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/archive-index-recovery"
+    },
+    "trial_name": "archive-index-recovery__iZNaNKo",
+    "trials_dir": "Output/archive-index-recovery-20260902-104851",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "e5658f3d-28a3-4b8a-ba9e-49b1febf0ff7"
+}

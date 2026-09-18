@@ -1,0 +1,28 @@
+schema_version = "1.1"
+artifacts = ["/app/decode.py", "/app/encode.py", "/app/out/decoded_examples.jsonl", "/app/out/format_report.json", "/app/out/roundtrip_report.json", "/app/out/error_analysis.json"]
+
+[task]
+name = "terminal-bench/catalog-shard-recovery"
+description = "Implement a decoder and byte-exact encoder for a seeded binary container format from its complete written specification; validated against a hidden capture corpus."
+keywords = ["python", "binary-format", "decoder", "encoder", "stdlib"]
+authors = []
+
+[metadata]
+difficulty = "hard"
+category = "Data Querying"
+tags = ["python", "binary-format", "decoder", "encoder", "stdlib"]
+estimated_duration_sec = 7200.0
+expert_time_estimate_min = 480.0
+junior_time_estimate_min = 1440.0
+
+[verifier]
+timeout_sec = 2700.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+allow_internet = true
+mcp_servers = []

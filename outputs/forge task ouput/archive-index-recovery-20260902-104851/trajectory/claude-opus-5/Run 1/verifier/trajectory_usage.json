@@ -1,0 +1,40 @@
+[
+  {
+    "_diagnostics": {
+      "agent_name": "claude-code",
+      "job_id": "e5658f3d-28a3-4b8a-ba9e-49b1febf0ff7",
+      "run_index": 1,
+      "run_label": "Run 1",
+      "task_path": "seed/batch20/archive-index-recovery",
+      "total_steps": 19,
+      "trajectory_cache_creation_tokens": 57140
+    },
+    "budget_type": "rfp",
+    "generated_at": "2026-09-02T10:56:21+05:30",
+    "is_phase_based": false,
+    "judge_lines": [
+      {
+        "judge_cost_usd": null,
+        "judge_input_cache_tokens": 0,
+        "judge_input_tokens": 3,
+        "judge_output_cache_tokens": 56933,
+        "judge_output_tokens": 2899,
+        "model_name": "claude-sonnet-4-6"
+      }
+    ],
+    "model_name": "claude-opus-5",
+    "production_mode": false,
+    "project_id": "ANUBIS",
+    "project_type": "technical",
+    "rfp_sub_type": "testing",
+    "subscription_id": "05ffeb7e-0641-4e83-9757-afc9cfa6218d",
+    "task_id": "terminal-bench/archive-index-recovery",
+    "team_type": "projects",
+    "trajectory_cost_usd": 1.3292530000000002,
+    "trajectory_id": "archive-index-recovery__iZNaNKo",
+    "trajectory_input_cache_tokens": 714796,
+    "trajectory_input_tokens": 771972,
+    "trajectory_output_cache_tokens": 57140,
+    "trajectory_output_tokens": 24582
+  }
+]

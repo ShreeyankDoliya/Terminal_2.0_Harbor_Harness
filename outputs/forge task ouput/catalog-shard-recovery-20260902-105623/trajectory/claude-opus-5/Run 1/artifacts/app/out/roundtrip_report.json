@@ -1,0 +1,222 @@
+{
+  "accepted_examples": 9,
+  "all_byte_exact": true,
+  "byte_exact_examples": 9,
+  "cases": [
+    {
+      "byte_exact": true,
+      "input_bytes": 35,
+      "input_sha_prefix": 558161692,
+      "kind": "accepted",
+      "name": "delta_chain",
+      "note": "delta records walking the running value from base_value",
+      "record_count": 4,
+      "roundtrip": "encode(decode(bytes)) == bytes"
+    },
+    {
+      "byte_exact": true,
+      "input_bytes": 38,
+      "input_sha_prefix": 558161692,
+      "kind": "accepted",
+      "name": "dict_forward",
+      "note": "dictionary records selecting earlier payloads, forward indexed",
+      "record_count": 5,
+      "roundtrip": "encode(decode(bytes)) == bytes"
+    },
+    {
+      "byte_exact": true,
+      "input_bytes": 20,
+      "input_sha_prefix": 558161692,
+      "kind": "accepted",
+      "name": "empty",
+      "note": "spec \u00a79 reference bytes: no records, base_value 0",
+      "record_count": 0,
+      "roundtrip": "encode(decode(bytes)) == bytes"
+    },
+    {
+      "byte_exact": null,
+      "error": "bad_magic",
+      "input_bytes": 20,
+      "input_sha_prefix": 558161692,
+      "kind": "rejected",
+      "name": "err_bad_magic",
+      "note": "first five bytes are not IDXQR",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "bad_magic",
+      "input_bytes": 20,
+      "input_sha_prefix": 423678066,
+      "kind": "rejected",
+      "name": "err_bad_magic_precedence",
+      "note": "bad magic wins over a bad version and a bad CRC",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "truncated_record",
+      "input_bytes": 28,
+      "input_sha_prefix": 558161692,
+      "kind": "rejected",
+      "name": "err_bad_utf8_key",
+      "note": "long key bytes are not valid UTF-8",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "truncated_record",
+      "input_bytes": 23,
+      "input_sha_prefix": 558161692,
+      "kind": "rejected",
+      "name": "err_dict_empty",
+      "note": "first record is a dictionary record with an empty dictionary",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "truncated_record",
+      "input_bytes": 29,
+      "input_sha_prefix": 558161692,
+      "kind": "rejected",
+      "name": "err_dict_out_of_range",
+      "note": "dictionary index 1 against a dictionary holding one entry",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "truncated_record",
+      "input_bytes": 26,
+      "input_sha_prefix": 558161692,
+      "kind": "rejected",
+      "name": "err_reserved_selector_bits",
+      "note": "selector bit 2 is set but must be zero",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "trailer_crc_mismatch",
+      "input_bytes": 26,
+      "input_sha_prefix": 486641161,
+      "kind": "rejected",
+      "name": "err_trailer_crc",
+      "note": "valid header, trailer CRC deliberately wrong",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "truncated_record",
+      "input_bytes": 27,
+      "input_sha_prefix": 558161692,
+      "kind": "rejected",
+      "name": "err_trailing_bytes",
+      "note": "an extra byte follows the last promised record",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "truncated_record",
+      "input_bytes": 24,
+      "input_sha_prefix": 558161692,
+      "kind": "rejected",
+      "name": "err_truncated_field",
+      "note": "record_count promises a record whose payload is cut short",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "truncated_record",
+      "input_bytes": 23,
+      "input_sha_prefix": 558161692,
+      "kind": "rejected",
+      "name": "err_unknown_mode",
+      "note": "selector mode number 3 is not a defined mode",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "unsupported_version",
+      "input_bytes": 20,
+      "input_sha_prefix": 558161692,
+      "kind": "rejected",
+      "name": "err_unsupported_version",
+      "note": "version byte is 4 rather than 5",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": null,
+      "error": "unsupported_version",
+      "input_bytes": 20,
+      "input_sha_prefix": 2713411381,
+      "kind": "rejected",
+      "name": "err_version_precedence",
+      "note": "unsupported version wins over a broken trailer",
+      "roundtrip": "not_applicable"
+    },
+    {
+      "byte_exact": true,
+      "input_bytes": 26,
+      "input_sha_prefix": 558161692,
+      "kind": "accepted",
+      "name": "flag_set",
+      "note": "reserved_bit_0 set in the header flag byte",
+      "record_count": 1,
+      "roundtrip": "encode(decode(bytes)) == bytes"
+    },
+    {
+      "byte_exact": true,
+      "input_bytes": 157,
+      "input_sha_prefix": 558161692,
+      "kind": "accepted",
+      "name": "long_key_128",
+      "note": "long key whose length needs a two-byte uvarint",
+      "record_count": 1,
+      "roundtrip": "encode(decode(bytes)) == bytes"
+    },
+    {
+      "byte_exact": true,
+      "input_bytes": 51,
+      "input_sha_prefix": 558161692,
+      "kind": "accepted",
+      "name": "long_keys",
+      "note": "uvarint-length UTF-8 keys including multi-byte code points",
+      "record_count": 3,
+      "roundtrip": "encode(decode(bytes)) == bytes"
+    },
+    {
+      "byte_exact": true,
+      "input_bytes": 53,
+      "input_sha_prefix": 558161692,
+      "kind": "accepted",
+      "name": "mixed_all_modes",
+      "note": "all three modes interleaved with both key widths",
+      "record_count": 6,
+      "roundtrip": "encode(decode(bytes)) == bytes"
+    },
+    {
+      "byte_exact": true,
+      "input_bytes": 32,
+      "input_sha_prefix": 558161692,
+      "kind": "accepted",
+      "name": "raw_narrow",
+      "note": "narrow (i16) raw records exercising the WIDE_VALUE bit",
+      "record_count": 3,
+      "roundtrip": "encode(decode(bytes)) == bytes"
+    },
+    {
+      "byte_exact": true,
+      "input_bytes": 32,
+      "input_sha_prefix": 558161692,
+      "kind": "accepted",
+      "name": "raw_pair",
+      "note": "two wide raw records with short keys, one negative",
+      "record_count": 2,
+      "roundtrip": "encode(decode(bytes)) == bytes"
+    }
+  ],
+  "examples_total": 21,
+  "failures": [],
+  "method": "for each illustrative example: run decode.py, feed its JSON to encode.py, compare the produced container with the original bytes",
+  "rejected_examples": 12,
+  "source": "self-constructed examples only; no corpus captures are included"
+}

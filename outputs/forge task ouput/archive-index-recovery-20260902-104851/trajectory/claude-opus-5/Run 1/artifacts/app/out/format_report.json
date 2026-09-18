@@ -1,0 +1,173 @@
+{
+  "document_shape": {
+    "flags_keys": [
+      "reserved_bit_0"
+    ],
+    "record_keys_common": [
+      "key",
+      "mode",
+      "wide_value",
+      "long_key",
+      "value"
+    ],
+    "record_payload_key_by_mode": {
+      "delta": "delta_raw",
+      "dict": "dict_index",
+      "raw": "raw_value"
+    },
+    "top_level_keys": [
+      "version",
+      "flags",
+      "record_count",
+      "base_value",
+      "records"
+    ]
+  },
+  "endianness": "little",
+  "format": "FIDX1",
+  "grammar": [
+    "file        := header body trailer",
+    "header      := magic base_value flags version reserved record_count",
+    "magic       := 0x43 0x41 0x54 0x4c 0x47",
+    "base_value  := i32_le",
+    "flags       := u8            ; bit0 meaningful, bits1..7 = 0",
+    "version     := 0x05",
+    "reserved    := 0x00 0x00 0x00",
+    "record_count:= u16_le",
+    "body        := record{record_count}",
+    "record      := selector key payload",
+    "selector    := u8            ; mode = bit2*1 + bit6*2, bit7 wide, bit3 long_key",
+    "key         := u8 | uvarint utf8_bytes",
+    "payload     := i16_le | i32_le | sleb128 | u8",
+    "trailer     := u32_le        ; zlib.crc32 over all preceding bytes"
+  ],
+  "header": {
+    "field_order": [
+      "magic",
+      "base_value",
+      "flags",
+      "version",
+      "reserved",
+      "record_count"
+    ],
+    "fields": [
+      {
+        "name": "magic",
+        "notes": "43 41 54 4c 47; anything else is bad_magic",
+        "offset": 0,
+        "type": "bytes",
+        "width": 5
+      },
+      {
+        "name": "base_value",
+        "notes": "signed initial running value",
+        "offset": 5,
+        "type": "i32_le",
+        "width": 4
+      },
+      {
+        "name": "flags",
+        "notes": "bit 0 is reserved_bit_0; bits 1..7 must be 0",
+        "offset": 9,
+        "type": "u8",
+        "width": 1
+      },
+      {
+        "name": "version",
+        "notes": "must be 5",
+        "offset": 10,
+        "type": "u8",
+        "width": 1
+      },
+      {
+        "name": "reserved",
+        "notes": "must be 00 00 00; covered by the CRC prefix",
+        "offset": 11,
+        "type": "bytes",
+        "width": 3
+      },
+      {
+        "name": "record_count",
+        "notes": "number of records in the body",
+        "offset": 14,
+        "type": "u16_le",
+        "width": 2
+      }
+    ],
+    "size": 16
+  },
+  "key_encoding": {
+    "long": {
+      "encoding": "uvarint length + UTF-8 bytes",
+      "json_type": "str",
+      "long_key": true
+    },
+    "short": {
+      "encoding": "u8",
+      "json_type": "int",
+      "long_key": false
+    }
+  },
+  "magic_ascii": "CATLG",
+  "magic_hex": "43 41 54 4c 47",
+  "mode_ids": {
+    "delta": 1,
+    "dict": 2,
+    "raw": 0
+  },
+  "modes": {
+    "delta": {
+      "effect": "running = running + delta_raw",
+      "id": 1,
+      "payload": "signed_leb128",
+      "payload_field": "delta_raw"
+    },
+    "dict": {
+      "effect": "running = dictionary[dict_index]",
+      "id": 2,
+      "payload": "u8 payload index",
+      "payload_field": "dict_index"
+    },
+    "raw": {
+      "effect": "running = raw_value",
+      "id": 0,
+      "payload": "i32_le when wide_value else i16_le",
+      "payload_field": "raw_value"
+    }
+  },
+  "selector": {
+    "long_key_bit": 3,
+    "mode_bit_weights": {
+      "2": 1,
+      "6": 2
+    },
+    "mode_bits": [
+      2,
+      6
+    ],
+    "must_be_zero_bits": [
+      0,
+      1,
+      4,
+      5
+    ],
+    "wide_value_bit": 7,
+    "width": 1
+  },
+  "spec_version": "1.0",
+  "state": {
+    "dictionary_direction": "forward (index counted from the front)",
+    "dictionary_order": "append after each record resolves",
+    "dictionary_size_at_record_n": "n",
+    "dictionary_source": "pre-resolution payload of every preceding record",
+    "running_value_initial": "header base_value"
+  },
+  "supported_version": 5,
+  "trailer": {
+    "algorithm": "zlib.crc32",
+    "coverage": "prefix",
+    "coverage_detail": "every byte before the trailer: magic, header fields, body",
+    "type": "u32_le",
+    "width": 4
+  }
+}

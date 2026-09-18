@@ -1,0 +1,33 @@
+schema_version = "1.1"
+artifacts = [
+    "/app/out/npm-report.json",
+    "/app/package-lock.json"
+]
+
+[task]
+name = "terminal-bench/0df95216-e16e-5abc-8e38-5683a4cf2e30"
+description = "CI build step uses npm install, which silently rewrites package-lock.json when a transitive semver-caret dependency resolves to a newer version. Switch to npm ci to enforce the lockfile and emit an install report that proves the lockfile SHA is unchanged."
+keywords = ["npm", "npm-ci", "lockfile", "semver", "frozen-lockfile", "silent-failure"]
+authors = [
+    { name = "Ethara Operations", email = "harshitsingh2021@gmail.com" }
+]
+
+[metadata]
+difficulty = "expert"
+category = "Software Engineering"
+tags = ["npm", "npm-ci", "lockfile", "semver", "frozen-lockfile", "silent-failure"]
+estimated_duration_sec = 25200.0
+expert_time_estimate_min = 420.0
+junior_time_estimate_min = 1200.0
+
+[verifier]
+timeout_sec = 2700.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+allow_internet = false
+mcp_servers = []

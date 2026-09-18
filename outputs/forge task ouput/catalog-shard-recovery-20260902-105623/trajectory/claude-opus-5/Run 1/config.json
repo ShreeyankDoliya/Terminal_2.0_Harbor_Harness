@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/catalog-shard-recovery"
+    },
+    "trial_name": "catalog-shard-recovery__g2NQU3v",
+    "trials_dir": "Output/catalog-shard-recovery-20260902-105623",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "7223e541-ded1-48c8-a269-ebbb17c30400"
+}

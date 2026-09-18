@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/vault-nonce-recovery"
+    },
+    "trial_name": "vault-nonce-recovery__QcZTJ8C",
+    "trials_dir": "Output/vault-nonce-recovery-20260902-130741",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "7ceaec61-c541-4842-91ef-a71136c91b6d"
+}

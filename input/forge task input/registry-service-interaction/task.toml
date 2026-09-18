@@ -1,0 +1,28 @@
+schema_version = "1.1"
+artifacts = ["/app/out/final_state.json", "/app/out/report.json", "/app/out/scenario_alpha.json", "/app/out/scenario_beta.json", "/app/out/scenario_mode.json", "/app/out/transcript_summary.json", "/app/out/summary.json"]
+
+[task]
+name = "terminal-bench/registry-service-interaction"
+description = "Operate a deterministic local service simulator offline through its CLI and HTTP API, then emit final state and a truthful interaction report."
+keywords = ["python", "service", "api", "cli", "stdlib"]
+authors = []
+
+[metadata]
+difficulty = "hard"
+category = "Software Engineering"
+tags = ["python", "service", "api", "cli", "stdlib"]
+estimated_duration_sec = 7200.0
+expert_time_estimate_min = 480.0
+junior_time_estimate_min = 1440.0
+
+[verifier]
+timeout_sec = 2700.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 900.0
+allow_internet = true
+mcp_servers = []

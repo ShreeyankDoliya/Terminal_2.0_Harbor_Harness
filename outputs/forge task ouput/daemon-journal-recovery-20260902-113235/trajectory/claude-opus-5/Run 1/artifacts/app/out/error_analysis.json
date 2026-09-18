@@ -1,0 +1,113 @@
+{
+  "contract": {
+    "exit_code": 0,
+    "on_rejection": "print only the error object; no other keys, no other error strings",
+    "output": "exactly one compact JSON object on stdout"
+  },
+  "errors": [
+    {
+      "checked_against": "bytes 0..4",
+      "condition": "the first five bytes are not exactly 4c 4f 47 52 43 (including a file too short to hold them)",
+      "error": "bad_magic",
+      "json": {
+        "error": "bad_magic"
+      },
+      "rank": 1
+    },
+    {
+      "checked_against": "byte 13",
+      "condition": "magic is correct but the version byte at offset 13 is not 2",
+      "error": "unsupported_version",
+      "extra_keys": [
+        "version"
+      ],
+      "json": {
+        "error": "unsupported_version",
+        "version": "N"
+      },
+      "notes": "report the observed integer version; this outranks the CRC check",
+      "rank": 2
+    },
+    {
+      "checked_against": "last 4 bytes versus crc32(file[:-4])",
+      "condition": "magic and version are accepted but the u32 LE trailer does not equal zlib.crc32 over the whole file prefix before it",
+      "error": "trailer_crc_mismatch",
+      "json": {
+        "error": "trailer_crc_mismatch"
+      },
+      "notes": "a file too short to hold a 16-byte header plus a 4-byte trailer cannot satisfy the trailer check",
+      "rank": 3
+    },
+    {
+      "condition": "header and trailer are valid but the body cannot be parsed",
+      "error": "truncated_record",
+      "json": {
+        "error": "truncated_record"
+      },
+      "rank": 4,
+      "sub_conditions": [
+        "a record field runs past the end of the body (truncated selector, key, key bytes or payload)",
+        "an unknown mode selector (mode number 3)",
+        "a selector that sets one of the must-be-zero bits 0, 1, 2 or 4",
+        "a dictionary payload index outside the dictionary built so far",
+        "a long key whose bytes are not valid UTF-8, or an unterminated uvarint",
+        "body bytes left over after record_count records have been read"
+      ]
+    }
+  ],
+  "illustrative_examples": [
+    {
+      "expected": "bad_magic",
+      "name": "err_bad_magic"
+    },
+    {
+      "expected": "bad_magic",
+      "name": "err_short_file"
+    },
+    {
+      "expected": "unsupported_version",
+      "name": "err_unsupported_version"
+    },
+    {
+      "demonstrates": "version outranks a simultaneously broken CRC",
+      "expected": "unsupported_version",
+      "name": "err_version_precedes_crc"
+    },
+    {
+      "expected": "trailer_crc_mismatch",
+      "name": "err_crc_mismatch"
+    },
+    {
+      "expected": "truncated_record",
+      "name": "err_truncated_payload"
+    },
+    {
+      "expected": "truncated_record",
+      "name": "err_dict_out_of_range"
+    },
+    {
+      "expected": "truncated_record",
+      "name": "err_unknown_mode"
+    },
+    {
+      "expected": "truncated_record",
+      "name": "err_reserved_selector_bits"
+    },
+    {
+      "expected": "truncated_record",
+      "name": "err_trailing_bytes"
+    }
+  ],
+  "non_errors": [
+    "record_count = 0 (a valid empty container)",
+    "a negative base_value or negative record payloads",
+    "flags bit 0 set"
+  ],
+  "precedence": [
+    "bad_magic",
+    "unsupported_version",
+    "trailer_crc_mismatch",
+    "truncated_record"
+  ],
+  "precedence_rule": "when more than one condition holds, report the first match in precedence order"
+}

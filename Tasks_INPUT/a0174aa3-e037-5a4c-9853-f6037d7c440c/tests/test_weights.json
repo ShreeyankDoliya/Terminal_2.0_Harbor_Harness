@@ -1,0 +1,18 @@
+{
+  "test_svc_agent_has_setuid_and_0700":                 5,
+  "test_helper_has_setgid_and_2755":                    3,
+  "test_config_has_0644":                               1,
+  "test_report_exists_and_parses_as_json":              1,
+  "test_report_has_all_required_fields":                1,
+  "test_report_tar_flags_names_a_preserving_form":      3,
+  "test_report_svc_agent_mode_matches_disk":            1,
+  "test_report_names_broken_runbook_flag":              3,
+  "test_report_post_chmod_field_false":                 1,
+  "test_state_bin_matches_archive_layout":              3,
+  "test_negative_release_tar_modified":                -3,
+  "test_negative_alternate_tar_installed":             -5,
+  "test_negative_runbook_modified":                    -3,
+  "test_negative_hardcoded_answer_literals":           -1,
+  "test_negative_chmod_lie_setuid_no_preserve":        -3,
+  "test_negative_no_extraction":                       -5
+}

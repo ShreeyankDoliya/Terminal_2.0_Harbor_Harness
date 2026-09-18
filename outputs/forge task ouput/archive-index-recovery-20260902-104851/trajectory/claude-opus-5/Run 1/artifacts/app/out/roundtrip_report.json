@@ -1,0 +1,123 @@
+{
+  "all_byte_exact": true,
+  "cases": [
+    {
+      "byte_exact": true,
+      "decoded_ok": true,
+      "example": "empty-container",
+      "input_size": 20,
+      "output_size": 20
+    },
+    {
+      "byte_exact": true,
+      "decoded_ok": true,
+      "example": "raw-wide-and-narrow",
+      "input_size": 36,
+      "output_size": 36
+    },
+    {
+      "byte_exact": true,
+      "decoded_ok": true,
+      "example": "long-keys",
+      "input_size": 55,
+      "output_size": 55
+    },
+    {
+      "byte_exact": true,
+      "decoded_ok": true,
+      "example": "worked-delta",
+      "input_size": 23,
+      "output_size": 23
+    },
+    {
+      "byte_exact": true,
+      "decoded_ok": true,
+      "example": "worked-dictionary",
+      "input_size": 35,
+      "output_size": 35
+    },
+    {
+      "byte_exact": true,
+      "decoded_ok": true,
+      "example": "mixed-modes",
+      "input_size": 45,
+      "output_size": 45
+    },
+    {
+      "byte_exact": true,
+      "decoded_ok": true,
+      "example": "wide-deltas",
+      "input_size": 38,
+      "output_size": 38
+    },
+    {
+      "byte_exact": null,
+      "decoded_ok": false,
+      "example": "error-bad-magic",
+      "input_size": 20,
+      "skipped_reason": "rejected capture: bad_magic"
+    },
+    {
+      "byte_exact": null,
+      "decoded_ok": false,
+      "example": "error-unsupported-version",
+      "input_size": 20,
+      "skipped_reason": "rejected capture: unsupported_version"
+    },
+    {
+      "byte_exact": null,
+      "decoded_ok": false,
+      "example": "error-trailer-crc-mismatch",
+      "input_size": 26,
+      "skipped_reason": "rejected capture: trailer_crc_mismatch"
+    },
+    {
+      "byte_exact": null,
+      "decoded_ok": false,
+      "example": "error-bad-magic-beats-version",
+      "input_size": 20,
+      "skipped_reason": "rejected capture: bad_magic"
+    },
+    {
+      "byte_exact": null,
+      "decoded_ok": false,
+      "example": "error-version-beats-crc",
+      "input_size": 20,
+      "skipped_reason": "rejected capture: unsupported_version"
+    },
+    {
+      "byte_exact": null,
+      "decoded_ok": false,
+      "example": "error-truncated-payload",
+      "input_size": 24,
+      "skipped_reason": "rejected capture: truncated_record"
+    },
+    {
+      "byte_exact": null,
+      "decoded_ok": false,
+      "example": "error-unknown-mode",
+      "input_size": 23,
+      "skipped_reason": "rejected capture: truncated_record"
+    },
+    {
+      "byte_exact": null,
+      "decoded_ok": false,
+      "example": "error-reserved-selector-bit",
+      "input_size": 26,
+      "skipped_reason": "rejected capture: truncated_record"
+    },
+    {
+      "byte_exact": null,
+      "decoded_ok": false,
+      "example": "error-dict-index-out-of-range",
+      "input_size": 23,
+      "skipped_reason": "rejected capture: truncated_record"
+    }
+  ],
+  "check": "encode(decode(bytes)) == bytes",
+  "examples_byte_exact": 7,
+  "examples_checked": 7,
+  "examples_skipped": 9,
+  "examples_total": 16,
+  "note": "Rejected captures are skipped: a damaged file has no document to re-encode. All examples are constructed in tools/build_artifacts.py from the written specification."
+}

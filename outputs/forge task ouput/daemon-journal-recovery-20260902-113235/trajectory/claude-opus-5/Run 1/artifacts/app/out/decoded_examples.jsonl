@@ -1,0 +1,18 @@
+{"base_value": 0, "flags": {"reserved_bit_0": false}, "record_count": 0, "records": [], "version": 2}
+{"base_value": 0, "flags": {"reserved_bit_0": false}, "record_count": 2, "records": [{"key": 1, "long_key": false, "mode": "raw", "raw_value": 42, "value": 42, "wide_value": true}, {"key": 2, "long_key": false, "mode": "raw", "raw_value": -3, "value": -3, "wide_value": true}], "version": 2}
+{"base_value": 0, "flags": {"reserved_bit_0": false}, "record_count": 3, "records": [{"key": 1, "long_key": false, "mode": "raw", "raw_value": 0, "value": 0, "wide_value": false}, {"key": 2, "long_key": false, "mode": "raw", "raw_value": -32768, "value": -32768, "wide_value": false}, {"key": 3, "long_key": false, "mode": "raw", "raw_value": 32767, "value": 32767, "wide_value": false}], "version": 2}
+{"base_value": 0, "flags": {"reserved_bit_0": false}, "record_count": 2, "records": [{"key": 200, "long_key": false, "mode": "raw", "raw_value": -2147483648, "value": -2147483648, "wide_value": true}, {"key": 201, "long_key": false, "mode": "raw", "raw_value": 2147483647, "value": 2147483647, "wide_value": true}], "version": 2}
+{"base_value": 0, "flags": {"reserved_bit_0": false}, "record_count": 3, "records": [{"key": "cron.hourly", "long_key": true, "mode": "raw", "raw_value": 7, "value": 7, "wide_value": true}, {"key": "caf\u00e9/\u65e5\u6b21", "long_key": true, "mode": "raw", "raw_value": -1, "value": -1, "wide_value": false}, {"delta_raw": 5, "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "long_key": true, "mode": "delta", "value": 4, "wide_value": false}], "version": 2}
+{"base_value": 10, "flags": {"reserved_bit_0": false}, "record_count": 4, "records": [{"delta_raw": -3, "key": 1, "long_key": false, "mode": "delta", "value": 7, "wide_value": false}, {"delta_raw": 0, "key": 2, "long_key": false, "mode": "delta", "value": 7, "wide_value": false}, {"delta_raw": 300000, "key": 3, "long_key": false, "mode": "delta", "value": 300007, "wide_value": false}, {"delta_raw": -300000, "key": 4, "long_key": false, "mode": "delta", "value": 7, "wide_value": false}], "version": 2}
+{"base_value": 100, "flags": {"reserved_bit_0": false}, "record_count": 5, "records": [{"key": 1, "long_key": false, "mode": "raw", "raw_value": 101, "value": 101, "wide_value": true}, {"delta_raw": -4, "key": 2, "long_key": false, "mode": "delta", "value": 97, "wide_value": false}, {"delta_raw": 7, "key": 3, "long_key": false, "mode": "delta", "value": 104, "wide_value": false}, {"dict_index": 0, "key": 4, "long_key": false, "mode": "dict", "value": 101, "wide_value": false}, {"dict_index": 2, "key": 5, "long_key": false, "mode": "dict", "value": 7, "wide_value": false}], "version": 2}
+{"base_value": -5, "flags": {"reserved_bit_0": true}, "record_count": 4, "records": [{"key": "job", "long_key": true, "mode": "raw", "raw_value": 1000, "value": 1000, "wide_value": true}, {"delta_raw": -1005, "key": 9, "long_key": false, "mode": "delta", "value": -5, "wide_value": false}, {"dict_index": 1, "key": "pick", "long_key": true, "mode": "dict", "value": -1005, "wide_value": false}, {"key": 7, "long_key": false, "mode": "raw", "raw_value": -1, "value": -1, "wide_value": false}], "version": 2}
+{"error": "bad_magic"}
+{"error": "bad_magic"}
+{"error": "unsupported_version", "version": 1}
+{"error": "unsupported_version", "version": 9}
+{"error": "trailer_crc_mismatch"}
+{"error": "truncated_record"}
+{"error": "truncated_record"}
+{"error": "truncated_record"}
+{"error": "truncated_record"}
+{"error": "truncated_record"}

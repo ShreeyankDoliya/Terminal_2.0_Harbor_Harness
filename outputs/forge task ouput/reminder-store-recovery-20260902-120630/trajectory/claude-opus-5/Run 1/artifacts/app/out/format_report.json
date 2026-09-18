@@ -1,0 +1,183 @@
+{
+  "container_version_byte": 2,
+  "endianness": "little",
+  "format": "RMNDR",
+  "grammar": [
+    "container  := magic base_value version record_count reserved flags body trailer",
+    "body       := record{record_count}",
+    "record     := selector key payload",
+    "selector   := u8 with mode in bits 3,5; wide in bit 6; long_key in bit 1",
+    "key        := u8 | uvarint(len) utf8{len}",
+    "payload    := i16_le | i32_le    (mode raw, by wide flag)",
+    "payload    := sleb128            (mode delta)",
+    "payload    := u8                 (mode dict)",
+    "trailer    := u32_le crc32(bytes[5:-4])"
+  ],
+  "header": {
+    "fields": [
+      {
+        "name": "magic",
+        "notes": "ASCII RMNDR; otherwise bad_magic",
+        "offset": 0,
+        "type": "bytes",
+        "width": 5
+      },
+      {
+        "name": "base_value",
+        "notes": "initial running value",
+        "offset": 5,
+        "type": "i32_le",
+        "width": 4
+      },
+      {
+        "name": "version",
+        "notes": "must be 2; otherwise unsupported_version",
+        "offset": 9,
+        "type": "u8",
+        "width": 1
+      },
+      {
+        "name": "record_count",
+        "notes": "number of records in the body",
+        "offset": 10,
+        "type": "u16_le",
+        "width": 2
+      },
+      {
+        "name": "reserved",
+        "notes": "0x00 0x00 0x00; covered by the CRC",
+        "offset": 12,
+        "type": "bytes",
+        "width": 3
+      },
+      {
+        "name": "flags",
+        "notes": "bit 0 = reserved_bit_0; bits 1..7 must be 0",
+        "offset": 15,
+        "type": "u8",
+        "width": 1
+      }
+    ],
+    "order_after_magic": [
+      "base_value",
+      "version",
+      "record_count",
+      "reserved",
+      "flags"
+    ]
+  },
+  "json_document_shape": {
+    "flags": [
+      "reserved_bit_0"
+    ],
+    "record_common": [
+      "key",
+      "mode",
+      "wide_value",
+      "long_key",
+      "value"
+    ],
+    "record_payload_by_mode": {
+      "delta": "delta_raw",
+      "dict": "dict_index",
+      "raw": "raw_value"
+    },
+    "top_level": [
+      "version",
+      "flags",
+      "record_count",
+      "base_value",
+      "records"
+    ]
+  },
+  "key_encoding": {
+    "long": {
+      "encoding": "uvarint byte length + UTF-8 bytes",
+      "json_type": "str",
+      "long_key_flag": true
+    },
+    "short": {
+      "encoding": "u8",
+      "json_type": "int",
+      "long_key_flag": false
+    }
+  },
+  "layout": {
+    "body": "record_count records back-to-back",
+    "header_bytes": 16,
+    "trailer_bytes": 4
+  },
+  "magic": {
+    "ascii": "RMNDR",
+    "hex": "52 4d 4e 44 52",
+    "length": 5
+  },
+  "modes": {
+    "delta": {
+      "mode_id": 1,
+      "payload": "signed LEB128",
+      "pre_resolution_field": "delta_raw",
+      "state_effect": "running = running + delta_raw"
+    },
+    "dict": {
+      "mode_id": 0,
+      "payload": "u8 payload index",
+      "pre_resolution_field": "dict_index",
+      "state_effect": "running = dictionary[dict_index]"
+    },
+    "raw": {
+      "mode_id": 2,
+      "payload": "i32_le when wide_value else i16_le",
+      "pre_resolution_field": "raw_value",
+      "state_effect": "running = raw_value"
+    }
+  },
+  "selector": {
+    "examples": {
+      "delta_short_key": "0x08",
+      "dict_short_key": "0x00",
+      "raw_narrow_short_key": "0x20",
+      "raw_wide_long_key": "0x62",
+      "raw_wide_short_key": "0x60"
+    },
+    "long_key_bit": 1,
+    "mode_bit_weights": {
+      "3": 1,
+      "5": 2
+    },
+    "mode_bits": [
+      3,
+      5
+    ],
+    "mode_ids": {
+      "delta": 1,
+      "dict": 0,
+      "raw": 2
+    },
+    "must_be_zero_bits": [
+      0,
+      2,
+      4,
+      7
+    ],
+    "wide_bit": 6,
+    "width_bytes": 1
+  },
+  "spec_version": "1.0",
+  "state": {
+    "dictionary_direction": "forward",
+    "dictionary_growth": "the resolved value of each record is appended after it resolves",
+    "dictionary_initial": [],
+    "dictionary_source": "resolved_values",
+    "invariant": "the Nth record (0-based) resolves against a dictionary of exactly N entries",
+    "running_value_initial": "header base_value"
+  },
+  "trailer": {
+    "algorithm": "zlib.crc32",
+    "coverage": "header_records",
+    "coverage_note": "header fields after the magic, followed by the body",
+    "coverage_range": "bytes[5 : len(file) - 4]",
+    "type": "u32_le",
+    "width_bytes": 4
+  }
+}

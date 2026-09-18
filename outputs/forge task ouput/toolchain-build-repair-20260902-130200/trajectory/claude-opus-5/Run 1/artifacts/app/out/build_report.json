@@ -1,0 +1,93 @@
+{
+  "archive": "/app/out/package.zip",
+  "fix_categories": [
+    "packaging_metadata",
+    "missing_package_init",
+    "syntax_errors",
+    "dependency_removal",
+    "circular_import",
+    "scoring_logic",
+    "documentation"
+  ],
+  "fixes": [
+    {
+      "category": "packaging_metadata",
+      "detail": "package-dir pointed at a non-existent 'python' root and declared a non-existent 'task_core' package; corrected to {'' = 'src'} / ['task']. Version 0.0.3 -> 1.0.0 and requires-python >=3.13 -> >=3.12.",
+      "file": "pyproject.toml"
+    },
+    {
+      "category": "missing_package_init",
+      "detail": "The file was absent, so 'import task' could not expose any API. Added it exporting __version__ = '1.0.0' plus the five README functions.",
+      "file": "src/task/__init__.py"
+    },
+    {
+      "category": "syntax_errors",
+      "detail": "A tab-indented 'return \"ok\"' raised TabError and BUCKET_ORDER's list literal was never closed (SyntaxError). Both repaired.",
+      "file": "src/task/metrics.py"
+    },
+    {
+      "category": "dependency_removal",
+      "detail": "Imported the third-party 'tomli' (absent and forbidden); switched to the stdlib 'tomllib', which has the same load(binary_file) interface.",
+      "file": "src/task/core.py"
+    },
+    {
+      "category": "circular_import",
+      "detail": "core imported DEFAULT_LABEL from reports while reports imported summarize from core. DEFAULT_LABEL now lives in core (the lower-level module) and reports re-exports it, giving metrics <- core <- reports.",
+      "files": [
+        "src/task/core.py",
+        "src/task/reports.py"
+      ]
+    },
+    {
+      "category": "scoring_logic",
+      "detail": "score used 100 + penalty clamped to 100, so every entry scored 100 and landed in the 'ok' bucket. Corrected to 100 - penalty.",
+      "file": "src/task/core.py"
+    },
+    {
+      "category": "documentation",
+      "detail": "Restored the truncated prose and documented the scoring rules, bucket boundaries and repaired layout.",
+      "file": "README.md"
+    }
+  ],
+  "layout": {
+    "archive_members": [
+      "pyproject.toml",
+      "README.md",
+      "src/task/__init__.py",
+      "src/task/core.py",
+      "src/task/metrics.py",
+      "src/task/reports.py",
+      "tests/test_smoke.py"
+    ],
+    "build_backend": "setuptools.build_meta",
+    "modules": {
+      "task.__init__": "export the public API and version",
+      "task.core": "load manifests, score entries, and summarize batches",
+      "task.metrics": "classify scores into stable buckets",
+      "task.reports": "render deterministic human-readable summaries",
+      "tests.test_smoke": "retain visible smoke coverage for import and scoring"
+    },
+    "package_dir": {
+      "": "src"
+    },
+    "packages": [
+      "task"
+    ],
+    "requires_python": ">=3.12",
+    "style": "src-layout setuptools package"
+  },
+  "package": "task",
+  "public_api": [
+    "load_manifest",
+    "score_entry",
+    "score_batch",
+    "summarize",
+    "render_report"
+  ],
+  "verification": {
+    "bytecode_compiles": true,
+    "imports_cleanly": true,
+    "tests_passed": true
+  },
+  "version": "1.0.0"
+}

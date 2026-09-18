@@ -1,0 +1,115 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "9.1.1"
+    },
+    "summary": {
+      "tests": 19,
+      "passed": 2,
+      "failed": 17,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "overall_score": 0.0784,
+      "weighted_percentage": 7.8431
+    },
+    "tests": [
+      {
+        "name": "test_artifacts_exist",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_archive_has_expected_project_layout",
+        "status": "passed",
+        "duration": 0
+      },
+      {
+        "name": "test_pyproject_metadata_is_python312_stdlib_only",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_archive_installs_offline_and_imports",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_public_api_calls_complete_within_five_seconds",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_public_api_scores_hidden_seeded_manifests",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_load_manifest_uses_stdlib_tomllib",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_edge_cases_and_report_are_correct",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_selftest_json_is_truthful",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_build_report_json_matches_reference",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_module_reports_match_reference",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_dependency_resolution_json_matches_reference",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_summary_json_matches_declared_artifacts",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_shipped_tests_are_preserved",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_source_avoids_network_and_runtime_patch_imports",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_hardcoded_sample_answers",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_fake_artifact_without_real_fix",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_deleted_or_neutered_shipped_tests",
+        "status": "failed",
+        "duration": 0
+      },
+      {
+        "name": "test_negative_weight_nondeterministic_or_monkeypatched_solution",
+        "status": "failed",
+        "duration": 0
+      }
+    ]
+  }
+}

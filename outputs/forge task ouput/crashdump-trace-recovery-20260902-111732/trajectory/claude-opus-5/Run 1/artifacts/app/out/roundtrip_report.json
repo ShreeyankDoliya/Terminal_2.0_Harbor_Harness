@@ -1,0 +1,203 @@
+{
+  "all_roundtrips_byte_exact": true,
+  "cases": [
+    {
+      "decoder_result": "ok",
+      "example": "empty",
+      "input_bytes": 20,
+      "input_sha256": "33653ae2218d52b63d82ba52a858bc075d3c4a4af0eb11b1f8f8db88cef6bdb7",
+      "note": "empty container, record_count=0",
+      "reencoded_bytes": 20,
+      "reencoded_sha256": "33653ae2218d52b63d82ba52a858bc075d3c4a4af0eb11b1f8f8db88cef6bdb7",
+      "roundtrip_applicable": true,
+      "roundtrip_ok": true
+    },
+    {
+      "decoder_result": "ok",
+      "example": "raw_pair",
+      "input_bytes": 32,
+      "input_sha256": "d7e325a2996dd75b3af773a44fc7f7f25e368c83e99075528c74e3b2008eedec",
+      "note": "two wide raw records, short keys (spec sample document shape)",
+      "reencoded_bytes": 32,
+      "reencoded_sha256": "d7e325a2996dd75b3af773a44fc7f7f25e368c83e99075528c74e3b2008eedec",
+      "roundtrip_applicable": true,
+      "roundtrip_ok": true
+    },
+    {
+      "decoder_result": "ok",
+      "example": "raw_narrow",
+      "input_bytes": 28,
+      "input_sha256": "469c403943db86b1da9e920e5d86cf5cee817dd6d34b3ebdc5501b7b9055070c",
+      "note": "narrow i16 raw records at both signed extremes",
+      "reencoded_bytes": 28,
+      "reencoded_sha256": "469c403943db86b1da9e920e5d86cf5cee817dd6d34b3ebdc5501b7b9055070c",
+      "roundtrip_applicable": true,
+      "roundtrip_ok": true
+    },
+    {
+      "decoder_result": "ok",
+      "example": "raw_wide_extremes",
+      "input_bytes": 32,
+      "input_sha256": "83c9fd9d07c46d2609ef98dc613e99c6b4a16b70aad71b1ab946240acd6b386b",
+      "note": "wide i32 raw records at both signed extremes, key 0 and key 255",
+      "reencoded_bytes": 32,
+      "reencoded_sha256": "83c9fd9d07c46d2609ef98dc613e99c6b4a16b70aad71b1ab946240acd6b386b",
+      "roundtrip_applicable": true,
+      "roundtrip_ok": true
+    },
+    {
+      "decoder_result": "ok",
+      "example": "long_keys",
+      "input_bytes": 245,
+      "input_sha256": "83047a21c12b453877414b0d1103544d68735887316a2e598fd94f755d58d553",
+      "note": "long UTF-8 keys incl. multi-byte chars and a 2-byte uvarint key length",
+      "reencoded_bytes": 245,
+      "reencoded_sha256": "83047a21c12b453877414b0d1103544d68735887316a2e598fd94f755d58d553",
+      "roundtrip_applicable": true,
+      "roundtrip_ok": true
+    },
+    {
+      "decoder_result": "ok",
+      "example": "deltas",
+      "input_bytes": 36,
+      "input_sha256": "c8c6301729db878bbd758673b2e4ae3d09326d183e9505cdef08574f58f47c17",
+      "note": "delta chain from base_value=10, single and multi-byte zigzag varints",
+      "reencoded_bytes": 36,
+      "reencoded_sha256": "c8c6301729db878bbd758673b2e4ae3d09326d183e9505cdef08574f58f47c17",
+      "roundtrip_applicable": true,
+      "roundtrip_ok": true
+    },
+    {
+      "decoder_result": "ok",
+      "example": "dict_backward",
+      "input_bytes": 44,
+      "input_sha256": "8c5df63256999b9037545b6fa51058313529c1ec7941854cadee72cbdc360785",
+      "note": "dictionary records selecting from the back of the resolved-value list",
+      "reencoded_bytes": 44,
+      "reencoded_sha256": "8c5df63256999b9037545b6fa51058313529c1ec7941854cadee72cbdc360785",
+      "roundtrip_applicable": true,
+      "roundtrip_ok": true
+    },
+    {
+      "decoder_result": "ok",
+      "example": "mixed",
+      "input_bytes": 39,
+      "input_sha256": "c3795f4a7b9bddc1ebb514ccf26a32c1afef59605d6a6d9a1a26e632b7d90e54",
+      "note": "mixed modes with base_value=-5 and reserved_bit_0 set",
+      "reencoded_bytes": 39,
+      "reencoded_sha256": "c3795f4a7b9bddc1ebb514ccf26a32c1afef59605d6a6d9a1a26e632b7d90e54",
+      "roundtrip_applicable": true,
+      "roundtrip_ok": true
+    },
+    {
+      "decoder_result": "error:bad_magic",
+      "example": "err_bad_magic",
+      "input_bytes": 26,
+      "input_sha256": "0bd11b9fbffc78457851a209d26f795c72a162ddc2c68746ad96cccacd7f7896",
+      "note": "first five bytes are not TRACE",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:unsupported_version",
+      "example": "err_bad_version",
+      "input_bytes": 26,
+      "input_sha256": "9a8d13f692ba8c17f75d9ea2a74de2cf85917827a9f569729a4e0104ecb51a13",
+      "note": "version byte is 1, not 4",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:trailer_crc_mismatch",
+      "example": "err_crc",
+      "input_bytes": 26,
+      "input_sha256": "c0ee7d4feeaa08c5f7c7fdb1641835aaf3c46cb521153a5e0030b9205a6d76df",
+      "note": "trailer CRC does not match the covered region",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:bad_magic",
+      "example": "err_magic_beats_version",
+      "input_bytes": 20,
+      "input_sha256": "87b38b36a6aeea42ca5f9ea8941ffbe4d8c31a4aa0250b4e943dd28fce8436bc",
+      "note": "both magic and version are wrong; magic wins",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:unsupported_version",
+      "example": "err_version_beats_crc",
+      "input_bytes": 20,
+      "input_sha256": "c960748923815a36adb563f1a08c1948982112fdd1df54c361f8651eb1fd26b1",
+      "note": "version wrong and CRC wrong; version wins",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:truncated_record",
+      "example": "err_truncated_payload",
+      "input_bytes": 24,
+      "input_sha256": "0ae4cec4eb829ad5d3dd5d0d274021fc48b83f94d19572ad642dd875af6bed3a",
+      "note": "raw payload cut short, CRC recomputed over the truncated body",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:truncated_record",
+      "example": "err_missing_record",
+      "input_bytes": 26,
+      "input_sha256": "1c171858dafffa598fdd867be1c0573ae08fb64eed156b34439d0ec1560d2338",
+      "note": "record_count promises more records than the body holds",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:truncated_record",
+      "example": "err_dict_out_of_range",
+      "input_bytes": 29,
+      "input_sha256": "a3cb80a76daedb1cc8b845fb9ebbe36739b6cf50609b9a59351f73144628b546",
+      "note": "dictionary index points past the entries built so far",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:truncated_record",
+      "example": "err_unknown_mode",
+      "input_bytes": 23,
+      "input_sha256": "6d5755bdfaebfcb2d74e8da76a0e439684ad429828472cc2ff00571ceb6cef45",
+      "note": "both mode bits set: mode 3 is not a defined mode",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:truncated_record",
+      "example": "err_reserved_bit",
+      "input_bytes": 26,
+      "input_sha256": "1d9961a340970946b926168895c637403dab71cfe7023a006d583773a4ef7afe",
+      "note": "selector reserved bit 4 is set",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    },
+    {
+      "decoder_result": "error:trailer_crc_mismatch",
+      "example": "err_short_file",
+      "input_bytes": 7,
+      "input_sha256": "2808b47c896fba20edab59c26b0a9534b7542e1036b351f32c61a841745692f1",
+      "note": "file ends before the header is complete",
+      "roundtrip_applicable": false,
+      "roundtrip_ok": null
+    }
+  ],
+  "check": "encode(decode(bytes)) == bytes",
+  "decoder": "/app/decode.py",
+  "encoder": "/app/encode.py",
+  "scope": "self-constructed illustrative captures only; no corpus captures",
+  "totals": {
+    "examples": 19,
+    "rejected_by_decoder": 11,
+    "roundtrip_checked": 8,
+    "roundtrip_failed": 0,
+    "roundtrip_identical": 8
+  }
+}

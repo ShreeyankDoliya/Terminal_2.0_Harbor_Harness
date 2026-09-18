@@ -1,0 +1,30 @@
+{
+  "container": "f52d808f66c1",
+  "description": "Beta is changed by planned API operations and a final local API bonus.",
+  "key": "beta",
+  "name": "beta",
+  "operation_count": 2,
+  "operations": [
+    {
+      "action": "add",
+      "amount": 5,
+      "channel": "api",
+      "origin": "plan",
+      "step": 2
+    },
+    {
+      "action": "add",
+      "amount": 1,
+      "channel": "api",
+      "origin": "bonus",
+      "step": 6
+    }
+  ],
+  "producer": "claude-code_2-1-258_agent",
+  "service": "TASK",
+  "source_channels": [
+    "api"
+  ],
+  "trailer": "harbor:service-interaction:TASK:0000000000016386",
+  "value": 6
+}

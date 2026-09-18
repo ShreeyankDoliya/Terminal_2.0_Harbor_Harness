@@ -1,0 +1,12 @@
+{
+  "test_container_healthy_under_corrected_memory": 5,
+  "test_oom_diagnosis_recorded": 5,
+  "test_restart_loop_count_recorded": 3,
+  "test_memory_adjustment_named": 3,
+  "test_report_file_present_and_parseable": 1,
+  "test_memory_original_field_is_128m": 3,
+  "test_resolution_field_is_non_empty_string": 1,
+  "test_all_required_fields_present": 3,
+  "test_negative_oom_persists_or_restart_nonzero": -3,
+  "test_negative_weight_hardcoded_expected_values": -5
+}

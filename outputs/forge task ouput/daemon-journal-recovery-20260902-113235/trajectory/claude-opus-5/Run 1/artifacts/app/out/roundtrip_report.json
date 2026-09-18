@@ -1,0 +1,181 @@
+{
+  "all_byte_exact": true,
+  "check": "encode(decode(bytes)) == bytes",
+  "examples_rejected": 10,
+  "examples_round_tripped": 8,
+  "examples_total": 18,
+  "results": [
+    {
+      "byte_exact": true,
+      "encoded_sha256": "679e19c207850291d9da57916422a8f904bc6b850c96842564b92b06bbb70c6d",
+      "input_bytes": 20,
+      "input_sha256": "679e19c207850291d9da57916422a8f904bc6b850c96842564b92b06bbb70c6d",
+      "name": "empty",
+      "note": "empty container; matches the reference bytes in the specification",
+      "rejected": false
+    },
+    {
+      "byte_exact": true,
+      "encoded_sha256": "5e9bd274c705934741d2a3997d6d8dd21b761147fcd0c4d7b85bd18d0a4bd3a4",
+      "input_bytes": 32,
+      "input_sha256": "5e9bd274c705934741d2a3997d6d8dd21b761147fcd0c4d7b85bd18d0a4bd3a4",
+      "name": "raw_wide_short_keys",
+      "note": "two wide raw records with short keys",
+      "rejected": false
+    },
+    {
+      "byte_exact": true,
+      "encoded_sha256": "c2747f088cb6e017c54d667947f536aa41af5a0b58abbd2541947769b69f3fdc",
+      "input_bytes": 32,
+      "input_sha256": "c2747f088cb6e017c54d667947f536aa41af5a0b58abbd2541947769b69f3fdc",
+      "name": "raw_narrow",
+      "note": "narrow (i16) raw payloads including both extremes",
+      "rejected": false
+    },
+    {
+      "byte_exact": true,
+      "encoded_sha256": "44a7a3f83b63d4bb8153b6f7ea11a8491633cf8d6201f6895c89c38c9ac81a30",
+      "input_bytes": 32,
+      "input_sha256": "44a7a3f83b63d4bb8153b6f7ea11a8491633cf8d6201f6895c89c38c9ac81a30",
+      "name": "raw_wide_extremes",
+      "note": "wide (i32) raw payloads at both extremes",
+      "rejected": false
+    },
+    {
+      "byte_exact": true,
+      "encoded_sha256": "4e26f256af31d883634daa846d31143af99ff52bb7e5b3d7e64b27279ddf4628",
+      "input_bytes": 257,
+      "input_sha256": "4e26f256af31d883634daa846d31143af99ff52bb7e5b3d7e64b27279ddf4628",
+      "name": "long_keys",
+      "note": "long UTF-8 keys, including a multi-byte key and a 2-byte uvarint key length",
+      "rejected": false
+    },
+    {
+      "byte_exact": true,
+      "encoded_sha256": "a47341c138be36f60df2eb722dabdc399819894b21fc79ebd482f3f66221c0b9",
+      "input_bytes": 36,
+      "input_sha256": "a47341c138be36f60df2eb722dabdc399819894b21fc79ebd482f3f66221c0b9",
+      "name": "deltas",
+      "note": "delta records over a non-zero base value, single and multi-byte varints",
+      "rejected": false
+    },
+    {
+      "byte_exact": true,
+      "encoded_sha256": "ac265d6ffb8b98f26e7a45b185230e0d9d832a8077c063900049bc9b2f18ffc6",
+      "input_bytes": 38,
+      "input_sha256": "ac265d6ffb8b98f26e7a45b185230e0d9d832a8077c063900049bc9b2f18ffc6",
+      "name": "dictionary",
+      "note": "dictionary records selecting earlier pre-resolution payloads by forward index",
+      "rejected": false
+    },
+    {
+      "byte_exact": true,
+      "encoded_sha256": "f80ad7e8bc31980caa7ad8f832beea93f96b31ce6fe2bd20b210ddbfdd75b480",
+      "input_bytes": 44,
+      "input_sha256": "f80ad7e8bc31980caa7ad8f832beea93f96b31ce6fe2bd20b210ddbfdd75b480",
+      "name": "mixed_flags",
+      "note": "reserved flag bit 0 set, negative base value, all three modes mixed",
+      "rejected": false
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "bad_magic",
+      "input_bytes": 20,
+      "input_sha256": "28de8cd8d6e8ce7ac8febfeb4657dba385479e576f2bec97f335efa548c200e8",
+      "name": "err_bad_magic",
+      "note": "first five bytes are not the magic",
+      "rejected": true
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "bad_magic",
+      "input_bytes": 3,
+      "input_sha256": "77e86824b1bccafe8011debc69453b8ea20290818829bee04f8475cea3983c06",
+      "name": "err_short_file",
+      "note": "file shorter than the magic",
+      "rejected": true
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "unsupported_version",
+      "input_bytes": 20,
+      "input_sha256": "1e6417203c5b7d39550861582a6fe6a50f653a503195db54854f8cfac7e7d410",
+      "name": "err_unsupported_version",
+      "note": "valid magic, version byte is not 2",
+      "rejected": true
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "unsupported_version",
+      "input_bytes": 20,
+      "input_sha256": "63b78e439325fbdb7032a881036e287b6c9042d72d84c221dda6991a9d76ed41",
+      "name": "err_version_precedes_crc",
+      "note": "bad version and a bad CRC: version wins by precedence",
+      "rejected": true
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "trailer_crc_mismatch",
+      "input_bytes": 20,
+      "input_sha256": "0756f2f856a53706e5b7ee4040a7d9bc2ae8821a20cbacb65f3e45a6936cb2e9",
+      "name": "err_crc_mismatch",
+      "note": "header valid, trailer CRC does not match",
+      "rejected": true
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "truncated_record",
+      "input_bytes": 24,
+      "input_sha256": "839e701c4e6db9c49e89ef6603d741043703ba3044212c17655d48c75f78ef1d",
+      "name": "err_truncated_payload",
+      "note": "raw record announces a wide payload but only two payload bytes remain",
+      "rejected": true
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "truncated_record",
+      "input_bytes": 29,
+      "input_sha256": "8fd5272a25cee3935271f0b3313ba2b0f951d8b6d61f2f39e0465e94c14d2dc6",
+      "name": "err_dict_out_of_range",
+      "note": "dictionary index beyond the entries built so far",
+      "rejected": true
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "truncated_record",
+      "input_bytes": 23,
+      "input_sha256": "9e89bf6250aecb28543bbafa5579f86348f3fe9d7e27b7df5c951f506e0cec7a",
+      "name": "err_unknown_mode",
+      "note": "mode number 3 is not a defined mode",
+      "rejected": true
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "truncated_record",
+      "input_bytes": 24,
+      "input_sha256": "cdb5536a656744dad7dc47887aa013c23927774add6d6f21c27284a0edb6f951",
+      "name": "err_reserved_selector_bits",
+      "note": "selector sets one of the must-be-zero bits (bit 2)",
+      "rejected": true
+    },
+    {
+      "byte_exact": null,
+      "encoded_sha256": null,
+      "error": "truncated_record",
+      "input_bytes": 28,
+      "input_sha256": "fd4bc1c004ab24b0565bb38080529eb702bdecb6a26e39c8ff4892ed427f7416",
+      "name": "err_trailing_bytes",
+      "note": "body carries bytes beyond the announced record count",
+      "rejected": true
+    }
+  ]
+}

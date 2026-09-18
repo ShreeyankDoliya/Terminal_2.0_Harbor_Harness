@@ -1,0 +1,147 @@
+{
+  "all_decodable_examples_byte_exact": true,
+  "check": "encode(decode(bytes)) == bytes",
+  "examples_byte_exact": 8,
+  "examples_decodable": 8,
+  "examples_rejected_by_design": 9,
+  "examples_total": 17,
+  "results": [
+    {
+      "byte_exact": true,
+      "decodable": true,
+      "error": null,
+      "example": "delta_chain",
+      "roundtrip": "encode(decode(bytes)) == bytes",
+      "size_bytes": 40
+    },
+    {
+      "byte_exact": true,
+      "decodable": true,
+      "error": null,
+      "example": "dict_backward",
+      "roundtrip": "encode(decode(bytes)) == bytes",
+      "size_bytes": 39
+    },
+    {
+      "byte_exact": true,
+      "decodable": true,
+      "error": null,
+      "example": "empty",
+      "roundtrip": "encode(decode(bytes)) == bytes",
+      "size_bytes": 20
+    },
+    {
+      "byte_exact": null,
+      "decodable": false,
+      "error": "bad_magic",
+      "example": "err_bad_magic",
+      "roundtrip": "n/a",
+      "size_bytes": 20
+    },
+    {
+      "byte_exact": null,
+      "decodable": false,
+      "error": "bad_magic",
+      "example": "err_bad_magic_precedence",
+      "roundtrip": "n/a",
+      "size_bytes": 20
+    },
+    {
+      "byte_exact": null,
+      "decodable": false,
+      "error": "trailer_crc_mismatch",
+      "example": "err_crc_mismatch",
+      "roundtrip": "n/a",
+      "size_bytes": 26
+    },
+    {
+      "byte_exact": null,
+      "decodable": false,
+      "error": "truncated_record",
+      "example": "err_dict_out_of_range",
+      "roundtrip": "n/a",
+      "size_bytes": 29
+    },
+    {
+      "byte_exact": null,
+      "decodable": false,
+      "error": "truncated_record",
+      "example": "err_reserved_selector_bit",
+      "roundtrip": "n/a",
+      "size_bytes": 24
+    },
+    {
+      "byte_exact": null,
+      "decodable": false,
+      "error": "truncated_record",
+      "example": "err_truncated_record",
+      "roundtrip": "n/a",
+      "size_bytes": 28
+    },
+    {
+      "byte_exact": null,
+      "decodable": false,
+      "error": "truncated_record",
+      "example": "err_unknown_mode",
+      "roundtrip": "n/a",
+      "size_bytes": 23
+    },
+    {
+      "byte_exact": null,
+      "decodable": false,
+      "error": "unsupported_version",
+      "example": "err_unsupported_version",
+      "roundtrip": "n/a",
+      "size_bytes": 20
+    },
+    {
+      "byte_exact": null,
+      "decodable": false,
+      "error": "unsupported_version",
+      "example": "err_version_before_crc",
+      "roundtrip": "n/a",
+      "size_bytes": 20
+    },
+    {
+      "byte_exact": true,
+      "decodable": true,
+      "error": null,
+      "example": "long_key_multibyte_len",
+      "roundtrip": "encode(decode(bytes)) == bytes",
+      "size_bytes": 361
+    },
+    {
+      "byte_exact": true,
+      "decodable": true,
+      "error": null,
+      "example": "mixed_flagged",
+      "roundtrip": "encode(decode(bytes)) == bytes",
+      "size_bytes": 53
+    },
+    {
+      "byte_exact": true,
+      "decodable": true,
+      "error": null,
+      "example": "raw_narrow_and_long_key",
+      "roundtrip": "encode(decode(bytes)) == bytes",
+      "size_bytes": 45
+    },
+    {
+      "byte_exact": true,
+      "decodable": true,
+      "error": null,
+      "example": "raw_wide_short_keys",
+      "roundtrip": "encode(decode(bytes)) == bytes",
+      "size_bytes": 32
+    },
+    {
+      "byte_exact": true,
+      "decodable": true,
+      "error": null,
+      "example": "wide_extremes",
+      "roundtrip": "encode(decode(bytes)) == bytes",
+      "size_bytes": 45
+    }
+  ],
+  "source": "illustrative examples constructed for this task only"
+}

@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/toolchain-build-repair"
+    },
+    "trial_name": "toolchain-build-repair__zzpHcWb",
+    "trials_dir": "Output/toolchain-build-repair-20260902-130200",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "5bed69d1-ccb3-4678-8398-456dd12d0bf6"
+}

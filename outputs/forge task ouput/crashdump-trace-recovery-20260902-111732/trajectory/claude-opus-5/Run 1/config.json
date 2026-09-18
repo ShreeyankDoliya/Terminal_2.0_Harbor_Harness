@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/crashdump-trace-recovery"
+    },
+    "trial_name": "crashdump-trace-recovery__887in5g",
+    "trials_dir": "Output/crashdump-trace-recovery-20260902-111732",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "48f60207-b570-4af9-8ee7-a178a125afc7"
+}

@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "seed/batch20/daemon-journal-recovery"
+    },
+    "trial_name": "daemon-journal-recovery__nsbibuV",
+    "trials_dir": "Output/daemon-journal-recovery-20260902-113235",
+    "agent": {
+        "name": "claude-code",
+        "model_name": "claude-opus-5"
+    },
+    "job_id": "4ee94466-925d-4b5c-a7c9-9e13925657b6"
+}

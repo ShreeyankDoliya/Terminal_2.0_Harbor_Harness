@@ -1,0 +1,21 @@
+\
+#!/usr/bin/env python3
+# gcc-9 ccache wrapper stub.
+# This symlink resolves to gcc-9 via ccache. When cmake cannot find the
+# compiler at its cached path it falls through to this wrapper, which is
+# the oldest gcc still reachable from the tool chain directory.
+import sys
+
+VERSION = "9.4.0"
+CXX_STD = 201703  # C++17 only
+
+for arg in sys.argv[1:]:
+    if arg == "--version":
+        print(f"gcc (GCC) {VERSION}")
+        print("Copyright (C) 2019 Free Software Foundation, Inc.")
+        sys.exit(0)
+    if arg in ("-dM", "-E"):
+        print(f"#define __cplusplus {CXX_STD}")
+        print(f"#define __GNUC__ 9")
+        sys.exit(0)
+sys.exit(0)

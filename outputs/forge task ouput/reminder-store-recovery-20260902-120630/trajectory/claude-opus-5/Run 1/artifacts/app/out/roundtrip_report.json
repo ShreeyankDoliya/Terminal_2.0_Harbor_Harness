@@ -1,0 +1,184 @@
+{
+  "accepted_examples": 11,
+  "all_passed": true,
+  "byte_exact": 11,
+  "cases": [
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "delta_chain",
+      "ok": true,
+      "record_count": 3,
+      "size_bytes": 30
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "delta_multibyte",
+      "ok": true,
+      "record_count": 6,
+      "size_bytes": 46
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "dict_forward",
+      "ok": true,
+      "record_count": 5,
+      "size_bytes": 44
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "empty",
+      "ok": true,
+      "record_count": 0,
+      "size_bytes": 20
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "bad_magic",
+      "kind": "rejected",
+      "name": "err_bad_magic",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "bad_magic",
+      "kind": "rejected",
+      "name": "err_bad_magic_short",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "bad_magic",
+      "kind": "rejected",
+      "name": "err_bad_magic_wins",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "trailer_crc_mismatch",
+      "kind": "rejected",
+      "name": "err_crc_mismatch",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "truncated_record",
+      "kind": "rejected",
+      "name": "err_dict_first_record",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "truncated_record",
+      "kind": "rejected",
+      "name": "err_dict_out_of_range",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "truncated_record",
+      "kind": "rejected",
+      "name": "err_reserved_selector_bit",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "truncated_record",
+      "kind": "rejected",
+      "name": "err_trailing_bytes",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "truncated_record",
+      "kind": "rejected",
+      "name": "err_truncated_field",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "truncated_record",
+      "kind": "rejected",
+      "name": "err_unknown_mode",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "unsupported_version",
+      "kind": "rejected",
+      "name": "err_unsupported_version",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": null,
+      "error": "unsupported_version",
+      "kind": "rejected",
+      "name": "err_unsupported_version_wins",
+      "ok": true
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "flag_set",
+      "ok": true,
+      "record_count": 1,
+      "size_bytes": 23
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "long_keys",
+      "ok": true,
+      "record_count": 3,
+      "size_bytes": 250
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "many_records",
+      "ok": true,
+      "record_count": 22,
+      "size_bytes": 123
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "mixed_modes",
+      "ok": true,
+      "record_count": 6,
+      "size_bytes": 42
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "raw_narrow",
+      "ok": true,
+      "record_count": 2,
+      "size_bytes": 28
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "raw_pair",
+      "ok": true,
+      "record_count": 2,
+      "size_bytes": 32
+    },
+    {
+      "encoded_equals_input": true,
+      "kind": "accepted",
+      "name": "raw_wide_bounds",
+      "ok": true,
+      "record_count": 2,
+      "size_bytes": 32
+    }
+  ],
+  "check": "encode(decode(bytes)) == bytes",
+  "failures": [],
+  "rejected_examples": 12,
+  "source": "self-constructed illustrative examples only",
+  "total_examples": 23
+}
