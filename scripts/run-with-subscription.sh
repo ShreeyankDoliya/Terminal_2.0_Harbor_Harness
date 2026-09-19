@@ -229,18 +229,18 @@ else
 fi
 
 # --- Headroom context compression -----------------------------------------
-# On by default for trajectory runs: the bridge compresses the accumulated
+# Off by default (force-disabled): the bridge would compress the accumulated
 # tool output in each request before it is billed as input tokens. Structural
 # fields (tool_use/tool_result pairing, cache_control markers) are never
 # touched, and any failure sends the original body, so the worst case is that
 # a run costs what it costs today.
 #
-# Opt out for a single run with: ANUBIS_CC_HEADROOM=0 scripts/run-with-subscription.sh ...
+# Force-disabled below regardless of caller env; edit the line below to re-enable.
 #
 # Whether the package is actually importable is reported by the bridge at
 # startup — probing it here would spend an extra "$PYTHON" invocation, which
 # the wrapper's integration tests stub and count.
-: "${ANUBIS_CC_HEADROOM:=1}"
+ANUBIS_CC_HEADROOM=0
 export ANUBIS_CC_HEADROOM
 
 # In-process compression for agents that call LiteLLM inside Harbor itself
@@ -254,8 +254,8 @@ export ANUBIS_CC_HEADROOM
 # count. Harbor's maybe_compress() already no-ops when headroom-ai is absent,
 # and scripts/anubis-run owns the warmup.
 #
-# Opt out for a single run with: HARBOR_HEADROOM_ENABLED=0 scripts/run-with-subscription.sh ...
-: "${HARBOR_HEADROOM_ENABLED:=1}"
+# Force-disabled below regardless of caller env; edit the line below to re-enable.
+HARBOR_HEADROOM_ENABLED=0
 export HARBOR_HEADROOM_ENABLED
 
 # --- harbor ---------------------------------------------------------------

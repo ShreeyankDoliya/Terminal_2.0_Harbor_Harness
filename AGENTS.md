@@ -338,17 +338,18 @@ cutting tokens on long terminus-2 / computer-1 rollouts. It fails open — any
 error sends the original messages. Installed agents that call provider APIs from
 inside their own sandbox are not covered.
 
-Two independent paths cover disjoint traffic, and both are **on by default**
-under `scripts/anubis-run` and `scripts/run-with-subscription.sh`:
+Two independent paths cover disjoint traffic. Both are **force-disabled** in
+`scripts/anubis-run` and `scripts/run-with-subscription.sh` (unconditional
+`ANUBIS_CC_HEADROOM=0` / `HARBOR_HEADROOM_ENABLED=0`); edit those lines to re-enable:
 
 | Path | Module | Covers | Switch |
 | --- | --- | --- | --- |
 | In-process | `harbor.llms.headroom` | terminus-2, computer-1, in-process judge | `HARBOR_HEADROOM_ENABLED` |
 | Bridge | `scripts/claude_oauth/compression.py` | sandboxed agents (`claude-code`) | `ANUBIS_CC_HEADROOM` |
 
-Set either to `0` to opt out of a single run. Each writes its own JSONL sink
-under `Output/$JOB_NAME/logs/` (`headroom-inprocess.jsonl` and
-`headroom.jsonl`); the schemas differ, so never merge them.
+Re-enable by editing the wrapper (caller env is ignored). When enabled, each
+path writes its own JSONL sink under `Output/$JOB_NAME/logs/`
+(`headroom-inprocess.jsonl` and `headroom.jsonl`); the schemas differ, so never merge them.
 
 Two operational requirements, both handled by `scripts/anubis-run`:
 
@@ -369,7 +370,7 @@ skips cached blocks on purpose — rewriting a cache read (~0.1x) into fresh inp
 `maybe_compress()` runs *before* `add_anthropic_caching()`.
 
 - `HARBOR_HEADROOM_ENABLED` - master switch (default `false` in-library; the run
-  wrappers default it to `1`)
+  wrappers force it to `0` — edit the wrapper to re-enable)
 - `HARBOR_HEADROOM_MIN_TOKENS` - skip messages below this size (default `1000`;
   applied **per message**, not per conversation — a much higher floor makes
   compression a silent no-op for typical agent turns)

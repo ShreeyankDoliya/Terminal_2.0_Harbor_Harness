@@ -125,15 +125,15 @@ else
 fi
 
 # --- headroom ---------------------------------------------------------------
-# Bridge-side prompt compression (scripts/claude_oauth/compression.py). On by
-# default here so every trajectory runs with it; ANUBIS_CC_HEADROOM=0 opts out.
+# Bridge-side prompt compression (scripts/claude_oauth/compression.py). Force-
+# disabled here so a fresh pull-and-run always ships without it; edit the line below to re-enable.
 #
 # Expect it to be a no-op on claude-code: measured 2026-08-11 on a real run,
 # 99.99% of the prompt (191,239 of 191,251 tokens) was under cache_control, and
 # the compressor skips cached blocks on purpose. Compressing a cache *read*
 # (billed ~0.1x) into fresh input (1.0x) would raise the bill, not lower it. An
 # empty telemetry file is the correct outcome, not a failure.
-: "${ANUBIS_CC_HEADROOM:=1}"
+ANUBIS_CC_HEADROOM=0
 export ANUBIS_CC_HEADROOM
 if [ -z "${ANUBIS_CC_HEADROOM_LOG_PATH:-}" ]; then
     export ANUBIS_CC_HEADROOM_LOG_PATH="$OUT_ROOT/${JOB_NAME}/logs/headroom.jsonl"
@@ -150,8 +150,8 @@ fi
 # add_anthropic_caching(), so it sees content before any cache_control marker
 # is applied and is not forced to skip a cached prefix the way the bridge is.
 #
-# Opt out for a single run with: HARBOR_HEADROOM_ENABLED=0 scripts/anubis-run ...
-: "${HARBOR_HEADROOM_ENABLED:=1}"
+# Force-disabled here so a fresh pull-and-run always ships without it; edit the line below to re-enable.
+HARBOR_HEADROOM_ENABLED=0
 export HARBOR_HEADROOM_ENABLED
 if [ -z "${HARBOR_HEADROOM_LOG_PATH:-}" ]; then
     # Deliberately a DIFFERENT file from the bridge sink: the two rows carry
