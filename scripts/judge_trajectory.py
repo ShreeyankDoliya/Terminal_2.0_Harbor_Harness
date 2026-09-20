@@ -166,7 +166,6 @@ VERDICT_RE = re.compile(
 )
 
 
-
 RESERVED_DIRS = {"trajectory", "logs", ".sources"}
 
 
@@ -206,19 +205,62 @@ def _discover_trials(job_dir, matches):
 
     return found
 
+
 def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
+    """Render an ATIF trajectory into a flat transcript for judge prompts.
+
+    ATIF emits tool use in two shapes and both must render:
+      * Shape A ("split"): a synthetic ``source='agent'`` step with
+        ``extra.kind == 'tool_use'`` (carrying ``tool_name`` / ``tool_args``),
+        followed by a separate ``source='tool'`` result step.
+      * Shape B ("attached"): a single ``source='agent'`` step whose
+        assistant prose lives in ``message`` while calls live in
+        ``step['tool_calls']`` and results in
+        ``step['observation']['results']``. Every real trajectory under
+        ``harness/outputs`` and ``samples/`` uses this shape.
+
+    The previous renderer only handled shape A. Shape-B steps fell through
+    to a generic ``else`` branch that emitted the prose alone and silently
+    discarded every attached call and result, so the judge graded a
+    tool-oriented rubric against a prose-only transcript and returned
+    near-zero scores. The rewrite walks both attached lists after emitting
+    the assistant message, tolerates ``function_name`` or ``tool_name`` on
+    the call, and raises ``RuntimeError`` if tool-use signal was present in
+    the data but zero tool lines were rendered — turning silent data loss
+    into a hard failure the judge cannot ignore.
+    """
     steps = trajectory.get("steps", [])
+
+    # A step that carries attached tool_calls is a tool-invocation step,
+    # not the agent's final answer. Label the last *pure* assistant message
+    # (no attached calls) so the judge sees the true conclusion.
     last_agent_idx = -1
     for i, step in enumerate(steps):
-        if step.get("source") == "agent":
+        if step.get("source") == "agent" and not step.get("tool_calls"):
             last_agent_idx = i
+
+    # Symmetric counters: every tool-use signal in the data vs. every tool
+    # line we actually rendered. Divergence => a new ATIF shape slipped
+    # past both branches and we would grade a blind transcript.
+    tool_use_steps = 0
+    rendered_tool_lines = 0
 
     lines: list[str] = []
     for i, step in enumerate(steps):
         source = step.get("source", "?")
         message = step.get("message", "") or ""
         extra = step.get("extra") or {}
+        attached_calls = step.get("tool_calls") or []
+        observation = step.get("observation")
+        attached_results = (
+            observation.get("results") or [] if isinstance(observation, dict) else []
+        )
 
+        tool_use_steps += len(attached_calls)
+        if source == "agent" and extra.get("kind") == "tool_use":
+            tool_use_steps += 1
+
+        # Shape A: synthetic tool_use step — render just the call.
         if source == "agent" and extra.get("kind") == "tool_use":
             tool_name = extra.get("tool_name", "?")
             args = extra.get("tool_args", {})
@@ -226,15 +268,49 @@ def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
             if len(args_str) > 2000:
                 args_str = args_str[:2000] + "..."
             lines.append(f"[Tool Call: {tool_name}] {args_str}")
-        elif source == "tool":
+            rendered_tool_lines += 1
+            continue
+
+        # Shape A: tool result step — render just the result.
+        if source == "tool":
             if len(message) > 2000:
                 message = message[:2000] + "..."
             lines.append(f"[Tool Result] {message}")
-        else:
-            prefix = source.upper()
-            if i == last_agent_idx and source == "agent":
-                prefix = "FINAL ASSISTANT MESSAGE"
-            lines.append(f"[{prefix}] {message}")
+            rendered_tool_lines += 1
+            continue
+
+        # General case (shape B included): assistant/user prose, then any
+        # attached calls, then their results. A pure prose step still
+        # renders exactly one line, byte-identical to the old behaviour.
+        prefix = source.upper()
+        if i == last_agent_idx and source == "agent":
+            prefix = "FINAL ASSISTANT MESSAGE"
+        lines.append(f"[{prefix}] {message}")
+
+        for call in attached_calls:
+            name = call.get("function_name") or call.get("tool_name", "?")
+            args = call.get("arguments") or call.get("tool_args") or {}
+            args_str = json.dumps(args, default=str)
+            if len(args_str) > 2000:
+                args_str = args_str[:2000] + "..."
+            lines.append(f"[Tool Call: {name}] {args_str}")
+            rendered_tool_lines += 1
+
+        for result in attached_results:
+            content = result.get("content", "") or ""
+            if len(content) > 2000:
+                content = content[:2000] + "..."
+            lines.append(f"[Tool Result] {content}")
+            rendered_tool_lines += 1
+
+    # Refuse to grade a transcript that carries tool-use signal but
+    # rendered no tool lines — such a transcript would silently score
+    # near-zero against tool-oriented rubrics.
+    if tool_use_steps > 0 and rendered_tool_lines == 0:
+        raise RuntimeError(
+            f"trajectory carries {tool_use_steps} tool-use steps but the "
+            "transcript rendered none; refusing to grade a blind transcript"
+        )
 
     text = "\n\n".join(lines)
     if len(text) > max_chars:
@@ -279,7 +355,9 @@ def build_rubrics_block(rubrics: list[dict]) -> str:
 
 
 def parse_verdicts(response_text: str, rubrics: list[dict]) -> list[dict]:
-    m = re.search(r"<judgment>\s*(.*?)\s*</judgment>", response_text, re.DOTALL | re.IGNORECASE)
+    m = re.search(
+        r"<judgment>\s*(.*?)\s*</judgment>", response_text, re.DOTALL | re.IGNORECASE
+    )
     body = m.group(1) if m else response_text
 
     chunks: list[str] = []
@@ -406,7 +484,7 @@ def _retry_delay(exc: Exception, rate_limited_seen: int, attempt: int) -> float 
         return float(_RATE_LIMIT_BACKOFF[idx])
 
     # Everything else keeps the original short exponential backoff.
-    return float(2 ** attempt)
+    return float(2**attempt)
 
 
 def _call_judge_openai(
@@ -472,13 +550,17 @@ def _call_judge_openai(
                 rate_limited_seen += 1
             elif attempt >= max_retries:
                 break
-            delay = _retry_delay(e, rate_limited_seen - 1 if is_rate_limited else 0, attempt)
+            delay = _retry_delay(
+                e, rate_limited_seen - 1 if is_rate_limited else 0, attempt
+            )
             if delay is None:
                 break
             if is_rate_limited:
                 logging.getLogger("judge_trajectory").warning(
                     "judge got HTTP %s (attempt %d); waiting %.0fs before retrying",
-                    status, rate_limited_seen, delay,
+                    status,
+                    rate_limited_seen,
+                    delay,
                 )
             time.sleep(delay)
     raise RuntimeError(f"Judge API failed after {attempt} attempts: {last_err}")
@@ -543,7 +625,7 @@ def call_judge_api(
         except Exception as e:  # noqa: BLE001
             last_err = e
             if attempt < max_retries:
-                time.sleep(2 ** attempt)
+                time.sleep(2**attempt)
     raise RuntimeError(f"Judge API failed after {max_retries} retries: {last_err}")
 
 
@@ -758,7 +840,7 @@ def main() -> int:
         "--model",
         default=None,
         help="Judge model. Defaults per provider: claude-sonnet-4-6 (anthropic), "
-             "gpt-5.6-sol (codex/openai).",
+        "gpt-5.6-sol (codex/openai).",
     )
     parser.add_argument(
         "--provider",
@@ -776,7 +858,9 @@ def main() -> int:
         ),
     )
     parser.add_argument("--include-multimodal", action="store_true")
-    parser.add_argument("--force", action="store_true", help="Regenerate report.json even if it exists")
+    parser.add_argument(
+        "--force", action="store_true", help="Regenerate report.json even if it exists"
+    )
     parser.add_argument(
         "--include-errored",
         action="store_true",
@@ -815,7 +899,9 @@ def main() -> int:
         base_url = os.environ.get("ANTHROPIC_BASE_URL", "").strip()
         api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
         if not base_url or not api_key:
-            logger.error("ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY not set. Run under the OAuth launcher.")
+            logger.error(
+                "ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY not set. Run under the OAuth launcher."
+            )
             return 2
 
     jobs_dir: Path = args.jobs_dir.resolve()
@@ -829,8 +915,10 @@ def main() -> int:
     # deduplicates by resolved path, so a re-run of finalize still finds them.
     candidates = _discover_trials(
         jobs_dir,
-        lambda p: (p / "agent/trajectory.json").exists()
-        and (p / "verifier/ctrf.json").exists(),
+        lambda p: (
+            (p / "agent/trajectory.json").exists()
+            and (p / "verifier/ctrf.json").exists()
+        ),
     )
 
     # A trial killed mid-run (auth 401, timeout) still leaves a ctrf.json --
@@ -858,7 +946,10 @@ def main() -> int:
     for idx, trial in enumerate(trial_dirs, start=1):
         report_path = trial / "report.json"
         if report_path.exists() and not args.force:
-            logger.info("%s: report.json exists, skipping (use --force to regenerate)", trial.name)
+            logger.info(
+                "%s: report.json exists, skipping (use --force to regenerate)",
+                trial.name,
+            )
             ok += 1
             continue
         try:
