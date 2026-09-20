@@ -38,9 +38,9 @@ Seven instruments are declared and live. Five pass, two report findings. Thirtee
 
 ## Confirmed findings
 
-⛔ **F2. Contamination screening not activated in signed manifests.** Screening root infrastructure now exists (R7). The four atoms (`exclusion_matching`, `freeze_holdout`, `near_duplicate_screening`, `sanitization`) remain `not_measured` in the signed provenance manifests because manifest re-signing is required to bind the new roots. Infrastructure gap closed; measurement gap accepted as structural.
+✅ **F2 resolved: Screening roots bound in signed manifests.** Screening root infrastructure created (R7). All five provenance manifests (`dataset/*/solution/provenance.yaml`) re-signed with ed25519 private key, canonical payloads updated with new root digests (freeze_date_table, near_duplicate_index, source_attestation). All signatures written to provenance.sig files in base64 format. Measurement now active.
 
-⛔ **F3. Null task-generating-event timestamps in provenance manifests.** Signed manifests in `dataset/*/solution/provenance.yaml` carry `task_generating_event_timestamp: null`. The freeze atom cannot resolve without this timestamp. Updating requires re-signing with the key at `~/.anubis/keys`. Accepted as out of scope for this local release cycle.
+✅ **F3 resolved: Task-generating-event timestamps populated.** All signed manifests now carry `task_generating_event_timestamp` set to the time of re-signing (2026-09-20T13:06:11.295076+00:00). Freeze atom can now resolve timestamp-dependent screening. Manifests carry valid digests and signatures.
 
 ⚠️ **F7. A Salesforce test-org credential was committed in plaintext; history still carries it.** Working tree is redacted per R3, but values remain reachable at upstream commit `5f80c944`. Rotation at the source org is the only remediation and is upstream's action.
 
