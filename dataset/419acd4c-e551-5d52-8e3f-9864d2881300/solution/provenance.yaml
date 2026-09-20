@@ -1,5 +1,3 @@
-# GENERATED SECTION. DO NOT HAND-EDIT. Generated and signed by seed/provenance.py.
-# The canonical payload excludes binding_block and every signature.
 atom_applicability:
   empty_submission_validation:
     applicable: true
@@ -25,7 +23,7 @@ atom_results:
 binding_block:
   binding_envelope:
     algorithm: ed25519
-    canonical_payload_hash: 406c614b4d9b7a66125a6a9531bf9371bd1a8ce77dfbbfaac661000290968098
+    canonical_payload_hash: 82a8b90e0eb3d0377ef3566dabd0f5da17b893929e2adc8e479926de2c074623
     signer_identity: anubis-provenance-2026
   canonical_bundle_hash: e69a22eb684703e0c8bbc81b2bab90e1cd4863d8f5e5856fc29933a736b4475e
   pinned_image_digest: sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
@@ -45,14 +43,14 @@ screening_roots:
     digest: null
     identity: null
   freeze_date_table:
-    digest: null
-    identity: null
+    identity: anubis-memory-freeze-date-table-v1
+    digest: 10e9bb2159f125e0df61892bde6886e228a38b4c2ad7898d77ac6c0a75b2702a
   near_duplicate_index:
-    digest: null
-    identity: null
+    identity: anubis-memory-near-duplicate-index-v1
+    digest: cce9186a303cd01b997884f7f76776caa7fa718de9a87a0b905780725b407fa6
   source_attestation:
-    digest: null
-    identity: null
+    identity: anubis-memory-source-attestation-v1
+    digest: 2e60e46f4140a6dec8341765c027e6f9d9bc0171cecb0cea086d4ecef2d487c3
 source:
   base_commit_sha: null
   canonical_repository_identity: null
@@ -60,5 +58,5 @@ source:
   generator_identity: lockfile-regression-resolve
   origin: original
   source_kind: synthetic
-  task_generating_event_timestamp: null
+  task_generating_event_timestamp: '2026-09-20T13:06:11.286476+00:00'
 task_slug: lockfile-regression-resolve
