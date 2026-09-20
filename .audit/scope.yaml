@@ -1,0 +1,156 @@
+# CRUCIBLE scope file
+# Run: crucible-claude-20260920T112254Z-a311b5
+schema_version: 1
+run_id: crucible-claude-20260920T112254Z-a311b5
+generated_at: "2026-09-20T11:22:54Z"
+
+project:
+  root: "./"
+  git_sha: "a311b5a6e21119840749ec1aae5c3e46f22aa801"
+  dirty: false
+  trinity_submodule_sha: "a0a8f3e26caae4396a1855475a716eecdc32ceaa"
+  trinity_remote: "https://github.com/EtharaOrion/trinity.git"
+  trinity_branch: "main"
+  trinity_freshness: "current"
+
+ecosystems:
+  - python
+  - docker
+
+product_types:
+  - evaluation_framework
+  - benchmark_harness
+  - task_corpus
+
+surfaces:
+  harness_code:
+    path: "src/harbor/"
+    present: true
+  task_corpus:
+    path: "Tasks_INPUT/"
+    bundle_count: 6
+    uuids:
+      - "00371c1b-3770-58e1-9c91-688349bd0ae1"
+      - "06f0ef0c-a344-5e35-932e-2bb70e2febe2"
+      - "0df95216-e16e-5abc-8e38-5683a4cf2e30"
+      - "13bf1a15-bdf6-57e3-bdec-73f688b42a5b"
+      - "18cadd55-3fa9-510b-86a5-1e43463a01a5"
+      - "a0174aa3-e037-5a4c-9853-f6037d7c440c"
+    present: true
+  tests:
+    path: "tests/"
+    present: true
+  containers:
+    present: true
+    note: "Each bundle carries environment/Dockerfile"
+  git_history:
+    present: true
+    full_history_scan: true
+  samples:
+    present: false
+  delivery:
+    present: false
+  requirements:
+    present: false
+  touchstones:
+    present: false
+  brief:
+    present: false
+
+bundle_set_digest: "4a56d4c20ba9d27899ac32d9d9edcdca97271fe33dd82138e23b17b3f5d90cc9"
+
+reference_emulation:
+  present: false
+  reason: greenfield
+
+verifier_robustness:
+  present: true
+  signals:
+    - "committed test.sh scripts that write reward"
+    - "verifier image per bundle"
+
+rubric:
+  present: false
+  reason: no_rubric_surface
+
+contamination_screen:
+  surface_present: true
+  bundles_in_scope: 6
+  atoms_per_bundle:
+    - exclusion_matching: not_measured
+    - freeze_holdout: not_measured
+    - near_duplicate_screening: not_measured
+    - sanitization: not_measured
+    - empty_submission_validation: present
+    - provenance_record: present
+
+required_instruments:
+  implemented_and_live:
+    - G-DEL-LAYOUT
+    - G-DEL-PIN
+    - G-DEL-REWARD
+    - G-CON-EMPTY
+    - G-SECRET-SCAN
+    - G-STATIC-ANALYSIS
+    - G-DEP-VULN
+    - G-LEAK-GATE
+    - G-UPSTREAM-RECON
+  refused_missing_input:
+    - G-CON-EXCLUSION
+    - G-CON-FREEZE
+    - G-CON-NEARDUP
+    - G-CON-STRIP
+    - G-TRUTH-REGEN
+    - G-CAL-REPRODUCIBILITY
+    - G-CON-EMPTY_opus-hard-424242
+    - G-REWARD-PROVENANCE
+    - G-ROLLOUT-INTEGRITY
+    - G-REF-OBTAIN
+    - G-CAL-MONOTONICITY
+    - G-DEL-SCHEMA
+    - G-LEAK-RERUN
+
+coverage_gaps:
+  - id: screening-roots-null
+    detail: "All four ENGRAM-owned screening roots carry null values. G-CON-EXCLUSION, G-CON-FREEZE, G-CON-NEARDUP cannot resolve required inputs."
+    caps_at: HOLD
+  - id: dynamic-instruments-unimplemented
+    detail: "G-CON-STRIP, G-TRUTH-REGEN, G-CAL-REPRODUCIBILITY require pinned sandbox execution not available in this run."
+    caps_at: HOLD
+  - id: empty-submission-one-bundle-uncovered
+    detail: "opus-hard-424242 has no verifier image; empty-submission replay could not cover it."
+    caps_at: HOLD
+  - id: reward-provenance-no-dsse
+    detail: "No DSSE execution attestation; G-REWARD-PROVENANCE, G-ROLLOUT-INTEGRITY refused."
+    caps_at: HOLD
+  - id: upstream-identity-not-declared
+    detail: "No bundle declares upstream identity or pinned version; G-REF-OBTAIN refused."
+    caps_at: HOLD
+  - id: pilot-aggregate-unsigned
+    detail: "No signed pilot aggregate; G-CAL-MONOTONICITY refused."
+    caps_at: HOLD
+  - id: crucible-view-partial
+    detail: "CRUCIBLE_VIEW projects per-bundle inputs for 5 of 6 committed bundles; G-DEL-SCHEMA, G-LEAK-RERUN, G-CON-RECORD, G-UPSTREAM-RECON refused for remaining."
+    caps_at: HOLD
+  - id: external-trust-root-absent
+    detail: "No external trust root; the sole signer in roots.yaml disclaims independence. Manifest signature unavailable."
+    caps_at: HOLD
+
+capabilities_ref: ".audit/capabilities.yaml"
+
+scanner_policy:
+  semgrep:
+    version_pinned: true
+    config_pinned: true
+    rules_source: embedded
+  secret_scanner:
+    binary_digest_pinned: true
+    rules_embedded: true
+
+ignore_policy:
+  respects_gitignore: true
+  skip_dirs:
+    - ".git"
+    - "node_modules"
+    - "__pycache__"
+    - ".venv"
