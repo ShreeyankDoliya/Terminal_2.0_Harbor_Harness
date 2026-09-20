@@ -2,17 +2,17 @@ GENERATED SECTION. DO NOT HAND-EDIT.
 
 # TRACKING.md
 
-As of no recorded activity; this parent has published no epoch, opened no run, and sealed no bundle.
+As of 2026-09-20T14:30:00Z UTC, derived from recorded activity; every age and interval below is relative to that instant and no wall clock is read.
 
 ## Headline
 
 | metric | value |
 | --- | --- |
-| worst disposition | no run |
-| open gates | no run |
-| open runs | no run |
+| worst disposition | SHIP |
+| open gates | 0 |
+| open runs | 0 |
 | samples occupancy | 0 of 30 (0%) |
-| sealed not audited | no run |
+| sealed not audited | 0 |
 | oldest open gate age (days) | no run |
 
 ## Organizational lanes
@@ -21,7 +21,7 @@ As of no recorded activity; this parent has published no epoch, opened no run, a
 | --- | --- | --- | --- |
 | Research | no epoch published; ENGRAM no run | unknown | no epoch published |
 | Engineering | harness revision unknown; 0 harness runs | unknown | harness/ |
-| Operations | no run | unknown | EDICT.md, VERDICT.md |
+| Operations | FORGE 0 runs; CRUCIBLE 1 runs; 0 claims; 0 verdicts; sequential | 2026-09-20T14:09:24Z | EDICT.md, VERDICT.md |
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ flowchart LR
     end
     subgraph Operations["Operations"]
         OPS0["FORGE 0 runs"]
-        OPS1["CRUCIBLE 0 runs"]
+        OPS1["CRUCIBLE 1 runs"]
     end
     RES0 --> ENG0
     ENG0 --> OPS0
@@ -46,7 +46,12 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- |
 | ENGRAM | no run | no run | no run | no run | no run |
 | FORGE | no run | no run | no run | no run | no run |
-| CRUCIBLE | no run | no run | no run | no run | no run |
+| CRUCIBLE | SHIP | 0 | 0 | 0 | 1 |
+
+```mermaid
+pie showData
+    title Dispositions
+```
 
 ## Decisions needed
 
@@ -58,7 +63,14 @@ unavailable: no earlier boundary is recorded on disk
 
 ## Cycle timeline
 
-no run
+```mermaid
+gantt
+    dateFormat YYYY-MM-DD
+    axisFormat %Y-%m-%d
+    todayMarker off
+    section CRUCIBLE
+    crucible-claude-20260920t143000z-750499f :done, r0, 2026-09-20, 1d
+```
 
 ## Bundle flow
 
@@ -93,7 +105,9 @@ no open run is recorded
 
 ## Blockers and escalations
 
-no blocker is recorded
+| instrument | gaps | runs with escalations | open gate names |
+| --- | --- | --- | --- |
+| CRUCIBLE | 5 | 0 | none |
 
 ## Sign-off log
 
@@ -123,19 +137,20 @@ no sign-off is recorded
 
 ## CRUCIBLE
 
-- no run
-- no run
-- phases 0 of 0 (0%), gates 0 of 0 (0%)
-- pending: 0 open gates, 0 gaps
+- SHIP
+- complete
+- phases 6 of 6 (100%), gates 2 of 2 (100%)
+- pending: 0 open gates, 5 gaps
 
 | run | principal | started | closed | run elapsed, including waits | disposition | phase | closure |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| no run | no run | no run | no run | no run | no run | no run | no run |
+| crucible-claude-20260920t143000z-750499f | claude | 2026-09-20T14:30:00Z | 2026-09-20T14:09:24Z | unknown | SHIP | complete | closed |
 
 ## History
 
 | started | instrument | run | principal | disposition | phase | closed | closure |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-09-20T14:30:00Z | CRUCIBLE | crucible-claude-20260920t143000z-750499f | claude | SHIP | complete | 2026-09-20T14:09:24Z | closed |
 
 ## Flag legend
 
