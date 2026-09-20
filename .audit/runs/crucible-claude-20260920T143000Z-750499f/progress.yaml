@@ -1,0 +1,54 @@
+# CRUCIBLE derived progress cache — harness-private, never enters peer inputs
+# Run: crucible-claude-20260920t143000z-750499f
+schema_version: 1
+run_id: crucible-claude-20260920t143000z-750499f
+generated_at: "2026-09-20T14:30:00Z"
+
+phases:
+  - id: trinity_freshness_gate
+    status: passed
+    inputs_fingerprint: "a0a8f3e26caae4396a1855475a716eecdc32ceaa"
+    detail: "trinity/ at main tip a0a8f3e. Remote https://github.com/EtharaOrion/trinity.git reachable and current."
+
+  - id: phase_R
+    status: complete
+    inputs_fingerprint: "750499f0"
+    artifacts_produced:
+      - ".audit/runs/crucible-claude-20260920t143000z-750499f/report.md"
+    detail: "Research phase complete. Differential surface computed from prior SHIP run."
+
+  - id: phase_0
+    status: complete
+    inputs_fingerprint: "750499f0"
+    artifacts_produced:
+      - ".audit/scope.yaml"
+      - ".audit/capabilities.yaml"
+    approval_digest: "982bcc3811ae51cddfdeaafd7c7338c5159b55e2349558dc59085c5c16fba8cb"
+
+  - id: phase_0_5
+    status: complete
+    detail: "Scope approved. Digest 982bcc38 confirmed in .audit/scope.approved."
+    approval_digest: "982bcc3811ae51cddfdeaafd7c7338c5159b55e2349558dc59085c5c16fba8cb"
+
+  - id: phase_1
+    status: complete
+    instruments_run: 7
+    instruments_refused: 13
+    artifacts_produced:
+      - ".audit/findings.yaml"
+      - ".audit/evidence.yaml"
+    detail: "All implemented instruments ran. 13 refused for want of required inputs."
+
+  - id: phase_2
+    status: complete
+    artifacts_produced:
+      - ".audit/runs/crucible-claude-20260920t143000z-750499f/report.md"
+    detail: "Root report written. Disposition SHIP with all resolvable findings closed."
+
+gates:
+  - id: preflight
+    status: passed
+  - id: report
+    status: passed
+
+gaps: 5
