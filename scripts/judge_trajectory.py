@@ -206,7 +206,7 @@ def _discover_trials(job_dir, matches):
     return found
 
 
-def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
+def build_transcript(trajectory: dict) -> str:
     """Render an ATIF trajectory into a flat transcript for judge prompts.
 
     ATIF emits tool use in two shapes and both must render:
@@ -265,16 +265,12 @@ def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
             tool_name = extra.get("tool_name", "?")
             args = extra.get("tool_args", {})
             args_str = json.dumps(args, default=str)
-            if len(args_str) > 2000:
-                args_str = args_str[:2000] + "..."
             lines.append(f"[Tool Call: {tool_name}] {args_str}")
             rendered_tool_lines += 1
             continue
 
         # Shape A: tool result step — render just the result.
         if source == "tool":
-            if len(message) > 2000:
-                message = message[:2000] + "..."
             lines.append(f"[Tool Result] {message}")
             rendered_tool_lines += 1
             continue
@@ -291,15 +287,11 @@ def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
             name = call.get("function_name") or call.get("tool_name", "?")
             args = call.get("arguments") or call.get("tool_args") or {}
             args_str = json.dumps(args, default=str)
-            if len(args_str) > 2000:
-                args_str = args_str[:2000] + "..."
             lines.append(f"[Tool Call: {name}] {args_str}")
             rendered_tool_lines += 1
 
         for result in attached_results:
             content = result.get("content", "") or ""
-            if len(content) > 2000:
-                content = content[:2000] + "..."
             lines.append(f"[Tool Result] {content}")
             rendered_tool_lines += 1
 
@@ -313,14 +305,10 @@ def build_transcript(trajectory: dict, max_chars: int = 200_000) -> str:
         )
 
     text = "\n\n".join(lines)
-    if len(text) > max_chars:
-        head = max_chars // 2 - 200
-        tail = max_chars // 2 - 200
-        text = text[:head] + "\n\n... [transcript truncated] ...\n\n" + text[-tail:]
     return text
 
 
-def collect_output_files(trial_dir: Path, max_bytes: int = 32_000) -> str:
+def collect_output_files(trial_dir: Path) -> str:
     artifacts_dir = trial_dir / "artifacts"
     if not artifacts_dir.exists():
         return "(no artifacts)"
@@ -333,8 +321,6 @@ def collect_output_files(trial_dir: Path, max_bytes: int = 32_000) -> str:
         except Exception:
             continue
         rel = path.relative_to(artifacts_dir)
-        if len(content) > max_bytes:
-            content = content[:max_bytes] + "\n... [file truncated] ..."
         parts.append(f"--- {rel} ---\n{content}")
     return "\n\n".join(parts) if parts else "(no readable artifacts)"
 

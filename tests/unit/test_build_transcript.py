@@ -24,7 +24,6 @@ import importlib.util
 from pathlib import Path
 
 
-
 def _load_build_transcript():
     module_path = (
         Path(__file__).resolve().parents[2] / "scripts" / "judge_trajectory.py"
@@ -203,8 +202,8 @@ def test_mixed_shapes_in_one_trajectory():
     assert "[FINAL ASSISTANT MESSAGE] final" in text
 
 
-def test_attached_call_arguments_are_truncated_at_2000_chars():
-    """Long call arguments must be trimmed the same way as split-shape calls."""
+def test_attached_call_arguments_are_not_truncated():
+    """Long call arguments must be preserved in full — no trimming allowed."""
     long_arg = "x" * 3000
     trajectory = {
         "steps": [
@@ -224,13 +223,15 @@ def test_attached_call_arguments_are_truncated_at_2000_chars():
     tool_call_line = next(
         line for line in text.split("\n\n") if line.startswith("[Tool Call:")
     )
-    # 2000 chars of the args-JSON payload followed by the sentinel ellipsis.
-    assert tool_call_line.endswith("...")
-    assert len(tool_call_line) < 2100
+    # Full 3000-char payload must survive; the trailing '...' truncation
+    # sentinel must never appear.
+    assert long_arg in tool_call_line
+    assert not tool_call_line.endswith("...")
+    assert len(tool_call_line) > 3000
 
 
-def test_attached_result_content_is_truncated_at_2000_chars():
-    """Long result content must be trimmed the same way as split-shape results."""
+def test_attached_result_content_is_not_truncated():
+    """Long result content must be preserved in full — no trimming allowed."""
     long_out = "y" * 5000
     trajectory = {
         "steps": [
@@ -248,8 +249,9 @@ def test_attached_result_content_is_truncated_at_2000_chars():
     tool_result_line = next(
         line for line in text.split("\n\n") if line.startswith("[Tool Result]")
     )
-    assert tool_result_line.endswith("...")
-    assert len(tool_result_line) < 2100
+    assert long_out in tool_result_line
+    assert not tool_result_line.endswith("...")
+    assert len(tool_result_line) > 5000
 
 
 def test_prose_only_trajectory_does_not_trip_guard():
@@ -314,3 +316,48 @@ def test_guard_is_silent_on_all_valid_paths():
     assert "[Tool Result] split-out" in text
     assert "[Tool Call: Attached]" in text
     assert "[Tool Result] attached-out" in text
+
+
+def test_no_middle_truncation_on_large_transcript():
+    """A transcript far larger than the old 200K cap must render whole.
+
+    The prior renderer applied a head/tail elision at ``max_chars=200_000``,
+    dropping the middle of any transcript longer than the cap and replacing
+    it with a ``... [transcript truncated] ...`` marker. Real pass@1 evidence
+    on samples/fb2f26ec-.../trajectories/glm-5.3/run_3 showed 171 of 276 tool
+    calls falling in the elided middle. Nothing may be trimmed now, so the
+    marker must be absent and every rendered step must survive intact.
+    """
+    # 400 attached-shape steps, each carrying a call+result. At ~40 chars
+    # of args plus a 3000-char result each, the transcript is ~1.2 MB —
+    # six times the old cap.
+    steps: list[dict] = [{"source": "user", "message": "go"}]
+    for i in range(400):
+        steps.append(
+            {
+                "source": "agent",
+                "message": f"step-{i}",
+                "tool_calls": [{"function_name": "Bash", "arguments": {"i": i}}],
+                "observation": {
+                    "results": [{"content": f"result-{i}-" + ("z" * 3000)}]
+                },
+            }
+        )
+    steps.append({"source": "agent", "message": "final"})
+
+    text = build_transcript({"steps": steps})
+
+    # Elision sentinel must not appear anywhere.
+    assert "[transcript truncated]" not in text
+    # Every one of the 400 tool calls and results must be present, not just
+    # the first and last few.
+    for i in range(400):
+        assert f'"i": {i}' in text, f"tool call {i} missing from transcript"
+        assert f"result-{i}-" in text, f"tool result {i} missing from transcript"
+    # Length must exceed the old 200K cap by a wide margin — confirming
+    # the whole thing survived.
+    assert len(text) > 1_000_000
+    # Middle content must be reachable (pick a step near the center and
+    # verify its call+result are both visible).
+    assert '"i": 200' in text
+    assert "result-200-" in text
