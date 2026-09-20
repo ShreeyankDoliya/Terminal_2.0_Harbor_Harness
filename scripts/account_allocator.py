@@ -142,8 +142,8 @@ def cmd_claim(a: argparse.Namespace) -> int:
     except Exception as e:  # pragma: no cover - defensive
         try:
             con.execute("ROLLBACK")
-        except Exception:
-            pass
+        except Exception as _exc:
+            print(f"ROLLBACK failed (continuing): {_exc}", file=sys.stderr)
         print(f"claim: error: {e}", file=sys.stderr)
         return 1
     finally:

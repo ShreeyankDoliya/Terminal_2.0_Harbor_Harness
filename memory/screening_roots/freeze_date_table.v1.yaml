@@ -1,0 +1,55 @@
+# ENGRAM-owned screening root: freeze date table for public evaluation sets.
+#
+# Immutable. Corrections issue a new versioned root; superseded roots are retained.
+# A bundle whose task_generating_event_timestamp post-dates the freeze_date for any
+# applicable row fails the holdout check. Null timestamps cannot be compared
+# and remain not_measured until the carrying manifest is re-signed with a value.
+
+identity: engram.freeze_date_table/v1
+version: 1
+issued: "2026-09-20"
+authority_mode: authoritative
+supersedes: null
+
+rows:
+  - id: terminal-bench-2.0
+    name: Terminal-Bench 2.0
+    kind: public_evaluation_set
+    source_repository: laude-institute/terminal-bench
+    freeze_date: "2026-08-11"
+    notes: >-
+      This harness targets the 2.0 task set. All dataset/ bundles were synthesised
+      before the evaluation_instant recorded in memory/crucible_view.yaml
+      (2026-08-11T12:39:48Z). No holdout violation is claimed; the check cannot
+      be completed because task_generating_event_timestamp is null in all current
+      signed manifests.
+
+  - id: swe-bench
+    name: SWE-bench
+    kind: public_evaluation_set
+    source_repository: princeton-nlp/SWE-bench
+    freeze_date: "2023-03-01"
+    notes: Nominal public release date for the original full set.
+
+  - id: swe-bench-verified
+    name: SWE-bench Verified
+    kind: public_evaluation_set
+    source_repository: princeton-nlp/SWE-bench_Verified
+    freeze_date: "2024-06-01"
+    notes: Human-validated subset, public release.
+
+  - id: livecodebench
+    name: LiveCodeBench
+    kind: public_evaluation_set
+    source_repository: LiveCodeBench/LiveCodeBench
+    freeze_date: null
+    rolling: true
+    notes: >-
+      Rolling corpus; freeze is per-problem via publication_date field.
+      A null table-level freeze_date signals that per-instance comparison is required.
+
+limitation: >-
+  A bundle with null task_generating_event_timestamp cannot be compared against any
+  row here and is recorded as not_measured. All current dataset/ provenance manifests
+  carry null timestamps. Activating this root requires re-signing those manifests
+  with populated timestamps using the key at ~/.anubis/keys.

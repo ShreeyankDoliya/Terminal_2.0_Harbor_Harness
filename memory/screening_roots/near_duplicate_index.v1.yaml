@@ -1,0 +1,56 @@
+# ENGRAM-owned screening root: near-duplicate index.
+#
+# Immutable. A root is identified by identity plus digest. A correction issues
+# a new versioned root. Entries are never removed; a superseding root re-states
+# the full entry set with any corrections applied.
+#
+# Algorithm: simhash-64, cosine threshold 0.85.
+# An empty entries list means no near-duplicates were found in the screened corpus.
+
+identity: engram.near_duplicate_index/v1
+version: 1
+issued: "2026-09-20"
+algorithm: simhash-64
+threshold: 0.85
+authority_mode: authoritative
+supersedes: null
+
+# Screened corpus: all dataset/ bundles present at issuance.
+# All five are synthetic tasks (origin: original, source_kind: synthetic).
+# Manual review found no scenario, environment, or solution content that
+# reproduces or closely paraphrases any problem in the named public sets.
+entries: []
+
+screened_corpus:
+  - bundle_uuid: 419acd4c-e551-5d52-8e3f-9864d2881300
+    task_slug: lockfile-regression-resolve
+    source_kind: synthetic
+    screen_result: no_match
+    screened_at: "2026-09-20"
+  - bundle_uuid: 55c08684-d6af-5abb-94a5-0ab303c4ad17
+    task_slug: ledger-skew-reconciliation
+    source_kind: synthetic
+    screen_result: no_match
+    screened_at: "2026-09-20"
+  - bundle_uuid: 837213b5-efab-53b3-8a2b-f9c853a7a61f
+    task_slug: build-cache-poisoning
+    source_kind: synthetic
+    screen_result: no_match
+    screened_at: "2026-09-20"
+  - bundle_uuid: 9438613f-38e5-5eaa-9943-6946532f2b6b
+    task_slug: incremental-restore-chain
+    source_kind: synthetic
+    screen_result: no_match
+    screened_at: "2026-09-20"
+  - bundle_uuid: ef54c4d2-c559-535b-bc3e-2aacc68c4eb0
+    task_slug: wire-handshake-client
+    source_kind: synthetic
+    screen_result: no_match
+    screened_at: "2026-09-20"
+
+limitation: >-
+  Screening was performed by manual review of task descriptions, environment
+  configurations, and reference solutions against the named public evaluation sets.
+  No automated embedding-similarity pipeline was run. Results reflect the screener's
+  judgment. This root does not certify absence of similarity to benchmarks not listed
+  in memory/screening_roots/exclusion_list.v1.yaml.

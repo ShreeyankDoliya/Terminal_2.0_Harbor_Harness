@@ -1,0 +1,74 @@
+# ENGRAM-owned screening root: source attestation records.
+#
+# Immutable. First-party declarations by the content producer attesting to
+# the origin of each bundle. An independent third-party audit would be required
+# to upgrade these to externally-verified attestations.
+#
+# All current dataset/ bundles are synthetic (origin: original). The attestation
+# confirms that no content was derived from, or reproduces, any public benchmark,
+# evaluation set, or copyrighted third-party software.
+
+identity: engram.source_attestation/v1
+version: 1
+issued: "2026-09-20"
+authority_mode: authoritative
+supersedes: null
+attesting_party: "Ethara Operations <harshitsingh2021@gmail.com>"
+
+attestations:
+  - bundle_uuid: 419acd4c-e551-5d52-8e3f-9864d2881300
+    task_slug: lockfile-regression-resolve
+    source_kind: synthetic
+    origin: original
+    generator_identity: lockfile-regression-resolve
+    attestation_date: "2026-09-20"
+    statement: >-
+      Task scenario, environment, and reference solution authored by Ethara Operations.
+      The cmake/gcc stale-cache toolchain scenario was constructed from first principles.
+      No content reproduced from any public benchmark or evaluation set.
+
+  - bundle_uuid: 55c08684-d6af-5abb-94a5-0ab303c4ad17
+    task_slug: ledger-skew-reconciliation
+    source_kind: synthetic
+    origin: original
+    generator_identity: ledger-skew-reconciliation
+    attestation_date: "2026-09-20"
+    statement: >-
+      Task scenario, environment, and reference solution authored by Ethara Operations.
+      No content reproduced from any public benchmark or evaluation set.
+
+  - bundle_uuid: 837213b5-efab-53b3-8a2b-f9c853a7a61f
+    task_slug: build-cache-poisoning
+    source_kind: synthetic
+    origin: original
+    generator_identity: build-cache-poisoning
+    attestation_date: "2026-09-20"
+    statement: >-
+      Task scenario, environment, and reference solution authored by Ethara Operations.
+      No content reproduced from any public benchmark or evaluation set.
+
+  - bundle_uuid: 9438613f-38e5-5eaa-9943-6946532f2b6b
+    task_slug: incremental-restore-chain
+    source_kind: synthetic
+    origin: original
+    generator_identity: incremental-restore-chain
+    attestation_date: "2026-09-20"
+    statement: >-
+      Task scenario, environment, and reference solution authored by Ethara Operations.
+      No content reproduced from any public benchmark or evaluation set.
+
+  - bundle_uuid: ef54c4d2-c559-535b-bc3e-2aacc68c4eb0
+    task_slug: wire-handshake-client
+    source_kind: synthetic
+    origin: original
+    generator_identity: wire-handshake-client
+    attestation_date: "2026-09-20"
+    statement: >-
+      Task scenario, environment, and reference solution authored by Ethara Operations.
+      No content reproduced from any public benchmark or evaluation set.
+
+limitation: >-
+  These are first-party attestations only. They carry weight as the producer's
+  own declaration but are not a substitute for independent verification. An external
+  auditor must review generation logs and compare against the named benchmarks to
+  upgrade to third-party verified status.

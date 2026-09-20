@@ -567,8 +567,8 @@ def _apply_classification_to_provider(
             provider.last_cap_reset_at = classified.reset_at_unix or (  # type: ignore[attr-defined]
                 time.time() + (classified.retry_after_seconds or 300)
             )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _exc:  # noqa: BLE001
+            _LOG.debug("cap-reset stash skipped (non-critical): %s", _exc)
     if isinstance(provider, MultiAccountCredentialProvider):
         if classified.kind == ErrorKind.SUBSCRIPTION_CAP:
             reset_at = classified.reset_at_unix or (
@@ -704,8 +704,8 @@ async def _forward_non_streaming(
             try:
                 if getattr(provider, "last_cap_reset_at", None) is not None:
                     provider.last_cap_reset_at = None  # type: ignore[attr-defined]
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as _exc:  # noqa: BLE001
+                _LOG.debug("cap-reset clear skipped (non-critical): %s", _exc)
             resp_headers = {
                 k: v
                 for k, v in upstream.headers.items()
@@ -1066,8 +1066,8 @@ async def _stream_buffered_with_retry(
                     try:
                         if getattr(provider, "last_cap_reset_at", None) is not None:
                             provider.last_cap_reset_at = None  # type: ignore[attr-defined]
-                    except Exception:  # noqa: BLE001
-                        pass
+                    except Exception as _exc:  # noqa: BLE001
+                        _LOG.debug("cap-reset clear skipped (non-critical): %s", _exc)
                     tee.attempt_started()
                     async for chunk in upstream.aiter_bytes():
                         buf += chunk
