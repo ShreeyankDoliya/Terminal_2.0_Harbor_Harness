@@ -8,6 +8,7 @@ GENERATED SECTION. DO NOT HAND-EDIT.
 | --- | --- | --- | --- |
 | `.audit/runs/crucible-claude-20260920t143000z-750499f/report.md` | claude | SHIP | complete |
 | `.audit/runs/crucible-claude-20260921t100000z-ccb13aa/report.md` | claude | SHIP | complete |
+| `.audit/runs/crucible-claude-20260921t150000z-311eff6/report.md` | claude | SHIP | complete |
 
 ## Disposition
 
@@ -23,6 +24,10 @@ none recorded
 
 none recorded
 
+### crucible-claude-20260921t150000z-311eff6
+
+none recorded
+
 ## Coverage gaps
 
 ### crucible-claude-20260920t143000z-750499f
@@ -33,6 +38,10 @@ none recorded
 
 none recorded
 
+### crucible-claude-20260921t150000z-311eff6
+
+none recorded
+
 ## Escalations
 
 ### crucible-claude-20260920t143000z-750499f
@@ -40,6 +49,10 @@ none recorded
 none recorded
 
 ### crucible-claude-20260921t100000z-ccb13aa
+
+none recorded
+
+### crucible-claude-20260921t150000z-311eff6
 
 none recorded
 

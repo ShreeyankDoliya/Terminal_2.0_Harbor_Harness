@@ -1,0 +1,22 @@
+{
+  "closed_at": "2026-09-21T19:57:24Z",
+  "disposition": "SHIP",
+  "gaps": 5,
+  "gates_done": 2,
+  "gates_total": 2,
+  "instrument": "CRUCIBLE",
+  "open_gates": [],
+  "parser_version": 1,
+  "phase": "complete",
+  "phases_done": 6,
+  "phases_total": 6,
+  "principal": "claude",
+  "run_id": "crucible-claude-20260921t150000z-311eff6",
+  "schema": "trinity.tracker-card/v1",
+  "sources": {
+    "progress.yaml": "8e837b496fd21bb9127947e1059ee90ce407e12c313d7b23afa5a6216b7737f5",
+    "report.md": "21f62a8d0291f00956a5de3281c9f99a2e6f406e2a987e16bbf4b483de3906b8",
+    "run.json": "ea477e75578c10f7330463c71c05f70b52505a84de6729d3068fdded9cdd5df6"
+  },
+  "started_at": "2026-09-21T15:00:00Z"
+}
