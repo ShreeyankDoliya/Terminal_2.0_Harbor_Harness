@@ -439,6 +439,18 @@ def _prepend_to_first_user_message(body: dict[str, Any], text: str) -> None:
         messages[idx]["content"] = text
 
 
+# Models where the bridge must inject a default ``thinking`` field when a
+# caller doesn't set one. LiteLLM's oh-sdk stack strips ``thinking`` for
+# models it doesn't recognize as reasoning-capable -- verified 2026-09-22:
+# claude-opus-5 requests reach the bridge with no ``thinking`` field at all.
+# Anthropic then defaults to ``display="omitted"``, so the response contains
+# thinking blocks with 0 characters of text (openhands trajectories capture
+# these as empty reasoning turns). Injecting the minimal adaptive shape
+# restores readable reasoning without requiring changes upstream in litellm
+# or oh-sdk. Prefix-scoped so non-reasoning models remain untouched.
+_REASONING_CAPABLE_MODEL_PREFIXES: tuple[str, ...] = ("claude-opus-5",)
+
+
 def normalize_body_for_anthropic_direct(body: dict[str, Any]) -> dict[str, Any]:
     """Rewrite an openclaw request body from Bedrock-Converse shape to
     Anthropic-direct shape.
@@ -492,6 +504,26 @@ def normalize_body_for_anthropic_direct(body: dict[str, Any]) -> dict[str, Any]:
             display = "summarized"
         if ttype in ("adaptive", "enabled"):
             body["thinking"] = {"type": "adaptive", "display": display}
+    elif thinking is None:
+        # Load-bearing (2026-09-22): oh-sdk / LiteLLM omit ``thinking`` for
+        # models it does not classify as adaptive-capable (claude-opus-5
+        # falls in this bucket). Without a ``thinking`` field, Anthropic
+        # defaults to ``display="omitted"`` and returns thinking blocks
+        # with empty text -- openhands trajectories then record 0-char
+        # reasoning turns. Inject the minimal adaptive shape so the
+        # OAuth/CLI path emits readable reasoning. Scoped to reasoning-
+        # capable prefixes to avoid touching non-reasoning models.
+        model = body.get("model")
+        if isinstance(model, str):
+            model_name = model.split("/", 1)[-1]
+            if any(
+                model_name.startswith(p)
+                for p in _REASONING_CAPABLE_MODEL_PREFIXES
+            ):
+                body["thinking"] = {
+                    "type": "adaptive",
+                    "display": "summarized",
+                }
     return body
 
 
