@@ -485,6 +485,41 @@ def normalize_body_for_anthropic_direct(body: dict[str, Any]) -> dict[str, Any]:
     return body
 
 
+# Models where Anthropic marked sampling params like `temperature` as
+# deprecated (reasoning-first models). Stock clients — litellm, openai-python,
+# openhands 1.6.0's CodeActAgent — always emit `temperature` and get an
+# HTTP 400 `"`temperature` is deprecated for this model."` on the first call.
+# Strip the fields at the bridge instead of patching every client.
+_TEMPERATURE_DEPRECATED_MODEL_PREFIXES: tuple[str, ...] = (
+    "claude-opus-5",
+)
+
+_DEPRECATED_SAMPLING_PARAMS: tuple[str, ...] = ("temperature", "top_p")
+
+
+def strip_deprecated_sampling_params(body: dict[str, Any]) -> dict[str, Any]:
+    """Drop sampling params Anthropic rejects for reasoning-first models.
+
+    Idempotent: no-op when ``body`` isn't a dict, the model is missing or
+    doesn't match the deny-list, or the offending fields are already absent.
+    Provider prefixes (``anthropic/claude-opus-5``) are handled by splitting
+    on ``/`` before the prefix check.
+    """
+    if not isinstance(body, dict):
+        return body
+    model = body.get("model")
+    if not isinstance(model, str):
+        return body
+    model_name = model.split("/", 1)[-1]
+    if not any(
+        model_name.startswith(p) for p in _TEMPERATURE_DEPRECATED_MODEL_PREFIXES
+    ):
+        return body
+    for key in _DEPRECATED_SAMPLING_PARAMS:
+        body.pop(key, None)
+    return body
+
+
 def _normalize_path(path: str) -> str:
     return path.lstrip("/")
 
@@ -1278,6 +1313,7 @@ def build_app(provider: ProviderLike | None = None) -> FastAPI:
                 if isinstance(body_json, dict):
                     body_json = inject_system_prefix(body_json)
                     body_json = normalize_body_for_anthropic_direct(body_json)
+                    body_json = strip_deprecated_sampling_params(body_json)
                     if _billing_attribution_enabled():
                         body_json = apply_billing_attribution(body_json, raw_body)
                     if _tool_rename_enabled():
