@@ -8,8 +8,8 @@
 #   1. starts the Claude Code OAuth bridge (scripts/claude_oauth/) on the host,
 #      which reads this machine's subscription token and fronts
 #      api.anthropic.com with it,
-#   2. runs `harbor run --agent claude-code ...` with ANTHROPIC_BASE_URL and
-#      ANTHROPIC_API_KEY pointed at that bridge,
+#   2. runs `harbor run --agent openhands ...` (default; claude-code also
+#      supported), routing the bridge URL as LLM_* or ANTHROPIC_* env,
 #   3. tears the bridge down on every exit path, including Ctrl-C.
 #
 # The agent runs inside Harbor's hermetic Docker container and reaches the
@@ -40,8 +40,8 @@
 #   --dry-run             print the command that would run, then exit 0
 #   -h, --help            show this help
 #
-# Defaults injected unless you override them: --agent claude-code,
-# --model claude-opus-4-8.
+# Defaults injected unless you override them: --agent openhands,
+# --model claude-opus-5.
 #
 # Model routing (-m/--model):
 #   opus-5, opus5                 -> claude-opus-5        via the subscription
@@ -82,8 +82,8 @@ usage() {
     awk 'NR==1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "${BASH_SOURCE[0]}"
 }
 
-DEFAULT_AGENT="claude-code"
-DEFAULT_MODEL="claude-opus-4-8"
+DEFAULT_AGENT="openhands"
+DEFAULT_MODEL="claude-opus-5"
 DEFAULT_JUDGE="claude-sonnet-4-6"
 # GPT-5.6 Sol. Env-overridable because the exact id is not confirmed
 # against a live account -- a wrong string is a config fix, not a code
@@ -276,9 +276,11 @@ if ! docker info >/dev/null 2>&1; then
     exit 1
 fi
 
-# Default the agent to claude-code; that is the only agent the bridge serves.
-# An explicit --agent/-a wins, but warn since a different agent will not be
-# billed to the subscription.
+# --- agent selection ------------------------------------------------------
+# Trajectory generation defaults to openhands; the bridge serves both agents
+# (openhands via LLM_* env, claude-code via ANTHROPIC_* env -- see the
+# agent-provider block below). An explicit --agent/-a wins, but we warn when
+# it names something neither branch knows how to configure.
 has_agent=0
 has_model=0
 for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
@@ -289,8 +291,14 @@ for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
 done
 if [ "$has_agent" -eq 0 ]; then
     HARBOR_ARGS=("--agent" "$DEFAULT_AGENT" ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
+    AGENT_NAME="$DEFAULT_AGENT"
 else
-    _warn "an explicit --agent was passed; only 'claude-code' is routed through the subscription bridge."
+    AGENT_NAME="$(_harbor_arg_value --agent || true)"
+    [ -n "$AGENT_NAME" ] || AGENT_NAME="$(_harbor_arg_value -a || true)"
+    case "$AGENT_NAME" in
+        openhands|openhands-sdk|claude-code) ;;
+        *) _warn "agent '$AGENT_NAME' is not wired for the subscription bridge; LLM env vars will not be injected." ;;
+    esac
 fi
 # --- model routing --------------------------------------------------------
 # Resolve the requested model into a literal model string plus a provider
@@ -548,6 +556,58 @@ if [ "$MODEL_ROUTE" = "zai" ]; then
 elif [ "$has_model" -ne 0 ]; then
     _ok "model: $MODEL_STRING (subscription bridge)"
 fi
+
+# --- openhands LLM_* env --------------------------------------------------
+# OpenHands's LiteLLM reads LLM_BASE_URL / LLM_API_KEY / LLM_MODEL, not the
+# ANTHROPIC_* names the claude-code launcher exports. Compute the bridge URL
+# here (the same helper --judge-with uses) so harbor's --ae forwards the
+# translation into the agent's env. Both routes handled: subscription -> OAuth
+# bridge, zai -> Z.ai's anthropic-compat endpoint.
+case "$AGENT_NAME" in
+    openhands|openhands-sdk)
+        # LiteLLM prefix so the correct client formats the wire. Z.ai is
+        # anthropic-compatible, so `anthropic/` works for both routes.
+        _oh_llm_model="anthropic/$MODEL_STRING"
+        _oh_llm_url=""
+        _oh_llm_key=""
+        if [ "$MODEL_ROUTE" = "zai" ]; then
+            _oh_llm_url="$ZAI_BASE_URL"
+            _oh_llm_key="$ZAI_API_KEY"
+        else
+            # Pre-pick the bridge port when --judge-with hasn't already done so,
+            # then reuse whichever it settled on. The launcher would otherwise
+            # pick its own and we would have no way to reach it via --ae.
+            if [ -z "$BRIDGE_PORT" ]; then
+                BRIDGE_PORT="${ANUBIS_CC_BRIDGE_PORT:-$("$PYTHON" - <<'PY'
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()
+PY
+)}"
+                LAUNCHER_ARGS+=("--port" "$BRIDGE_PORT")
+            fi
+            if [ -z "$CONTAINER_HOST" ]; then
+                CONTAINER_HOST="$(PYTHONPATH="$_script_dir" "$PYTHON" -c \
+                    'from claude_oauth.launcher import default_container_host; print(default_container_host())')"
+            fi
+            if [ -z "${ANUBIS_CC_BRIDGE_SECRET:-}" ]; then
+                _err "openhands on the subscription bridge needs ANUBIS_CC_BRIDGE_SECRET so the agent can authenticate."
+                _err "Run 'scripts/anubis-auth setup' then 'source scripts/anubis-auth login'."
+                exit 1
+            fi
+            _oh_llm_url="http://${CONTAINER_HOST}:${BRIDGE_PORT}"
+            _oh_llm_key="$ANUBIS_CC_BRIDGE_SECRET"
+        fi
+        HARBOR_ARGS+=(
+            "--ae" "LLM_BASE_URL=$_oh_llm_url"
+            "--ae" "LLM_API_KEY=$_oh_llm_key"
+            "--ae" "LLM_MODEL=$_oh_llm_model"
+        )
+        _ok "openhands env: LLM_BASE_URL=$_oh_llm_url LLM_MODEL=$_oh_llm_model"
+        ;;
+esac
 
 CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- ${CODEX_LAUNCHER_PREFIX[@]+"${CODEX_LAUNCHER_PREFIX[@]}"} ${AGENT_ENV_PREFIX[@]+"${AGENT_ENV_PREFIX[@]}"} "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
 

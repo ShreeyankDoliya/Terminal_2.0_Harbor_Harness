@@ -2,7 +2,7 @@ GENERATED SECTION. DO NOT HAND-EDIT.
 
 # TRACKING.md
 
-As of 2026-09-20T14:30:00Z UTC, derived from recorded activity; every age and interval below is relative to that instant and no wall clock is read.
+As of 2026-09-21T16:21:03Z UTC, derived from recorded activity; every age and interval below is relative to that instant and no wall clock is read.
 
 ## Headline
 
@@ -21,7 +21,7 @@ As of 2026-09-20T14:30:00Z UTC, derived from recorded activity; every age and in
 | --- | --- | --- | --- |
 | Research | no epoch published; ENGRAM no run | unknown | no epoch published |
 | Engineering | harness revision unknown; 0 harness runs | unknown | harness/ |
-| Operations | FORGE 0 runs; CRUCIBLE 1 runs; 0 claims; 0 verdicts; sequential | 2026-09-20T14:09:24Z | EDICT.md, VERDICT.md |
+| Operations | FORGE 0 runs; CRUCIBLE 2 runs; 0 claims; 0 verdicts; sequential | 2026-09-21T16:21:03Z | EDICT.md, VERDICT.md |
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ flowchart LR
     end
     subgraph Operations["Operations"]
         OPS0["FORGE 0 runs"]
-        OPS1["CRUCIBLE 1 runs"]
+        OPS1["CRUCIBLE 2 runs"]
     end
     RES0 --> ENG0
     ENG0 --> OPS0
@@ -46,7 +46,7 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- |
 | ENGRAM | no run | no run | no run | no run | no run |
 | FORGE | no run | no run | no run | no run | no run |
-| CRUCIBLE | SHIP | 0 | 0 | 0 | 1 |
+| CRUCIBLE | SHIP | 0 | 0 | 0 | 2 |
 
 ```mermaid
 pie showData
@@ -70,6 +70,7 @@ gantt
     todayMarker off
     section CRUCIBLE
     crucible-claude-20260920t143000z-750499f :done, r0, 2026-09-20, 1d
+    crucible-claude-20260921t100000z-ccb13aa :done, r1, 2026-09-21, 1d
 ```
 
 ## Bundle flow
@@ -107,7 +108,7 @@ no open run is recorded
 
 | instrument | gaps | runs with escalations | open gate names |
 | --- | --- | --- | --- |
-| CRUCIBLE | 5 | 0 | none |
+| CRUCIBLE | 10 | 0 | none |
 
 ## Sign-off log
 
@@ -139,18 +140,20 @@ no sign-off is recorded
 
 - SHIP
 - complete
-- phases 6 of 6 (100%), gates 2 of 2 (100%)
-- pending: 0 open gates, 5 gaps
+- phases 12 of 12 (100%), gates 4 of 4 (100%)
+- pending: 0 open gates, 10 gaps
 
 | run | principal | started | closed | run elapsed, including waits | disposition | phase | closure |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | crucible-claude-20260920t143000z-750499f | claude | 2026-09-20T14:30:00Z | 2026-09-20T14:09:24Z | unknown | SHIP | complete | closed |
+| crucible-claude-20260921t100000z-ccb13aa | claude | 2026-09-21T10:00:00Z | 2026-09-21T16:21:03Z | 0d 06:21 | SHIP | complete | closed |
 
 ## History
 
 | started | instrument | run | principal | disposition | phase | closed | closure |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-09-20T14:30:00Z | CRUCIBLE | crucible-claude-20260920t143000z-750499f | claude | SHIP | complete | 2026-09-20T14:09:24Z | closed |
+| 2026-09-21T10:00:00Z | CRUCIBLE | crucible-claude-20260921t100000z-ccb13aa | claude | SHIP | complete | 2026-09-21T16:21:03Z | closed |
 
 ## Flag legend
 

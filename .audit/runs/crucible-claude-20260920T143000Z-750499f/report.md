@@ -119,3 +119,16 @@ run=crucible-claude-20260920T143000Z-750499f
 sha=750499f0
 entry_hash=5847082a8997e6773a89cad495d0f3b5b6b125d322d487c01403a193b04cfea4
 ```
+
+## Disposition
+
+SHIP b05bd377d20848779dbb36a7101c76cb6a8ce1dd2b34718334f60cad12dadb87
+
+## Progress
+
+phases_done: 6
+phases_total: 6
+gates_done: 2
+gates_total: 2
+open_gates: []
+phase: complete

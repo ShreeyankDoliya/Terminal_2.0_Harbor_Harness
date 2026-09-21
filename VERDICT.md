@@ -7,6 +7,7 @@ GENERATED SECTION. DO NOT HAND-EDIT.
 | run | principal | disposition | phase |
 | --- | --- | --- | --- |
 | `.audit/runs/crucible-claude-20260920t143000z-750499f/report.md` | claude | SHIP | complete |
+| `.audit/runs/crucible-claude-20260921t100000z-ccb13aa/report.md` | claude | SHIP | complete |
 
 ## Disposition
 
@@ -18,15 +19,27 @@ SHIP
 
 none recorded
 
+### crucible-claude-20260921t100000z-ccb13aa
+
+none recorded
+
 ## Coverage gaps
 
 ### crucible-claude-20260920t143000z-750499f
 
 none recorded
 
+### crucible-claude-20260921t100000z-ccb13aa
+
+none recorded
+
 ## Escalations
 
 ### crucible-claude-20260920t143000z-750499f
+
+none recorded
+
+### crucible-claude-20260921t100000z-ccb13aa
 
 none recorded
 
