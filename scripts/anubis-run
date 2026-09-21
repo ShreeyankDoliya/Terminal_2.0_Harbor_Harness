@@ -207,6 +207,17 @@ case " $* " in
         fi ;;
 esac
 
+# --- harbor patches --------------------------------------------------------
+# Apply required patches to the installed harbor tool. Idempotent: each
+# patch checks for its own sentinel and no-ops if already present, and
+# aborts loudly if the pristine harbor source has drifted. This is what
+# lets a fresh clone + `uv tool install harbor` + `scripts/anubis-run ...`
+# succeed without hand-editing the installed tool. See patches/README.md.
+"$_root/patches/apply.sh" || {
+    _err "harbor patch step failed — see output above (patches/README.md lists exit codes)"
+    exit 3
+}
+
 # --- go --------------------------------------------------------------------
 # shellcheck disable=SC1091
 . "$_dir/anubis-auth" login >/dev/null
