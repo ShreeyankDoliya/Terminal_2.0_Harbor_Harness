@@ -14,12 +14,21 @@ every step measured, so cost reporting is already correct. What is lost is the
 split between reasoning and answer, which makes GLM look as though it does no
 reasoning at all next to Opus.
 
-This fills the gap from the text that is present, and says so. Two rules keep
-the estimate honest:
+This fills the gap from three sources, in order of preference:
 
-  * a provider-reported non-zero value is never overwritten;
-  * an estimate is capped at the step's own ``completion_tokens``, since
-    reasoning cannot exceed the output actually billed for that step.
+  * ``metrics.extra.output_tokens_details.thinking_tokens`` on a step -- a
+    provider-reported non-zero value is never overwritten;
+  * ``reasoning_content`` text in the trajectory step (Z.ai shape) -- an
+    estimate capped at the step's ``completion_tokens``;
+  * ``thinking_blocks`` inside ``agent/completions/*.json`` sibling to the
+    trajectory (Anthropic shape). Anthropic returns a cryptographic
+    ``signature`` on each block even when the ``thinking`` text is redacted,
+    so the presence of extended thinking is provable per completion. Visible
+    text chars yield a token estimate; when text is redacted (signature only)
+    the count of signed blocks is still recorded so a reader can tell that
+    thinking ran even without a token figure. build_deliverables.py drops the
+    completions directory when it packages the bundle, so this pass must run
+    on the raw run tree (finalize_outputs.sh step 4.5/5 does).
 
 Every touched entry gains ``thinking_tokens_source``, so a reader can tell a
 counted value from an estimated one. Entries the provider did report are
@@ -37,6 +46,8 @@ from pathlib import Path
 CHARS_PER_TOKEN = 4
 PROVIDER = "provider"
 ESTIMATED = "estimated_from_reasoning_content"
+COMPLETIONS_TEXT = "estimated_from_completions_thinking_blocks"
+COMPLETIONS_SIGNATURE = "provider_signature_only"
 
 
 def _reasoning_chars(node: dict) -> int:
@@ -53,6 +64,38 @@ def _reasoning_chars(node: dict) -> int:
         elif isinstance(cur, list):
             stack.extend(cur)
     return total
+
+
+def _completions_summary(traj_path: Path) -> dict | None:
+    """Aggregate thinking evidence from sibling ``agent/completions/*.json``.
+
+    Returns ``{"chars": int, "signatures": int}`` or ``None`` when the sibling
+    directory does not exist or carries no thinking evidence."""
+    comp_dir = traj_path.parent / "completions"
+    if not comp_dir.is_dir():
+        return None
+    chars = signatures = 0
+    for cp in sorted(comp_dir.glob("*.json")):
+        try:
+            data = json.loads(cp.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        resp = data.get("response") or {}
+        for ch in resp.get("choices") or []:
+            if not isinstance(ch, dict):
+                continue
+            msg = ch.get("message") or {}
+            for tb in msg.get("thinking_blocks") or []:
+                if not isinstance(tb, dict):
+                    continue
+                if tb.get("signature"):
+                    signatures += 1
+                t = tb.get("thinking")
+                if isinstance(t, str):
+                    chars += len(t)
+    if not signatures and not chars:
+        return None
+    return {"chars": chars, "signatures": signatures}
 
 
 def backfill_step(step: dict) -> int | None:
@@ -87,15 +130,15 @@ def backfill_step(step: dict) -> int | None:
     return estimate
 
 
-def backfill_file(path: Path, dry_run: bool) -> tuple[int, int]:
-    """(steps updated, tokens attributed) for one trajectory.json."""
+def backfill_file(path: Path, dry_run: bool) -> tuple[int, int, int]:
+    """(steps_updated, tokens_attributed, signatures_found) for one trajectory."""
     try:
         doc = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError):
-        return (0, 0)
+        return (0, 0, 0)
     steps = doc.get("steps")
     if not isinstance(steps, list):
-        return (0, 0)
+        return (0, 0, 0)
 
     updated = attributed = 0
     for step in steps:
@@ -106,17 +149,45 @@ def backfill_file(path: Path, dry_run: bool) -> tuple[int, int]:
             updated += 1
             attributed += got
 
-    if updated and not dry_run:
-        # Roll the per-step estimates into the run total so the two agree.
-        final = doc.get("final_metrics")
-        if isinstance(final, dict):
-            final["total_thinking_tokens"] = sum(
-                (s.get("metrics", {}).get("extra", {})
-                  .get("output_tokens_details", {}) or {}).get("thinking_tokens", 0)
-                for s in steps if isinstance(s, dict))
-            final["total_thinking_tokens_source"] = ESTIMATED
+    dirty = updated > 0
+    final = doc.get("final_metrics")
+
+    # Per-step Z.ai rollup: sum step estimates into the run total so they agree.
+    if dirty and isinstance(final, dict):
+        final["total_thinking_tokens"] = sum(
+            (s.get("metrics", {}).get("extra", {})
+              .get("output_tokens_details", {}) or {}).get("thinking_tokens", 0)
+            for s in steps if isinstance(s, dict))
+        final["total_thinking_tokens_source"] = ESTIMATED
+
+    # Anthropic-shaped completions log sits next to trajectory.json until
+    # build_deliverables.py drops it. Signature proves thinking ran even when
+    # the returned text is redacted; visible text yields a char-based estimate.
+    summary = _completions_summary(path)
+    signatures = summary["signatures"] if summary else 0
+    if summary:
+        if not isinstance(final, dict):
+            final = {}
+            doc["final_metrics"] = final
+        final["extended_thinking_blocks_with_signature"] = summary["signatures"]
+        source = final.get("total_thinking_tokens_source")
+        if summary["chars"] > 0 and source != PROVIDER:
+            est = max(1, summary["chars"] // CHARS_PER_TOKEN)
+            cap = final.get("total_completion_tokens")
+            if isinstance(cap, int) and cap > 0:
+                est = min(est, cap)
+            base = final.get("total_thinking_tokens") or 0
+            final["total_thinking_tokens"] = base + est
+            final["total_thinking_tokens_source"] = COMPLETIONS_TEXT
+            attributed += est
+        elif summary["signatures"] > 0 and source not in (PROVIDER, ESTIMATED, COMPLETIONS_TEXT):
+            final.setdefault("total_thinking_tokens", 0)
+            final["total_thinking_tokens_source"] = COMPLETIONS_SIGNATURE
+        dirty = True
+
+    if dirty and not dry_run:
         path.write_text(json.dumps(doc, indent=2) + "\n")
-    return (updated, attributed)
+    return (updated, attributed, signatures)
 
 
 def main(argv=None) -> int:
@@ -126,17 +197,19 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
 
-    files = touched = steps = tokens = 0
+    files = touched = steps = tokens = signatures = 0
     for p in sorted(a.root.rglob("agent/trajectory.json")):
         files += 1
-        u, t = backfill_file(p, a.dry_run)
-        if u:
+        u, t, sig = backfill_file(p, a.dry_run)
+        if u or sig:
             touched += 1
             steps += u
             tokens += t
+            signatures += sig
     verb = "would attribute" if a.dry_run else "attributed"
     print(f"  scanned {files} trajectory file(s); {verb} {tokens:,} thinking "
-          f"token(s) across {steps} step(s) in {touched} file(s)")
+          f"token(s) across {steps} step(s) in {touched} file(s); "
+          f"{signatures:,} thinking block signature(s) recorded")
     return 0
 
 
