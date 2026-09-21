@@ -91,6 +91,21 @@ class OpenHands(BaseInstalledAgent):
             env="LLM_DISABLE_VISION",
             type="bool",
         ),
+        EnvVar(
+            "extended_thinking_budget",
+            env="LLM_EXTENDED_THINKING_BUDGET",
+            type="int",
+        ),
+        EnvVar(
+            "max_input_tokens",
+            env="LLM_MAX_INPUT_TOKENS",
+            type="int",
+        ),
+        EnvVar(
+            "max_output_tokens",
+            env="LLM_MAX_OUTPUT_TOKENS",
+            type="int",
+        ),
     ]
 
     def __init__(

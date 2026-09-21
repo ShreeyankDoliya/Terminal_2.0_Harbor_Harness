@@ -212,6 +212,14 @@ def main():
     temperature_raw = os.environ.get("LLM_TEMPERATURE")
     if temperature_raw:
         llm_kwargs["temperature"] = float(temperature_raw)
+    if reasoning_effort := os.environ.get("LLM_REASONING_EFFORT"):
+        llm_kwargs["reasoning_effort"] = reasoning_effort
+    if thinking_budget := os.environ.get("LLM_EXTENDED_THINKING_BUDGET"):
+        llm_kwargs["extended_thinking_budget"] = int(thinking_budget)
+    if max_input_tokens := os.environ.get("LLM_MAX_INPUT_TOKENS"):
+        llm_kwargs["max_input_tokens"] = int(max_input_tokens)
+    if max_output_tokens := os.environ.get("LLM_MAX_OUTPUT_TOKENS"):
+        llm_kwargs["max_output_tokens"] = int(max_output_tokens)
     llm = LLM(**llm_kwargs)
 
     # Configure tools

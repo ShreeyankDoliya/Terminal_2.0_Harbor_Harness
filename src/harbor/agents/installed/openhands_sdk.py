@@ -47,6 +47,9 @@ class OpenHandsSDK(BaseInstalledAgent):
         collect_token_ids: bool = False,
         max_iterations: int | None = None,
         temperature: float | None = None,
+        extended_thinking_budget: int | None = None,
+        max_input_tokens: int | None = None,
+        max_output_tokens: int | None = None,
         python_version: str = "3.12",
         *args,
         **kwargs,
@@ -74,6 +77,9 @@ class OpenHandsSDK(BaseInstalledAgent):
         self._collect_token_ids = collect_token_ids
         self._max_iterations = max_iterations
         self._temperature = temperature
+        self._extended_thinking_budget = extended_thinking_budget
+        self._max_input_tokens = max_input_tokens
+        self._max_output_tokens = max_output_tokens
         self._python_version = str(python_version)
 
     @staticmethod
@@ -225,6 +231,18 @@ class OpenHandsSDK(BaseInstalledAgent):
 
         if self._temperature is not None:
             env["LLM_TEMPERATURE"] = str(self._temperature)
+
+        if self._reasoning_effort is not None:
+            env["LLM_REASONING_EFFORT"] = self._reasoning_effort
+
+        if self._extended_thinking_budget is not None:
+            env["LLM_EXTENDED_THINKING_BUDGET"] = str(self._extended_thinking_budget)
+
+        if self._max_input_tokens is not None:
+            env["LLM_MAX_INPUT_TOKENS"] = str(self._max_input_tokens)
+
+        if self._max_output_tokens is not None:
+            env["LLM_MAX_OUTPUT_TOKENS"] = str(self._max_output_tokens)
 
         # Build the command that runs our agent script
         command = f"""

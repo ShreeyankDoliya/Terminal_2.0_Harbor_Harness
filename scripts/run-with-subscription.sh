@@ -90,6 +90,14 @@ DEFAULT_JUDGE="claude-sonnet-4-6"
 # change, and the Codex backend fails a bad id with a fatal 400.
 DEFAULT_CODEX_JUDGE="gpt-5.6-sol"
 
+# LLM knobs the reference harness sets on every run (harness/input/
+# agent-command.*.sh). Forwarded to the openhands container via --ae
+# below so ours matches reference exactly. Caller env overrides win.
+DEFAULT_LLM_TEMPERATURE="1.0"
+DEFAULT_LLM_MAX_OUTPUT_TOKENS="64000"
+DEFAULT_MAX_ITERATIONS="350"
+DEFAULT_LLM_EXTENDED_THINKING_BUDGET="32000"
+
 # --- GLM / Z.ai route -----------------------------------------------------
 # Z.ai serves an Anthropic-compatible API, so the claude-code agent needs no
 # change: harbor keeps the model string verbatim whenever ANTHROPIC_BASE_URL is
@@ -604,8 +612,27 @@ PY
             "--ae" "LLM_BASE_URL=$_oh_llm_url"
             "--ae" "LLM_API_KEY=$_oh_llm_key"
             "--ae" "LLM_MODEL=$_oh_llm_model"
+            "--ae" "LLM_TEMPERATURE=${LLM_TEMPERATURE:-$DEFAULT_LLM_TEMPERATURE}"
+            "--ae" "LLM_MAX_OUTPUT_TOKENS=${LLM_MAX_OUTPUT_TOKENS:-$DEFAULT_LLM_MAX_OUTPUT_TOKENS}"
+            "--ae" "MAX_ITERATIONS=${MAX_ITERATIONS:-$DEFAULT_MAX_ITERATIONS}"
         )
-        _ok "openhands env: LLM_BASE_URL=$_oh_llm_url LLM_MODEL=$_oh_llm_model"
+        # Optional knobs (reference doesn't set them; forward only when caller does).
+        [ -n "${LLM_MAX_INPUT_TOKENS:-}" ]         && HARBOR_ARGS+=("--ae" "LLM_MAX_INPUT_TOKENS=$LLM_MAX_INPUT_TOKENS")
+        [ -n "${LLM_REASONING_EFFORT:-}" ]         && HARBOR_ARGS+=("--ae" "LLM_REASONING_EFFORT=$LLM_REASONING_EFFORT")
+        # Extended thinking budget: Anthropic-only. Default on the subscription
+        # (Anthropic) route so every run emits genuine thinking tokens; opt-in
+        # on zai/glm because glm-5.3 doesn't support extended-thinking (LiteLLM
+        # would 400 or silently drop). Caller env override wins on both routes.
+        if [ "$MODEL_ROUTE" != "zai" ]; then
+            HARBOR_ARGS+=("--ae" "LLM_EXTENDED_THINKING_BUDGET=${LLM_EXTENDED_THINKING_BUDGET:-$DEFAULT_LLM_EXTENDED_THINKING_BUDGET}")
+            _oh_thinking_display="${LLM_EXTENDED_THINKING_BUDGET:-$DEFAULT_LLM_EXTENDED_THINKING_BUDGET}"
+        elif [ -n "${LLM_EXTENDED_THINKING_BUDGET:-}" ]; then
+            HARBOR_ARGS+=("--ae" "LLM_EXTENDED_THINKING_BUDGET=$LLM_EXTENDED_THINKING_BUDGET")
+            _oh_thinking_display="$LLM_EXTENDED_THINKING_BUDGET"
+        else
+            _oh_thinking_display="off (zai route)"
+        fi
+        _ok "openhands env: LLM_MODEL=$_oh_llm_model LLM_TEMPERATURE=${LLM_TEMPERATURE:-$DEFAULT_LLM_TEMPERATURE} LLM_MAX_OUTPUT_TOKENS=${LLM_MAX_OUTPUT_TOKENS:-$DEFAULT_LLM_MAX_OUTPUT_TOKENS} MAX_ITERATIONS=${MAX_ITERATIONS:-$DEFAULT_MAX_ITERATIONS} LLM_EXTENDED_THINKING_BUDGET=$_oh_thinking_display"
         ;;
 esac
 
