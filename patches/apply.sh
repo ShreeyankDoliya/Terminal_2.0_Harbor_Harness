@@ -159,5 +159,84 @@ else:
     p2.write_text(src2.replace(original2, replacement2, 1))
     print("[patches] verifier.py: patched (tolerates non-numeric metadata fields)")
 
+# ---- 3. openhands_sdk_runner.py: forward dropped LLM knobs ----------------
+p3, src3 = load("agents/installed/openhands_sdk_runner.py", 2)
+sentinel3 = "anubis patch 3"
+if sentinel3 in src3:
+    print("[patches] openhands_sdk_runner.py: already patched")
+else:
+    original3 = (
+        '    temperature_raw = os.environ.get("LLM_TEMPERATURE")\n'
+        "    if temperature_raw:\n"
+        '        llm_kwargs["temperature"] = float(temperature_raw)\n'
+        "    llm = LLM(**llm_kwargs)\n"
+    )
+    replacement3 = (
+        '    temperature_raw = os.environ.get("LLM_TEMPERATURE")\n'
+        "    if temperature_raw:\n"
+        '        llm_kwargs["temperature"] = float(temperature_raw)\n'
+        "    # anubis patch 3: this runner only ever forwarded model/api_key/base_url/\n"
+        "    # temperature, so every other LLM_* the wrapper injects was silently\n"
+        "    # dropped and the SDK defaults applied (num_retries=5, stream=False,\n"
+        "    # extended_thinking_budget=200000). stream=True is the load-bearing one:\n"
+        "    # the OAuth bridge has a keepalive streaming path, while non-streaming\n"
+        "    # Opus turns get cut with httpx.RemoteProtocolError (connection closed,\n"
+        "    # no response). Set LLM_STREAM=0 to fall back to non-streaming.\n"
+        '    if os.environ.get("LLM_STREAM", "1") == "1":\n'
+        '        llm_kwargs["stream"] = True\n'
+        "    for _env, _key in (\n"
+        '        ("LLM_NUM_RETRIES", "num_retries"),\n'
+        '        ("LLM_MAX_OUTPUT_TOKENS", "max_output_tokens"),\n'
+        '        ("LLM_EXTENDED_THINKING_BUDGET", "extended_thinking_budget"),\n'
+        "    ):\n"
+        "        _raw = os.environ.get(_env)\n"
+        "        if _raw:\n"
+        "            llm_kwargs[_key] = int(_raw)\n"
+        "    llm = LLM(**llm_kwargs)\n"
+    )
+    original3b = (
+        '    max_iter_raw = os.environ.get("MAX_ITERATIONS")\n'
+        "    if max_iter_raw:\n"
+        '        conv_kwargs["max_iteration_per_run"] = int(max_iter_raw)\n'
+        '        logger.debug(f"Max iterations per run: {max_iter_raw}")\n'
+        "    conversation = Conversation(**conv_kwargs)\n"
+    )
+    replacement3b = (
+        '    max_iter_raw = os.environ.get("MAX_ITERATIONS")\n'
+        "    if max_iter_raw:\n"
+        '        conv_kwargs["max_iteration_per_run"] = int(max_iter_raw)\n'
+        '        logger.debug(f"Max iterations per run: {max_iter_raw}")\n'
+        "    # anubis patch 3 (cont.): LLM.stream is silently discarded unless an\n"
+        "    # on_token callback reaches llm.completion (sdk/llm/llm.py: 'Streaming\n"
+        "    # requested without an on_token callback'). Conversation.token_callbacks\n"
+        "    # is the only public route: it becomes _on_token -> agent.step(on_token=)\n"
+        "    # -> StreamContext.token_callback -> llm.completion(on_token=). Verified:\n"
+        "    # without this the wire body carries stream=None, with it stream=True.\n"
+        "    # Non-streaming matters because a sealed task proxies all container TCP\n"
+        "    # through gost, which drops a connection that sits silent for minutes\n"
+        "    # while Opus thinks -- surfacing as RemoteProtocolError/ApiOverloadedError.\n"
+        '    if llm_kwargs.get("stream"):\n'
+        '        conv_kwargs["token_callbacks"] = [lambda _chunk: None]\n'
+        "    conversation = Conversation(**conv_kwargs)\n"
+    )
+    if original3b not in src3:
+        print(
+            "[patches] openhands_sdk_runner.py: pristine Conversation() block not "
+            "found — harbor upstream has changed the SDK runner. Refusing to guess.",
+            file=sys.stderr,
+        )
+        sys.exit(5)
+    if original3 not in src3:
+        print(
+            "[patches] openhands_sdk_runner.py: pristine llm_kwargs block not "
+            "found — harbor upstream has changed the SDK runner. Refusing to guess.",
+            file=sys.stderr,
+        )
+        sys.exit(5)
+    src3 = src3.replace(original3, replacement3, 1)
+    src3 = src3.replace(original3b, replacement3b, 1)
+    p3.write_text(src3)
+    print("[patches] openhands_sdk_runner.py: patched (forwards stream + LLM_* knobs)")
+
 print("[patches] all patches applied")
 PY
