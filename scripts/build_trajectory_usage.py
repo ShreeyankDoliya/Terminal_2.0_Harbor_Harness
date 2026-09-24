@@ -125,6 +125,36 @@ def _read_json(path: Path) -> Optional[dict]:
     return data if isinstance(data, dict) else None
 
 
+def _backfill_trajectory_cost(trial_dir: Path, cost: float) -> bool:
+    """Write a harness-priced cost into a trajectory that reports 0.0.
+
+    Only reached for models litellm cannot price (Z.ai/GLM), where the agent
+    computes 0.0 inside the container and ``trajectory.json`` would otherwise
+    read as a free run while the usage record carries the real figure. The
+    provenance marker goes in ``final_metrics.extra`` -- an allowed field --
+    because ATIF's FinalMetrics forbids unknown top-level keys, and a consumer
+    must be able to tell an estimate from an agent-metered number.
+
+    Never raises: a trajectory that cannot be updated keeps its 0.0 and the
+    usage record (the billing source of truth) is unaffected.
+    """
+    path = trial_dir / "agent" / "trajectory.json"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        fm = doc.get("final_metrics")
+        if not isinstance(fm, dict) or _as_number(fm.get("total_cost_usd")):
+            return False
+        fm["total_cost_usd"] = cost
+        extra = fm.get("extra")
+        fm["extra"] = {**extra} if isinstance(extra, dict) else {}
+        fm["extra"]["cost_source"] = "anubis_rate_table"
+        path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    except (OSError, ValueError, TypeError) as e:
+        _LOG.debug("could not backfill cost into %s: %s", path, e)
+        return False
+    return True
+
+
 def _as_number(value: Any) -> Optional[float | int]:
     """Coerce to a number, or ``None``. Never invents a zero for missing data."""
     if isinstance(value, bool) or value is None:
@@ -428,6 +458,28 @@ def build_record(
         metrics.cache_creation_tokens if cache_creation_as_output_cache else 0
     )
 
+    # The agent reports its own cost, computed inside the container from
+    # litellm's table. On a non-Anthropic route (Z.ai/GLM) that table has no
+    # entry, so the agent reports 0 or nothing -- price it here instead
+    # rather than sending a zero that reads as "this run was free".
+    trajectory_cost = metrics.cost_usd or _price_from_table(
+        identity.model_name,
+        # harbor's total_prompt_tokens is cache-INCLUSIVE, unlike the
+        # Anthropic judge usage block whose input_tokens excludes cache.
+        # Passing it whole would bill the cached tokens twice -- once at the
+        # full input rate and again at the cache rate.
+        _fresh_input_tokens(
+            metrics.input_tokens,
+            metrics.cache_read_tokens,
+            metrics.cache_creation_tokens,
+        ),
+        metrics.output_tokens,
+        metrics.cache_read_tokens,
+        metrics.cache_creation_tokens,
+    )
+    if not metrics.cost_usd and trajectory_cost:
+        _backfill_trajectory_cost(trial_dir, trajectory_cost)
+
     record: dict[str, Any] = {
         **project.to_metadata(),
         "task_id": _bare_task_id(identity.task_id),
@@ -439,26 +491,7 @@ def build_record(
         "trajectory_output_tokens": metrics.output_tokens,
         "trajectory_input_cache_tokens": metrics.cache_read_tokens,
         "trajectory_output_cache_tokens": output_cache,
-        # The agent reports its own cost, computed inside the container from
-        # litellm's table. On a non-Anthropic route (Z.ai/GLM) that table has no
-        # entry, so the agent reports 0 or nothing -- price it here instead
-        # rather than sending a zero that reads as "this run was free".
-        "trajectory_cost_usd": metrics.cost_usd
-        or _price_from_table(
-            identity.model_name,
-            # harbor's total_prompt_tokens is cache-INCLUSIVE, unlike the
-            # Anthropic judge usage block whose input_tokens excludes cache.
-            # Passing it whole would bill the cached tokens twice -- once at the
-            # full input rate and again at the cache rate.
-            _fresh_input_tokens(
-                metrics.input_tokens,
-                metrics.cache_read_tokens,
-                metrics.cache_creation_tokens,
-            ),
-            metrics.output_tokens,
-            metrics.cache_read_tokens,
-            metrics.cache_creation_tokens,
-        ),
+        "trajectory_cost_usd": trajectory_cost,
         "subscription_id": subscription_id,
         "judge_lines": build_judge_lines(trial_dir),
     }
