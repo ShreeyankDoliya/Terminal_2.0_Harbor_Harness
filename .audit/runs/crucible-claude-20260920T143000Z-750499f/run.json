@@ -1,7 +1,0 @@
-{
-  "schema": "trinity.run/v1",
-  "instrument": "CRUCIBLE",
-  "run_id": "crucible-claude-20260920t143000z-750499f",
-  "principal": "claude",
-  "started_at": "2026-09-20T14:30:00Z"
-}

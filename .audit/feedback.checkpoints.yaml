@@ -1,7 +1,0 @@
-checkpoints:
-- entry_hash: 259389943d5de69d0310aa3bf358b617f7c5fc96d308333ad1784f999ce13b68
-  published_at: '2026-09-20T11:22:54Z'
-  seq: 3
-  signed_by: crucible-claude-20260920T112254Z-a311b5
-run_id: crucible-claude-20260920T112254Z-a311b5
-schema_version: 1
