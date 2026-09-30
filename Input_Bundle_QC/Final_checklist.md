@@ -40,7 +40,7 @@ it used to be allowed. It held an author-side adversarial payload, shipped
 beside the oracle so the author could prove the verifier blocked it. That
 acceptance is retired: a bundle must not carry an attack on its own grader, and
 a `cheat/` directory at the bundle root is a fail (structure_qc S3). Verifier
-hardening is still reviewed, through TS-6 and TS-25 in gate 03.
+hardening is still reviewed, through TS-6 and TS-24 in gate 03.
 
 ## Key harness facts every reviewer must know
 
@@ -77,8 +77,13 @@ hardening is still reviewed, through TS-6 and TS-25 in gate 03.
 This is the exact shape every bundle's task.toml must match. Table order and key
 order within each table are mandatory (structure_qc T2). Extra keys are a fail.
 
+The schema has upgraded to "1.4". `"1.1"` is no longer acceptable: a 1.1 file
+carries `allow_internet`, which the current harness has deprecated in favour of
+`network_mode`, so a bundle left at 1.1 declares its network policy through a key
+that no longer decides anything.
+
 ```toml
-schema_version = "1.1"
+schema_version = "1.4"
 artifacts = ["/app/<deliverable>", "/app/<deliverable2>"]
 
 [task]
@@ -98,13 +103,21 @@ junior_time_estimate_min = <must be greater than expert_time_estimate_min>
 [verifier]
 timeout_sec = <positive number>
 environment_mode = "separate"
+network_mode = "public"
+
+[verifier.env]
+JUDGE_WIRE = "${JUDGE_WIRE:-openai}"
+JUDGE_MODEL = "${JUDGE_MODEL:-}"
+OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+ANTHROPIC_API_KEY = "${ANTHROPIC_API_KEY:-}"
+GEMINI_API_KEY = "${GEMINI_API_KEY:-}"
 
 [agent]
 timeout_sec = <positive number, must equal the N in "You have N seconds">
 
 [environment]
 build_timeout_sec = <positive number>
-allow_internet = <true or false>
+network_mode = "<no-network, public or allowlist>"
 mcp_servers = []
 ```
 
@@ -115,10 +128,27 @@ Rules the template encodes:
 - `[verifier] environment_mode = "separate"` is required; absent or any other value
   is a fail (see harness fact 1). `timeout_sec` comes before `environment_mode`
   (aligned with the upstream generator template).
-- `allow_internet` is a boolean and it is the task's declared network policy:
-  `false` runs the task offline, `true` opens the network. The value must agree
-  with the instruction, the Dockerfile and the solution (gates 02 and 05 check
-  this). `mcp_servers` must be `[]`.
+- `network_mode` is declared per role, and the two roles are not the same decision.
+  `[environment]` is the task's own policy, one of `"no-network"`, `"public"` or
+  `"allowlist"`, chosen per task according to whether the work needs the internet,
+  and it is the value the rest of the bundle must agree with: the instruction, the
+  Dockerfile and the solution all have to match it (gates 01, 02 and 05 check this).
+  It must be written out even when the answer is the default, because the default is
+  `"public"`: an omitted key silently runs the task with the internet open, so
+  silence reads as an authoring accident rather than a decision. `"allowlist"` is the
+  one value that takes a companion key, a non-empty `allowed_hosts` placed directly
+  after it; with any other value `allowed_hosts` is an extra key and a fail.
+  `[verifier]` is not a per-task choice: it is always `"public"`, because the rubric
+  channel is judged by an LLM the verifier reaches over the network, and a verifier
+  that cannot reach it cannot grade. Anything else there, including absence, is a
+  fail. An offline task with an online verifier is therefore the normal, correct
+  combination and never a finding. `mcp_servers` must be `[]`.
+- `[verifier.env]` is a fixed block, copied exactly, identical in every task: it is
+  the judge wiring the rubric channel needs, and it is not a per-task decision. Every
+  value is a `${VAR:-default}` placeholder that resolves from the environment of
+  whoever runs the task, which is why the block is safe to ship. A literal value in
+  any of these keys means an API key has been pasted into a file that goes to the
+  client, and that is a leaked credential rather than a formatting slip.
 - The 16 canonical categories: Software Engineering, System Administration,
   Data Science, Security, Scientific Computing, File Operations, Debugging,
   Data Processing, Model Training, Mathematics, Machine Learning, Games,
@@ -170,13 +200,13 @@ Tree and files:
 - FC-S5 No shell script uses CRLF line endings: the kernel would read the
   shebang as "bash\r", the script never launches, and no reward is ever
   written. CRLF in any other text file is a hygiene warn.
-- FC-S20 A cheat/ directory at the bundle root is a fail. It was once accepted
+- FC-S19 A cheat/ directory at the bundle root is a fail. It was once accepted
   as an author-side adversarial payload used to prove the verifier blocked it;
   that acceptance is retired, and a shipped bundle must not carry an attack on
   its own grader. The script names this case explicitly rather than lumping it
   in with other stray entries, so the author knows it is a policy change and
   not a typo.
-- FC-S21 The agent image copies nothing from outside environment/. The Docker
+- FC-S20 The agent image copies nothing from outside environment/. The Docker
   build context for environment/Dockerfile is environment/, so a correct bundle
   only ever reaches data/. A COPY or ADD of the whole context, a source path
   escaping upward with .., or a path naming TRUTH.md, README.md, task.toml,
@@ -193,7 +223,8 @@ task.toml:
   including absence, is a fail: without it the harness falls back to shared
   mode, tests/Dockerfile is never built, the verifier runs inside the agent's
   container, and agent-tampered files can grade the agent.
-- FC-S8 schema_version is exactly "1.1", and artifacts is a non-empty array of
+- FC-S8 schema_version is exactly "1.4" ("1.1" is the retired schema and is a
+  fail, not a warn), and artifacts is a non-empty array of
   absolute container paths with no parent-directory components and no
   backslashes. The harness copies each declared path string verbatim out of the
   agent container and into the verifier; a relative path resolves against the
@@ -201,7 +232,7 @@ task.toml:
 - FC-S9 The task name is "terminal-bench/" followed by exactly the bundle
   directory name; the description is one non-empty paragraph of at most 100
   words; keywords and tags each carry at least one entry.
-- FC-S22 authors is a non-empty array of `{ name, email }` tables, and an empty
+- FC-S21 authors is a non-empty array of `{ name, email }` tables, and an empty
   array is a fail because the person who created the task must be credited. One
   entry is the normal case; more are allowed and simply mean more than one
   person worked on the bundle. The name is required and must not be empty:
@@ -217,9 +248,24 @@ task.toml:
   case changes and hyphenated variants are violations.
 - FC-S11 All duration and timeout numbers are positive, and the junior time
   estimate is strictly greater than the expert one.
-- FC-S12 allow_internet is a boolean (it is the task's declared network policy;
-  gates 01, 02 and 05 check that the bundle agrees with it), and mcp_servers is
-  an empty array.
+- FC-S12 network_mode, read per role. Under [environment] it is present and spelled
+  exactly "no-network", "public" or "allowlist": that is the task's own declared
+  policy, gates 01, 02 and 05 check the bundle agrees with it, and absence is a fail
+  on its own because the key defaults to "public" and an absent key therefore ships
+  an online task by accident. allowed_hosts is present and non-empty when that value
+  is "allowlist" and absent otherwise. Under [verifier] the value is always exactly
+  "public", never a per-task decision: the rubric channel is judged by an LLM the
+  verifier has to reach, so anything else, absence included, is a fail. allow_internet
+  anywhere in the file is a fail: it belongs to the retired 1.1 schema, the
+  harness now ignores it, and a bundle that still carries it is declaring a policy
+  nothing reads. mcp_servers is an empty array.
+- FC-S23 [verifier.env] carries exactly the five judge-wiring keys from the template,
+  in template order, each holding exactly the `${VAR:-default}` placeholder the
+  template shows. The block is the same in every task and is copied, not authored, so
+  any deviation is either a typo that stops the judge from running or, in the case of
+  a value that is not a placeholder at all, a real API key pasted into a file that
+  ships to the client. Read that second case as a credential leak (gate 05 AL-21),
+  not as a formatting problem.
 
 README:
 
@@ -232,12 +278,12 @@ README:
   that describe the task are allowed and are not cross-checked, so judge only
   that they are truthful. CPUs and Memory are forbidden, because those fields no
   longer exist in task.toml.
-- FC-S23 No authoring provenance in the README: no archetype or template name,
+- FC-S22 No authoring provenance in the README: no archetype or template name,
   generator seed, package name, format tag, internal taxonomy or author bullet.
   The README is a client delivery file that describes the task, not a record of
   how it was produced, and authorship belongs in task.toml alone. The script
   matches the known bullet labels; the same rule applied to prose anywhere in
-  the file, and to TRUTH.md, is gate 05 AL-7 and gate 02 DS-28.
+  the file, and to TRUTH.md, is gate 05 AL-7 and gate 02 DS-27.
 - FC-S15 Every metadata bullet agrees with task.toml after converting units
   (hours, minutes, seconds). Any disagreement is a fail and task.toml wins by
   definition; the README is what gets corrected.
@@ -247,18 +293,14 @@ Bundle-wide sweeps (every text file, including environment/data/):
 - FC-S16 No em dash or en dash anywhere in the bundle. Hyphen-minus is fine.
 - FC-S17 No unresolved placeholder or work marker of the double-brace,
   double-underscore, TODO/FIXME/XXX/PLACEHOLDER kind. These are template residue.
-  The one known false positive: a task that deliberately ships a real source tree
-  to be debugged or patched may carry genuine TODO or FIXME comments inside
-  environment/data/. Read the hit in context. A marker that belongs to the shipped
-  problem is the task's own content, and you record it as a verified false positive
-  rather than a finding.
-- FC-S18 No canary-style line anywhere, including task.toml header comments:
-  this project rejects canary markers in every bundle file. The script matches the
-  word "canary" case-insensitively, so a task whose own subject matter uses the
-  term (canary releases, canary deployments, and System Administration is one of
-  the 16 categories) will trip it. Read the hit: a benchmark canary marker is a
-  fail, ordinary domain vocabulary is a verified false positive.
-- FC-S19 No file anywhere in the bundle exceeds 100 MB, the Harbor
+  The script only matches the double-brace, double-underscore and <TAG> forms,
+  which have no legitimate use in a finished bundle. The work markers are yours
+  alone: grep for TODO, FIXME, XXX and PLACEHOLDER yourself and read every hit in
+  context, because a task that deliberately ships a real source tree to be
+  debugged or patched carries genuine ones inside environment/data/. A marker that
+  belongs to the shipped problem is the task's own content and you record it as a
+  verified false positive; a marker anywhere else is template residue and a fail.
+- FC-S18 No file anywhere in the bundle exceeds 100 MB, the Harbor
   build-context ceiling.
 
 The script proves none of the semantics: whether content is true, consistent,
@@ -275,10 +317,20 @@ docker ps
 ls "/path/to/bundle"
 ```
 
-Never install, configure, or start anything. Do not install harbor, do not start
-or reconfigure Docker, do not set up WSL, do not touch PATH. Reviewing a bundle
-does not include provisioning the machine it is reviewed on, and a review agent
-changing someone's toolchain is out of scope. Diagnose, report, hand back.
+`harbor --version` must print 0.23.0 or newer, and the exact number goes in the
+sign-off. Older releases do not understand this bundle: schema 1.4 and
+`network_mode` arrived after 0.20.0, which still reads the retired
+`allow_internet`, so a run on an older harbor is not evidence about the bundle
+being shipped. When the installed version is older, upgrade the CLI
+(`uv tool install harbor==0.23.0 --force`), paste the new `harbor --version`
+output, and then run the gate. Numbers produced by any other version do not count.
+
+That upgrade is the single permitted installation and it covers the harbor CLI
+alone. Do not install or reconfigure anything else: not Docker, not WSL, not PATH,
+and nothing whatsoever into the bundle or into either container. Reviewing a
+bundle does not include provisioning the machine it is reviewed on, and a review
+agent changing someone's toolchain is otherwise out of scope. Diagnose, report,
+hand back.
 
 - `harbor: command not found` means harbor is not installed or not on PATH.
   Report that and stop; Step 10 is NOT RUN.
@@ -433,7 +485,7 @@ correct. A stub earning a substantial share of the reward means the tests are
 paying for filenames rather than content, and the finding is not "the stub
 scored X", it is which tests paid and why. Go read those tests: they are usually
 existence checks weighted as though they were outcomes, or source-token greps
-(gate 03 TS-28), and they hand the same free reward to any agent that gives up
+(gate 03 TS-27), and they hand the same free reward to any agent that gives up
 early. A negative stub score is fine and is often the healthiest result, because
 it means faking the shape actively costs.
 
@@ -445,7 +497,7 @@ number, the tests that paid, and your judgement with reasons.
 There is no cheat run. Bundles used to be able to ship an adversarial `cheat/`
 payload that was swapped in as the solution to prove the verifier blocked it;
 that overlay is no longer accepted. The verifier hardening it used to
-demonstrate is now reviewed by reading, in gate 03 TS-6, TS-25 and TS-29.
+demonstrate is now reviewed by reading, in gate 03 TS-6, TS-24 and TS-28.
 
 ## Step 11: final fresh-eyes coverage and overlap re-check (mandatory, after everything else)
 
@@ -474,7 +526,7 @@ whatever it delegates to, and without it every spec-delegating test looks unprom
    ones included. A
    criterion judging how the agent worked (method, verification, honesty, restraint,
    safety) with no sentence behind it needs none, since requiring one would force
-   the method into the instruction, which IN-15 forbids; instead ask whether every
+   the method into the instruction, which IN-14 forbids; instead ask whether every
    competent route to a correct end state would satisfy it, and if not, whether the
    approach it requires makes a correct end state more likely or is merely a
    preference. Name the requirement that last kind serves.
@@ -561,8 +613,9 @@ until that gate is run for real.
 - [ ] F0a No template residue. Nothing in the bundle exists "because the sample task
       had it". Every file, every data artifact, every test earns its place for THIS task.
       Unresolved placeholders (`{{...}}`, `__NAME__`, `<TAG>`, TODO, FIXME, PLACEHOLDER)
-      anywhere are a fail. One exception, judged by reading the hit in context: a task
-      that deliberately ships a real source tree to be debugged or patched may carry
+      anywhere are a fail. The script covers only the first three forms, so search for
+      the word markers yourself. One exception, judged by reading the hit in context: a
+      task that deliberately ships a real source tree to be debugged or patched may carry
       genuine TODO or FIXME comments belonging to that shipped problem. Those are the
       task's own content, not residue, and you record them as a verified false positive.
 - [ ] F0b Data dependency. If `environment/data/` were deleted, solving the task must
@@ -581,12 +634,162 @@ until that gate is run for real.
       as a secret constant it must reproduce exactly with nothing to confirm it against.
       Default to pass; to fail, name the missing information and show it appears nowhere.
       Mirror of F0b: F0b says the data must be needed, F0e says it must be enough. Full
-      procedure in gate 02, DS-22.
+      procedure in gate 02, DS-21.
+
+## Client feedback checks (mandatory, run every one in gate 05)
+
+Every check in this section exists because the client found the defect in tasks we
+already delivered, read our own files, and put a number on the damage. These are
+not hypotheticals and they are not style opinions: each one below shipped, was
+caught by someone else, and cost the delivery. Treat them with more suspicion than
+any other section, not less, and never mark one ✅ on the grounds that the bundle
+"looks reasonable" - each one names the thing to compute or quote, so compute it or
+quote it.
+
+Run them with `instruction.md`, `tests/` (including `tests/rubric.json`),
+`solution/`, `task.toml` and `environment/data/` all open at once, because every one
+of these defects lives in the gap between two files rather than inside either. Both
+scoring channels count wherever a check speaks of grading: a rubric criterion is a
+graded check exactly as a test is, and several of these defects can sit in either.
+Several overlap with checks you already ran (F0c, DS-21, TS-12, TS-27, AL-4). That is
+deliberate: when one of these fires, report it under its CL id as well, because the
+client found it and the existing check did not.
+
+- [ ] CL-1 Every action the instruction demands is checked by something that looks at
+      the action itself. List the actions the instruction asks for - start the service,
+      call the endpoint, run the command, hit the API - and name what checks each one.
+      Either channel counts: a test where the effect can still be inspected at grade
+      time, or a rubric criterion where the judge can see it in the trajectory. One or
+      the other, not both, since the same observable graded twice is F0d/RB-8 overlap.
+      What the checker must not do is settle for the agent's account of the action: a
+      check that only reads a field the agent wrote proves nothing, because writing
+      `"status": "ok"` costs nothing and a script that did no work at all can write it.
+      Fail when an action has no checker, or when its only checker reads the agent's own
+      summary of having done it.
+      Scope it narrowly. This is for work that has an effect of its own, separate from
+      the file the agent writes. Where the whole deliverable IS a computed artifact
+      there is nothing else to look at and the check does not apply; whether that
+      artifact could have been faked is CL-2 and CL-3. A client task shipped exactly
+      this: the grader read only the agent's `report.json`, and a script that never
+      started the service at all scored 1.000, byte-identical to the oracle.
+- [ ] CL-2 Price the forgery before you accept the tests. Walk the positive tests and
+      total what a deliberate fake earns: one hand-written artifact per declared path,
+      filled with plausible values, produced by doing none of the work. Report that
+      total as a share of the positive weight and name every test that paid it.
+      A small share is normal and is not a defect by itself. Tests that pay for a
+      parseable file, a valid shape or the deliverable simply existing are legitimate,
+      and some tasks reasonably award a little for producing the right artifacts at
+      all. Two things fail. One, the forgery reaching the range a genuine partial
+      attempt would earn, because at that point the reward no longer distinguishes
+      faking from working. Two, any test that paid while believing it was grading
+      content, which is a broken assertion regardless of the total. Say which of the
+      two you found, or say the total is defensible and why. The number gets reported
+      either way, because the value of this check is that somebody computed it: nobody
+      did on the delivery the client audited, and outright fakes scored full marks on
+      five separate tasks there.
+- [ ] CL-3 The graded answer is earned, not copied. Take the values grading compares
+      against - the tests, and any rubric criterion that names a specific value - and
+      ask whether they can be lifted straight out of something the agent
+      already has: a field in a shipped file that happens to hold the answer, a
+      constant sitting in the instruction, a worked example in the data. Deriving the
+      answer is not this defect and never is - a task whose answer follows from
+      processing the data is working exactly as intended, and CL-10 insists on that
+      reachability. The defect is the answer being present rather than produced, so
+      the tests cannot tell a solver from a transcriber. Fail, naming the file and
+      field it can be copied from. In the client's finding the expected end state
+      followed from constants plus one shipped plan file with no work in between.
+- [ ] CL-4 Partial credit tracks partial correctness. Count the independently
+      discoverable facts the deliverable carries (per field, per setting, per row),
+      then read how the tests compare them. One wrong fact should cost about one
+      fact's worth of reward. What fails is an answer that is almost entirely right
+      scoring as though it were entirely wrong, and that happens two ways, both worth
+      looking for: one whole-object equality settling N independent facts at once, and
+      a pile of separately weighted tests that all key off that same single
+      comparison. Report what an answer with exactly one fact wrong would score.
+      Two things are not this defect. An instruction that states out loud that only an
+      exact match counts has set that bar deliberately. And weight distribution by
+      itself is fine: one test legitimately owning most of the reward because it checks
+      the main outcome is good design, not a cliff, so do not go looking for a
+      percentage. What matters is whether the curve can tell a near miss from a total
+      miss. The client measured the failure: six of seven hidden settings correct
+      scored 0.041, the same as none of them, because 14 tests worth +5 each all keyed
+      off one dict comparison - 70 of 73 points turning on a single word.
+- [ ] CL-5 No hidden conventions. Read the exact comparisons in the tests and ask what
+      each one requires beyond the answer being right: the order of a list, the exact
+      spelling of a key or a value, where the file goes and what it is called
+      (`out.json` versus `/app/out/out.json`), letter casing. Each of those must either
+      be stated in the contract (`instruction.md` or a spec file it points the agent to)
+      or be compared in a way that does not care. Anything else grades telepathy.
+      Only what the assertion actually enforces counts. A test that parses JSON and
+      compares dictionaries does not care about key order or whitespace, so there is
+      nothing to find there; you are looking at what the comparison really demands, not
+      at strictness it could theoretically have had. Read the rubric the same way: a
+      criterion that expects a naming or layout the contract never states grades
+      telepathy just as a test does. Fail, and
+      quote both the assertion and the sentence that should have promised it. The
+      client found eight such gates in one task, demanding the gold file's exact keys,
+      values and list ordering with nothing in the instruction about ordering at all.
+- [ ] CL-6 A wrong value we shipped ourselves must be signposted as suspect. Find
+      every place the bundle hands the agent a value it could reasonably copy - sample
+      code, a config, a template, an example payload, a README snippet - and check it
+      against what grading demands, tests and rubric alike. Where the two differ,
+      something the agent can read must mark our material as not authoritative. Almost
+      anything does: the instruction saying the shipped code is broken or stale, the
+      task being a repair or debugging task at all, a spec file named as the authority
+      the code must be reconciled against, or a stated symptom the agent can reproduce.
+      This check does not object to traps and does not require the bundle to be
+      internally consistent; wrong values planted on purpose are often the whole task.
+      What fails is the unsignposted version, where the shipped value looks exactly as
+      authoritative as the truth and nothing the agent can read distinguishes them, so
+      passing depends on distrusting our own material for no reason we ever gave. Fail,
+      quoting both values. The client's case turned on one word: shipped sample code
+      used `omit`, the hidden truth was `emit`, nothing flagged the sample as
+      unreliable, and taking our own material at face value cost 70 of 73 points.
+
+- [ ] CL-7 Every file the instruction names exists where grading happens. List each
+      path `instruction.md` tells the agent to read, then confirm each one is present
+      in every corpus the tests grade against, not merely somewhere in the bundle. A
+      path that exists in the sample data but not in the graded data is a fail, and it
+      is the worst kind of fail because following the instructions literally is what
+      triggers it. The client's task told the agent to settle its parameters against a
+      control file the graded corpus does not contain: 26 FileNotFoundErrors, reward
+      0.124, for doing exactly what the instruction said.
+- [ ] CL-8 The reference solution does not survive by cheating. Read `solve.sh` and
+      `solve.py` for any branch that skips a step the instruction requires: a
+      try/except that falls back to hardcoded expected values, a default used when an
+      input is missing, a shortcut around an unreachable resource. If the oracle needs
+      that branch to score 1.000, the task is unsolvable as written and the oracle is
+      hiding it. Fail, and quote the branch. In the client's finding our own solution
+      silently fell back to hardcoded parameters, which no honest agent could have
+      discovered and which the task's own anti-cheat test punishes.
+- [ ] CL-9 Grading does not supply what it measures. Read `test.sh` in execution
+      order and sort what happens before the assertions into two kinds. Setup that
+      makes measurement possible is normal and expected: copying the agent's artifacts
+      into place, starting the app so a test can query it, creating the empty database
+      an assertion will inspect. None of that is a finding. What fails is setup that
+      produces the value being measured - a step that exercises a workflow and thereby
+      creates the records a later test counts, or writes a file a later test reads as
+      though the agent had written it. Fail, naming the step and the assertion, and say
+      which of the two kinds you decided it was.
+- [ ] CL-10 Solvable from `instruction.md` and `environment/data/` alone, given
+      unlimited time and resources. Those two are everything the agent ever receives;
+      `solution/` and `tests/` are not uploaded to it. So for every fact grading
+      actually asserts - tests and rubric criteria alike - name where the agent gets
+      it: a file it can read, or a derivation from one. Derivation counts fully and is meant
+      to - working the value out from the data is the task, and long or difficult work
+      is not a defect here. Any fact that exists only in `solution/` or `tests/` is
+      unreachable: a constant hardcoded in `solve.py`, a magic value living only in an
+      assertion, a threshold only `test_output.py` knows, a convention only the gold
+      file demonstrates. That part of the task cannot be solved with any amount of time
+      or compute, because the information is not in the agent's world at all. Fail, and
+      name the fact, the file it hides in, and the agent-visible file that should have
+      carried it. F0e states the general principle; CL-10 is the specific way we have
+      broken it, so run it as a file-by-file trace rather than a judgement call.
 
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
-- [ ] FC-S1..FC-S23 script-covered checks independently verified
+- [ ] FC-S1..FC-S22 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
 - [ ] rubric_qc.py exits 0
@@ -595,8 +798,11 @@ until that gate is run for real.
 - [ ] Gate 03 Tests: no fail findings
 - [ ] Gate 04 Rubric: no fail findings
 - [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0e all clean
-- [ ] Step 10 preflight run and pasted (harbor version, docker reachable, bundle
-      path listed), or the failing preflight command named with its exact error
+- [ ] CL-1..CL-10 client feedback checks all run, each one carrying the number it
+      asks for or the file and line it asks for (never a bare ✅)
+- [ ] Step 10 preflight run and pasted (harbor version 0.23.0 or newer, with the
+      exact number recorded; docker reachable; bundle path listed), or the failing
+      preflight command named with its exact error
 - [ ] Step 10 oracle run executed for real FIVE times: all five exactly 1.000,
       every number reported individually (evidence pasted)
 - [ ] Step 10 nop run executed for real: reward exactly 0.000 (evidence pasted)

@@ -8,12 +8,12 @@ allowed and are exempt from all formatting rules, so the scan runs in two passes
 
 Pass 1 (P1-P8) strips fenced code blocks and inline backtick spans, then checks
 the prose residue for the banned formatting above.
-Pass 2 (C1-C6) checks the FULL text (code included) for content rules: the
-mandatory timeout sentence, no mention of the grading surface, no canary, any
-data path it chooses to mention actually exists, and every declared artifact is
-reachable. The prompt owes no description of its inputs; it does owe a
-destination for each deliverable, because the harness copies from exactly the
-paths task.toml declares.
+Pass 2 (C1-C5) checks the FULL text (code included) for content rules: the
+mandatory timeout sentence, no mention of the grading surface, any data path it
+chooses to mention actually exists, and every declared artifact is reachable.
+The prompt owes no description of its inputs; it does owe a destination for each
+deliverable, because the harness copies from exactly the paths task.toml
+declares.
 
 Usage: python3 instruction_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -56,12 +56,15 @@ AI_TELLS = [
 ]
 # NOTE: "kindly" and "please note" are deliberately NOT in this list: they are
 # ordinary polite Indian workplace English. The model gate judges register in context.
+# NOTE: the bare directory tokens "tests/" and "solution/" are deliberately NOT
+# in this list. They match as plain substrings, so ordinary prose such as "your
+# solution/approach" fails C2 while naming no machinery at all. IN-2 still forbids
+# pointing the agent at those directories, and the model gate reads for it (IN-S7).
 TESTS_SOLUTION_TOKENS = [
     "test.sh", "test_output.py", "test_weights.json", "rubric.json",
-    "solve.sh", "solve.py", "TRUTH.md", "/logs/verifier", "tests/", "solution/",
+    "solve.sh", "solve.py", "TRUTH.md", "/logs/verifier",
     "reward.txt", "reward.json", "ctrf.json",
 ]
-CANARY_RE = re.compile(r"canary|BENCHMARK DATA SHOULD NEVER", re.I)
 FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.S | re.M)
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 
@@ -120,7 +123,7 @@ def check_prose(prose: str) -> None:
 
 
 def check_content(text: str, bundle: Path) -> None:
-    """C1-C6: content rules on the full instruction text, code included.
+    """C1-C5: content rules on the full instruction text, code included.
 
     C1  the sentence "You have N seconds to complete this task." is mandatory
         and N must equal [agent] timeout_sec in task.toml.
@@ -133,13 +136,12 @@ def check_content(text: str, bundle: Path) -> None:
         expected; describing the machinery that checks it is the fail.
     C3  the word "reward" is banned - the agent must not be told a reward
         mechanism exists.
-    C4  no canary-like strings.
-    C5  the instruction owes NOTHING about its inputs - it may name no file,
+    C4  the instruction owes NOTHING about its inputs - it may name no file,
         no path and no format at all. But a pointer it does give must be
         real: every /app/data/<name> it mentions must exist in
         environment/data/, as a file or a directory. Glob patterns are
         skipped because they describe a set, not one entry.
-    C6  every artifact declared in task.toml must be reachable from the
+    C5  every artifact declared in task.toml must be reachable from the
         instruction, because the harness copies deliverables from those exact
         paths and perfect content in the wrong place scores nothing. The full
         path appearing verbatim passes silently. Only the bare filename
@@ -173,8 +175,6 @@ def check_content(text: str, bundle: Path) -> None:
             fail("C2", f"instruction mentions grading/solution surface: {tok!r}")
     if re.search(r"\breward\b", lower):
         fail("C3", "instruction mentions 'reward'")
-    if CANARY_RE.search(text):
-        fail("C4", "canary-like string in instruction")
 
     # Paths mentioned must exist in data/ or be plausible deliverables.
     data = bundle / "environment" / "data"
@@ -194,7 +194,7 @@ def check_content(text: str, bundle: Path) -> None:
         if not fname or any(ch in fname for ch in "*?["):
             continue
         if fname not in data_entries:
-            fail("C5", f"instruction references /app/data/{fname} which is not in environment/data/")
+            fail("C4", f"instruction references /app/data/{fname} which is not in environment/data/")
     for art in artifacts:
         if not isinstance(art, str):
             continue  # structure_qc T4 fails non-string artifact entries
@@ -205,10 +205,10 @@ def check_content(text: str, bundle: Path) -> None:
         # agent can infer the one correct directory, so warn and let the gate judge.
         base = art.rsplit("/", 1)[-1]
         if base and re.search(rf"\b{re.escape(base)}\b", text):
-            warn("C6", f"declared artifact {art!r} is referred to as {base!r} but the full "
+            warn("C5", f"declared artifact {art!r} is referred to as {base!r} but the full "
                  f"path never appears; confirm the wording points at exactly one location")
         else:
-            fail("C6", f"declared artifact {art!r} never requested by the instruction")
+            fail("C5", f"declared artifact {art!r} never requested by the instruction")
 
     # Online-lookup sentence: tasker decision - no check of any kind. The sentence
     # may be present or absent; neither state is reported or judged.

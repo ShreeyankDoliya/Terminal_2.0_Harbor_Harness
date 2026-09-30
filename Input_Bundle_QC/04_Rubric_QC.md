@@ -285,6 +285,31 @@ ordering changes nothing about what is graded or how much reward moves.
   carrying the task: fail, and say what the task would be without them. This is
   a check against fake difficulty, not a demand for more of it; a task with no
   restrictive rules at all passes here.
+- RB-19 At least one criterion judges the quality of the code the agent writes.
+  This applies to every task whose deliverable includes source the agent authors: a
+  script, a module, a patch, a query, a Dockerfile. The criterion judges HOW the
+  code is written rather than what it produces, and the standard is simply the
+  ordinary practice of that language and context - no bare `except`, errors handled
+  rather than swallowed, names that say what the thing is, no dead or duplicated
+  blocks, no debug residue, types where the surrounding file already uses them,
+  functions a reader can follow. Nothing about this has to appear in
+  `instruction.md`. It is a CONDUCT criterion under RB-16, it needs no quoted
+  sentence, and it passes the conduct test on its own terms: every competent route
+  to a correct answer already writes code a reviewer would accept, so the criterion
+  narrows nothing and merely refuses to pay for work that happens to run. The rubric
+  is where this belongs because quality is a judgement: the closest a test can get is
+  running a linter, which pays for conformance to one tool's defaults rather than for
+  code a reviewer would accept, and anything finer would grade source tokens, which
+  gate 03 TS-27 fails. A task
+  whose deliverable is code and whose rubric says nothing about the code's quality
+  is a fail: it pays the same for a clean implementation and for something
+  unmaintainable that got lucky. Two things are not this check. A task with no
+  authored code at all (pure data, config or investigation output), or one whose code
+  is too small to have quality (a one-line command, a three-line config), has nothing
+  to judge and passes; say so explicitly rather than leaving the line blank. And the
+  criterion must judge quality, not prescribe a style guide - a criterion demanding
+  one specific formatter, line length or idiom is a bare preference and fails RB-16
+  as a conduct criterion that narrows the route for no gain.
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
 
@@ -385,13 +410,17 @@ defence there.
       covers exactly one rule, and is graded once by the layer that should own it
       (a rule a test could have checked belongs to the tests)
 - [ ] RB-18 deleting every constraint still leaves a substantial task
+- [ ] RB-19 at least one criterion judges the quality of the code the agent writes
+      (name it), or the task authors no code and the line says so
 
 ## Severity guide
 
 fail: RB-7 contradictions, RB-8 overlap, schema/enum/scale violations, RB-2 negative
 grammar, RB-3 qualifiers and quantifiers on the script's list (rubric_qc fails
 them), RB-5 clearly compound criteria, RB-10 contradictions, RB-12 hard limits,
-RB-14 pairing violations and core-vs-minor magnitude inversions, RB-15
+RB-14 pairing violations and core-vs-minor magnitude inversions, RB-19 a
+code-authoring task with no criterion judging the code's quality (and a
+quality criterion that prescribes one style instead of judging quality), RB-15
 intra-rubric double payment, all-identical scores (script N4), RB-16 outcome
 criteria resting on something in no file the agent can read, CONDUCT criteria
 that penalise an approach, conduct preference criteria scored 5, conduct

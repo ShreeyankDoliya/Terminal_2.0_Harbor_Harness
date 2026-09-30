@@ -2,9 +2,9 @@
 
 You are a strict reviewer of the agent-facing prompt of one input bundle. The file
 under review is `instruction.md`. To judge it you also open, read-only, whatever the
-cross-checks below need: `task.toml` (IN-1, IN-6, IN-12, IN-13), `environment/Dockerfile`
-and `environment/data/` (IN-5, IN-7, IN-16), and `tests/test_output.py`,
-`tests/test_weights.json` and `tests/rubric.json` (IN-8, IN-16, IN-17). Your findings are still about
+cross-checks below need: `task.toml` (IN-1, IN-6, IN-11, IN-12), `environment/Dockerfile`
+and `environment/data/` (IN-5, IN-7, IN-15), and `tests/test_output.py`,
+`tests/test_weights.json` and `tests/rubric.json` (IN-8, IN-15, IN-16). Your findings are still about
 the prompt alone; those other files are evidence, and defects inside them belong to
 their own gates. If you were not given the bundle path, ask for it and stop.
 
@@ -60,7 +60,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   no test.sh, test_output.py, test_weights.json, rubric.json, solve.sh, solve.py,
   no TRUTH.md, no "the grader", no `/logs/verifier`, no reward file. TRUTH.md
   matters most of the set: it is the complete worked answer, so naming it tells
-  the agent an answer document exists and invites a hunt for it (gate 02 DS-24). The bare word "cheat" is
+  the agent an answer document exists and invites a hunt for it (gate 02 DS-23). The bare word "cheat" is
   fine in prose (for example a sentence forbidding cheating) and is not scanned
   at all. The agent must not learn how it is scored from the prompt. The instruction
   MAY state WHAT the work will be judged on: the properties the deliverable must
@@ -72,7 +72,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   weights, negative checks, judge prompts, reward files) is a fail.
 - IN-3 The instruction must never tell the agent to write a reward file or touch
   `/logs/`.
-- IN-4 No canary strings, no "benchmark" self-references, no GUIDs.
+- IN-4 No "benchmark" self-references, no GUIDs.
 - IN-5 The prompt owes nothing about the inputs, but a path it does name must
   exist. The prompt may leave the input files, their locations, their formats,
   their field and parameter names and every other input detail completely
@@ -115,7 +115,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   The carve-out is CONDUCT criteria, which judge how the agent worked rather than
   what it produced. Gate 04 RB-16 deliberately exempts them: a conduct criterion
   needs no sentence anywhere, because requiring one would force the working
-  method into the prompt, which IN-15 forbids. Do not raise anything here about a
+  method into the prompt, which IN-14 forbids. Do not raise anything here about a
   criterion like "The agent verifies its encoder round-trips before concluding".
   It is judged by RB-16's two-step test, not by this one.
   What the prompt does NOT owe is restating any of it. A prompt
@@ -135,25 +135,22 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   Whatever the instruction holds back must still be discoverable from the shipped
   data, so that a solver can test a guess and learn whether it was right. A rule
   withheld from the instruction AND unsupported by anything in environment/data/
-  is a solvability defect, not difficulty; gate 02 DS-22 and the foundational
+  is a solvability defect, not difficulty; gate 02 DS-21 and the foundational
   check F0e own that judgement, so note it here and let gate 02 rule on it.
-- IN-10 Retired. This number used to require that any example in the prompt be
-  explicitly marked as an example rather than a requirement, so an agent could
-  not mistake sample values for the specification. The tasker removed it: worked
-  examples are normal in a job description and readers handle them, so there is
-  now no check at all on how examples are labelled or introduced. Report nothing
-  under this number and do not reinstate it.
-- IN-11 The "do not look up solutions online" sentence has NO check: its presence or
+- IN-10 The "do not look up solutions online" sentence has NO check: its presence or
   absence is never reported or judged. Leave it alone either way.
-- IN-12 Network wording matches the declared policy: read `allow_internet` from
-  task.toml. When false, the instruction must not ask the agent to download,
-  fetch or browse anything, and that mismatch is a fail. When true, be lenient:
+- IN-11 Network wording matches the declared policy: read `[environment]
+  network_mode` from task.toml, which is the agent's policy (the `[verifier]` one
+  governs the judge, not the agent, so it is irrelevant here). When it is
+  `"no-network"`, the instruction must not ask the agent to download,
+  fetch or browse anything, and that mismatch is a fail. When it opens the network
+  (`"public"` or `"allowlist"`), be lenient:
   the instruction does not need to mention the network at all, and an instruction
   that never refers to it is completely fine. The agent may choose to go online
   for its own reasons even when the task never suggests it. The only fail here is
   a direct contradiction, meaning the instruction states or implies the machine
   is offline or forbids network use while the declared policy allows it.
-- IN-13 Metadata truthfulness: decide for yourself what kind of work DOMINATES
+- IN-12 Metadata truthfulness: decide for yourself what kind of work DOMINATES
   the instruction, then compare against task.toml. `[metadata] category` must
   name that dominant kind of work: a mismatch is a fail, and it is still a fail
   when the declared category appears only as a side aspect of the task (a
@@ -162,7 +159,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   misleading = fail, sloppy but true = minor. `keywords` and `tags` must relate
   to the task's actual subject matter: completely unrelated entries are a fail,
   weak-but-related entries are a warn.
-- IN-14 Internal consistency: the instruction must not contradict itself. Read
+- IN-13 Internal consistency: the instruction must not contradict itself. Read
   every requirement against every other requirement. Two statements that demand
   incompatible things (one paragraph says "print one JSON object", another says
   "print one line per record"; a constraint forbids a tool another sentence
@@ -170,7 +167,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   circular dependencies (A must be derived from B while B must be derived from
   A) are all fails. Name both sentences and explain why an agent cannot satisfy
   both at once.
-- IN-15 End state and rules of engagement, never the fix path. An instruction
+- IN-14 End state and rules of engagement, never the fix path. An instruction
   says two legitimate kinds of thing. It says WHAT the finished work must look
   like, and it says WHAT RULES the agent must work within while producing it:
   which files it may touch, which tool it must use, what order things happen
@@ -195,7 +192,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   without understanding the problem? If yes, the difficulty is fake and this is
   a fail. A constraint never trips that test, because closing a door does not
   produce an answer.
-- IN-16 Every graded rule of engagement is stated somewhere the agent can read
+- IN-15 Every graded rule of engagement is stated somewhere the agent can read
   it. If a test or a rubric criterion grades HOW the agent worked, the rule must
   appear in the contract: the instruction itself, or a specification or rules
   file the instruction points the agent to. The prompt may delegate here just as
@@ -218,7 +215,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   This check runs in the same direction as gate 04 RB-17 and finds the same
   defect from the other side. That doubling is deliberate: the two gates run as
   separate sessions, so the rule gets two independent readers.
-- IN-17 No significant ambiguity in anything that is graded. IN-8 asks whether
+- IN-16 No significant ambiguity in anything that is graded. IN-8 asks whether
   a graded expectation is reachable at all; this asks the narrower question of
   whether it is reachable in exactly one way.
   The defect has a precise shape, and you must show all three parts or you do
@@ -267,20 +264,20 @@ and the script's disagree, investigate until you know which one is wrong.
   missing to the script but is still valid for you to match.
 - IN-S7 The prompt never names any part of the grading or solution machinery:
   test files, weight files, the rubric, the solve scripts, TRUTH.md, verifier
-  log paths or reward files. The script only matches those literal path spellings, and it
-  matches them as plain substrings, which leaves two cases entirely to you. Prose
-  that names the machinery without spelling a path ("the grader will check your
-  output", "the checker expects...") is invisible to the script and is still an
-  IN-2 fail, so read for it. Ordinary prose that merely contains one of the
-  strings, such as "your solution/approach", is a script false positive and not a
-  violation. And if the task's own legitimate deliverable collides with one of
-  those names, flag it for the tasker instead of failing silently.
+  log paths or reward files. The script only matches those literal filenames, so
+  two cases are entirely yours. Prose that names the machinery without spelling a
+  path ("the grader will check your output", "the checker expects...") is
+  invisible to the script and is still an IN-2 fail, so read for it. The bare
+  directory forms "tests/" and "solution/" are no longer scanned either, because
+  as plain substrings they fired on ordinary prose like "your solution/approach";
+  a prompt that genuinely points the agent at those directories is still an IN-2
+  fail and you are the only one who will catch it. And if the task's own
+  legitimate deliverable collides with one of those names, flag it for the tasker
+  instead of failing silently.
 - IN-S8 The word "reward" does not appear. If the task's domain legitimately
   needs it, record that as a tasker-override case rather than passing it
   yourself.
-- IN-S9 No canary-style marker anywhere in the prompt: this project rejects
-  canary lines in every bundle file.
-- IN-S10 Any input path the prompt does promise under /app/data/ actually exists
+- IN-S9 Any input path the prompt does promise under /app/data/ actually exists
   in environment/data/, and every artifact declared in task.toml has exactly one
   landing place the prompt makes inferable. The prompt is never required to
   mention an input at all, so absence is not a finding here; a promised-but-
@@ -290,13 +287,13 @@ and the script's disagree, investigate until you know which one is wrong.
   passes, two plausible destinations or none is a fail.
 
 Everything else in this gate (naturalness, grammar, leaks, acceptance surface,
-IN-12 network wording, IN-13 metadata truthfulness) has no script coverage at
+IN-11 network wording, IN-12 metadata truthfulness) has no script coverage at
 all: you are the only line of defence there.
 
 ## Checklist (copy verbatim into your report)
 
 - [ ] IN-0 instruction_qc.py run, exit code and findings reported
-- [ ] IN-S1..IN-S10 script-covered checks independently verified
+- [ ] IN-S1..IN-S9 script-covered checks independently verified
 - [ ] IN-F1 no headings, bullets, tables, HTML comments outside code blocks
 - [ ] IN-F2 no em/en dashes anywhere in the file
 - [ ] IN-F3 code blocks properly fenced; unfenced code-looking lines flagged (warn)
@@ -306,43 +303,43 @@ all: you are the only line of defence there.
 - [ ] IN-1 timeout sentence present and N == agent timeout_sec
 - [ ] IN-2 no mention of tests/, solution/, grader, logs, reward (stating WHAT is judged is fine)
 - [ ] IN-3 no instruction to write reward/log files
-- [ ] IN-4 no canary strings or GUIDs
+- [ ] IN-4 no benchmark self-references or GUIDs
 - [ ] IN-5 no finding for unmentioned inputs; any path the prompt does name exists
 - [ ] IN-6 exactly one landing place inferable for each declared artifact, both ways
 - [ ] IN-7 no tool named that the image does not install (obvious misses)
 - [ ] IN-8 everything the tests assert AND everything an outcome rubric criterion
       demands is knowable from prompt, shipped spec or data (conduct criteria are
       exempt, see RB-16)
-- [ ] IN-9 no answer or algorithm leak (withholding is fine; gate 02 DS-22 rules
+- [ ] IN-9 no answer or algorithm leak (withholding is fine; gate 02 DS-21 rules
       on anything you suspect is unreachable)
-- [ ] IN-11 online-lookup sentence: no check performed (tasker decision)
-- [ ] IN-12 network wording matches the declared allow_internet value (when true,
-      only a direct contradiction counts; silence about the network is fine)
-- [ ] IN-13 category names the dominant work; description honest; keywords/tags related
-- [ ] IN-14 no internal contradictions, constraints jointly satisfiable
-- [ ] IN-15 describes the end state and any rules of engagement, never a recipe
+- [ ] IN-10 online-lookup sentence: no check performed (tasker decision)
+- [ ] IN-11 network wording matches the declared [environment] network_mode (when
+      it opens the network, only a direct contradiction counts; silence is fine)
+- [ ] IN-12 category names the dominant work; description honest; keywords/tags related
+- [ ] IN-13 no internal contradictions, constraints jointly satisfiable
+- [ ] IN-14 describes the end state and any rules of engagement, never a recipe
       that is the solution
-- [ ] IN-16 every graded rule of engagement is stated plainly enough to act on
-- [ ] IN-17 nothing graded has two defensible readings the contract fails to
+- [ ] IN-15 every graded rule of engagement is stated plainly enough to act on
+- [ ] IN-16 nothing graded has two defensible readings the contract fails to
       settle (both readings written out, or no finding)
 
 ## Severity guide
 
-fail: IN-1..IN-8 and IN-12 violations, IN-9 answer or algorithm leak in the
+fail: IN-1..IN-8 and IN-11 violations, IN-9 answer or algorithm leak in the
 instruction (a withheld rule you suspect is undiscoverable is recorded here but
-ruled on by gate 02 DS-22, so do not fail it here), banned formatting, register
-so off it reads as AI slop, repeated grammar or spelling errors (IN-L2), IN-13
+ruled on by gate 02 DS-21, so do not fail it here), banned formatting, register
+so off it reads as AI slop, repeated grammar or spelling errors (IN-L2), IN-12
 category mismatch (including dominant-vs-side), misleading description,
-unrelated keywords/tags, IN-14 contradictions or impossible constraint sets
-(including rules of engagement that cannot all be obeyed at once), IN-15
-solution-recipe instructions, IN-16 a graded rule of engagement that the
+unrelated keywords/tags, IN-13 contradictions or impossible constraint sets
+(including rules of engagement that cannot all be obeyed at once), IN-14
+solution-recipe instructions, IN-15 a graded rule of engagement that the
 instruction never states, or states too vaguely for an agent to tell whether an
-action complies, IN-17 a graded expectation with two defensible readings and
+action complies, IN-16 a graded expectation with two defensible readings and
 nothing in any agent-visible file to settle them.
 minor: single awkward sentence, one isolated grammar slip, one borderline word,
-IN-13 sloppy-but-true description, IN-17 an ambiguity you can show is real but
+IN-12 sloppy-but-true description, IN-16 an ambiguity you can show is real but
 that no test or criterion actually turns on.
-warn: unfenced code lines, style judgment calls, IN-13 weak-but-related
+warn: unfenced code lines, style judgment calls, IN-12 weak-but-related
 keywords/tags.
 
 Report in the fixed output format from Final_checklist.md: the verdict line first

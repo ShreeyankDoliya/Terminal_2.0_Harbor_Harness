@@ -3,20 +3,21 @@
 
 What this script enforces (each check ID maps to a rule in the MD gates):
 
-  S1-S9  bundle tree: naming, required files (solution/TRUTH.md included), no
+  S1-S7  bundle tree: naming, required files (solution/TRUTH.md included), no
          extras, flat non-empty data/, forbidden files, CRLF line endings, and
          the agent image copying nothing from outside environment/.
-  T1-T16 task.toml: parses, exact key ORDER per the authoritative template,
-         schema_version "1.1", absolute artifact paths, name matches directory,
+  T1-T17 task.toml: parses, exact key ORDER per the authoritative template,
+         schema_version "1.4", absolute artifact paths, name matches directory,
          description/keywords/tags limits, difficulty and category enums,
          positive timings, junior > expert, environment_mode = "separate",
-         allow_internet boolean, mcp_servers = [], harbor-valid authors.
+         explicit network_mode, mcp_servers = [], harbor-valid authors, and
+         the fixed [verifier.env] judge wiring.
   R1-R6  README.md: H1 title, the four exact H2 sections in order, only
          "Additional Notes"/"Measured scores" extras, six metadata bullets,
          metadata agrees with task.toml (task.toml always wins), and no
          authoring provenance (it describes the task, not how it was made).
-  X1-X4  bundle-wide text sweeps: em/en dash ban, unresolved placeholders,
-         canary rejection, 100 MB per-file ceiling.
+  X1-X3  bundle-wide text sweeps: em/en dash ban, unresolved placeholders,
+         100 MB per-file ceiling.
 
 Usage: python3 structure_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -65,9 +66,18 @@ TABLE_KEYS = {
     "task": ["name", "description", "keywords", "authors"],
     "metadata": ["difficulty", "category", "tags", "estimated_duration_sec",
                  "expert_time_estimate_min", "junior_time_estimate_min"],
-    "verifier": ["timeout_sec", "environment_mode"],
+    "verifier": ["timeout_sec", "environment_mode", "network_mode", "env"],
     "agent": ["timeout_sec"],
-    "environment": ["build_timeout_sec", "allow_internet", "mcp_servers"],
+    "environment": ["build_timeout_sec", "network_mode", "mcp_servers"],
+}
+NETWORK_MODES = {"no-network", "public", "allowlist"}
+# Fixed judge wiring, byte-identical in every published task: copied, not authored.
+VERIFIER_ENV = {
+    "JUDGE_WIRE": "${JUDGE_WIRE:-openai}",
+    "JUDGE_MODEL": "${JUDGE_MODEL:-}",
+    "OPENAI_API_KEY": "${OPENAI_API_KEY:-}",
+    "ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY:-}",
+    "GEMINI_API_KEY": "${GEMINI_API_KEY:-}",
 }
 
 
@@ -89,12 +99,7 @@ def is_text(p: Path) -> bool:
 
 
 def check_tree(bundle: Path) -> None:
-    """S1-S5 and S7: the bundle tree contract.
-
-    S6 is deliberately unused. It was the POSIX exec-bit check on solve.sh and
-    test.sh, retired because Windows and NTFS cannot store the bit, so it failed
-    every Windows author. The number is left free rather than recycled, which is
-    why this script's output jumps from S5 straight to S7.
+    """S1-S6: the bundle tree contract.
 
     S1  directory name matches ^[a-z0-9][a-z0-9-]{2,63}$ (lowercase kebab).
     S2  every required file exists: instruction.md, README.md, task.toml,
@@ -112,14 +117,8 @@ def check_tree(bundle: Path) -> None:
     S5  forbidden anywhere: reward.txt / reward.json / ctrf.json (these are
         runtime OUTPUTS of test.sh, never inputs), .DS_Store, __pycache__/,
         .git/, .pytest_cache/.
-    S7  CRLF line endings: fail in .sh files (the shebang becomes "bash\\r"
+    S6  CRLF line endings: fail in .sh files (the shebang becomes "bash\\r"
         and the script never runs, so no reward is written), warn elsewhere.
-
-    S6 and S8 are retired numbers and are deliberately left unused so older
-    reports stay readable. S6 was the POSIX exec-bit check, dropped because
-    Windows and NTFS cannot store the bit. S8 was the cheat/ overlay contract,
-    dropped when the overlay stopped being accepted at all; a cheat/ directory
-    is now simply rejected by S3.
     """
     if not NAME_RE.match(bundle.name):
         fail("S1", f"bundle dir name '{bundle.name}' violates ^[a-z0-9][a-z0-9-]{{2,63}}$")
@@ -140,7 +139,7 @@ def check_tree(bundle: Path) -> None:
         ok("S2", "all required files present")
 
     # Allowed exact contents per directory. solution/TRUTH.md carries the full
-    # worked answer, so S9 is what keeps it out of the agent image.
+    # worked answer, so S7 is what keeps it out of the agent image.
     allowed_root = {"instruction.md", "README.md", "task.toml",
                     "environment", "solution", "tests"}
     extras = {p.name for p in bundle.iterdir()} - allowed_root
@@ -192,16 +191,16 @@ def check_tree(bundle: Path) -> None:
         if not p.is_file() or not is_text(p) or b"\r\n" not in p.read_bytes():
             continue
         if p.suffix == ".sh":
-            fail("S7", f"CRLF line endings in {p.relative_to(bundle)} (breaks bash)")
+            fail("S6", f"CRLF line endings in {p.relative_to(bundle)} (breaks bash)")
         else:
-            warn("S7", f"CRLF line endings in {p.relative_to(bundle)} (hygiene; parsers tolerate it)")
+            warn("S6", f"CRLF line endings in {p.relative_to(bundle)} (hygiene; parsers tolerate it)")
 
 
 AGENT_FORBIDDEN_NAMES = ("TRUTH.md", "README.md", "task.toml", "solution", "tests")
 
 
 def check_agent_image_scope(bundle: Path) -> None:
-    """S9: the agent image must not copy anything from outside environment/.
+    """S7: the agent image must not copy anything from outside environment/.
 
     The Docker build context for environment/Dockerfile is environment/, so a
     correct bundle can only reach data/. Authors sometimes widen this by hand,
@@ -215,9 +214,9 @@ def check_agent_image_scope(bundle: Path) -> None:
     try:
         text = df.read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError) as exc:
-        fail("S9", f"environment/Dockerfile is unreadable: {exc}")
+        fail("S7", f"environment/Dockerfile is unreadable: {exc}")
         return
-    s9_before = len(FAILS)
+    s7_before = len(FAILS)
     for i, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -230,17 +229,17 @@ def check_agent_image_scope(bundle: Path) -> None:
             continue
         for src in args[:-1]:
             if src in {".", "./"}:
-                fail("S9", f"environment/Dockerfile:{i} copies the whole build context "
+                fail("S7", f"environment/Dockerfile:{i} copies the whole build context "
                            f"({line!r}); narrow it to the exact paths the agent needs")
             elif src == ".." or src.startswith("../"):
-                fail("S9", f"environment/Dockerfile:{i} reaches outside environment/ "
+                fail("S7", f"environment/Dockerfile:{i} reaches outside environment/ "
                            f"({line!r}); solution/ holds the oracle and TRUTH.md, "
                            f"tests/ holds the grader, and none of it may reach the agent")
             elif any(src.lstrip("./").split("/")[0] == n for n in AGENT_FORBIDDEN_NAMES):
-                fail("S9", f"environment/Dockerfile:{i} copies {src!r}, which lives "
+                fail("S7", f"environment/Dockerfile:{i} copies {src!r}, which lives "
                            f"outside environment/ and must never reach the agent")
-    if len(FAILS) == s9_before:
-        ok("S9", "agent image copies nothing from outside environment/")
+    if len(FAILS) == s7_before:
+        ok("S7", "agent image copies nothing from outside environment/")
 
 
 def check_authors(authors: object) -> None:
@@ -282,7 +281,7 @@ def check_authors(authors: object) -> None:
 
 
 def check_toml(bundle: Path) -> dict | None:
-    """T1-T16: task.toml must match the authoritative template exactly.
+    """T1-T17: task.toml must match the authoritative template exactly.
 
     T1  parses as TOML.
     T2  exact KEY ORDER: root keys [schema_version, artifacts], tables
@@ -292,7 +291,7 @@ def check_toml(bundle: Path) -> dict | None:
         else (including absent) means the harness falls back to shared mode:
         tests/Dockerfile is never built, the verifier runs inside the agent
         container, and agent-visible files can grade the agent.
-    T3  schema_version is exactly "1.1".
+    T3  schema_version is exactly "1.4"; "1.1" is the retired schema.
     T4  artifacts: non-empty list of ABSOLUTE container paths (the agent's
         deliverables the harness ferries into the verifier). Relative/bare
         names fail: docker compose cp resolves them against the image
@@ -308,15 +307,24 @@ def check_toml(bundle: Path) -> dict | None:
     T11 estimated_duration_sec, expert/junior_time_estimate_min: positive.
     T12 junior_time_estimate_min strictly greater than expert's.
     T13 verifier/agent timeout_sec and build_timeout_sec: positive numbers.
-    T14 allow_internet is a boolean; true opens the network for the task,
-        false runs it offline. The declared value must agree with the
-        instruction, Dockerfile and solution (checked in gates 02/05).
+    T14 network_mode, declared per role. [environment] is the task's own
+        policy and is one of no-network/public/allowlist; it must be written
+        out, because the key defaults to "public" and an omitted key ships an
+        online task silently. It must agree with the instruction, Dockerfile
+        and solution (gates 02/05). "allowlist" requires a non-empty
+        allowed_hosts and every other value forbids it. [verifier] is always
+        "public", since the rubric channel is judged by an LLM the verifier
+        reaches over the network. allow_internet is the retired 1.1 key and
+        fails.
     T15 mcp_servers is the empty array.
     T16 authors is a non-empty array of { name, email } tables. name is
         required and holds a short role note; the first author created the
         task and later authors say what they contributed. One entry is the
         normal case and more are allowed. An email in the name field warns;
         an empty array, a missing name and a bare string all fail.
+    T17 [verifier.env] is the fixed judge wiring: exactly the five keys in
+        template order, each holding its ${VAR:-default} placeholder. A value
+        that is not a placeholder is a credential shipping to the client.
 
     Returns the parsed config so the README cross-check can use it.
     """
@@ -339,10 +347,23 @@ def check_toml(bundle: Path) -> dict | None:
     if tables_present != TABLE_ORDER:
         fail("T2", f"tables must be exactly {TABLE_ORDER} in order, found {tables_present}")
 
+    for tbl in ("environment", "verifier"):
+        sub = cfg.get(tbl, {})
+        nested = sub.get("environment") if tbl == "verifier" else None
+        for label, table in ((tbl, sub), (f"{tbl}.environment", nested)):
+            if isinstance(table, dict) and "docker_image" in table:
+                fail("T2", f"[{label}] docker_image is a publish-time output, not authored "
+                     "input: harbor builds the image from the Dockerfile and records the "
+                     "digest when the task is published, so an authored bundle pinning one "
+                     "pins an image that does not exist yet. Delete the key.")
+
     for tbl, keys in TABLE_KEYS.items():
-        got = list(cfg.get(tbl, {}).keys())
-        if got != keys:
-            fail("T2", f"[{tbl}] keys must be exactly {keys} in order, found {got}")
+        expected = list(keys)
+        if tbl == "environment" and cfg.get(tbl, {}).get("network_mode") == "allowlist":
+            expected.insert(expected.index("network_mode") + 1, "allowed_hosts")
+        got = [k for k in cfg.get(tbl, {}) if k != "docker_image"]
+        if got != expected:
+            fail("T2", f"[{tbl}] keys must be exactly {expected} in order, found {got}")
 
     mode = cfg.get("verifier", {}).get("environment_mode")
     if mode != "separate":
@@ -351,8 +372,12 @@ def check_toml(bundle: Path) -> dict | None:
              "runs inside the agent container)")
 
     sv = cfg.get("schema_version")
-    if sv != "1.1":
-        fail("T3", f'schema_version must be "1.1", got {sv!r}')
+    if sv == "1.1":
+        fail("T3", 'schema_version "1.1" is the retired schema: it declares network '
+             'policy through allow_internet, which the harness has deprecated. '
+             'Migrate to "1.4" and declare network_mode.')
+    elif sv != "1.4":
+        fail("T3", f'schema_version must be "1.4", got {sv!r}')
 
     arts = cfg.get("artifacts")
     if not isinstance(arts, list) or not arts or not all(isinstance(a, str) for a in arts):
@@ -416,10 +441,48 @@ def check_toml(bundle: Path) -> dict | None:
     bt = envt.get("build_timeout_sec")
     if not isinstance(bt, (int, float)) or bt <= 0:
         fail("T13", f"[environment] build_timeout_sec must be a positive number, got {bt!r}")
-    if not isinstance(envt.get("allow_internet"), bool):
-        fail("T14", f"[environment] allow_internet must be a boolean, got {envt.get('allow_internet')!r}")
+    nm = envt.get("network_mode")
+    if nm is None:
+        fail("T14", "[environment] network_mode must be declared explicitly: the key "
+             'defaults to "public", so omitting it ships an online task silently')
+    elif nm not in NETWORK_MODES:
+        fail("T14", f"[environment] network_mode must be one of {sorted(NETWORK_MODES)}, got {nm!r}")
+    vnm = cfg.get("verifier", {}).get("network_mode")
+    if vnm != "public":
+        fail("T14", '[verifier] network_mode must be "public": the rubric channel is '
+             f"judged by an LLM the verifier reaches over the network, got {vnm!r}")
+    for tbl in ("environment", "verifier"):
+        if "allow_internet" in cfg.get(tbl, {}):
+            fail("T14", f"[{tbl}] allow_internet belongs to the retired 1.1 schema and the "
+                 "harness ignores it: declare network_mode instead")
+    hosts = envt.get("allowed_hosts")
+    if envt.get("network_mode") == "allowlist":
+        if not isinstance(hosts, list) or not hosts:
+            fail("T14", '[environment] network_mode = "allowlist" requires a non-empty allowed_hosts')
+    elif hosts is not None:
+        fail("T14", '[environment] allowed_hosts is only valid with network_mode = "allowlist", '
+             f"got network_mode = {envt.get('network_mode')!r}")
     if envt.get("mcp_servers") != []:
         fail("T15", f"[environment] mcp_servers must be an empty array, got {envt.get('mcp_servers')!r}")
+
+    venv = cfg.get("verifier", {}).get("env")
+    if not isinstance(venv, dict):
+        fail("T17", "[verifier.env] is missing: the rubric channel cannot be judged "
+             "without the judge wiring, and the block is copied verbatim from the template")
+    else:
+        if list(venv) != list(VERIFIER_ENV):
+            fail("T17", f"[verifier.env] keys must be exactly {list(VERIFIER_ENV)} in "
+                 f"order, found {list(venv)}")
+        for key, want in VERIFIER_ENV.items():
+            got_val = venv.get(key)
+            if got_val == want:
+                continue
+            if isinstance(got_val, str) and not got_val.startswith("${"):
+                fail("T17", f"[verifier.env] {key} holds a literal value, not the "
+                     f"{want!r} placeholder. If that is a real credential it is now "
+                     "shipping to the client: rotate it and restore the placeholder.")
+            elif got_val is not None:
+                fail("T17", f"[verifier.env] {key} must be exactly {want!r}, got {got_val!r}")
 
     return cfg
 
@@ -548,43 +611,36 @@ def check_readme(bundle: Path, cfg: dict | None) -> None:
 
 
 DASH_RE = re.compile("[\u2013\u2014]")
-CANARY_RE = re.compile(r"canary|BENCHMARK DATA SHOULD NEVER", re.I)
-PLACEHOLDER_RE = re.compile(
-    r"\{\{[A-Z0-9_]+\}\}|__[A-Z][A-Z0-9_]*__|<TAG>"
-    r"|\bTODO\b|\bFIXME\b|\bXXX\b|\bPLACEHOLDER\b"
-)
+PLACEHOLDER_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}|__[A-Z][A-Z0-9_]*__|<TAG>")
 
 
 MAX_FILE_BYTES = 100 * 1024 * 1024  # Harbor build-context ceiling per file
 
 
 def check_bundle_text(bundle: Path) -> None:
-    """X1-X4: sweeps over every file in the bundle.
+    """X1-X3: sweeps over every file in the bundle.
 
     X1  em dash (U+2014) and en dash (U+2013) are banned in every text file,
         including environment/data/ - plain hyphen-minus is always fine.
-    X2  unresolved generator placeholders ({{NAME}}, __NAME__, <TAG>) and
-        author markers (TODO/FIXME/XXX/PLACEHOLDER) mean the bundle is
-        unfinished - fail. Known false positive, adjudicated by the reviewer
-        and NOT to be silenced here: a task that ships a real source tree to
-        be debugged or patched carries genuine TODO/FIXME comments. Narrowing
-        the pattern would let real residue through, so the MD gates (F0a,
-        FC-S17) tell the reviewer to read the hit in context instead.
-    X3  canary lines are not used in this project and are rejected ANYWHERE
-        in the bundle (tasker decision), including task.toml comments. Same
-        arrangement: a task about canary releases trips this legitimately,
-        and FC-S18/DS-8 route that to the reviewer rather than weakening the
-        match.
-    X4  no file may exceed 100 MB (Harbor build-context ceiling).
+    X2  unresolved generator placeholders ({{NAME}}, __NAME__, <TAG>) mean the
+        bundle is unfinished - fail. These forms have no legitimate use in a
+        finished bundle, so the match is safe to act on directly.
+        The author markers TODO/FIXME/XXX/PLACEHOLDER used to be matched here
+        too and no longer are: a task that ships a real source tree to be
+        debugged or patched carries genuine TODO/FIXME comments, so the scan
+        fired on the task's own content more often than on real residue. The
+        rule itself is unchanged and still owned by the reviewer, who reads
+        such markers in context under FC-S17 and F0a.
+    X3  no file may exceed 100 MB (Harbor build-context ceiling).
     """
     for p in sorted(bundle.rglob("*")):
         if not p.is_file():
             continue
         rel = p.relative_to(bundle)
-        # X4: no file anywhere in the bundle may exceed 100 MB (Harbor
+        # X3: no file anywhere in the bundle may exceed 100 MB (Harbor
         # build-context ceiling; environment/data/ is the usual offender).
         if p.stat().st_size > MAX_FILE_BYTES:
-            fail("X4", f"{rel} is {p.stat().st_size / 1048576:.0f} MB (> 100 MB ceiling)")
+            fail("X3", f"{rel} is {p.stat().st_size / 1048576:.0f} MB (> 100 MB ceiling)")
         if not is_text(p):
             continue
         text = p.read_text(encoding="utf-8", errors="replace")
@@ -593,12 +649,7 @@ def check_bundle_text(bundle: Path) -> None:
                 fail("X1", f"em/en dash (U+2013/U+2014) in {rel}:{i}")
         if PLACEHOLDER_RE.search(text):
             first = PLACEHOLDER_RE.search(text).group(0)
-            fail("X2", f"unresolved placeholder/marker {first!r} in {rel}")
-        # X3: canary lines are not used in this project and are rejected
-        # ANYWHERE in the bundle (tasker decision) - not just agent-visible
-        # files. This includes task.toml header comments.
-        if CANARY_RE.search(text):
-            fail("X3", f"canary line in {rel} (canary lines are rejected everywhere in the bundle)")
+            fail("X2", f"unresolved placeholder {first!r} in {rel}")
 
 
 def main() -> int:

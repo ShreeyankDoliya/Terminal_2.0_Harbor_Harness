@@ -4,7 +4,7 @@ The files under review are the reward function of one input bundle:
 `tests/Dockerfile`, `test.sh`, `test_output.py`, `test_weights.json`. (rubric.json has
 its own gate, 04.) To judge them you also open, read-only, `instruction.md` together
 with any specification, schema or rules file it points the agent at under
-`environment/data/` (TS-18, TS-19, TS-20, TS-21), and `task.toml` for the declared
+`environment/data/` (TS-17, TS-18, TS-19, TS-20), and `task.toml` for the declared
 artifacts (TS-7). Your findings are still about the tests; defects inside those other
 files belong to their own gates. If you were not given the bundle path, ask for it and
 stop.
@@ -26,7 +26,7 @@ robbed; an agent that games the tests without doing the work stole reward. Both 
 QC failures of the same root kind: the tests and the contract describe different
 tasks. The contract is the instruction together with any specification, schema or
 rules file the instruction points the agent to in the container, since the prompt is
-free to delegate the detail rather than restate it (TS-20). Read every test asking
+free to delegate the detail rather than restate it (TS-19). Read every test asking
 "what observable does this read, and could the agent have learned from the contract
 that this observable would matter?"
 
@@ -109,7 +109,7 @@ Therefore:
   or scope rule left entirely to the rubric is a real finding. Gate 04 RB-17 raises
   it, because deciding it needs the rubric in front of you; note it here if you spot
   it and leave the verdict to that gate.
-- TS-28 Reading the agent's source is not proof the agent did the work. Any
+- TS-27 Reading the agent's source is not proof the agent did the work. Any
   assertion whose subject is the text of a file the agent wrote, rather than
   what that file does when run, grades appearance instead of behaviour. The
   shapes to look for are `assert "token" in source`, a regex over source text,
@@ -140,16 +140,14 @@ Therefore:
   carry an inline comment stating the inversion.
 - TS-16 Anti-cheat negatives must fire on the cheat and ONLY on the cheat. Ask for
   each: could an honest solution trip this? Could a cheater slip past it?
-- TS-17 No coupling to ordinal positions of data files (asserting on `field_008`
-  because it happened to be 8th) - warn. Identify inputs by role or content instead.
-- TS-18 Comparisons are exact where the instruction promises exactness: byte
+- TS-17 Comparisons are exact where the instruction promises exactness: byte
   equality, int equality, strict JSON equality. Watch the Python trap where
   `True == 1`: a bool/int confusion that lets `1` pass where `true` is required
   contradicts an exact-comparison promise - fail if the instruction implies strict
   types.
-- TS-19 Tolerances, when legitimate (floats), must be stated in the instruction. A
+- TS-18 Tolerances, when legitimate (floats), must be stated in the instruction. A
   hidden tolerance, or a missing one that makes honest float output fail, is a fail.
-- TS-20 Every graded behaviour must be learnable by the agent, and every promise
+- TS-19 Every graded behaviour must be learnable by the agent, and every promise
   made to the agent must be graded by something. Learnable means stated in the
   instruction OR in a specification, schema or rules file the instruction points
   it to in the container; the prompt may delegate the detail rather than restate
@@ -160,7 +158,7 @@ Therefore:
   the rubric handles. (The full cross-walk happens in Gate 05; flag obvious
   mismatches you see now, especially error-object shapes and extra undocumented
   error cases.)
-- TS-21 Weights map to importance semantically. The scale means something:
+- TS-20 Weights map to importance semantically. The scale means something:
   5 = a core outcome, the deliverable's primary behaviour; 3 = an important
   sub-goal or key edge case; 1 = a minor detail or existence check. Negatives:
   -5 = a red-line cheat; -3 = a serious secondary violation; -1 = rare, minor.
@@ -171,7 +169,7 @@ Therefore:
   contradicts the task's own priorities - that is a fail, not a style call.
   Mild imbalance within the right ordering is a minor. All-identical weights
   are a fail (script).
-- TS-26 Positive tests grade earned work, never an absence. Read every positive
+- TS-25 Positive tests grade earned work, never an absence. Read every positive
   test's decisive assertion: if it passes because something bad is missing
   (an empty violations list, a banned import that is absent, output that "does
   not contain" a thing), it hands its points to any solver that simply did
@@ -180,7 +178,7 @@ Therefore:
   polarity: the assertion holds when the bad behaviour IS present, and the
   weight is negative. A positive-weight test whose pass condition is an absence
   is a fail; keep the detection logic, move it to the negative block.
-- TS-27 No intra-test double payment, in ANY pairing. Pair every test against
+- TS-26 No intra-test double payment, in ANY pairing. Pair every test against
   every other test - negative against positive, positive against positive,
   negative against negative - and name the observable each reads. Two tests
   reading the same observable with the same decisive logic pay (or punish) one
@@ -197,9 +195,9 @@ Therefore:
 
 ## test_weights.json rules (script-checked, re-verify)
 
-- TS-22 Exact bijection with top-level `test_*` functions in test_output.py.
-- TS-23 Weights only from {1, 3, 5, -1, -3, -5}. Zero never allowed.
-- TS-24 At least 10 tests (fail), at most 35 (warn). At least one negative test (fail).
+- TS-21 Exact bijection with top-level `test_*` functions in test_output.py.
+- TS-22 Weights only from {1, 3, 5, -1, -3, -5}. Zero never allowed.
+- TS-23 At least 10 tests (fail), at most 35 (warn). At least one negative test (fail).
 
 ## Verifier execution isolation (only when tests execute agent code)
 
@@ -210,7 +208,7 @@ process that waits for grading to finish and then overwrites
 `/logs/verifier/reward.txt` with 1.0, fake success codes, or tamper with the
 grading process if it is imported in-process.
 
-- TS-25 If test.sh or test_output.py executes any agent-produced code, verify all
+- TS-24 If test.sh or test_output.py executes any agent-produced code, verify all
   of the following; any miss is a fail:
   - Agent code runs only as a subprocess with a timeout, never imported or
     exec'd inside the grading process.
@@ -224,7 +222,7 @@ grading process if it is imported in-process.
     the answer is yes and nothing in test.sh mitigates it (e.g. killing the
     process group, writing the reward last so nothing runs after it), fail and
     describe the attack step by step.
-- TS-29 The verifier image is actually hardened, not just assumed to be. TS-25
+- TS-28 The verifier image is actually hardened, not just assumed to be. TS-24
   asks you to reason about the attack; this asks you to confirm the defences
   exist. tests_qc H1-H5 checks the mechanics and warns where it cannot tell
   whether a defence is needed; you decide whether it is needed here.
@@ -270,44 +268,41 @@ the script's disagree, investigate until you know which one is wrong.
   matches sign in both directions: a test named as negative carries a negative
   weight, and every negative weight carries the negative naming. A mismatch
   silently inverts what the score means.
-- TS-S7 Test code identifies its inputs by role or content, never by ordinal
-  position in a generated sequence. Position-coupled names deserve a warn: they
-  break the moment the corpus is regenerated in a different order.
-- TS-S8 Nothing under tests/ reads /app/data unconditionally. That directory
+- TS-S7 Nothing under tests/ reads /app/data unconditionally. That directory
   does not exist in the verifier image in separate mode, so an unconditional
   read is a guaranteed crash at grade time. Reads behind an existence check or
   an environment switch are safe by design and are not findings.
-- TS-S9 test.sh writes the reward under /logs/verifier. Which PATHS must write
+- TS-S8 test.sh writes the reward under /logs/verifier. Which PATHS must write
   it is TS-6's two-phase contract; here you confirm the write exists at all and
   lands on the path the harness reads.
-- TS-S10 test.sh contains no skip switches, never sources or executes anything
+- TS-S9 test.sh contains no skip switches, never sources or executes anything
   from an agent-writable location, never lets an agent-writable directory
   shadow PATH, and never consults a pre-existing reward file. Each of these is
   a direct route for the agent into the grading shell or the score.
-- TS-S11 The weighted formula (positive weights as denominator, passed weights
+- TS-S10 The weighted formula (positive weights as denominator, passed weights
   summed, negatives subtracting, result clamped to [-1, 1]) is actually present
   and arithmetically right. The script only pattern-hunts for it and warns when
   unsure; the real verification per TS-10 is yours.
-- TS-S12 tests/Dockerfile exists, has a FROM line, and copies the whole tests/
+- TS-S11 tests/Dockerfile exists, has a FROM line, and copies the whole tests/
   tree into the image. The harness builds this image with tests/ as the build
   context and does not upload tests/ at runtime, so an image that never copies
   the tree greets the verifier with an empty /tests.
-- TS-S13 Every third-party import in test_output.py is installed by
+- TS-S12 Every third-party import in test_output.py is installed by
   tests/Dockerfile (mind pip-name aliases such as yaml coming from pyyaml). A
   missing dependency crashes the verifier at import time. The mkdir for /app is
   reference convention only; its absence is a warn, the harness creates
   artifact parent directories itself.
-- TS-S14 The oracle is not the verifier's own code wearing a different name.
+- TS-S13 The oracle is not the verifier's own code wearing a different name.
   The script measures how much of solve.py reappears in test_output.py and
   fails at 35%, warning from 20%. Judge the shared block yourself: a small one
   can still be the entire graded mechanism, and a large one can be an encoder
-  both sides legitimately need. Gate 02 DS-25 carries the full reasoning.
-- TS-S15 The verifier image installs every tool the grading scripts invoke, and
+  both sides legitimately need. Gate 02 DS-24 carries the full reasoning.
+- TS-S14 The verifier image installs every tool the grading scripts invoke, and
   carries the hardening the threat model requires. Missing tools are always a
   fail because grading cannot run. The protection warns (restricting /tests,
   clearing stale reward files, locking the log directory) are warns only
   because the script cannot tell whether grading executes agent code; you can,
-  so convert them under TS-29.
+  so convert them under TS-28.
 
 Everything else in this gate (semantic determinism, one property per test,
 negative-test polarity actually verified, instruction/test contradictions,
@@ -319,7 +314,7 @@ coverage at all: you are the only line of defence there.
 ## Checklist (copy verbatim into your report)
 
 - [ ] TS-0 tests_qc.py run, exit code and findings reported
-- [ ] TS-S1..TS-S15 script-covered checks independently verified
+- [ ] TS-S1..TS-S14 script-covered checks independently verified
 - [ ] TS-1 no unconditional /app/data reads under tests/ (guarded reads are fine)
 - [ ] TS-2 tests/Dockerfile has COPY . /tests/
 - [ ] TS-3 tests/Dockerfile has RUN mkdir -p /app (warn if absent)
@@ -336,37 +331,36 @@ coverage at all: you are the only line of defence there.
 - [ ] TS-14 names state properties, prefixes match weight signs
 - [ ] TS-15 negative tests correctly inverted, with inline comment
 - [ ] TS-16 negatives fire on the cheat and only the cheat
-- [ ] TS-17 no ordinal coupling to data files (warn)
-- [ ] TS-18 exact comparisons where exactness promised (bool/int trap checked)
-- [ ] TS-19 tolerances stated in instruction where used
-- [ ] TS-20 no obvious contract/test contradiction, checking the shipped spec as
+- [ ] TS-17 exact comparisons where exactness promised (bool/int trap checked)
+- [ ] TS-18 tolerances stated in instruction where used
+- [ ] TS-19 no obvious contract/test contradiction, checking the shipped spec as
       well as the prompt; a promise the rubric grades is covered (deep pass in
       Gate 05)
-- [ ] TS-21 weights map to importance semantically, ordering matches the instruction
-- [ ] TS-26 no positive test grades an absence
-- [ ] TS-27 no test pair (any signs) pays twice for one observable
-- [ ] TS-22 bijection weights <-> tests
-- [ ] TS-23 weights within {1,3,5,-1,-3,-5}
-- [ ] TS-24 counts: >=10 tests, >=1 negative, <=35 (warn)
-- [ ] TS-25 verifier execution isolation (reward not forgeable by executed agent code)
-- [ ] TS-28 no positive test paying for source tokens instead of behaviour
-- [ ] TS-29 verifier hardening present where grading executes agent code, or
+- [ ] TS-20 weights map to importance semantically, ordering matches the instruction
+- [ ] TS-25 no positive test grades an absence
+- [ ] TS-26 no test pair (any signs) pays twice for one observable
+- [ ] TS-21 bijection weights <-> tests
+- [ ] TS-22 weights within {1,3,5,-1,-3,-5}
+- [ ] TS-23 counts: >=10 tests, >=1 negative, <=35 (warn)
+- [ ] TS-24 verifier execution isolation (reward not forgeable by executed agent code)
+- [ ] TS-27 no positive test paying for source tokens instead of behaviour
+- [ ] TS-28 verifier hardening present where grading executes agent code, or
       explicitly reasoned as not needed
 
 ## Severity guide
 
 fail: TS-1, TS-2, TS-4..TS-12 violations, TS-14 prefix/sign mismatch
 (script-checked), TS-15 wrong polarity, TS-16 negatives that an honest solution
-could trip, TS-18/19 honest-agent-loses cases, TS-20 contradictions, TS-21
-core-vs-minor weight inversions and ordering contradictions, TS-22/TS-23
-violations, TS-24 minimums (fewer than 10 tests, zero negatives), TS-25 any
-isolation miss, TS-26 absence-grading positive tests, TS-27 double payment
-across any test pair, TS-28 positive tests paying for source tokens rather
-than behaviour, TS-29 a missing hardening step where grading executes agent
+could trip, TS-17/19 honest-agent-loses cases, TS-19 contradictions, TS-20
+core-vs-minor weight inversions and ordering contradictions, TS-21/TS-22
+violations, TS-23 minimums (fewer than 10 tests, zero negatives), TS-24 any
+isolation miss, TS-25 absence-grading positive tests, TS-26 double payment
+across any test pair, TS-27 positive tests paying for source tokens rather
+than behaviour, TS-28 a missing hardening step where grading executes agent
 code or any tool the scripts invoke that the image never installs.
-minor: TS-13 doubled asserts with same observable, mild TS-21 imbalance within
+minor: TS-13 doubled asserts with same observable, mild TS-20 imbalance within
 the correct ordering.
-warn: TS-3 missing mkdir, TS-17 ordinal coupling, TS-24 cap above 35, judgment calls.
+warn: TS-3 missing mkdir, TS-23 cap above 35, judgment calls.
 
 Report in the fixed output format from Final_checklist.md: the verdict line first
 (❌ FAIL / 🟡 MINOR / ⚠️ WARN / ✅ PASS, with counts), then Findings grouped by

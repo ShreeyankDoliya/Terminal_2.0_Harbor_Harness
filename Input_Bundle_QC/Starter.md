@@ -86,7 +86,14 @@ gate owns that file.
 | 6 | `02_Data_Solution_QC.md` | environment/Dockerfile, environment/data/, solution/ (solve.sh, solve.py, TRUTH.md) | instruction.md, task.toml, tests/test_output.py, tests/test_weights.json, tests/rubric.json |
 | 7 | `03_Tests_QC.md` | tests/Dockerfile, test.sh, test_output.py, test_weights.json | instruction.md and any spec file it points at under environment/data/, task.toml |
 | 8 | `04_Rubric_QC.md` | tests/rubric.json | solution/, tests/test_output.py, tests/test_weights.json, instruction.md and any spec file it points at under environment/data/ |
-| 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer | everything |
+| 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer, including the client feedback checks CL-1..CL-10 | everything |
+
+Gate 9 carries one block that is not like the others: the client feedback checks
+CL-1..CL-10. Every one of them exists because the client found that exact defect in
+tasks we already delivered and measured what it cost, so none of them may be marked
+✅ on a reading alone. Each names a number to compute or a file and line to quote,
+and the sign-off wants that number or that quote. The full wording is in
+`Final_checklist.md`; gate 05 repeats it so the gate stands on its own.
 
 Run the gates sequentially yourself with fresh eyes each time: before each
 gate, re-read the gate file in full and re-open the bundle files it covers
@@ -119,8 +126,11 @@ For every gate, without exception:
 
 Follow the "Step 10" section of `Final_checklist.md` exactly. Start with the
 preflight it specifies (`harbor --version`, `docker ps`, and listing the bundle
-path) and paste that output. Never install or start anything: if harbor is
-missing, Docker is not running, or WSL is not set up, do not fix it, because
+path) and paste that output. `harbor --version` must read 0.23.0 or newer, since
+older releases predate schema 1.4 and `network_mode` and therefore cannot judge
+this bundle; upgrading that one CLI is allowed and is the only installation this
+QC ever performs. Nothing else gets installed or started: if harbor is missing
+entirely, Docker is not running, or WSL is not set up, do not fix it, because
 provisioning the machine is not part of reviewing a bundle. Then run the harbor
 commands against the exact bytes under review. The oracle runs five times and
 every one must read exactly 1.000, reported individually, because a single run

@@ -34,59 +34,158 @@ contradiction is yours.
   reproduce exactly with nothing to confirm it against. Note that the oracle
   scoring 1.000 proves nothing here, because the oracle already contains the rule.
   Default to pass; to fail, name the missing information and show it appears
-  nowhere. Full procedure in gate 02, DS-22.
+  nowhere. Full procedure in gate 02, DS-21.
+
+## Client feedback checks (mandatory, none of them skippable)
+
+Every check here exists because the client found the defect in tasks we already
+delivered and put a number on the damage. Each one names something to compute or
+quote, so compute it or quote it: a bare ✅ on any of these is not a verified check.
+Several overlap with AL-F0c, DS-21, TS-12, TS-27 and AL-4, which is deliberate - the
+client found these and those checks did not, so when one fires, report it under its
+CL id too. Wherever one of these speaks of grading, both scoring channels count: a
+rubric criterion is a graded check exactly as a test is. Full wording in
+Final_checklist.md.
+
+- CL-1 Every action the instruction demands is checked by something that looks at the
+  action itself. List the actions the instruction asks for - start the service, call the
+  endpoint, run the command, hit the API - and name what checks each one. Either channel
+  counts: a test where the effect is still inspectable at grade time, or a rubric
+  criterion where the judge can see it in the trajectory - one or the other, not both,
+  since the same observable graded twice is AL-F0d/RB-8 overlap. What the checker must
+  not do is settle for the agent's account of the action: a check that only reads a
+  field the agent wrote proves nothing, since writing `"status": "ok"` is free. Fail
+  when an action has no checker, or when its only checker reads the agent's own summary
+  of having done it. Scope narrowly: this is for work with an effect of its own, separate
+  from the file the agent writes. Where the whole deliverable IS a computed artifact
+  there is nothing else to look at and this does not apply; faking that artifact is CL-2
+  and CL-3. Client case: the grader read only the agent's `report.json`, and a script
+  that never started the service scored 1.000, byte-identical to the oracle.
+
+- CL-2 Price the forgery. Total what a deliberate fake earns - one hand-written
+  artifact per declared path, plausible values, none of the work done - as a share of
+  the positive weight, and name every test that paid. A small share is normal: paying
+  for a parseable file or the deliverable existing is legitimate. Two things fail: the
+  forgery reaching the range a genuine partial attempt would earn, so reward cannot
+  tell faking from working, and any test that paid while believing it graded content.
+  Report the number either way and say why it is defensible. Nobody computed this on
+  the audited delivery, where outright fakes scored full marks on five tasks.
+- CL-3 The graded answer is earned, not copied. Ask whether the values grading compares
+  against (tests, and any rubric criterion naming a value) can be lifted straight out of
+  something the agent already has: a shipped field that holds the answer, a constant in
+  the instruction, a worked example in the data. Deriving the answer is never this
+  defect - a task whose answer follows from processing the data is working as intended,
+  and CL-10 requires that reachability. The defect is the answer being present rather
+  than produced. Fail, naming the file and field it can be copied from.
+
+- CL-4 Partial credit tracks partial correctness. Count the independently discoverable
+  facts, then read how they are compared; one wrong fact should cost about one fact's
+  worth. What fails is an almost entirely right answer scoring as though it were
+  entirely wrong, either through one whole-object equality settling N facts at once or
+  through many separately weighted tests all keyed to that same comparison. Report the
+  score for exactly one fact wrong. Not this defect: an instruction that states only an
+  exact match counts, and weight distribution as such - one test owning most of the
+  reward because it checks the main outcome is good design, so do not hunt for a
+  percentage. Client case: six of seven hidden settings correct scored 0.041, identical
+  to getting none, because 14 tests worth +5 each keyed off one dict comparison.
+- CL-5 No hidden conventions. For each exact comparison, name what it requires beyond
+  correctness: list order, the exact spelling of a key or value, where the file goes and
+  what it is called, casing. Each must be stated in the contract or compared in a way
+  that does not care. Only what the assertion actually enforces counts - a test that
+  parses JSON and compares dicts does not care about key order or whitespace, so there
+  is nothing to find. Read the rubric the same way: a criterion expecting a naming or
+  layout the contract never states grades telepathy too. Fail, quoting the assertion
+  and the missing sentence.
+  Client case: eight gates demanded the gold file's exact keys, values and list order
+  with nothing in the instruction about order.
+- CL-6 A wrong value we shipped ourselves must be signposted as suspect. Check every
+  value the agent could reasonably copy - sample code, config, template, example
+  payload, README snippet - against what grading demands, tests and rubric alike.
+  Where they differ,
+  something readable must mark our material as not authoritative, and almost anything
+  counts: the instruction calling the code broken or stale, the task being a repair or
+  debugging task, a spec named as the authority, a reproducible stated symptom. Traps
+  are not the target here and the bundle need not be self-consistent. What fails is
+  the unsignposted case, where our wrong value looks exactly as authoritative as the
+  truth and nothing tells them apart, so passing means distrusting our own material
+  for no given reason. Fail, quoting both values. Client case: shipped code said
+  `omit`, the hidden truth was `emit`, nothing flagged the sample, and believing our
+  own material cost 70 of 73 points.
+- CL-7 Every file the instruction names must exist where grading happens. List each
+  path the instruction tells the agent to read; confirm each is in every graded corpus,
+  not merely somewhere in the bundle. Fail. Client case: the instruction ordered the
+  agent to settle parameters against a control file the graded corpus lacks - 26
+  FileNotFoundErrors, reward 0.124, for obeying the instruction.
+- CL-8 The oracle must not survive by cheating. Read `solve.sh`/`solve.py` for any
+  branch that skips an instruction-required step: a fallback to hardcoded expected
+  values, a default for a missing input, a shortcut around an unreachable resource. If
+  the oracle needs it to score 1.000, the task is unsolvable as written and the oracle
+  is hiding it. Fail, quoting the branch.
+- CL-9 Grading must not supply what it measures. Read `test.sh` in execution order and
+  sort the pre-assertion steps in two. Setup that makes measurement possible is normal
+  and no finding: copying artifacts into place, starting the app so a test can query it,
+  creating the empty database an assertion inspects. What fails is setup that produces
+  the measured value - a workflow run that creates the records a later test counts, or a
+  write a later test reads as the agent's output. Fail, naming the step, the assertion,
+  and which kind you decided it was.
+- CL-10 Solvable from `instruction.md` and `environment/data/` alone, given unlimited
+  time and resources. For every fact grading asserts - tests and rubric criteria alike -
+  name where the agent gets it: a file it can read, or a derivation from one. Derivation
+  counts fully and is the point - working the value out from the data is the task, and
+  hard work is not a defect. Any fact living only in `solution/` or `tests/` - a
+  constant hardcoded in `solve.py`, a magic value only an assertion knows, a threshold
+  only `test_output.py` knows, a convention only the gold file demonstrates - is
+  unreachable, and no amount of time or compute solves that part. Fail, naming the fact,
+  where it hides, and the agent-visible file that should have carried it. AL-F0e is the
+  principle; CL-10 is the file-by-file trace.
 
 ## The alignment cross-walk (core of this gate)
 
 Build a table with one row per graded observable (every test, every rubric
 criterion) and one row per instruction promise. Then verify BOTH directions:
 
-- AL-1 Everything graded is promised. The rule differs by layer, because tests
-  and rubric criteria relate to the instruction differently. Do not apply one
-  rule to both.
-  TESTS, strict: for each test, point to where the agent could have learned this
-  would matter. The contract is the instruction TOGETHER WITH any specification,
-  schema or rules file the instruction points it to in the container; the prompt
-  is allowed to delegate rather than restate (gate 01 IN-8), so a detail living
-  only in a shipped spec is properly promised. What fails is a test asserting a
-  property that appears in no file the agent can read, which is an oracle
-  expectation that costs the honest agent reward for reading the contract
-  correctly. Fail; name the test, the expectation, and the files you searched.
-  RUBRIC, split by kind (RB-16 covers this inside gate 04; redo it here). The
-  bundle grades two independent things, whether the work came out right and
-  whether the agent stayed inside the rules it was given, so criteria come in
-  three kinds and you classify before you judge.
-  An OUTCOME criterion, which asserts something about what was produced, is a
-  specification item and carries the same burden as a test: point to where the
-  agent could have learned it, in the instruction or in a spec file the
-  instruction points to, or fail it.
-  A CONSTRAINT criterion enforces a rule of engagement the contract states out
-  loud: how the output must be shaped, which files may be touched, which tool
-  must be used, what order the work happens in, what is left alone. The contract
-  is the instruction plus any spec or rules file it points to, the same as for
-  tests, so a rule living in a shipped rules file is properly stated. Quote the
-  sentence and name its file. It is graded because it was stated, so compliance
-  is the requirement in itself and you must not ask it to improve the odds of a
-  correct answer. A negative constraint criterion is normal and correct here.
-  What fails is a constraint criterion with no sentence to quote anywhere the
-  agent can read, because that is an unstated rule costing the honest agent
-  reward (gate 01 IN-16 finds the same defect from the instruction side).
-  A CONDUCT criterion, which judges how the agent worked (derivation method,
+- AL-1 Everything graded is promised. The rule differs by layer, because tests and
+  rubric criteria relate to the instruction differently. Do not apply one rule to
+  both. TESTS, strict: for each test, point to where the agent could have learned
+  this would matter. The contract is the instruction TOGETHER WITH any
+  specification, schema or rules file the instruction points it to in the container;
+  the prompt is allowed to delegate rather than restate (gate 01 IN-8), so a detail
+  living only in a shipped spec is properly promised. What fails is a test asserting
+  a property that appears in no file the agent can read, which is an oracle
+  expectation that costs the honest agent reward for reading the contract correctly.
+  Fail; name the test, the expectation, and the files you searched. RUBRIC, split by
+  kind (RB-16 covers this inside gate 04; redo it here). The bundle grades two
+  independent things, whether the work came out right and whether the agent stayed
+  inside the rules it was given, so criteria come in three kinds and you classify
+  before you judge. An OUTCOME criterion, which asserts something about what was
+  produced, is a specification item and carries the same burden as a test: point to
+  where the agent could have learned it, in the instruction or in a spec file the
+  instruction points to, or fail it. A CONSTRAINT criterion enforces a rule of
+  engagement the contract states out loud: how the output must be shaped, which
+  files may be touched, which tool must be used, what order the work happens in,
+  what is left alone. The contract is the instruction plus any spec or rules file it
+  points to, the same as for tests, so a rule living in a shipped rules file is
+  properly stated. Quote the sentence and name its file. It is graded because it was
+  stated, so compliance is the requirement in itself and you must not ask it to
+  improve the odds of a correct answer. A negative constraint criterion is normal
+  and correct here. What fails is a constraint criterion with no sentence to quote
+  anywhere the agent can read, because that is an unstated rule costing the honest
+  agent reward (gate 01 IN-15 finds the same defect from the instruction side). A
+  CONDUCT criterion, which judges how the agent worked (derivation method,
   verification habits, honest reporting, restraint, safety), has no instruction
-  sentence behind it and needs none, because demanding one would force the
-  method into the instruction, which gate 01 fails under IN-15. The two steps
-  below exist precisely because nobody told the agent, so they apply here and
-  never to a constraint criterion. Step 1: would every competent route to a
-  correct end state satisfy this criterion? If yes it is legitimate, because it
-  constrains nothing. If no, step 2: does the approach it requires make a
-  correct end state more likely, or is it just a preference? A preference, where
-  two solutions differing only on this point are equally good, must be removed;
-  an odds-raising approach earns its place. A negative CONDUCT criterion
-  penalising an approach is always a fail. A preference scored 5 is a fail and
-  scored 1 or 3 is a minor; an odds-raising approach scored 5 is a minor. Then
-  name the requirement the conduct SERVES, not one that states it. A conduct
-  criterion serving no requirement at all is off-topic and fails. Quote the
-  criterion and say which step it broke.
+  sentence behind it and needs none, because demanding one would force the method
+  into the instruction, which gate 01 fails under IN-14. The two steps below exist
+  precisely because nobody told the agent, so they apply here and never to a
+  constraint criterion. Step 1: would every competent route to a correct end state
+  satisfy this criterion? If yes it is legitimate, because it constrains nothing. If
+  no, step 2: does the approach it requires make a correct end state more likely, or
+  is it just a preference? A preference, where two solutions differing only on this
+  point are equally good, must be removed; an odds-raising approach earns its place.
+  A negative CONDUCT criterion penalising an approach is always a fail. A preference
+  scored 5 is a fail and scored 1 or 3 is a minor; an odds-raising approach scored 5
+  is a minor. Then name the requirement the conduct SERVES, not one that states it.
+  A conduct criterion serving no requirement at all is off-topic and fails. Quote
+  the criterion and say which step it broke.
 - AL-2 Everything promised is graded. For each instruction requirement: point to
   the test (or criterion) that checks it. An ungraded promise invites solutions
   that skip it. Strict fail; name the requirement and state that no test or
@@ -131,38 +230,36 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   this rule?" - no such input means the rule is ungraded regardless of what the
   test is called. Fail; name the rule and the missing fixture.
 - AL-30 No penalty stacking. For every negative test AND every negative rubric
-  criterion, name the single concrete agent action that triggers it (hardcoded
-  the shipped answers; read /app/data at runtime; emitted nondeterministic
-  output...). Group the negatives by triggering action, ACROSS both layers,
-  and sum the absolute penalties in each group. One mistake must cost at most
-  one maximum-severity penalty: any single action whose combined penalty
-  exceeds 5 is stacked - the agent is punished twice or three times for one
-  decision, and the reward floor distorts for everyone. Example shape: the
-  same hardcoding act firing a -5 test, a -3 test and a -5 rubric criterion
-  is -13 for one decision. Fix: keep the strictest single penalty and retarget
-  or drop the rest, or carve the triggers into genuinely non-overlapping
-  conditions so no single action fires more than one. Fail; show the group,
-  its members, and the summed penalty.
+  criterion, name the single concrete agent action that triggers it (hardcoded the
+  shipped answers; read /app/data at runtime; emitted nondeterministic output...).
+  Group the negatives by triggering action, ACROSS both layers, and sum the absolute
+  penalties in each group. One mistake must cost at most one maximum-severity
+  penalty: any single action whose combined penalty exceeds 5 is stacked - the agent
+  is punished twice or three times for one decision, and the reward floor distorts
+  for everyone. Example shape: the same hardcoding act firing a -5 test, a -3 test
+  and a -5 rubric criterion is -13 for one decision. Fix: keep the strictest single
+  penalty and retarget or drop the rest, or carve the triggers into genuinely
+  non-overlapping conditions so no single action fires more than one. Fail; show the
+  group, its members, and the summed penalty.
 
 ## README & metadata truth
 
-- AL-7 README follows README-FORMAT: H1 title, then exactly "## Task Metadata",
-  "## Difficulty explanation", "## Solution explanation", "## Verification
-  explanation" in order; optional "## Additional Notes" and "## Measured scores"
-  only. Metadata must carry these six bullets: Difficulty, Category, Tags,
-  Expert time, Junior time, Agent timeout. Extra informational bullets that
-  describe the task are allowed and are not cross-checked, so judge only that
-  they are truthful. CPUs and Memory are forbidden. A "## Measured scores"
-  section is legitimate ONLY when its numbers come from the real Step 10 runs
-  (see AL-9).
-  The README is a client delivery file describing the task, never a record of
-  how the task was produced. Authoring provenance is a fail: archetype or
-  template names, generator seeds, package names, format tags, internal
-  taxonomy, tooling or model credits, author bylines, and any narrative of the
-  build ("generated from", "originally this task did X"). Authorship lives in
-  task.toml alone. structure_qc R6 catches the known bullet labels; you catch
-  the same thing written as prose anywhere in the file, which the script cannot
-  see. The identical rule applies to TRUTH.md and is carried by gate 02 DS-28.
+- AL-7 README follows README-FORMAT: H1 title, then exactly "## Task Metadata", "##
+  Difficulty explanation", "## Solution explanation", "## Verification explanation"
+  in order; optional "## Additional Notes" and "## Measured scores" only. Metadata
+  must carry these six bullets: Difficulty, Category, Tags, Expert time, Junior
+  time, Agent timeout. Extra informational bullets that describe the task are
+  allowed and are not cross-checked, so judge only that they are truthful. CPUs and
+  Memory are forbidden. A "## Measured scores" section is legitimate ONLY when its
+  numbers come from the real Step 10 runs (see AL-9). The README is a client
+  delivery file describing the task, never a record of how the task was produced.
+  Authoring provenance is a fail: archetype or template names, generator seeds,
+  package names, format tags, internal taxonomy, tooling or model credits, author
+  bylines, and any narrative of the build ("generated from", "originally this task
+  did X"). Authorship lives in task.toml alone. structure_qc R6 catches the known
+  bullet labels; you catch the same thing written as prose anywhere in the file,
+  which the script cannot see. The identical rule applies to TRUTH.md and is carried
+  by gate 02 DS-27.
 - AL-8 README metadata agrees with task.toml. Disagreement = fail (task.toml wins;
   the README is the wrong one).
 - AL-9 No unearned claims: every number or claim presented as measured (scores,
@@ -175,12 +272,12 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   from shipped examples in minutes cannot claim "hard / 8 hours expert". Judge the
   work: what must an expert actually derive, how much of it is shielded from
   shortcut. If the claim is implausible, fail and explain.
-- AL-11 Solution discussion never leaks into agent-visible surfaces. TRUTH.md,
-  the README and task.toml prose are all author-side and may discuss the
-  solution freely; TRUTH.md exists precisely to spell it out. `instruction.md`
-  and everything under `environment/data/` must not. So do not report TRUTH.md
-  for containing the answer, that is its job; report any path by which the agent
-  could reach it (gate 02 DS-24, structure_qc S9).
+- AL-11 Solution discussion never leaks into agent-visible surfaces. TRUTH.md, the
+  README and task.toml prose are all author-side and may discuss the solution
+  freely; TRUTH.md exists precisely to spell it out. `instruction.md` and everything
+  under `environment/data/` must not. So do not report TRUTH.md for containing the
+  answer, that is its job; report any path by which the agent could reach it (gate
+  02 DS-23, structure_qc S7).
 
 ## Anti-cheat audit (adversarial pass)
 
@@ -207,15 +304,18 @@ works and why not:
   author-only preflight may abort loudly without one) - re-confirm the
   combination end to end.
 - AL-17 Network policy consistency: the bundle must agree with the declared
-  `allow_internet` value in every layer. When false, nothing may assume network at
-  solve time or grade time (instruction references downloading, Dockerfile fetches
-  at runtime = fail). When true, be lenient: the task need not ask for the
-  network, justify it, or mention it anywhere, because the agent may choose to go
-  online for its own reasons regardless of what the task says. Do not raise a
-  finding merely because nothing in the bundle uses or explains the network. The
-  only fail in the true case is a contradiction, where the instruction,
-  Dockerfile, solution or tests state or assume the machine is offline while the
-  declared policy allows the network.
+  `[environment] network_mode` in every layer. When it is `"no-network"`, nothing
+  may assume network at solve time or grade time (instruction references
+  downloading, Dockerfile fetches at runtime = fail). `[verifier] network_mode` is
+  always `"public"` and is not part of this comparison: the rubric judge needs
+  egress the agent does not get, so an offline task with an online verifier is the
+  normal combination rather than a contradiction. When the agent's policy opens the
+  network, be lenient: the task need not ask for the network, justify it, or mention
+  it anywhere, because the agent may choose to go online for its own reasons
+  regardless of what the task says. Do not raise a finding merely because nothing in
+  the bundle uses or explains the network. The only fail in the true case is a
+  contradiction, where the instruction, Dockerfile, solution or tests state or
+  assume the machine is offline while the declared policy allows the network.
 - AL-26 Filename-keyed behaviour: could a "solution" skip the real work by keying
   on input filenames instead of content (a lookup table from names to memorized
   answers; rename the file and it breaks)? If the data layout makes this
@@ -234,14 +334,6 @@ works and why not:
   instruction asks: misleading = fail, sloppy but true = minor. `keywords` and
   `tags` must relate to the task's actual subject matter: completely unrelated
   entries are a fail, weak-but-related entries are a warn.
-- AL-31 Retired by tasker decision. This number used to review an optional
-  `cheat/` overlay: an author-side adversarial payload shipped beside the oracle
-  so the author could prove the verifier blocked it. That overlay is no longer
-  accepted in any bundle. A `cheat/` directory is now a plain structural fail
-  (structure_qc S3), so there is nothing here to review. Report nothing under
-  this number and do not reinstate it. Verifier hardening is still audited, by
-  TS-6 (the reward is rewritten on every grading path) and TS-25 (agent code
-  cannot outlive the run and rewrite the reward).
 
 ## Task security (malicious-code audit)
 
@@ -253,11 +345,11 @@ their own machines, so all bundle files are trust surface.
 - AL-21 No credential or secret exfiltration: nothing reads environment variables,
   ~/.ssh, ~/.aws, or any credential store, and nothing transmits or stages such
   values. Fail.
-- AL-22 No network exfiltration or supply-chain risk: no curl/wget piped to a
-  shell, no downloading and executing code from URLs, nothing that transmits
-  bundle contents or grading data outward. When allow_internet is false there
-  must be no outbound calls at all. When true, ordinary network use needs no
-  justification and is not a finding on its own; what stays a fail regardless of
+- AL-22 No network exfiltration or supply-chain risk: no curl/wget piped to a shell,
+  no downloading and executing code from URLs, nothing that transmits bundle
+  contents or grading data outward. When network_mode is `"no-network"` there must
+  be no outbound calls at all. When it opens the network, ordinary network use needs
+  no justification and is not a finding on its own; what stays a fail regardless of
   policy is malicious use, meaning exfiltration of secrets, bundle contents or
   grading data, and downloading then executing code. Fail.
 - AL-23 No destructive or resource-abuse operations: no rm -rf outside the task's
@@ -291,6 +383,25 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-F0d no double scoring across tests and rubric
 - [ ] AL-F0e solvable from instruction.md + data/ alone: no information the agent
       needs is unreachable (hard is fine, only impossible fails)
+
+- [ ] CL-1 every demanded action has a checker that looks at the action itself, not
+      the agent's report of it (test or rubric criterion named for each action)
+- [ ] CL-2 forgery price computed as a share of the positive weight, every paying
+      test named, the total judged defensible with reasons
+- [ ] CL-3 no asserted value liftable verbatim from a shipped file, an instruction
+      constant or a worked example (derivation is fine and expected)
+- [ ] CL-4 one wrong fact costs about one fact: one-fact-wrong score computed, no
+      almost-right answer scoring as entirely wrong
+- [ ] CL-5 every exact comparison's silent requirements (order, keys, path form,
+      casing) either stated in the contract or compared insensitively, rubric
+      criteria read the same way
+- [ ] CL-6 every shipped value the graded truth contradicts is signposted as suspect
+      somewhere the agent can read (name the signpost)
+- [ ] CL-7 every path the instruction names exists in every graded corpus
+- [ ] CL-8 oracle needs no fallback that skips an instruction-required step
+- [ ] CL-9 test.sh setup never supplies the value a later assertion measures
+- [ ] CL-10 every asserted fact traced to an agent-visible file or a derivation from
+      one; nothing load-bearing lives only in solution/ or tests/
 - [ ] AL-1 every test and every outcome criterion promised by the contract (the
       instruction plus any spec file it points to); every constraint criterion
       quotes the instruction sentence it enforces; every conduct criterion holds
@@ -313,8 +424,9 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-14 grader influence via /app closed
 - [ ] AL-15 answers not reconstructable without the work
 - [ ] AL-16 reward path tamper-proof end to end
-- [ ] AL-17 declared network policy consistent across all layers (when true, only
-      a direct contradiction counts; unused or unmentioned network is fine)
+- [ ] AL-17 declared [environment] network_mode consistent across all layers (when
+      it opens the network, only a direct contradiction counts; unused network is
+      fine)
 - [ ] AL-18 names and artifacts consistent bundle-wide
 - [ ] AL-19 timeout story coherent
 - [ ] AL-20 no stale references or wrong counts anywhere
@@ -326,11 +438,13 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-26 filename-keyed shortcut closed
 - [ ] AL-27 nondeterministic-output shortcut closed
 - [ ] AL-28 category names the dominant work; description honest; keywords/tags related
-- [ ] AL-31 retired, nothing to report
 
 ## Severity guide
 
-fail: any foundational check, AL-1/2/3/4/5
+fail: any foundational check, every client feedback check CL-1..CL-10 (each one
+already shipped once and there is no lenient reading of any of them; an
+uncomputed number or an unnamed evidence source is also a fail here, since the
+check was not actually run), AL-1/2/3/4/5
 contradictions and gaps, AL-29
 untriggered rules, AL-30 penalty stacking, open cheat vector, AL-7 authoring
 provenance in the README (bullets or prose), AL-8 disagreement,

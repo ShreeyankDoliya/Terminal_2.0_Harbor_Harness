@@ -10,10 +10,9 @@ raw / positive_total clamped to [-1, 1] and writes it under /logs/verifier/.
 What this script enforces:
 
   A1-A3  test_output.py parses, no duplicate test names, 10-35 tests.
-  W1-W7  test_weights.json: parses, every weight in {1,3,5,-1,-3,-5}, exact
+  W1-W6  test_weights.json: parses, every weight in {1,3,5,-1,-3,-5}, exact
          bijection with test functions, weights not all identical, at least
-         one negative test, test_negative_ prefix matches weight sign, no
-         ordinal data-file coupling.
+         one negative test, test_negative_ prefix matches weight sign.
   D1     no unconditional grade-time read of /app/data (guaranteed crash in
          the verifier); reads guarded by an existence check are safe.
   B1-B6  test.sh: writes reward under /logs/verifier, no skip switches, no
@@ -113,7 +112,7 @@ def check_test_output(bundle: Path) -> tuple[list[str], set[str]]:
 
 
 def check_weights(bundle: Path, tests: list[str]) -> None:
-    """W1-W7: the weight contract.
+    """W1-W6: the weight contract.
 
     W1  test_weights.json parses to a non-empty object.
     W2  every weight is an integer from {1, 3, 5, -1, -3, -5}; no other value
@@ -128,9 +127,6 @@ def check_weights(bundle: Path, tests: list[str]) -> None:
     W6  naming convention carries the sign: test_negative_* must have
         negative weight, everything else positive - a mismatch means the
         author confused the inverted polarity of negative tests.
-    W7  warn when test code references corpus files by ordinal name
-        (sample_007.xyz): position-coupled tests break when the corpus is
-        regenerated; identify inputs by role or content instead.
     """
     p = bundle / "tests" / "test_weights.json"
     if not p.is_file():
@@ -177,15 +173,6 @@ def check_weights(bundle: Path, tests: list[str]) -> None:
             fail("W6", f"{name} is named negative but has positive weight {w}")
         if not is_neg_name and w < 0:
             fail("W6", f"{name} has negative weight {w} but lacks the test_negative_ prefix")
-
-    # Ordinal-coupling heuristic.
-    src_p = bundle / "tests" / "test_output.py"
-    if src_p.is_file():
-        src = src_p.read_text(encoding="utf-8", errors="replace")
-        for m in re.finditer(r"[\"']((?:sample|field)_\d{3}\.[A-Za-z0-9]+)[\"']", src):
-            warn("W7", f"test code references data file by ordinal name {m.group(1)!r}; "
-                 "identify inputs by role/content instead (warn)")
-            break
 
 
 def _docstring_nodes(tree: ast.Module) -> set[int]:
@@ -384,7 +371,7 @@ def check_oracle_independence(bundle: Path) -> None:
     solve = bundle / "solution" / "solve.py"
     tout = bundle / "tests" / "test_output.py"
     if not solve.is_file() or not tout.is_file():
-        return  # solve.py is optional (DS-14); nothing to compare.
+        return  # solve.py is optional (DS-13); nothing to compare.
 
     s_lines = _substantive_lines(solve.read_text(encoding="utf-8", errors="replace"))
     t_set = set(_substantive_lines(tout.read_text(encoding="utf-8", errors="replace")))
@@ -418,7 +405,7 @@ def check_hardening(bundle: Path) -> None:
     script calling a binary the image never installed cannot grade anything.
     H3-H5 are warns because whether they matter depends on whether agent code
     runs unprivileged at all, which only a reader can determine (gate 03
-    TS-29 carries the fail-level judgement).
+    TS-28 carries the fail-level judgement).
     """
     dockerfile = bundle / "tests" / "Dockerfile"
     test_sh = bundle / "tests" / "test.sh"
