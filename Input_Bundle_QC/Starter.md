@@ -132,7 +132,13 @@ this bundle; upgrading that one CLI is allowed and is the only installation this
 QC ever performs. Nothing else gets installed or started: if harbor is missing
 entirely, Docker is not running, or WSL is not set up, do not fix it, because
 provisioning the machine is not part of reviewing a bundle. Then run the harbor
-commands against the exact bytes under review. The oracle runs five times and
+commands against the exact bytes under review, passing `-y` so the `[verifier.env]`
+confirmation prompt does not stall them. One exception to "exact bytes": when the
+bundle declares an offline or allowlisted network policy, Harbor refuses to start on
+hosts whose Docker kernel cannot enforce it, which includes Docker Desktop. That is
+a host limit and not a bundle defect, so copy the bundle to a temp directory, set
+`[environment] network_mode = "public"` in the copy only, run from there, and record
+the deviation; the bundle under review is never edited. The oracle runs five times and
 every one must read exactly 1.000, reported individually, because a single run
 cannot distinguish a correct verifier from a flaky one. nop must score exactly
 0.000. Read each number from the trial directory's `result.json` or

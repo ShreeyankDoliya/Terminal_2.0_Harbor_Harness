@@ -77,10 +77,15 @@ hardening is still reviewed, through TS-6 and TS-24 in gate 03.
 This is the exact shape every bundle's task.toml must match. Table order and key
 order within each table are mandatory (structure_qc T2). Extra keys are a fail.
 
-The schema has upgraded to "1.4". `"1.1"` is no longer acceptable: a 1.1 file
-carries `allow_internet`, which the current harness has deprecated in favour of
-`network_mode`, so a bundle left at 1.1 declares its network policy through a key
-that no longer decides anything.
+The schema has upgraded to "1.4". `"1.1"` is no longer acceptable here. Note what
+the harness actually does, so the finding is argued honestly: Harbor 0.23.0 parses a
+1.1 file rather than rejecting it, and a deprecation shim maps `allow_internet` onto
+the current key (`false` becomes `no-network`, `true` becomes `public`) while raising
+a DeprecationWarning. The old shape therefore still runs. It fails our review anyway,
+for reasons that survive that: the shim is deprecated and will be removed, it cannot
+express `allowlist` at all, and it is discarded whenever `network_mode` is also
+present, so a file carrying both can declare one policy and get another. State the
+policy in the key the harness reads.
 
 ```toml
 schema_version = "1.4"
@@ -256,9 +261,10 @@ task.toml:
   is "allowlist" and absent otherwise. Under [verifier] the value is always exactly
   "public", never a per-task decision: the rubric channel is judged by an LLM the
   verifier has to reach, so anything else, absence included, is a fail. allow_internet
-  anywhere in the file is a fail: it belongs to the retired 1.1 schema, the
-  harness now ignores it, and a bundle that still carries it is declaring a policy
-  nothing reads. mcp_servers is an empty array.
+  anywhere in the file is a fail: it belongs to the retired 1.1 schema. Do not report
+  it as a key the harness ignores, because it is not - a deprecation shim still maps
+  it and the bundle will run. It fails because the shim is on its way out, cannot
+  express "allowlist", and loses to network_mode whenever both appear. mcp_servers is an empty array.
 - FC-S23 [verifier.env] carries exactly the five judge-wiring keys from the template,
   in template order, each holding exactly the `${VAR:-default}` placeholder the
   template shows. The block is the same in every task and is copied, not authored, so
@@ -348,17 +354,63 @@ Then the runs. The oracle runs five times, not once, because one run cannot tell
 a correct verifier from a flaky one:
 
 ```
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-1
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-2
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-3
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-4
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-5
-harbor run --path "/path/to/bundle" --agent nop    --env docker --job-name nop-1
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-1 -y
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-2 -y
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-3 -y
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-4 -y
+harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-5 -y
+harbor run --path "/path/to/bundle" --agent nop    --env docker --job-name nop-1 -y
 ```
+
+`-y` is not optional. The `[verifier.env]` block makes Harbor stop and ask
+"Tasks in this run will load these from your environment. Proceed?", and without
+`-y` the command sits waiting for input and then aborts. Harbor also prints
+"The verifier.env contains an API key ... You will incur costs associated with the
+API calls" on every run. That line is expected and is not a finding: our template
+pins those five keys as empty `${VAR:-}` placeholders, so nothing is spent unless
+the reviewer's own environment exports a key.
 
 On Windows run these from PowerShell or from WSL. The commands themselves are
 identical; only the path form changes, and forward slashes are accepted, so
 `--path "C:/Users/you/bundles/my-task"` works and avoids backslash escaping.
+
+One host limitation you will hit on most machines. When the bundle declares
+`[environment] network_mode = "no-network"` or `"allowlist"`, Harbor may refuse to
+start at all:
+
+```
+ValueError: network_mode='no-network' is not supported by
+EnvironmentType.DOCKER environment.
+```
+
+That is the host, not the bundle. Harbor checks whether the Docker daemon's kernel
+can enforce the policy (it probes for `CONFIG_NFT_FIB_INET`); Docker Desktop's VM
+kernel does not have it, so Harbor disables egress control and then declines any
+policy it cannot enforce. It aborts before building a container, there is no
+override flag, and only `"public"` runs. Do not report this as a bundle defect and
+do not treat it as a reason to skip the gate.
+
+Run from a copy instead:
+
+```
+cp -R "/path/to/bundle" /tmp/step10run
+# in /tmp/step10run/task.toml only, set [environment] network_mode = "public"
+harbor run --path /tmp/step10run --agent oracle --env docker --job-name oracle-1 -y
+```
+
+This is sound because of what Step 10 measures. The oracle, nop and stub runs are
+about whether the declared artifacts and the reward function agree: the oracle does
+the work offline from the shipped data, nop does nothing, and the stub only touches
+the declared paths. None of them need the network, so opening it changes no score.
+Say so in the sign-off - record that the runs came from a `network_mode = "public"`
+copy and why - and keep the two claims separate: the scores are evidence about
+grading, and they are not evidence that the declared offline policy is enforceable.
+The policy itself stays a read-only check (FC-S12, IN-11, DS-11, AL-17).
+
+Never edit the bundle under review. Change the copy only, leave the original
+untouched, and delete the copy when the runs are done. A `task.toml` that still says
+`"public"` after the review, or a bundle carrying leftover run output, is a worse
+defect than the one you were working around.
 
 Required outcomes, no exceptions:
 
@@ -452,7 +504,7 @@ mkdir -p /app
 echo '{}' > /app/second_artifact.json
 EOF
 chmod +x /tmp/stubrun/solution/solve.sh
-harbor run --path /tmp/stubrun --agent oracle --env docker --job-name stub-1
+harbor run --path /tmp/stubrun --agent oracle --env docker --job-name stub-1 -y
 ```
 
 On Windows, from PowerShell:
@@ -469,7 +521,7 @@ mkdir -p /app
 : > /app/first_artifact.py
 echo '{}' > /app/second_artifact.json
 "@
-harbor run --path "$env:TEMP/stubrun" --agent oracle --env docker --job-name stub-1
+harbor run --path "$env:TEMP/stubrun" --agent oracle --env docker --job-name stub-1 -y
 ```
 
 The agent is `oracle` because that is the agent that uploads `solution/` and
@@ -812,6 +864,11 @@ client found it and the existing check did not.
        three run lines ⏸️ rather than ✅ or ❌, keep the preflight line ✅ because
       it was attempted and reported, and state plainly that the bundle is not
       cleared to ship until the runs happen elsewhere)
+- [ ] Step 10 runs made from the bundle as authored, or - when the host could not
+      enforce a declared `no-network` or `"allowlist"` policy - from a temporary copy
+      whose `[environment] network_mode` was set to `"public"`, with the copy path
+      named, the deviation stated, the copy deleted, and the original confirmed
+      unedited
 - [ ] Step 11: re-check done from disk, coverage mapping complete both
       directions, zero test/rubric overlap
 - [ ] All warn findings shown to the tasker and approved

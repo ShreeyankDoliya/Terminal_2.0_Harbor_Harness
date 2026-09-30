@@ -315,7 +315,9 @@ def check_toml(bundle: Path) -> dict | None:
         allowed_hosts and every other value forbids it. [verifier] is always
         "public", since the rubric channel is judged by an LLM the verifier
         reaches over the network. allow_internet is the retired 1.1 key and
-        fails.
+        fails: a deprecation shim in the harness still maps it, so the bundle
+        runs, but it cannot express allowlist and loses to network_mode when
+        both appear.
     T15 mcp_servers is the empty array.
     T16 authors is a non-empty array of { name, email } tables. name is
         required and holds a short role note; the first author created the
@@ -453,8 +455,10 @@ def check_toml(bundle: Path) -> dict | None:
              f"judged by an LLM the verifier reaches over the network, got {vnm!r}")
     for tbl in ("environment", "verifier"):
         if "allow_internet" in cfg.get(tbl, {}):
-            fail("T14", f"[{tbl}] allow_internet belongs to the retired 1.1 schema and the "
-                 "harness ignores it: declare network_mode instead")
+            fail("T14", f"[{tbl}] allow_internet belongs to the retired 1.1 schema. A "
+                 "deprecation shim still maps it, so this is not a key the harness "
+                 "ignores, but it cannot express allowlist and loses to network_mode "
+                 "when both appear: declare network_mode instead")
     hosts = envt.get("allowed_hosts")
     if envt.get("network_mode") == "allowlist":
         if not isinstance(hosts, list) or not hosts:
