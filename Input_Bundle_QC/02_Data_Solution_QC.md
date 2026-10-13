@@ -2,7 +2,7 @@
 
 The files under review are `environment/` (Dockerfile + data/) and `solution/`
 (solve.sh, solve.py, TRUTH.md) of one input bundle. To judge them you also open, read-only,
-`instruction.md` (DS-3, DS-10, DS-19, DS-20, DS-21, DS-25), `task.toml` (DS-11, DS-14,
+`instruction.md` (DS-3, DS-10, DS-19, DS-20, DS-21, DS-25), `task.toml` (DS-14,
 DS-25) and `tests/test_output.py` with `tests/test_weights.json` (DS-15, DS-22, DS-24,
 DS-25). Your findings
 are still about the data, the environment and the solution (TRUTH.md included); defects inside
@@ -87,19 +87,19 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   or the reference solution needs must be installed by this Dockerfile. Compare the
   instruction's demands and solve.sh/solve.py imports line by line against what the
   image installs. A named-but-missing tool is a fail.
-- DS-11 Network policy respected: read `[environment] network_mode` from task.toml
-  first (that is the agent's policy; `[verifier] network_mode` governs the judge and
-  is not this check's business).
-  When it is `"no-network"`, the task must be solvable without network: anything the agent
-  needs must be baked in at build time, and any runtime download (pip install
-  inside the task flow, curl to the internet described in the instruction) is a
-  fail. When it opens the network, be lenient and raise nothing about network access on its
-  own: the task does not have to ask for the network, explain what it would be
-  used for, or mention it at all, since the agent may decide to use it for its
-  own reasons. Only two things are findings here. First, a contradiction, meaning
-  some layer denies network use while the policy allows it. Second, fragility,
-  meaning the ORACLE itself depends on an outside endpoint that could change or
-  disappear, which makes the bundle's own solvability unstable.
+- DS-11 Offline contract respected. `[environment] network_mode` is pinned to
+  `"no-network"` for every task, so this is not a value to read and compare: assume
+  no network and check that every layer can live with it. Everything the agent needs
+  must be baked in at build time, and any runtime fetch is a fail - `pip install`,
+  `apt-get`, `npm i`, `git clone` or `curl` reached for inside the task flow, in the
+  instruction, or in the ORACLE's own path. Pay particular attention to the oracle:
+  a `solve.sh` that installs a dependency it needs will simply fail at grade time,
+  and a bundle whose own reference solution cannot run offline is broken rather than
+  merely fragile. The `[verifier]` and `[agent]` network lines govern the judge and
+  the agent harness reaching their models; they are not this check's business and do
+  not license anything in the task flow. If the task genuinely needs an outside
+  endpoint to be solvable, report that as a design finding against the offline
+  contract.
 - DS-12 No secrets, no host paths, no `--privileged` assumptions, nothing that only
   works on the author's machine.
 
@@ -282,7 +282,7 @@ this gate.
 - [ ] DS-8 Dockerfile copies nothing from tests/ or solution/
 - [ ] DS-9 data lands at /app/data (or path used consistently)
 - [ ] DS-10 every needed tool/library installed in the image
-- [ ] DS-11 declared network policy respected (offline-solvable under "no-network")
+- [ ] DS-11 offline contract respected (every layer, oracle included, runs with no network)
 - [ ] DS-12 no secrets, host paths, or machine-specific assumptions
 - [ ] DS-13 solve.sh present, entrypoint; solve.py optional
 - [ ] DS-14 oracle computes the answer, does not paste it

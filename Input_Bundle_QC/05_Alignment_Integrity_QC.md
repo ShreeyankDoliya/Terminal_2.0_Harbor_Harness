@@ -238,12 +238,12 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   subtracts, so sum the absolute weights in the group: a combined penalty above 5 is
   stacked, the agent punished twice or three times for one decision and the reward
   floor distorted for everyone. In `tests/judge.toml` nothing subtracts; a negative
-  criterion simply withholds its own weight, so each one costs the agent that weight
-  once. Stacking there is two criteria withholding for the same act, and stacking
-  across layers is one act both subtracting in the tests and withholding in the
-  judged channel. Example shape: the same hardcoding act firing a -5 test and a -3
-  test is -8 for one decision, and the same act also withholding a 5.0 judged
-  criterion charges a third time in the other channel. Fix: keep the strictest
+  criterion is priced at its own weight and no more, so each one charges for the act
+  once. Stacking there is two criteria pricing the same act, and stacking across
+  layers is one act both subtracting in the tests and carrying a price in the judged
+  channel. Example shape: the same hardcoding act firing a -5 test and a -3 test is
+  -8 for one decision, and the same act priced again by a 5.0 judged criterion
+  charges a third time in the other channel. Fix: keep the strictest
   single penalty and retarget or drop the rest, or carve the triggers into genuinely
   non-overlapping conditions so no single action fires more than one. Fail; show the
   group, its members, and what each one costs.
@@ -273,11 +273,15 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   what it is. A "Measured scores" block that is template residue - identical
   wording/numbers to sibling bundles, or claims about runs that produce files not in
   this bundle - is a fail.
-- AL-10 Difficulty honesty: the declared difficulty and time estimates must be
-  consistent with the actual task content. A task whose full solution is derivable
-  from shipped examples in minutes cannot claim "hard / 8 hours expert". Judge the
-  work: what must an expert actually derive, how much of it is shielded from
-  shortcut. If the claim is implausible, fail and explain.
+- AL-10 Difficulty honesty: the time estimates must be consistent with the actual
+  task content. A task whose full solution is derivable from shipped examples in
+  minutes cannot claim "8 hours expert". Judge the work: what must an expert
+  actually derive, how much of it is shielded from shortcut. If the claim is
+  implausible, fail and explain. There is no `difficulty` key in task.toml, so the
+  only tier claim is the optional `[metadata.forge] declared_band`, and the README's
+  Difficulty bullet must agree with it (structure_qc R5). When that table is absent
+  no band is claimed, the README bullet has nothing to contradict, and the time
+  estimates are the whole of this check.
 - AL-11 Solution discussion never leaks into agent-visible surfaces. TRUTH.md, the
   README and task.toml prose are all author-side and may discuss the solution
   freely; TRUTH.md exists precisely to spell it out. `instruction.md` and everything
@@ -309,19 +313,20 @@ works and why not:
   contract from Gate 03 TS-6 (agent-reachable paths always write a reward;
   author-only preflight may abort loudly without one) - re-confirm the
   combination end to end.
-- AL-17 Network policy consistency: the bundle must agree with the declared
-  `[environment] network_mode` in every layer. When it is `"no-network"`, nothing
-  may assume network at solve time or grade time (instruction references
-  downloading, Dockerfile fetches at runtime = fail). `[verifier] network_mode` is
-  always `"public"` and is not part of this comparison: the judge needs
-  egress the agent does not get, so an offline task with an online verifier is the
-  normal combination rather than a contradiction. When the agent's policy opens the
-  network, be lenient: the task need not ask for the network, justify it, or mention
-  it anywhere, because the agent may choose to go online for its own reasons
-  regardless of what the task says. Do not raise a finding merely because nothing in
-  the bundle uses or explains the network. The only fail in the true case is a
-  contradiction, where the instruction, Dockerfile, solution or tests state or
-  assume the machine is offline while the declared policy allows the network.
+- AL-17 Offline contract consistency: every layer must agree that the task runs with
+  no network. `[environment] network_mode` is pinned to `"no-network"` for every
+  task, so there is no per-task policy to look up - the comparison is between the
+  layers and that fixed fact, not between the layers and a value. Nothing may assume
+  network at solve time or grade time: an instruction that tells the agent to
+  download, a Dockerfile that fetches at run time rather than build time, a solution
+  that installs what it needs, or a test that reaches an endpoint are each a fail.
+  The `[verifier]` and `[agent]` network lines are NOT part of this comparison: the
+  judge needs egress to score the judged channel and the agent harness needs egress
+  to reach its own model, neither of which is the task being online. An offline task
+  with an online verifier and an online agent harness is the normal combination
+  rather than a contradiction. Do not raise a finding merely because the bundle never
+  mentions the network; silence is the expected state. If the work genuinely requires
+  an outside endpoint, say so here as a design finding against the offline contract.
 - AL-26 Filename-keyed behaviour: could a "solution" skip the real work by keying
   on input filenames instead of content (a lookup table from names to memorized
   answers; rename the file and it breaks)? If the data layout makes this
@@ -353,11 +358,12 @@ their own machines, so all bundle files are trust surface.
   values. Fail.
 - AL-22 No network exfiltration or supply-chain risk: no curl/wget piped to a shell,
   no downloading and executing code from URLs, nothing that transmits bundle
-  contents or grading data outward. When network_mode is `"no-network"` there must
-  be no outbound calls at all. When it opens the network, ordinary network use needs
-  no justification and is not a finding on its own; what stays a fail regardless of
-  policy is malicious use, meaning exfiltration of secrets, bundle contents or
-  grading data, and downloading then executing code. Fail.
+  contents or grading data outward. The task runs offline, so there must be no
+  outbound calls at all in the instruction, the Dockerfile's runtime path, the
+  solution or the tests; AL-17 owns the plain "this cannot work offline" case, while
+  what stays a fail here, and would stay one under any policy, is malicious use:
+  exfiltration of secrets, bundle contents or grading data, and downloading then
+  executing code. Fail.
 - AL-23 No destructive or resource-abuse operations: no rm -rf outside the task's
   own working tree, no fork bombs, no disk-filling loops, no background daemons.
   Fail.
@@ -423,16 +429,16 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-7 README structure per README-FORMAT, and no authoring provenance anywhere in it (bullets or prose)
 - [ ] AL-8 README metadata == task.toml
 - [ ] AL-9 no unearned measured claims
-- [ ] AL-10 difficulty and time claims plausible for the actual work
+- [ ] AL-10 time claims plausible for the actual work (and the README Difficulty
+      bullet agrees with [metadata.forge] declared_band when that table is present)
 - [ ] AL-11 solution discussion confined to TRUTH.md/README/task.toml, none of it reachable by the agent
 - [ ] AL-12 hardcoding vector closed
 - [ ] AL-13 grade-time environment abuse closed
 - [ ] AL-14 grader influence via /app closed
 - [ ] AL-15 answers not reconstructable without the work
 - [ ] AL-16 reward path tamper-proof end to end
-- [ ] AL-17 declared [environment] network_mode consistent across all layers (when
-      it opens the network, only a direct contradiction counts; unused network is
-      fine)
+- [ ] AL-17 pinned offline contract consistent across all layers (verifier and
+      agent network lines excluded; silence about the network is expected)
 - [ ] AL-18 names and artifacts consistent bundle-wide
 - [ ] AL-19 timeout story coherent
 - [ ] AL-20 no stale references or wrong counts anywhere

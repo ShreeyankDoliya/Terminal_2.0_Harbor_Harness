@@ -17,8 +17,9 @@ What this script enforces, per criterion:
   J4      type is binary or likert; likert declares an integer points of 3
           or more and binary declares none; negate, where present, is true
           and sits on a binary criterion.
-  J5      weight is 1, 3 or 5 (locked scale, never 0, never negative).
-          There is no negative weight in this format: polarity is negate.
+  J5      weight is 1.0, 3.0 or 5.0, written as a decimal (locked scale,
+          never 0, never negative). There is no negative weight in this
+          format: polarity is negate.
   J6      [criterion.annotations] exists and carries kind, type,
           evaluation_target, importance, plus contract_sentence and
           contract_file for a constraint or serves for a conduct criterion,
@@ -34,7 +35,7 @@ What this script enforces, per criterion:
           trajectory/state_change.
   J10     no negative grammar anywhere (not, without, fails to, cannot,
           instead of) - even negative criteria describe the bad behaviour
-          as HAPPENING; negate does the inverting.
+          as HAPPENING, and negate is what marks them negative.
   J11     no vague qualifiers (approximately, properly, correctly...) and
           no threshold-free quantifiers (many, several, few, repeatedly) -
           a judge cannot decide them consistently.
@@ -109,7 +110,7 @@ TOP_LEVEL = {"judge", "scoring", "criterion"}
 
 CRITERION_BASE = ["id", "name", "description", "type"]
 ANSWER_TYPES = {"binary", "likert"}
-WEIGHTS = {1, 3, 5}
+WEIGHTS = {1.0, 3.0, 5.0}
 NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
 KINDS = {"outcome", "constraint", "conduct"}
@@ -282,16 +283,18 @@ def check_criterion(i: int, c: dict, seen_names: dict[str, str]) -> None:
                  f"scale has no defined meaning")
 
     weight = c.get("weight")
-    if isinstance(weight, bool) or not isinstance(weight, (int, float)) or weight not in WEIGHTS:
-        fail("J5", f"{ident}: weight must be one of 1.0, 3.0, 5.0, got {weight!r}")
+    weight_ok = isinstance(weight, float) and weight in WEIGHTS
+    if not weight_ok:
+        fail("J5", f"{ident}: weight must be one of 1.0, 3.0, 5.0 written as a "
+             f"decimal, got {weight!r}")
 
     ann = check_annotations(ident, c)
 
     imp = ann.get("importance")
-    if imp in IMPORTANCE and not isinstance(weight, bool) and weight in WEIGHTS:
-        if imp == "critically_important" and weight not in (3, 5):
+    if imp in IMPORTANCE and weight_ok:
+        if imp == "critically_important" and weight not in (3.0, 5.0):
             fail("J13", f"{ident}: critically_important requires a weight of 3.0 or 5.0, got {weight}")
-        if imp == "important" and weight not in (1, 3):
+        if imp == "important" and weight not in (1.0, 3.0):
             fail("J13", f"{ident}: important requires a weight of 1.0 or 3.0, got {weight}")
 
     desc = c.get("description")

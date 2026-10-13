@@ -8,10 +8,11 @@ What this script enforces (each check ID maps to a rule in the MD gates):
          the agent image copying nothing from outside environment/.
   T1-T17 task.toml: parses, exact key ORDER per the authoritative template,
          schema_version "1.4", absolute artifact paths, name matches directory,
-         description/keywords/tags limits, difficulty and category enums,
-         positive timings, junior > expert, environment_mode = "separate",
-         explicit network_mode, mcp_servers = [], harbor-valid authors, and
-         the fixed [verifier.env] judge wiring.
+         description/keywords/tags limits, a non-empty category, positive
+         timings, junior > expert, environment_mode = "separate", the pinned
+         per-role network_mode trio, the pinned corpus-wide values, authors
+         naming a real person, the fixed [verifier.env] judge wiring, and the
+         three optional tables when present.
   R1-R6  README.md: H1 title, the four exact H2 sections in order, only
          "Additional Notes"/"Measured scores" extras, six metadata bullets,
          metadata agrees with task.toml (task.toml always wins), and no
@@ -29,6 +30,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 FAILS: list[str] = []
 WARNS: list[str] = []
@@ -47,37 +49,54 @@ def ok(check: str, msg: str) -> None:
     PASSES.append(f"pass [{check}] {msg}")
 
 
-CATEGORIES = {
-    "Software Engineering", "System Administration", "Data Science", "Security",
-    "Scientific Computing", "File Operations", "Debugging", "Data Processing",
-    "Model Training", "Mathematics", "Machine Learning", "Games",
-    "Video Processing", "Data Querying", "Optimization", "Personal Assistant",
-}
-DIFFICULTIES = {"trivial", "easy", "medium", "hard", "expert"}
 FORBIDDEN_NAMES = {"reward.txt", "reward.json", "ctrf.json", ".DS_Store"}
 FORBIDDEN_DIRS = {"__pycache__", ".git", ".pytest_cache"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# An author field that credits nobody. Checked case-insensitively.
+PLACEHOLDER_AUTHORS = {"author", "authors", "unknown", "tbd", "todo", "name",
+                       "anonymous", "n/a", "na", "none", "me", "team"}
 
 # Exact key order per the authoritative template.
 ROOT_KEYS = ["schema_version", "artifacts"]
 TABLE_ORDER = ["task", "metadata", "verifier", "agent", "environment"]
+OPTIONAL_TABLES = ["upstream_provenance", "identity"]
+OPTIONAL_PATHS = {"upstream_provenance", "identity", "metadata.forge"}
 TABLE_KEYS = {
-    "task": ["name", "description", "keywords", "authors"],
-    "metadata": ["difficulty", "category", "tags", "estimated_duration_sec",
-                 "expert_time_estimate_min", "junior_time_estimate_min"],
-    "verifier": ["timeout_sec", "environment_mode", "network_mode", "env"],
-    "agent": ["timeout_sec"],
-    "environment": ["build_timeout_sec", "network_mode", "mcp_servers"],
+    "task": ["name", "version", "description", "keywords", "authors"],
+    "metadata": ["category", "platforms", "tags", "estimated_duration_sec",
+                 "expert_time_estimate_min", "junior_time_estimate_min",
+                 "null_floor", "discrimination_weight"],
+    "verifier": ["timeout_sec", "environment_mode", "network_mode",
+                 "allowed_hosts", "env", "environment"],
+    "agent": ["timeout_sec", "network_mode", "allowed_hosts", "user"],
+    "environment": ["build_timeout_sec", "network_mode", "cpus", "memory_mb",
+                    "storage_mb", "gpus", "mcp_servers"],
+    "metadata.forge": ["slot", "archetype", "archetype_name", "declared_band",
+                       "band_is_declared_not_measured", "task_lane", "graded_by"],
+    "verifier.environment": ["network_mode", "allowed_hosts"],
+    "upstream_provenance": ["origin", "provenance_date", "source_kind",
+                            "asserts_no_upstream_lift"],
+    "identity": ["task_id", "canonical_content_hash", "forge_task_namespace",
+                 "normalization_domain", "hash_computed_before_this_block"],
 }
-NETWORK_MODES = {"no-network", "public", "allowlist"}
+JUDGE_HOSTS = ["api.openai.com", "*.openai.com"]
+AGENT_HOSTS = ["api.anthropic.com", "api.z.ai"]
 # Fixed judge wiring, byte-identical in every published task: copied, not authored.
-VERIFIER_ENV = {
-    "JUDGE_WIRE": "${JUDGE_WIRE:-openai}",
-    "JUDGE_MODEL": "${JUDGE_MODEL:-}",
-    "OPENAI_API_KEY": "${OPENAI_API_KEY:-}",
-    "ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY:-}",
-    "GEMINI_API_KEY": "${GEMINI_API_KEY:-}",
+VERIFIER_ENV = {"OPENAI_API_KEY": "${OPENAI_API_KEY:-}"}
+# Values settled once for the whole corpus so bundles stay comparable; the
+# reviewer checks them letter-exact rather than judging them per task.
+PINNED = {
+    ("task", "version"): "1.0.0",
+    ("metadata", "platforms"): ["linux/amd64", "linux/arm64"],
+    ("metadata", "null_floor"): 0.0,
+    ("metadata", "discrimination_weight"): 1.0,
+    ("agent", "user"): "1000:1000",
+    ("environment", "gpus"): 0,
+    ("environment", "mcp_servers"): [],
 }
 
 
@@ -250,7 +269,7 @@ def check_agent_image_scope(bundle: Path) -> None:
 
 
 def check_authors(authors: object) -> None:
-    """T16: [task].authors, whose malformed shapes fail invisibly.
+    """T15: [task].authors, whose malformed shapes fail invisibly.
 
     harbor's Author model requires a non-empty ``name`` and rejects bare
     strings. On rejection the task directory stops being recognised as a task
@@ -258,33 +277,41 @@ def check_authors(authors: object) -> None:
     here can be relaxed on the grounds that "it still parses".
     """
     if not isinstance(authors, list):
-        fail("T16", f"[task] authors must be an array, got {type(authors).__name__}")
+        fail("T15", f"[task] authors must be an array, got {type(authors).__name__}")
         return
-    t16_before = len(FAILS)
+    t15_before = len(FAILS)
     if not authors:
-        fail("T16", "[task] authors is empty: the person who created the task must be credited")
+        fail("T15", "[task] authors is empty: the person who created the task must be credited")
     for i, entry in enumerate(authors):
         where = f"[task] authors[{i}]"
         if not isinstance(entry, dict):
-            fail("T16", f'{where} must be a table like {{ name = "Role Note", '
-                        f'email = "a@b.com" }}, got {entry!r}')
+            fail("T15", f'{where} must be a table like {{ name = "Ada Lovelace", '
+                        f'email = "ada@example.org" }}, got {entry!r}')
             continue
         extra = sorted(set(entry) - {"name", "email"})
         if extra:
-            fail("T16", f"{where} has unexpected keys {extra}; only name and email are allowed")
+            fail("T15", f"{where} has unexpected keys {extra}; only name and email are allowed")
         name = entry.get("name")
         if not isinstance(name, str) or not name.strip():
-            fail("T16", f"{where} has no non-empty name")
+            fail("T15", f"{where} has no non-empty name")
         elif EMAIL_RE.match(name.strip()):
-            warn("T16", f"{where} name is an email address; the convention is a short role "
-                        'note. The first author created the task; later authors say what '
-                        'they contributed, for example "Rubric Fixed"')
+            fail("T15", f"{where} name is an email address. name holds the author's "
+                        "name and nothing else; the address belongs in email.")
+        elif name.strip().lower().strip(".") in PLACEHOLDER_AUTHORS:
+            fail("T15", f"{where} name {name!r} is a placeholder, not an author: an "
+                        "unattributable bundle cannot be queried later. Put the "
+                        "author's real name here.")
         email = entry.get("email")
-        if email is not None and (not isinstance(email, str) or not email.strip()):
-            fail("T16", f"{where} email must be a non-empty string when present")
-    if authors and len(FAILS) == t16_before:
+        if not isinstance(email, str) or not email.strip():
+            fail("T15", f"{where} email is required and must be a non-empty string")
+        elif not EMAIL_RE.match(email.strip()):
+            fail("T15", f"{where} email {email!r} is not a well-formed address")
+        elif email.strip().lower().endswith(("example.com", "example.org")):
+            fail("T15", f"{where} email {email!r} is a stand-in domain, not a real "
+                        "address for the author")
+    if authors and len(FAILS) == t15_before:
         plural = "entry" if len(authors) == 1 else "entries"
-        ok("T16", f"[task] authors: {len(authors)} {plural}, valid shape")
+        ok("T15", f"[task] authors: {len(authors)} {plural}, valid shape")
 
 
 def check_toml(bundle: Path) -> dict | None:
@@ -308,32 +335,51 @@ def check_toml(bundle: Path) -> dict | None:
         bundle directory name.
     T6  description: non-empty, one paragraph, at most 100 words.
     T7  keywords: at least one.
-    T8  difficulty: lowercase, one of trivial/easy/medium/hard/expert.
-    T9  category: exactly one of the 16 canonical Title Case strings.
-    T10 tags: at least one.
-    T11 estimated_duration_sec, expert/junior_time_estimate_min: positive.
-    T12 junior_time_estimate_min strictly greater than expert's.
-    T13 verifier/agent timeout_sec and build_timeout_sec: positive numbers.
-    T14 network_mode, declared per role. [environment] is the task's own
-        policy and is one of no-network/public/allowlist; it must be written
-        out, because the key defaults to "public" and an omitted key ships an
-        online task silently. It must agree with the instruction, Dockerfile
-        and solution (gates 02/05). "allowlist" requires a non-empty
-        allowed_hosts and every other value forbids it. [verifier] is always
-        "public", since the judged channel is scored by an LLM the verifier
-        reaches over the network. allow_internet is the retired 1.1 key and
-        fails: a deprecation shim in the harness still maps it, so the bundle
-        runs, but it cannot express allowlist and loses to network_mode when
-        both appear.
-    T15 mcp_servers is the empty array.
-    T16 authors is a non-empty array of { name, email } tables. name is
-        required and holds a short role note; the first author created the
-        task and later authors say what they contributed. One entry is the
-        normal case and more are allowed. An email in the name field warns;
-        an empty array, a missing name and a bare string all fail.
-    T17 [verifier.env] is the fixed judge wiring: exactly the five keys in
-        template order, each holding its ${VAR:-default} placeholder. A value
-        that is not a placeholder is a credential shipping to the client.
+    T8  category: a non-empty string. There is no fixed vocabulary; whether it
+        describes the dominant work is gate 05 AL-28's judgement, not a
+        membership test. There is no difficulty key: tier lives in the
+        optional [metadata.forge] declared_band.
+    T9 tags: at least one.
+    T10 estimated_duration_sec, expert/junior_time_estimate_min: positive.
+    T11 junior_time_estimate_min strictly greater than expert's.
+    T12 verifier/agent timeout_sec and build_timeout_sec: positive numbers.
+    T13 network_mode, declared per role, every role pinned. [environment] is
+        "no-network": our tasks are offline tasks, so this is not a per-task
+        decision, and it must be written out because the key defaults to
+        "public" and an omitted key ships an online task silently. The
+        instruction, Dockerfile and solution must agree with it (gates 01,
+        02 and 05).
+        [environment] never carries allowed_hosts. [verifier] is "allowlist"
+        with exactly the judge endpoint, since the judged channel is scored by
+        an LLM the verifier reaches over the network and needs nothing wider;
+        [verifier.environment] repeats both values and must match. [agent] is
+        "allowlist" with exactly the model-provider hosts, which is the agent
+        harness reaching its own model rather than the task being online.
+        allow_internet is the retired 1.1 key and fails: a deprecation shim in
+        the harness still maps it, so the bundle runs, but it cannot express
+        allowlist and loses to network_mode when both appear.
+    T14 The pinned values, letter-exact: [task] version, [metadata] platforms,
+        null_floor and discrimination_weight, [agent] user, [environment] gpus
+        and mcp_servers. cpus, memory_mb and storage_mb are per-task positive
+        integers instead.
+    T15 authors is a non-empty array of { name, email } tables. name holds the
+        author's name and nothing else, so an email there, a placeholder like
+        "Author" or "TBD", an empty array, a missing name and a bare string
+        all fail. email is required, well-formed, and not a stand-in domain.
+    T16 [verifier.env] is the fixed judge wiring: exactly OPENAI_API_KEY,
+        holding its ${VAR:-default} placeholder. A value that is not a
+        placeholder is a credential shipping to the client.
+    T17 The three optional tables, graded only when present:
+        [metadata.forge] (slot, archetype and archetype_name non-empty,
+        declared_band uppercase, band_is_declared_not_measured true, and
+        graded_by naming tests/test_output.py, which must exist),
+        [upstream_provenance] (origin "original", an ISO provenance_date, a
+        non-empty source_kind, asserts_no_upstream_lift true) and [identity]
+        (UUID task_id and forge_task_namespace, 64-hex canonical_content_hash,
+        normalization_domain "anubis-canary/v1", and
+        hash_computed_before_this_block true). Harbor discards both root
+        tables, so these are audit metadata and are checked for internal
+        consistency only.
 
     Returns the parsed config so the README cross-check can use it.
     """
@@ -353,9 +399,11 @@ def check_toml(bundle: Path) -> dict | None:
     if root_present != ROOT_KEYS:
         fail("T2", f"root keys must be exactly {ROOT_KEYS} in order, found {root_present}")
     tables_present = [k for k in cfg if isinstance(cfg[k], dict)]
-    if tables_present != TABLE_ORDER:
-        fail("T2", f"tables must be exactly {TABLE_ORDER} in order, found {tables_present}")
+    expected_tables = TABLE_ORDER + [t for t in OPTIONAL_TABLES if t in cfg]
+    if tables_present != expected_tables:
+        fail("T2", f"tables must be exactly {expected_tables} in order, found {tables_present}")
 
+    image_tables = ("environment", "verifier", "verifier.environment")
     for tbl in ("environment", "verifier"):
         sub = cfg.get(tbl, {})
         nested = sub.get("environment") if tbl == "verifier" else None
@@ -366,11 +414,25 @@ def check_toml(bundle: Path) -> dict | None:
                      "digest when the task is published, so an authored bundle pinning one "
                      "pins an image that does not exist yet. Delete the key.")
 
+    def resolve(path: str) -> Any:
+        node: Any = cfg
+        for part in path.split("."):
+            if not isinstance(node, dict):
+                return None
+            node = node.get(part)
+        return node
+
     for tbl, keys in TABLE_KEYS.items():
+        table = resolve(tbl)
+        if not isinstance(table, dict):
+            if tbl not in OPTIONAL_PATHS:
+                fail("T2", f"[{tbl}] is missing: the authoritative template requires it")
+            continue
         expected = list(keys)
-        if tbl == "environment" and cfg.get(tbl, {}).get("network_mode") == "allowlist":
-            expected.insert(expected.index("network_mode") + 1, "allowed_hosts")
-        got = [k for k in cfg.get(tbl, {}) if k != "docker_image"]
+        if tbl == "metadata" and "forge" in table:
+            expected.append("forge")
+        got = [k for k in table
+               if not (k == "docker_image" and tbl in image_tables)]
         if got != expected:
             fail("T2", f"[{tbl}] keys must be exactly {expected} in order, found {got}")
 
@@ -426,74 +488,163 @@ def check_toml(bundle: Path) -> dict | None:
         check_authors(task["authors"])
 
     md = cfg.get("metadata", {})
-    if md.get("difficulty") not in DIFFICULTIES:
-        fail("T8", f"difficulty must be lowercase one of {sorted(DIFFICULTIES)}, got {md.get('difficulty')!r}")
-    if md.get("category") not in CATEGORIES:
-        fail("T9", f"category must be exactly one of the 16 canonical strings, got {md.get('category')!r}")
+    cat = md.get("category")
+    if not isinstance(cat, str) or not cat.strip():
+        fail("T8", f"[metadata] category must be a non-empty string, got {cat!r}")
+    else:
+        ok("T8", f"[metadata] category: {cat!r} (no fixed vocabulary; gate 05 AL-28 "
+                 "judges whether it describes the dominant work)")
     tags = md.get("tags")
     if not isinstance(tags, list) or len(tags) < 1:
-        fail("T10", "tags must be a list with at least 1 entry")
+        fail("T9", "tags must be a list with at least 1 entry")
     for key in ("estimated_duration_sec", "expert_time_estimate_min", "junior_time_estimate_min"):
         v = md.get(key)
         if not isinstance(v, (int, float)) or v <= 0:
-            fail("T11", f"metadata.{key} must be a positive number, got {v!r}")
+            fail("T10", f"metadata.{key} must be a positive number, got {v!r}")
     exp, jun = md.get("expert_time_estimate_min"), md.get("junior_time_estimate_min")
     if isinstance(exp, (int, float)) and isinstance(jun, (int, float)) and jun <= exp:
-        fail("T12", f"junior_time_estimate_min ({jun}) must be > expert_time_estimate_min ({exp})")
+        fail("T11", f"junior_time_estimate_min ({jun}) must be > expert_time_estimate_min ({exp})")
 
     for tbl in ("verifier", "agent"):
         v = cfg.get(tbl, {}).get("timeout_sec")
         if not isinstance(v, (int, float)) or v <= 0:
-            fail("T13", f"[{tbl}] timeout_sec must be a positive number, got {v!r}")
+            fail("T12", f"[{tbl}] timeout_sec must be a positive number, got {v!r}")
 
     envt = cfg.get("environment", {})
     bt = envt.get("build_timeout_sec")
     if not isinstance(bt, (int, float)) or bt <= 0:
-        fail("T13", f"[environment] build_timeout_sec must be a positive number, got {bt!r}")
+        fail("T12", f"[environment] build_timeout_sec must be a positive number, got {bt!r}")
     nm = envt.get("network_mode")
     if nm is None:
-        fail("T14", "[environment] network_mode must be declared explicitly: the key "
+        fail("T13", "[environment] network_mode must be declared explicitly: the key "
              'defaults to "public", so omitting it ships an online task silently')
-    elif nm not in NETWORK_MODES:
-        fail("T14", f"[environment] network_mode must be one of {sorted(NETWORK_MODES)}, got {nm!r}")
-    vnm = cfg.get("verifier", {}).get("network_mode")
-    if vnm != "public":
-        fail("T14", '[verifier] network_mode must be "public": the judged channel is '
-             f"judged by an LLM the verifier reaches over the network, got {vnm!r}")
-    for tbl in ("environment", "verifier"):
+    elif nm != "no-network":
+        fail("T13", '[environment] network_mode must be "no-network": our tasks are '
+             "offline tasks, solvable from the shipped image and environment/data/ "
+             f"alone, so this is not a per-task decision. Got {nm!r}. If the work "
+             "genuinely needs the network, that is a task-design finding, not a "
+             "reason to widen this key.")
+    if "allowed_hosts" in envt:
+        fail("T13", "[environment] allowed_hosts is an extra key: the role is pinned "
+             'to "no-network", which reaches nothing and so names no hosts')
+    vrf = cfg.get("verifier", {})
+    vnm = vrf.get("network_mode")
+    if vnm != "allowlist":
+        fail("T13", '[verifier] network_mode must be "allowlist": the judged channel '
+             "is scored by an LLM the verifier reaches over the network, and it needs "
+             f"the judge endpoint and nothing wider. Got {vnm!r}")
+    if vrf.get("allowed_hosts") != JUDGE_HOSTS:
+        fail("T13", f"[verifier] allowed_hosts must be exactly {JUDGE_HOSTS} (the judge "
+             f"endpoint), got {vrf.get('allowed_hosts')!r}")
+    venvt = vrf.get("environment")
+    if not isinstance(venvt, dict):
+        fail("T13", "[verifier.environment] is missing: it repeats the verifier network "
+             "policy for the verifier's own container and the template requires it")
+    else:
+        if venvt.get("network_mode") != vnm:
+            fail("T13", "[verifier.environment] network_mode must match [verifier] "
+                 f"({vnm!r}), got {venvt.get('network_mode')!r}")
+        if venvt.get("allowed_hosts") != vrf.get("allowed_hosts"):
+            fail("T13", "[verifier.environment] allowed_hosts must match [verifier] "
+                 f"({vrf.get('allowed_hosts')!r}), got {venvt.get('allowed_hosts')!r}")
+    agt = cfg.get("agent", {})
+    if agt.get("network_mode") != "allowlist":
+        fail("T13", '[agent] network_mode must be "allowlist": the agent harness has to '
+             "reach its own model provider. This is the harness talking to its model, "
+             f"not the task being online. Got {agt.get('network_mode')!r}")
+    if agt.get("allowed_hosts") != AGENT_HOSTS:
+        fail("T13", f"[agent] allowed_hosts must be exactly {AGENT_HOSTS} (the model "
+             f"provider hosts), got {agt.get('allowed_hosts')!r}")
+    for tbl in ("environment", "verifier", "agent"):
         if "allow_internet" in cfg.get(tbl, {}):
-            fail("T14", f"[{tbl}] allow_internet belongs to the retired 1.1 schema. A "
+            fail("T13", f"[{tbl}] allow_internet belongs to the retired 1.1 schema. A "
                  "deprecation shim still maps it, so this is not a key the harness "
                  "ignores, but it cannot express allowlist and loses to network_mode "
                  "when both appear: declare network_mode instead")
-    hosts = envt.get("allowed_hosts")
-    if envt.get("network_mode") == "allowlist":
-        if not isinstance(hosts, list) or not hosts:
-            fail("T14", '[environment] network_mode = "allowlist" requires a non-empty allowed_hosts')
-    elif hosts is not None:
-        fail("T14", '[environment] allowed_hosts is only valid with network_mode = "allowlist", '
-             f"got network_mode = {envt.get('network_mode')!r}")
-    if envt.get("mcp_servers") != []:
-        fail("T15", f"[environment] mcp_servers must be an empty array, got {envt.get('mcp_servers')!r}")
+    for (tbl, key), want in PINNED.items():
+        got_val = cfg.get(tbl, {}).get(key)
+        if got_val != want or type(got_val) is not type(want):
+            fail("T14", f"[{tbl}] {key} is pinned to {want!r} for every bundle in the "
+                 f"corpus, got {got_val!r}")
+    for key in ("cpus", "memory_mb", "storage_mb"):
+        v = envt.get(key)
+        if not isinstance(v, int) or isinstance(v, bool) or v <= 0:
+            fail("T14", f"[environment] {key} must be a positive integer, got {v!r}")
 
     venv = cfg.get("verifier", {}).get("env")
     if not isinstance(venv, dict):
-        fail("T17", "[verifier.env] is missing: the judged channel cannot be scored "
+        fail("T16", "[verifier.env] is missing: the judged channel cannot be scored "
              "without the judge wiring, and the block is copied verbatim from the template")
     else:
         if list(venv) != list(VERIFIER_ENV):
-            fail("T17", f"[verifier.env] keys must be exactly {list(VERIFIER_ENV)} in "
+            fail("T16", f"[verifier.env] keys must be exactly {list(VERIFIER_ENV)} in "
                  f"order, found {list(venv)}")
         for key, want in VERIFIER_ENV.items():
             got_val = venv.get(key)
             if got_val == want:
                 continue
             if isinstance(got_val, str) and not got_val.startswith("${"):
-                fail("T17", f"[verifier.env] {key} holds a literal value, not the "
+                fail("T16", f"[verifier.env] {key} holds a literal value, not the "
                      f"{want!r} placeholder. If that is a real credential it is now "
                      "shipping to the client: rotate it and restore the placeholder.")
             elif got_val is not None:
-                fail("T17", f"[verifier.env] {key} must be exactly {want!r}, got {got_val!r}")
+                fail("T16", f"[verifier.env] {key} must be exactly {want!r}, got {got_val!r}")
+
+    t17_before = len(FAILS)
+    forge = md.get("forge")
+    if isinstance(forge, dict):
+        slot = forge.get("slot")
+        if not isinstance(slot, int) or isinstance(slot, bool) or slot <= 0:
+            fail("T17", f"[metadata.forge] slot must be a positive integer, got {slot!r}")
+        for key in ("archetype", "archetype_name", "task_lane"):
+            v = forge.get(key)
+            if not isinstance(v, str) or not v.strip():
+                fail("T17", f"[metadata.forge] {key} must be a non-empty string, got {v!r}")
+        band = forge.get("declared_band")
+        if not isinstance(band, str) or band != band.upper() or not band.strip():
+            fail("T17", f"[metadata.forge] declared_band must be an uppercase band, got {band!r}")
+        if forge.get("band_is_declared_not_measured") is not True:
+            fail("T17", "[metadata.forge] band_is_declared_not_measured must be true: "
+                 "the band is an authoring claim, not a measurement")
+        graded = forge.get("graded_by")
+        if graded != "tests/test_output.py":
+            fail("T17", f'[metadata.forge] graded_by must be "tests/test_output.py", got {graded!r}')
+        elif not (bundle / graded).is_file():
+            fail("T17", f"[metadata.forge] graded_by names {graded!r}, which does not exist")
+    prov = cfg.get("upstream_provenance")
+    if isinstance(prov, dict):
+        if prov.get("origin") != "original":
+            fail("T17", f'[upstream_provenance] origin must be "original", got {prov.get("origin")!r}')
+        pdate = prov.get("provenance_date")
+        if not isinstance(pdate, str) or not ISO_DATE_RE.match(pdate):
+            fail("T17", f"[upstream_provenance] provenance_date must be an ISO date "
+                 f"(YYYY-MM-DD), got {pdate!r}")
+        skind = prov.get("source_kind")
+        if not isinstance(skind, str) or not skind.strip():
+            fail("T17", f"[upstream_provenance] source_kind must be a non-empty string, got {skind!r}")
+        if prov.get("asserts_no_upstream_lift") is not True:
+            fail("T17", "[upstream_provenance] asserts_no_upstream_lift must be true: "
+                 "anything else claims the bundle lifted upstream material")
+    ident = cfg.get("identity")
+    if isinstance(ident, dict):
+        for key in ("task_id", "forge_task_namespace"):
+            v = ident.get(key)
+            if not isinstance(v, str) or not UUID_RE.match(v):
+                fail("T17", f"[identity] {key} must be a lowercase UUID, got {v!r}")
+        chash = ident.get("canonical_content_hash")
+        if not isinstance(chash, str) or not HEX64_RE.match(chash):
+            fail("T17", f"[identity] canonical_content_hash must be 64 lowercase hex "
+                 f"characters, got {chash!r}")
+        if ident.get("normalization_domain") != "anubis-canary/v1":
+            fail("T17", '[identity] normalization_domain must be "anubis-canary/v1", got '
+                 f"{ident.get('normalization_domain')!r}")
+        if ident.get("hash_computed_before_this_block") is not True:
+            fail("T17", "[identity] hash_computed_before_this_block must be true: the "
+                 "hash cannot cover the block that carries it")
+    present = [n for n in ("metadata.forge", "upstream_provenance", "identity")
+               if isinstance(forge if n == "metadata.forge" else cfg.get(n), dict)]
+    if len(FAILS) == t17_before:
+        ok("T17", f"optional tables: {', '.join(present) if present else 'none present'}")
 
     return cfg
 
@@ -518,8 +669,10 @@ def check_readme(bundle: Path, cfg: dict | None) -> None:
         "Measured scores" (the latter only with real Step 10 run numbers).
     R4  Task Metadata carries these six required bullets: Difficulty, Category,
         Tags, Expert time, Junior time, Agent timeout. Extra informational
-        bullets are allowed and are not cross-checked. CPUs/Memory are
-        forbidden (those fields no longer exist in task.toml).
+        bullets are allowed and are not cross-checked. CPUs and Memory are
+        the exception and are forbidden: they name [environment] fields
+        nothing here compares them against, so a drifted value reads as a
+        declared environment requirement while promising nothing.
     R6  no authoring provenance. The README is a client delivery file that
         describes the task; it is not a record of how the task was produced.
         Archetype, generator seeds, package names, format tags, internal
@@ -561,8 +714,11 @@ def check_readme(bundle: Path, cfg: dict | None) -> None:
     for field in META_BULLETS:
         if not re.search(rf"^\s*[-*]\s+\*{{0,2}}{re.escape(field)}", meta_txt, re.M | re.I):
             fail("R4", f"README Task Metadata missing bullet: {field}")
-    if re.search(r"^\s*[-*]\s+\*{0,2}(CPUs|Memory)", meta_txt, re.M | re.I):
-        fail("R4", "README Task Metadata must not list CPUs/Memory (fields removed)")
+    for banned in ("CPUs", "Memory"):
+        if re.search(rf"^\s*[-*]\s+\*{{0,2}}{re.escape(banned)}", meta_txt, re.M | re.I):
+            fail("R4", f"README Task Metadata carries a {banned!r} bullet. Container "
+                 "sizing is not cross-checked against [environment], so the value "
+                 "reads as a declared requirement while promising nothing. Delete it.")
 
     r6_before = len(FAILS)
     for label in PROVENANCE_BULLETS:
@@ -583,8 +739,10 @@ def check_readme(bundle: Path, cfg: dict | None) -> None:
             return mm.group(1).strip() if mm else None
 
         dv = bullet_value("Difficulty")
-        if dv and md.get("difficulty") and md["difficulty"] not in dv.lower():
-            fail("R5", f"README Difficulty {dv!r} disagrees with task.toml {md['difficulty']!r} (task.toml wins)")
+        band = md.get("forge", {}).get("declared_band") if isinstance(md.get("forge"), dict) else None
+        if dv and band and band.lower() not in dv.lower():
+            fail("R5", f"README Difficulty {dv!r} disagrees with task.toml "
+                 f"[metadata.forge] declared_band {band!r} (task.toml wins)")
         cv = bullet_value("Category")
         if cv and md.get("category") and md["category"] not in cv:
             fail("R5", f"README Category {cv!r} disagrees with task.toml {md['category']!r} (task.toml wins)")

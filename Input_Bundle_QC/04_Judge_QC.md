@@ -44,9 +44,10 @@ importance = "critically_important"
 serves = "The eviction order the policy file defines is what the deliverable is graded against."
 ```
 
-Allowed values. Note that `type` means two different things depending on which table
-it is in: on the criterion it is the answer format, in the annotations it is our
-review category. Do not read one as the other.
+Allowed values. The rows are in the order the keys must appear in each table, and
+both orders are checked. Note that `type` means two different things depending on
+which table it is in: on the criterion it is the answer format, in the annotations
+it is our review category. Do not read one as the other.
 
 | Key | Table | Allowed |
 |-----|-------|---------|
@@ -56,7 +57,7 @@ review category. Do not read one as the other.
 | type | criterion | binary, likert |
 | points | criterion | required when type is likert, forbidden otherwise; an integer of 3 or more |
 | negate | criterion | true, and only on a negative criterion; never `false`, which is the default anyway |
-| weight | criterion | 1.0, 3.0 or 5.0 (never 0, never negative, nothing else) |
+| weight | criterion | 1.0, 3.0 or 5.0, written as a decimal (never 0, never negative, nothing else) |
 | kind | annotations | outcome, constraint, conduct |
 | type | annotations | task completion, instruction following, tool use, agent behavior, factuality and hallucination, safety and boundaries |
 | evaluation_target | annotations | final_answer, user_facing_message, trajectory, state_change |
@@ -80,12 +81,11 @@ gradation the judge could have given.
 
 Polarity. `negate = true` is the only way to mark a criterion negative, and there is
 no negative weight. The criterion is phrased as the BAD behaviour (positive grammar,
-JD-2), and `negate` inverts the judge's answer, so the criterion pays its weight when
-the behaviour is absent and pays nothing when it is present. A violation therefore
-costs that one criterion's weight; it cannot drag the rest of the score down the way
-the retired `-5` score did. Keep that in mind when you judge magnitudes under JD-14.
-A negative criterion must be `binary`: inverting a graded scale has no defined
-meaning.
+JD-2) and `negate` is what marks it as a negative. Its `weight` is the price the file
+puts on that violation, and the price stops at that one criterion: it does not drag
+the rest of the score down. That ceiling is what you read magnitudes against under
+JD-14. A negative criterion must be `binary`: inverting
+a graded scale has no defined meaning.
 
 Ordering: every criterion whose annotations carry type "instruction following" should
 come first, so the file opens with the rules of engagement and the outcome and conduct
@@ -101,8 +101,8 @@ because ordering changes nothing about what is graded or how much reward moves.
 - JD-2 Positive grammar ONLY, for both positive and negative criteria. Describe the
   behaviour as happening. Banned tokens: not, without, fails to, cannot, instead of.
   A negative criterion describes the BAD behaviour occurring and carries
-  `negate = true`, which inverts the judge's answer; it never says the agent "does
-  not" do a thing.
+  `negate = true` to mark it as negative; it never says the agent "does not" do a
+  thing.
 - JD-3 No vague qualifiers: approximately, around, about, roughly, mostly, typically,
   often, properly, correctly, clearly, adequately - and any same-kind word. Also no
   threshold-free quantifiers: many, several, some, few, repeatedly. A judge has no
@@ -168,18 +168,17 @@ because ordering changes nothing about what is graded or how much reward moves.
   3.0 is legal for both importance levels.
   Beyond the mechanical pairing, judge the labels and magnitudes semantically:
   5 = a core outcome, 3 = an important sub-goal, 1 = a minor detail. For a negative
-  criterion read the same scale as what the violation withholds: 5 for a red line,
-  3 for a serious secondary violation, 1 for a rare and minor one.
+  criterion read the same scale as the price the file puts on the violation: 5 for a
+  red line, 3 for a serious secondary violation, 1 for a rare and minor one.
   A criterion grading the task's central deliverable behaviour weighted 1.0, a
   formatting nicety weighted 5.0, or a magnitude ordering that contradicts the
   importance ordering implied by the instruction is a fail.
-  Mind what a negative weight now does, because the file cannot express one. A
-  violation costs the agent that criterion's weight and nothing more; it never pushes
-  the judged score below what the rest of the criteria earned. So a red line is only
-  as expensive as the weight you give it and the share of the file it holds. If a
-  single unacceptable act must dominate the channel, the only lever is weighting it
-  5.0 while the ordinary criteria sit at 1.0 and 3.0 - say so in the finding rather
-  than asking for a subtraction the schema has no key for.
+  Weigh a red line against that ceiling, because the file has no key for a
+  subtraction: a violation is priced at that criterion's weight and the share of the
+  file it holds, and no lower. If a single unacceptable act must dominate the
+  channel, the only lever is weighting it 5.0 while the ordinary criteria sit at 1.0
+  and 3.0 - say so in the finding rather than asking for a subtraction the schema
+  cannot express.
   That mapping is about the deliverable, so it does not fit a constraint
   criterion, which is not part of the deliverable at all. Weight a constraint by
   how serious breaking the rule is: 5.0 for a rule whose violation would be
@@ -398,9 +397,10 @@ the script's disagree, investigate until you know which one is wrong.
   nothing else (script J5). There is no negative weight in this format; polarity is
   `negate` alone.
 - JD-S8 Every criterion has a `[criterion.annotations]` table carrying `kind`,
-  `type`, `evaluation_target` and `importance`, plus `contract_sentence` and
-  `contract_file` when the kind is `constraint`, or `serves` when it is `conduct`,
-  and no extra keys (script J6). This block is our own vocabulary and the consumer
+  `type`, `evaluation_target` and `importance` in that order, then
+  `contract_sentence` and `contract_file` when the kind is `constraint`, or
+  `serves` when it is `conduct`, and no extra keys (script J6). The order is
+  checked, so a table holding the right keys in the wrong sequence still fails. This block is our own vocabulary and the consumer
   ignores it, which is exactly why it has to be complete here: nothing downstream
   will complain.
 - JD-S9 Every annotations value comes from the allowed sets in the schema section,

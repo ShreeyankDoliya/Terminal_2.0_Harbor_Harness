@@ -129,7 +129,9 @@ def check_content(text: str, bundle: Path) -> None:
         and N must equal [agent] timeout_sec in task.toml.
     C2  the instruction must never name the grading/solution surface: no
         test.sh, test_output.py, test_weights.json, judge.toml, solve.sh,
-        solve.py, TRUTH.md, tests/, solution/, /logs/verifier, reward files.
+        solve.py, TRUTH.md, /logs/verifier, reward or CTRF files. The bare
+        directory names tests/ and solution/ are deliberately not matched
+        here; IN-2 and IN-S7 own them.
         TRUTH.md is the whole worked answer, so naming it tells the agent an
         answer document exists and invites a hunt for it. Stating
         WHAT the work is judged on (the acceptance surface) is fine and

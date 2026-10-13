@@ -50,9 +50,9 @@ If the user did not provide the bundle path, ask for it and stop until you have
 it. Never guess a path, never pick a bundle yourself, never hardcode one.
 
 Then read `Final_checklist.md` in full. It is the authority on the bundle
-contract, the harness facts, the authoritative task.toml template, the verdict
-model, the output format, and the run order. Everything below assumes you have
-it loaded.
+contract, the harness facts, the authoritative task.toml and judge.toml
+templates, the verdict model, the output format, and the run order. Everything
+below assumes you have it loaded.
 
 ## Step 1-4: run the four scripts
 
@@ -127,18 +127,20 @@ For every gate, without exception:
 Follow the "Step 10" section of `Final_checklist.md` exactly. Start with the
 preflight it specifies (`harbor --version`, `docker ps`, and listing the bundle
 path) and paste that output. `harbor --version` must read 0.23.0 or newer, since
-older releases predate schema 1.4 and `network_mode` and therefore cannot judge
-this bundle; upgrading that one CLI is allowed and is the only installation this
+older releases predate `network_mode` and therefore cannot apply the policy this
+bundle pins; upgrading that one CLI is allowed and is the only installation this
 QC ever performs. Nothing else gets installed or started: if harbor is missing
 entirely, Docker is not running, or WSL is not set up, do not fix it, because
 provisioning the machine is not part of reviewing a bundle. Then run the harbor
 commands against the exact bytes under review, passing `-y` so the `[verifier.env]`
-confirmation prompt does not stall them. One exception to "exact bytes": when the
-bundle declares an offline or allowlisted network policy, Harbor refuses to start on
-hosts whose Docker kernel cannot enforce it, which includes Docker Desktop. That is
-a host limit and not a bundle defect, so copy the bundle to a temp directory, set
-`[environment] network_mode = "public"` in the copy only, run from there, and record
-the deviation; the bundle under review is never edited. The oracle runs five times and
+confirmation prompt does not stall them. One exception to "exact bytes": our
+template pins the task to `no-network` and the verifier to `allowlist`, and Harbor
+refuses to start on hosts whose Docker kernel cannot enforce either, which includes
+Docker Desktop. That is a host limit and not a bundle defect, so copy the bundle to
+a temp directory, set `network_mode = "public"` in the copy only - in
+`[environment]`, `[verifier]` and `[verifier.environment]` alike, dropping the
+`allowed_hosts` lines - run from there, and record the deviation; the bundle under
+review is never edited. The oracle runs five times and
 every one must read exactly 1.000, reported individually, because a single run
 cannot distinguish a correct verifier from a flaky one. nop must score exactly
 0.000. Read each number from the trial directory's `result.json` or

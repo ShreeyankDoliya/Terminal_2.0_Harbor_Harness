@@ -2,7 +2,7 @@
 
 You are a strict reviewer of the agent-facing prompt of one input bundle. The file
 under review is `instruction.md`. To judge it you also open, read-only, whatever the
-cross-checks below need: `task.toml` (IN-1, IN-6, IN-11, IN-12), `environment/Dockerfile`
+cross-checks below need: `task.toml` (IN-1, IN-6, IN-12), `environment/Dockerfile`
 and `environment/data/` (IN-5, IN-7, IN-15), and `tests/test_output.py`,
 `tests/test_weights.json` and `tests/judge.toml` (IN-8, IN-15, IN-16). Your findings are still about
 the prompt alone; those other files are evidence, and defects inside them belong to
@@ -139,17 +139,20 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   check F0e own that judgement, so note it here and let gate 02 rule on it.
 - IN-10 The "do not look up solutions online" sentence has NO check: its presence or
   absence is never reported or judged. Leave it alone either way.
-- IN-11 Network wording matches the declared policy: read `[environment]
-  network_mode` from task.toml, which is the agent's policy (the `[verifier]` one
-  governs the judge, not the agent, so it is irrelevant here). When it is
-  `"no-network"`, the instruction must not ask the agent to download,
-  fetch or browse anything, and that mismatch is a fail. When it opens the network
-  (`"public"` or `"allowlist"`), be lenient:
-  the instruction does not need to mention the network at all, and an instruction
-  that never refers to it is completely fine. The agent may choose to go online
-  for its own reasons even when the task never suggests it. The only fail here is
-  a direct contradiction, meaning the instruction states or implies the machine
-  is offline or forbids network use while the declared policy allows it.
+- IN-11 Network wording matches the offline contract. `[environment] network_mode`
+  is pinned to `"no-network"` for every task, so there is no declared policy to
+  look up and nothing to compare: the agent's machine has no network, full stop.
+  The instruction must therefore never ask the agent to download, fetch, clone,
+  install or browse anything, and must never name a URL as a source the agent is
+  expected to read. Any such sentence is a fail, because the agent cannot comply
+  and will burn its budget discovering that. The `[verifier]` and `[agent]`
+  network lines are harness plumbing - the judge reaching its model and the agent
+  harness reaching its own - and are irrelevant here; do not read them as the task
+  being online. The instruction does NOT have to mention being offline: silence is
+  correct and complete, and an instruction that never refers to the network is
+  completely fine. If the task genuinely cannot be done without the network, that
+  is a task-design finding against the offline contract, not a reason to treat the
+  instruction as right.
 - IN-12 Metadata truthfulness: decide for yourself what kind of work DOMINATES
   the instruction, then compare against task.toml. `[metadata] category` must
   name that dominant kind of work: a mismatch is a fail, and it is still a fail
@@ -314,8 +317,8 @@ all: you are the only line of defence there.
 - [ ] IN-9 no answer or algorithm leak (withholding is fine; gate 02 DS-21 rules
       on anything you suspect is unreachable)
 - [ ] IN-10 online-lookup sentence: no check performed (tasker decision)
-- [ ] IN-11 network wording matches the declared [environment] network_mode (when
-      it opens the network, only a direct contradiction counts; silence is fine)
+- [ ] IN-11 network wording matches the pinned offline contract (no fetch/download/
+      URL-as-source sentences; silence about the network is correct)
 - [ ] IN-12 category names the dominant work; description honest; keywords/tags related
 - [ ] IN-13 no internal contradictions, constraints jointly satisfiable
 - [ ] IN-14 describes the end state and any rules of engagement, never a recipe
