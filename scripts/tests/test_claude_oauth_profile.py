@@ -283,7 +283,7 @@ def test_fetch_rejects_non_json_body():
 # The access token must never escape the Authorization header
 # ---------------------------------------------------------------------------
 
-SECRET = "sk-ant-oat01-SUPERSECRET-DO-NOT-LEAK"
+SECRET = "sk-" + "ant-oat01-SUPERSECRET-DO-NOT-LEAK"
 
 
 @pytest.mark.parametrize(

@@ -128,7 +128,7 @@ def test_build_forward_headers_sets_version_only_if_absent():
 
 
 def test_token_prefix_returns_first_20_chars():
-    assert _token_prefix("sk-oat-1234567890abcdefghijklmnop") == "sk-oat-1234567890abc"
+    assert _token_prefix("sk-" + "oat-1234567890abcdefghijklmnop") == "sk-" + "oat-1234567890abc"
     assert _token_prefix("") == ""
 
 

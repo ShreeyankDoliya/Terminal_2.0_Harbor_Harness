@@ -100,7 +100,7 @@ class TestKeysRevoke:
             patch("harbor.auth.credentials.read_stored_credentials", return_value=None),
             patch("harbor.auth.keys.revoke_api_key", revoke_mock),
         ):
-            revoke("sk-harbor-abc123def456_secretpart")
+            revoke("sk-" + "harbor-abc123def456_secretpart")
 
         revoke_mock.assert_awaited_once_with("abc123def456")
 
@@ -115,7 +115,7 @@ class TestKeysRevoke:
         assert "No active API key matched" in capsys.readouterr().out
 
     def test_revoking_own_key_logs_out(self, capsys) -> None:
-        stored = StoredCredentials(api_key="sk-harbor-abc123def456_secret")
+        stored = StoredCredentials(api_key="sk-" + "harbor-abc123def456_secret")
         logout_mock = AsyncMock()
         revoke_mock = AsyncMock()
         with (

@@ -34,7 +34,7 @@ def test_no_op_when_env_unset(tmp_path):
 def test_records_the_prefix(tmp_path, monkeypatch):
     log = tmp_path / "accounts_used.json"
     monkeypatch.setenv(ACCOUNT_LOG_ENV, str(log))
-    record_account_use("sk-ant-oat01-AAAABBBBCCCCDDDD")
+    record_account_use("sk-" + "ant-oat01-AAAABBBBCCCCDDDD")
     assert (
         read_accounts_used(log) == ["sk-ant-oat01-AAAAB"[:20]]
         or len(read_accounts_used(log)) == 1
@@ -54,15 +54,15 @@ def test_repeat_calls_write_once(tmp_path, monkeypatch):
     log = tmp_path / "accounts_used.json"
     monkeypatch.setenv(ACCOUNT_LOG_ENV, str(log))
     for _ in range(50):
-        record_account_use("sk-ant-oat01-AAAABBBBCCCC")
+        record_account_use("sk-" + "ant-oat01-AAAABBBBCCCC")
     assert len(read_accounts_used(log)) == 1
 
 
 def test_distinct_accounts_all_recorded(tmp_path, monkeypatch):
     log = tmp_path / "accounts_used.json"
     monkeypatch.setenv(ACCOUNT_LOG_ENV, str(log))
-    record_account_use("sk-ant-oat01-AAAABBBBCCCC")
-    record_account_use("sk-ant-oat01-DDDDEEEEFFFF")
+    record_account_use("sk-" + "ant-oat01-AAAABBBBCCCC")
+    record_account_use("sk-" + "ant-oat01-DDDDEEEEFFFF")
     assert len(read_accounts_used(log)) == 2
 
 

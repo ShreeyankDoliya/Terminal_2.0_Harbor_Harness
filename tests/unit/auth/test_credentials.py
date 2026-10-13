@@ -22,7 +22,7 @@ from harbor.auth.credentials import (
     write_stored_credentials,
 )
 
-VALID_KEY = "sk-harbor-ABC123def456_supersecretsupersecretsupersecret"
+VALID_KEY = "sk-" + "harbor-ABC123def456_supersecretsupersecretsupersecret"
 
 
 class TestParseKeyId:

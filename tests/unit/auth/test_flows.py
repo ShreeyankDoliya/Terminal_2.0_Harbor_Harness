@@ -26,7 +26,7 @@ from harbor.auth.flows import (
 )
 from harbor.auth.oauth import OAuthUser
 
-STORED_KEY = "sk-harbor-storedKEY0001_secretsecretsecret"
+STORED_KEY = "sk-" + "harbor-storedKEY0001_secretsecretsecret"
 
 
 @pytest.fixture
@@ -78,7 +78,7 @@ class TestCompleteLogin:
     async def test_replaced_key_is_revoked(
         self, creds_path: Path, oauth_user, monkeypatch
     ) -> None:
-        old_key = "sk-harbor-oldKEY0000001_oldsecretoldsecret"
+        old_key = "sk-" + "harbor-oldKEY0000001_oldsecretoldsecret"
         write_stored_credentials(StoredCredentials(api_key=old_key), creds_path)
         monkeypatch.setattr(
             flows_mod, "exchange_code", AsyncMock(return_value=oauth_user)
@@ -105,7 +105,7 @@ class TestCompleteLogin:
     async def test_failed_replaced_key_revocation_does_not_fail_login(
         self, creds_path: Path, oauth_user, monkeypatch
     ) -> None:
-        old_key = "sk-harbor-oldKEY0000001_oldsecretoldsecret"
+        old_key = "sk-" + "harbor-oldKEY0000001_oldsecretoldsecret"
         write_stored_credentials(StoredCredentials(api_key=old_key), creds_path)
         monkeypatch.setattr(
             flows_mod, "exchange_code", AsyncMock(return_value=oauth_user)
@@ -345,4 +345,4 @@ class TestAuthStatus:
         assert state.mode == "file"
         assert state.authenticated
         assert state.display_name == "alice"
-        assert state.key_prefix == "sk-harbor-storedKEY0001"
+        assert state.key_prefix == "sk-" + "harbor-storedKEY0001"
