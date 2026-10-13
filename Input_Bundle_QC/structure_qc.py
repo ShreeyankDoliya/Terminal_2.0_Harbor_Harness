@@ -105,13 +105,16 @@ def check_tree(bundle: Path) -> None:
     S2  every required file exists: instruction.md, README.md, task.toml,
         environment/Dockerfile, environment/data/, solution/solve.sh,
         solution/TRUTH.md, tests/{Dockerfile, test.sh, test_output.py,
-        test_weights.json, rubric.json}. solution/solve.py is the only
+        test_weights.json, judge.toml}. solution/solve.py is the only
         optional file.
     S3  nothing else exists: exact allowed sets at bundle root, environment/,
         solution/ and tests/. Anything extra (notes, scratch files) is a fail
-        because the whole tree ships to the harness. A cheat/ directory is
-        called out by name: it was accepted once as an author-side calibration
-        payload and that acceptance is now retired, so it is a plain fail.
+        because the whole tree ships to the harness. Two entries are called
+        out by name: a cheat/ directory, accepted once as an author-side
+        calibration payload and now retired, is a plain fail; a leftover
+        tests/rubric.json, the JSON shape judge.toml replaced, is a warn,
+        since it is stale and gives the bundle two sources of truth for one
+        channel without breaking grading.
     S4  environment/data/ is non-empty and FLAT (no subfolders); this is the
         corpus the agent works on, baked into the agent image at /app/data.
     S5  forbidden anywhere: reward.txt / reward.json / ctrf.json (these are
@@ -128,7 +131,7 @@ def check_tree(bundle: Path) -> None:
     required = ["instruction.md", "README.md", "task.toml",
                 "environment/Dockerfile", "solution/solve.sh", "solution/TRUTH.md",
                 "tests/Dockerfile", "tests/test.sh", "tests/test_output.py",
-                "tests/test_weights.json", "tests/rubric.json"]
+                "tests/test_weights.json", "tests/judge.toml"]
     s2_before = len(FAILS)
     for rel in required:
         if not (bundle / rel).is_file():
@@ -164,10 +167,14 @@ def check_tree(bundle: Path) -> None:
                 fail("S3", f"unexpected entry in solution/: {p.name}")
 
     tests = bundle / "tests"
-    tests_allowed = {"Dockerfile", "test.sh", "test_output.py", "test_weights.json", "rubric.json"}
+    tests_allowed = {"Dockerfile", "test.sh", "test_output.py", "test_weights.json", "judge.toml"}
     if tests.is_dir():
         for p in tests.iterdir():
-            if p.name not in tests_allowed:
+            if p.name == "rubric.json":
+                warn("S3", "tests/rubric.json is the retired JSON shape of the judged channel, "
+                           "replaced by tests/judge.toml: stale, and two sources of truth for "
+                           "one channel. Delete it.")
+            elif p.name not in tests_allowed:
                 fail("S3", f"unexpected entry in tests/: {p.name}")
 
     data = bundle / "environment" / "data"
@@ -313,7 +320,7 @@ def check_toml(bundle: Path) -> dict | None:
         online task silently. It must agree with the instruction, Dockerfile
         and solution (gates 02/05). "allowlist" requires a non-empty
         allowed_hosts and every other value forbids it. [verifier] is always
-        "public", since the rubric channel is judged by an LLM the verifier
+        "public", since the judged channel is scored by an LLM the verifier
         reaches over the network. allow_internet is the retired 1.1 key and
         fails: a deprecation shim in the harness still maps it, so the bundle
         runs, but it cannot express allowlist and loses to network_mode when
@@ -451,7 +458,7 @@ def check_toml(bundle: Path) -> dict | None:
         fail("T14", f"[environment] network_mode must be one of {sorted(NETWORK_MODES)}, got {nm!r}")
     vnm = cfg.get("verifier", {}).get("network_mode")
     if vnm != "public":
-        fail("T14", '[verifier] network_mode must be "public": the rubric channel is '
+        fail("T14", '[verifier] network_mode must be "public": the judged channel is '
              f"judged by an LLM the verifier reaches over the network, got {vnm!r}")
     for tbl in ("environment", "verifier"):
         if "allow_internet" in cfg.get(tbl, {}):
@@ -471,7 +478,7 @@ def check_toml(bundle: Path) -> dict | None:
 
     venv = cfg.get("verifier", {}).get("env")
     if not isinstance(venv, dict):
-        fail("T17", "[verifier.env] is missing: the rubric channel cannot be judged "
+        fail("T17", "[verifier.env] is missing: the judged channel cannot be scored "
              "without the judge wiring, and the block is copied verbatim from the template")
     else:
         if list(venv) != list(VERIFIER_ENV):

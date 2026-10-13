@@ -4,7 +4,7 @@ You are a strict reviewer of the agent-facing prompt of one input bundle. The fi
 under review is `instruction.md`. To judge it you also open, read-only, whatever the
 cross-checks below need: `task.toml` (IN-1, IN-6, IN-11, IN-12), `environment/Dockerfile`
 and `environment/data/` (IN-5, IN-7, IN-15), and `tests/test_output.py`,
-`tests/test_weights.json` and `tests/rubric.json` (IN-8, IN-15, IN-16). Your findings are still about
+`tests/test_weights.json` and `tests/judge.toml` (IN-8, IN-15, IN-16). Your findings are still about
 the prompt alone; those other files are evidence, and defects inside them belong to
 their own gates. If you were not given the bundle path, ask for it and stop.
 
@@ -57,7 +57,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   equivalent stating the exact number of seconds) is mandatory, and N must equal
   `[agent] timeout_sec` in task.toml.
 - IN-2 The instruction must never name anything under `tests/` or `solution/`:
-  no test.sh, test_output.py, test_weights.json, rubric.json, solve.sh, solve.py,
+  no test.sh, test_output.py, test_weights.json, judge.toml, solve.sh, solve.py,
   no TRUTH.md, no "the grader", no `/logs/verifier`, no reward file. TRUTH.md
   matters most of the set: it is the complete worked answer, so naming it tells
   the agent an answer document exists and invites a hunt for it (gate 02 DS-23). The bare word "cheat" is
@@ -105,7 +105,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   naming none is fine.
 - IN-8 Everything that grades the agent must be satisfiable by an agent holding
   only the prompt and the container. That means both layers, with one carve-out.
-  Every expectation a test asserts, and every expectation an OUTCOME rubric
+  Every expectation a test asserts, and every expectation an OUTCOME judged
   criterion demands (one that asserts something about what was produced), has to
   be knowable from something the agent can reach: the prompt, a specification or
   schema file shipped in `environment/data/`, or the shipped data read together
@@ -113,11 +113,11 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   an unknowable test; moving an expectation from one layer to the other does not
   make it fair.
   The carve-out is CONDUCT criteria, which judge how the agent worked rather than
-  what it produced. Gate 04 RB-16 deliberately exempts them: a conduct criterion
+  what it produced. Gate 04 JD-16 deliberately exempts them: a conduct criterion
   needs no sentence anywhere, because requiring one would force the working
   method into the prompt, which IN-14 forbids. Do not raise anything here about a
   criterion like "The agent verifies its encoder round-trips before concluding".
-  It is judged by RB-16's two-step test, not by this one.
+  It is judged by JD-16's two-step test, not by this one.
   What the prompt does NOT owe is restating any of it. A prompt
   that describes the job in a few natural paragraphs and points at a contract
   living elsewhere is complete. Silence about anything nothing grades is equally
@@ -176,8 +176,8 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   The discriminator, applied sentence by sentence: after reading this, does the
   agent know more about HOW TO GET the answer, or only about what it may and
   may not do while getting it? The first is a recipe. The second is a
-  constraint, and constraints are expected here, not tolerated (gate 04 RB-17
-  grades them, and gate 04 RB-12 requires at least three of them).
+  constraint, and constraints are expected here, not tolerated (gate 04 JD-17
+  grades them, and gate 04 JD-12 requires at least three of them).
   Fine: natural context and partial direction ("start by reading the policy
   file", "make sure the totals match across both sources"); any stated rule of
   engagement ("change only the files under src/parser", "leave the config
@@ -193,17 +193,18 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   a fail. A constraint never trips that test, because closing a door does not
   produce an answer.
 - IN-15 Every graded rule of engagement is stated somewhere the agent can read
-  it. If a test or a rubric criterion grades HOW the agent worked, the rule must
+  it. If a test or a judged criterion grades HOW the agent worked, the rule must
   appear in the contract: the instruction itself, or a specification or rules
   file the instruction points the agent to. The prompt may delegate here just as
   it may anywhere else (IN-8), so a task that says "the operating rules are in
   /app/data/RULES.md" is complete and you must not ask for the rules to be
   copied into the prompt.
-  Open `tests/rubric.json` and list every criterion of type "instruction
-  following", then scan `tests/test_output.py` for any test checking scope or
+  Open `tests/judge.toml` and list every criterion whose
+  `[criterion.annotations]` table carries type "instruction following", then scan
+  `tests/test_output.py` for any test checking scope or
   what was left untouched. Tool-use and ordering rules will not appear among the
   tests, because tests may not read command history (gate 03 TS-12), so the
-  rubric is the only place they can be graded. For each one, find the
+  judged channel is the only place they can be graded. For each one, find the
   sentence and name the file it lives in. A rule that is graded but appears in
   no file the agent can read costs the honest agent reward for something it had
   no way to know, which is the same defect as IN-8's unreachable expectation:
@@ -212,7 +213,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   act on is not a stated rule. "Be careful around the config" states nothing;
   "do not modify anything under /etc" states a rule. Judge whether an agent
   could tell, before acting, whether a given action complies.
-  This check runs in the same direction as gate 04 RB-17 and finds the same
+  This check runs in the same direction as gate 04 JD-17 and finds the same
   defect from the other side. That doubling is deliberate: the two gates run as
   separate sessions, so the rule gets two independent readers.
 - IN-16 No significant ambiguity in anything that is graded. IN-8 asks whether
@@ -227,7 +228,7 @@ The prompt must read like a natural human wrote it in plain paragraphs.
   that could be by first appearance or sorted, a total that could include or
   exclude a category, a field that could be omitted or emitted empty, a
   rounding or tie-break the contract never settles. Read the tests and the
-  outcome rubric criteria first, because they tell you which questions are
+  outcome judged criteria first, because they tell you which questions are
   actually graded, then read the contract asking whether it answers each one.
   Report it by writing out both readings in your own words, naming the checker
   that grades the answer, and saying which files you searched for the tiebreak.
@@ -263,7 +264,7 @@ and the script's disagree, investigate until you know which one is wrong.
   eye as well: a formatted variant like a comma-separated thousand reads as
   missing to the script but is still valid for you to match.
 - IN-S7 The prompt never names any part of the grading or solution machinery:
-  test files, weight files, the rubric, the solve scripts, TRUTH.md, verifier
+  test files, weight files, judge.toml, the solve scripts, TRUTH.md, verifier
   log paths or reward files. The script only matches those literal filenames, so
   two cases are entirely yours. Prose that names the machinery without spelling a
   path ("the grader will check your output", "the checker expects...") is
@@ -307,9 +308,9 @@ all: you are the only line of defence there.
 - [ ] IN-5 no finding for unmentioned inputs; any path the prompt does name exists
 - [ ] IN-6 exactly one landing place inferable for each declared artifact, both ways
 - [ ] IN-7 no tool named that the image does not install (obvious misses)
-- [ ] IN-8 everything the tests assert AND everything an outcome rubric criterion
+- [ ] IN-8 everything the tests assert AND everything an outcome judged criterion
       demands is knowable from prompt, shipped spec or data (conduct criteria are
-      exempt, see RB-16)
+      exempt, see JD-16)
 - [ ] IN-9 no answer or algorithm leak (withholding is fine; gate 02 DS-21 rules
       on anything you suspect is unreachable)
 - [ ] IN-10 online-lookup sentence: no check performed (tasker decision)

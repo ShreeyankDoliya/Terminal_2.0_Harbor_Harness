@@ -1,7 +1,7 @@
 # Gate 03 - Tests QC (`tests/`)
 
 The files under review are the reward function of one input bundle:
-`tests/Dockerfile`, `test.sh`, `test_output.py`, `test_weights.json`. (rubric.json has
+`tests/Dockerfile`, `test.sh`, `test_output.py`, `test_weights.json`. (judge.toml has
 its own gate, 04.) To judge them you also open, read-only, `instruction.md` together
 with any specification, schema or rules file it points the agent at under
 `environment/data/` (TS-17, TS-18, TS-19, TS-20), and `task.toml` for the declared
@@ -102,12 +102,12 @@ Therefore:
   engagement too, and it decides which of them a test may own. A scope rule is fair
   game, because "only these paths differ from what shipped" is a fact about the final
   state. A tool-use or ordering rule is not: proving it needs the command history, so
-  the rubric owns it, where the judge reads the trajectory (gate 04 RB-17). A test
+  the judged channel owns it, where the judge reads the trajectory (gate 04 JD-17). A test
   reaching into command history to check one is a fail even though the rule itself is
   legitimate. Where a test can grade a stated rule it should, since an assertion
   returns the same verdict every run and a judge does not, so a format, output-shape
-  or scope rule left entirely to the rubric is a real finding. Gate 04 RB-17 raises
-  it, because deciding it needs the rubric in front of you; note it here if you spot
+  or scope rule left entirely to the judged channel is a real finding. Gate 04 JD-17 raises
+  it, because deciding it needs the judged criteria in front of you; note it here if you spot
   it and leave the verdict to that gate.
 - TS-27 Reading the agent's source is not proof the agent did the work. Any
   assertion whose subject is the text of a file the agent wrote, rather than
@@ -153,9 +153,9 @@ Therefore:
   it to in the container; the prompt may delegate the detail rather than restate
   it, so check the shipped spec before calling anything undocumented. On the
   coverage direction, do not demand that a test cover every promise: a promise
-  may legitimately be graded by a rubric criterion instead, which is common for
+  may legitimately be graded by a judged criterion instead, which is common for
   things no assertion can decide. Flag a promise nothing grades at all, never one
-  the rubric handles. (The full cross-walk happens in Gate 05; flag obvious
+  the judged channel handles. (The full cross-walk happens in Gate 05; flag obvious
   mismatches you see now, especially error-object shapes and extra undocumented
   error cases.)
 - TS-20 Weights map to importance semantically. The scale means something:
@@ -334,7 +334,7 @@ coverage at all: you are the only line of defence there.
 - [ ] TS-17 exact comparisons where exactness promised (bool/int trap checked)
 - [ ] TS-18 tolerances stated in instruction where used
 - [ ] TS-19 no obvious contract/test contradiction, checking the shipped spec as
-      well as the prompt; a promise the rubric grades is covered (deep pass in
+      well as the prompt; a promise a judged criterion grades is covered (deep pass in
       Gate 05)
 - [ ] TS-20 weights map to importance semantically, ordering matches the instruction
 - [ ] TS-25 no positive test grades an absence

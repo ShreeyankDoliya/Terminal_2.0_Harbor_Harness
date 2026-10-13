@@ -1,7 +1,7 @@
 # Gate 05 - Alignment & Integrity QC (whole bundle)
 
 You review the ENTIRE bundle as one system: instruction, README, task.toml, data,
-Dockerfiles, solution, tests, rubric. This is the last and most important gate. If
+Dockerfiles, solution, tests, judge.toml. This is the last and most important gate. If
 you were not given the bundle path, ask for it and stop.
 
 Prior gates checked each layer alone. This gate checks that the layers tell the SAME
@@ -22,7 +22,7 @@ contradiction is yours.
 - AL-F0c Work dependency: there is no way to pass the tests without doing the work
   the instruction describes. Actively look for the shortcut; if you find one, fail
   and name it step by step.
-- AL-F0d No double scoring: no fact graded by both a test and a rubric criterion
+- AL-F0d No double scoring: no fact graded by both a test and a judged criterion
   (same-observable rule from Gate 04).
 - AL-F0e Solvability: hold only instruction.md and environment/data/, which is all
   the agent receives, and ask whether a determined expert could actually reach the
@@ -44,15 +44,15 @@ quote, so compute it or quote it: a bare ✅ on any of these is not a verified c
 Several overlap with AL-F0c, DS-21, TS-12, TS-27 and AL-4, which is deliberate - the
 client found these and those checks did not, so when one fires, report it under its
 CL id too. Wherever one of these speaks of grading, both scoring channels count: a
-rubric criterion is a graded check exactly as a test is. Full wording in
+judged criterion is a graded check exactly as a test is. Full wording in
 Final_checklist.md.
 
 - CL-1 Every action the instruction demands is checked by something that looks at the
   action itself. List the actions the instruction asks for - start the service, call the
   endpoint, run the command, hit the API - and name what checks each one. Either channel
-  counts: a test where the effect is still inspectable at grade time, or a rubric
+  counts: a test where the effect is still inspectable at grade time, or a judged
   criterion where the judge can see it in the trajectory - one or the other, not both,
-  since the same observable graded twice is AL-F0d/RB-8 overlap. What the checker must
+  since the same observable graded twice is AL-F0d/JD-8 overlap. What the checker must
   not do is settle for the agent's account of the action: a check that only reads a
   field the agent wrote proves nothing, since writing `"status": "ok"` is free. Fail
   when an action has no checker, or when its only checker reads the agent's own summary
@@ -71,7 +71,7 @@ Final_checklist.md.
   Report the number either way and say why it is defensible. Nobody computed this on
   the audited delivery, where outright fakes scored full marks on five tasks.
 - CL-3 The graded answer is earned, not copied. Ask whether the values grading compares
-  against (tests, and any rubric criterion naming a value) can be lifted straight out of
+  against (tests, and any judged criterion naming a value) can be lifted straight out of
   something the agent already has: a shipped field that holds the answer, a constant in
   the instruction, a worked example in the data. Deriving the answer is never this
   defect - a task whose answer follows from processing the data is working as intended,
@@ -93,14 +93,14 @@ Final_checklist.md.
   what it is called, casing. Each must be stated in the contract or compared in a way
   that does not care. Only what the assertion actually enforces counts - a test that
   parses JSON and compares dicts does not care about key order or whitespace, so there
-  is nothing to find. Read the rubric the same way: a criterion expecting a naming or
+  is nothing to find. Read the judged criteria the same way: a criterion expecting a naming or
   layout the contract never states grades telepathy too. Fail, quoting the assertion
   and the missing sentence.
   Client case: eight gates demanded the gold file's exact keys, values and list order
   with nothing in the instruction about order.
 - CL-6 A wrong value we shipped ourselves must be signposted as suspect. Check every
   value the agent could reasonably copy - sample code, config, template, example
-  payload, README snippet - against what grading demands, tests and rubric alike.
+  payload, README snippet - against what grading demands, tests and judged criteria alike.
   Where they differ,
   something readable must mark our material as not authoritative, and almost anything
   counts: the instruction calling the code broken or stale, the task being a repair or
@@ -129,7 +129,7 @@ Final_checklist.md.
   write a later test reads as the agent's output. Fail, naming the step, the assertion,
   and which kind you decided it was.
 - CL-10 Solvable from `instruction.md` and `environment/data/` alone, given unlimited
-  time and resources. For every fact grading asserts - tests and rubric criteria alike -
+  time and resources. For every fact grading asserts - tests and judged criteria alike -
   name where the agent gets it: a file it can read, or a derivation from one. Derivation
   counts fully and is the point - working the value out from the data is the task, and
   hard work is not a defect. Any fact living only in `solution/` or `tests/` - a
@@ -141,11 +141,11 @@ Final_checklist.md.
 
 ## The alignment cross-walk (core of this gate)
 
-Build a table with one row per graded observable (every test, every rubric
+Build a table with one row per graded observable (every test, every judged
 criterion) and one row per instruction promise. Then verify BOTH directions:
 
 - AL-1 Everything graded is promised. The rule differs by layer, because tests and
-  rubric criteria relate to the instruction differently. Do not apply one rule to
+  judged criteria relate to the instruction differently. Do not apply one rule to
   both. TESTS, strict: for each test, point to where the agent could have learned
   this would matter. The contract is the instruction TOGETHER WITH any
   specification, schema or rules file the instruction points it to in the container;
@@ -153,8 +153,8 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   living only in a shipped spec is properly promised. What fails is a test asserting
   a property that appears in no file the agent can read, which is an oracle
   expectation that costs the honest agent reward for reading the contract correctly.
-  Fail; name the test, the expectation, and the files you searched. RUBRIC, split by
-  kind (RB-16 covers this inside gate 04; redo it here). The bundle grades two
+  Fail; name the test, the expectation, and the files you searched. JUDGED CRITERIA, split by
+  kind (JD-16 covers this inside gate 04; redo it here). The bundle grades two
   independent things, whether the work came out right and whether the agent stayed
   inside the rules it was given, so criteria come in three kinds and you classify
   before you judge. An OUTCOME criterion, which asserts something about what was
@@ -182,8 +182,8 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   is it just a preference? A preference, where two solutions differing only on this
   point are equally good, must be removed; an odds-raising approach earns its place.
   A negative CONDUCT criterion penalising an approach is always a fail. A preference
-  scored 5 is a fail and scored 1 or 3 is a minor; an odds-raising approach scored 5
-  is a minor. Then name the requirement the conduct SERVES, not one that states it.
+  weighted 5.0 is a fail and weighted 1.0 or 3.0 is a minor; an odds-raising approach
+  weighted 5.0 is a minor. Then name the requirement the conduct SERVES, not one that states it.
   A conduct criterion serving no requirement at all is off-topic and fails. Quote
   the criterion and say which step it broke.
 - AL-2 Everything promised is graded. For each instruction requirement: point to
@@ -198,23 +198,23 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   specification or schema file shipped in environment/data/ that it points to;
   read that spec as part of the contract, because for most bundles the exact
   shapes live there rather than in the prompt. "Anything grades" means the tests
-  AND any rubric criterion that names a shape, since a criterion demanding one
+  AND any judged criterion that names a shape, since a criterion demanding one
   format while the contract states another traps the agent exactly as a test
   would. Any mismatch where following the contract loses reward is an automatic
   fail, and a shape that contradicts between the instruction and its own spec
   file is the same fail.
 - AL-4 Hidden behaviours: a behaviour of the DELIVERABLE that the tests, an
-  outcome rubric criterion, or the solution handles while the contract forbids or
+  outcome judged criterion, or the solution handles while the contract forbids or
   omits it, where the contract is the instruction plus the spec files it points
   to (extra error strings when the contract says "do not invent new error
   strings", undocumented edge cases carrying graded weight in either layer).
   Fail. Conduct criteria are NOT hidden behaviours and never belong in this
-  finding: RB-16 exempts them from needing a sentence anywhere, so a criterion
+  finding: JD-16 exempts them from needing a sentence anywhere, so a criterion
   about verification habits or honest reporting being absent from the contract is
   correct by design, not a defect.
 - AL-5 The oracle passes its own tests: trace solve.sh output through every test.
   Any test the oracle would fail proves the bundle broken. Fail.
-- AL-6 The rubric agrees with the solution and the instruction (RB-7/RB-10 deep
+- AL-6 The judged criteria agree with the solution and the instruction (JD-7/JD-10 deep
   pass): re-verify the three most load-bearing criteria yourself.
 - AL-29 Trigger depth: a rule only counts as graded when the test's input
   actually constructs the situation where the rule matters. A test can be named
@@ -229,18 +229,24 @@ criterion) and one row per instruction promise. Then verify BOTH directions:
   "which graded input would come out differently if the solver broke exactly
   this rule?" - no such input means the rule is ungraded regardless of what the
   test is called. Fail; name the rule and the missing fixture.
-- AL-30 No penalty stacking. For every negative test AND every negative rubric
-  criterion, name the single concrete agent action that triggers it (hardcoded the
-  shipped answers; read /app/data at runtime; emitted nondeterministic output...).
-  Group the negatives by triggering action, ACROSS both layers, and sum the absolute
-  penalties in each group. One mistake must cost at most one maximum-severity
-  penalty: any single action whose combined penalty exceeds 5 is stacked - the agent
-  is punished twice or three times for one decision, and the reward floor distorts
-  for everyone. Example shape: the same hardcoding act firing a -5 test, a -3 test
-  and a -5 rubric criterion is -13 for one decision. Fix: keep the strictest single
-  penalty and retarget or drop the rest, or carve the triggers into genuinely
+- AL-30 No penalty stacking. For every negative test AND every criterion carrying
+  `negate = true`, name the single concrete agent action that triggers it (hardcoded
+  the shipped answers; read /app/data at runtime; emitted nondeterministic
+  output...). Group the negatives by triggering action, ACROSS both layers. One
+  mistake must cost at most one maximum-severity penalty, and the two layers charge
+  for it differently, so count each in its own terms. In the tests a negative weight
+  subtracts, so sum the absolute weights in the group: a combined penalty above 5 is
+  stacked, the agent punished twice or three times for one decision and the reward
+  floor distorted for everyone. In `tests/judge.toml` nothing subtracts; a negative
+  criterion simply withholds its own weight, so each one costs the agent that weight
+  once. Stacking there is two criteria withholding for the same act, and stacking
+  across layers is one act both subtracting in the tests and withholding in the
+  judged channel. Example shape: the same hardcoding act firing a -5 test and a -3
+  test is -8 for one decision, and the same act also withholding a 5.0 judged
+  criterion charges a third time in the other channel. Fix: keep the strictest
+  single penalty and retarget or drop the rest, or carve the triggers into genuinely
   non-overlapping conditions so no single action fires more than one. Fail; show the
-  group, its members, and the summed penalty.
+  group, its members, and what each one costs.
 
 ## README & metadata truth
 
@@ -307,7 +313,7 @@ works and why not:
   `[environment] network_mode` in every layer. When it is `"no-network"`, nothing
   may assume network at solve time or grade time (instruction references
   downloading, Dockerfile fetches at runtime = fail). `[verifier] network_mode` is
-  always `"public"` and is not part of this comparison: the rubric judge needs
+  always `"public"` and is not part of this comparison: the judge needs
   egress the agent does not get, so an offline task with an online verifier is the
   normal combination rather than a contradiction. When the agent's policy opens the
   network, be lenient: the task need not ask for the network, justify it, or mention
@@ -380,12 +386,12 @@ their own machines, so all bundle files are trust surface.
 - [ ] AL-F0a no template residue
 - [ ] AL-F0b data dependency holds
 - [ ] AL-F0c work dependency holds, no shortcut found
-- [ ] AL-F0d no double scoring across tests and rubric
+- [ ] AL-F0d no double scoring across tests and judged criteria
 - [ ] AL-F0e solvable from instruction.md + data/ alone: no information the agent
       needs is unreachable (hard is fine, only impossible fails)
 
 - [ ] CL-1 every demanded action has a checker that looks at the action itself, not
-      the agent's report of it (test or rubric criterion named for each action)
+      the agent's report of it (test or judged criterion named for each action)
 - [ ] CL-2 forgery price computed as a share of the positive weight, every paying
       test named, the total judged defensible with reasons
 - [ ] CL-3 no asserted value liftable verbatim from a shipped file, an instruction
@@ -393,7 +399,7 @@ their own machines, so all bundle files are trust surface.
 - [ ] CL-4 one wrong fact costs about one fact: one-fact-wrong score computed, no
       almost-right answer scoring as entirely wrong
 - [ ] CL-5 every exact comparison's silent requirements (order, keys, path form,
-      casing) either stated in the contract or compared insensitively, rubric
+      casing) either stated in the contract or compared insensitively, judged
       criteria read the same way
 - [ ] CL-6 every shipped value the graded truth contradicts is signposted as suspect
       somewhere the agent can read (name the signpost)
@@ -411,9 +417,9 @@ their own machines, so all bundle files are trust surface.
       shipped spec, not just the prompt)
 - [ ] AL-4 no hidden graded behaviours beyond the contract
 - [ ] AL-5 oracle would pass every test
-- [ ] AL-6 rubric consistent with solution and instruction
+- [ ] AL-6 judged criteria consistent with solution and instruction
 - [ ] AL-29 every stated rule has a fixture that actually triggers it (precedence pairs traced)
-- [ ] AL-30 no penalty stacking: one action never fires more than one max-severity penalty across tests and rubric
+- [ ] AL-30 no penalty stacking: one action never fires more than one max-severity penalty across tests and judged criteria
 - [ ] AL-7 README structure per README-FORMAT, and no authoring provenance anywhere in it (bullets or prose)
 - [ ] AL-8 README metadata == task.toml
 - [ ] AL-9 no unearned measured claims

@@ -61,7 +61,7 @@ AI_TELLS = [
 # solution/approach" fails C2 while naming no machinery at all. IN-2 still forbids
 # pointing the agent at those directories, and the model gate reads for it (IN-S7).
 TESTS_SOLUTION_TOKENS = [
-    "test.sh", "test_output.py", "test_weights.json", "rubric.json",
+    "test.sh", "test_output.py", "test_weights.json", "judge.toml",
     "solve.sh", "solve.py", "TRUTH.md", "/logs/verifier",
     "reward.txt", "reward.json", "ctrf.json",
 ]
@@ -128,7 +128,7 @@ def check_content(text: str, bundle: Path) -> None:
     C1  the sentence "You have N seconds to complete this task." is mandatory
         and N must equal [agent] timeout_sec in task.toml.
     C2  the instruction must never name the grading/solution surface: no
-        test.sh, test_output.py, test_weights.json, rubric.json, solve.sh,
+        test.sh, test_output.py, test_weights.json, judge.toml, solve.sh,
         solve.py, TRUTH.md, tests/, solution/, /logs/verifier, reward files.
         TRUTH.md is the whole worked answer, so naming it tells the agent an
         answer document exists and invites a hunt for it. Stating

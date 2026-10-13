@@ -117,7 +117,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - DS-16 The oracle MAY read environment/data/ (allowed - it runs in the agent
   container where /app/data exists).
 - DS-17 The oracle must never read or reference tests/ (test_output.py, weights,
-  rubric) - an oracle that peeks at the grader is a fail.
+  judge.toml) - an oracle that peeks at the grader is a fail.
 - DS-18 Idempotency: running solve.sh twice should not corrupt the result - warn only.
 - DS-19 Stack conformance: solution code must respect constraints the contract
   imposes on the agent (stdlib-only, specific language, which files may be
@@ -232,7 +232,7 @@ this gate.
   after the fact, but nothing proves the prose still describes the code. Read the
   `Root cause` and `Solution shape` sections against `solution/solve.py` and
   confirm they describe the same mechanism, not an earlier draft of it. Read the
-  `Verification` section against `tests/test_weights.json` and `tests/rubric.json`
+  `Verification` section against `tests/test_weights.json` and `tests/judge.toml`
   and confirm the stated counts, weight totals and named negative tests are the
   real ones. Read the `Defect` section against the task and confirm each item
   marked focal, drift or trap really is one: a "trap" nothing in the data can

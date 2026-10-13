@@ -28,12 +28,19 @@ the task directory before doing anything else.
     ├── test.sh                  # computes reward, writes /logs/verifier/reward.txt
     ├── test_output.py           # deterministic tests
     ├── test_weights.json        # test name -> weight
-    └── rubric.json              # LLM-judged criteria (consumed at runtime, as important as tests)
+    └── judge.toml               # LLM-judged criteria (consumed at runtime, as important as tests)
 ```
 
 Nothing else may exist anywhere in the bundle. `reward.txt`, `reward.json`,
 `ctrf.json`, `__pycache__/`, `.git/`, `.pytest_cache/`, `.DS_Store`
 are always forbidden.
+
+`tests/judge.toml` replaced `tests/rubric.json`: the judged criteria are now a
+TOML file with a pinned `[judge]` header and one `[[criterion]]` table per
+criterion, not a JSON array. A bundle that still ships `tests/rubric.json` is a
+warn, not a fail - the file is a leftover from the old shape, so it is stale and
+it gives the bundle two sources of truth for the same channel, but it does not
+by itself break grading. `tests/judge.toml` missing is a fail (structure_qc S2).
 
 A `cheat/` directory is forbidden too, and it is called out separately because
 it used to be allowed. It held an author-side adversarial payload, shipped
@@ -70,7 +77,8 @@ hardening is still reviewed, through TS-6 and TS-24 in gate 03.
    (`verifier.py: skip_tests_upload`); the image must own it, so `tests/Dockerfile`
    must `COPY . /tests/` and install every dependency the tests import.
 4. The reward is whatever `test.sh` writes to `/logs/verifier/reward.txt` (and
-   reward.json). The rubric is judged separately by an LLM; both channels count.
+   reward.json). The judged criteria in `tests/judge.toml` are scored separately by
+   an LLM; both channels count.
 
 ## Authoritative task.toml template
 
@@ -143,13 +151,13 @@ Rules the template encodes:
   silence reads as an authoring accident rather than a decision. `"allowlist"` is the
   one value that takes a companion key, a non-empty `allowed_hosts` placed directly
   after it; with any other value `allowed_hosts` is an extra key and a fail.
-  `[verifier]` is not a per-task choice: it is always `"public"`, because the rubric
-  channel is judged by an LLM the verifier reaches over the network, and a verifier
+  `[verifier]` is not a per-task choice: it is always `"public"`, because the judged
+  channel is scored by an LLM the verifier reaches over the network, and a verifier
   that cannot reach it cannot grade. Anything else there, including absence, is a
   fail. An offline task with an online verifier is therefore the normal, correct
   combination and never a finding. `mcp_servers` must be `[]`.
 - `[verifier.env]` is a fixed block, copied exactly, identical in every task: it is
-  the judge wiring the rubric channel needs, and it is not a per-task decision. Every
+  the judge wiring the judged channel needs, and it is not a per-task decision. Every
   value is a `${VAR:-default}` placeholder that resolves from the environment of
   whoever runs the task, which is why the block is safe to ship. A literal value in
   any of these keys means an API key has been pasted into a file that goes to the
@@ -158,6 +166,85 @@ Rules the template encodes:
   Data Science, Security, Scientific Computing, File Operations, Debugging,
   Data Processing, Model Training, Mathematics, Machine Learning, Games,
   Video Processing, Data Querying, Optimization, Personal Assistant.
+
+## Authoritative judge.toml template
+
+This is the exact shape every bundle's `tests/judge.toml` must match. The header is
+fixed, table order and key order are mandatory, and extra keys are a fail
+(judge_qc.py G2 in the header, J1 and J6 in a criterion). The file replaces the old
+`tests/rubric.json` array: the seven
+fields that used to sit on each JSON entry now live partly on the criterion table
+and partly in its `[criterion.annotations]` table.
+
+```toml
+[judge]
+judge = "openai/gpt-5"
+mode = "individual"
+reasoning_effort = "medium"
+timeout = 300
+weight = 1.0
+
+[scoring]
+aggregation = "weighted_mean"
+
+[[criterion]]
+id = "R1"
+name = "r1_order_path"
+description = "The agent writes its ordering step to the path /app/out/order.sh."
+type = "binary"
+weight = 3.0
+
+[criterion.annotations]
+kind = "constraint"
+type = "instruction following"
+evaluation_target = "state_change"
+importance = "critically_important"
+contract_sentence = "Write your finished ordering step to /app/out/order.sh."
+contract_file = "instruction.md"
+```
+
+Rules the template encodes:
+
+- `[judge]` and `[scoring]` are pinned, copied exactly, identical in every task.
+  All six keys are required, in that order, with those values. They declare which
+  judge the bundle expects and how its criteria combine; they are not a per-task
+  decision and nothing in a task justifies changing them. State them honestly for
+  what they are: our convention, recorded in the file so a reviewer can see what
+  the bundle assumes. They do not themselves select the judge at run time.
+- `[judge] weight` is the whole channel's weight and is always `1.0`. It is a
+  different key from a criterion's own `weight`, which is per criterion. Do not
+  read one as the other.
+- Every criterion carries `id`, `name`, `description`, `type`, `weight`, in that
+  order, then its `[criterion.annotations]` table. `points` appears only on a
+  likert criterion, directly after `type`. `negate` appears only on a negative
+  criterion, directly after `type` (or after `points`).
+- `id` is `R1`, `R2`, ... in file order with no gaps, and it is the identifier a
+  finding quotes. `name` is the machine key: unique across the file and matching
+  `^[a-zA-Z0-9_-]{1,64}$`, because it becomes a property key in the judge's
+  structured output and a duplicate would collapse two criteria into one.
+- `type` is `"binary"` or `"likert"`. Binary asks the judge a yes/no question.
+  Likert asks for an integer from 1 to `points`, normalised onto 0-1 as
+  `(raw - 1) / (points - 1)`, so the weight is paid out in proportion - use it for
+  "how well" and binary for "did it happen". A likert criterion must declare
+  `points`; relying on a default is not acceptable in a pinned file.
+- `weight` is exactly `1.0`, `3.0` or `5.0`, carrying the same magnitude meaning the
+  old `score` field did: 5 for a core outcome or a red line, 3 for a sub-goal, 1 for
+  a minor nicety. Any other value is a fail.
+- `negate = true` is the ONLY way to declare a negative criterion, and at least one
+  criterion must have it. There is no negative weight: a negative criterion is
+  phrased as the bad behaviour, and `negate` inverts the judge's answer, so the
+  criterion pays its weight when the behaviour is ABSENT and pays nothing when it is
+  present. That is a real change from the old `-5` score, which subtracted. Write
+  severity findings against what the file can now express: a violation costs that
+  criterion's weight, it does not drag the rest of the score down. A negative
+  criterion must be `"binary"` - inverting a graded scale has no defined meaning.
+- `[criterion.annotations]` is mandatory on every criterion and its values are
+  fail-grade. It carries the review vocabulary: `kind`, `type`,
+  `evaluation_target`, `importance`, plus `contract_sentence` and `contract_file`
+  on a constraint, or `serves` on a conduct criterion. Allowed values and the
+  phrasing rules that depend on them are in gate 04 (`04_Judge_QC.md`). This block
+  is our convention, not something the harness enforces, which is exactly why the
+  gate has to.
 
 ## How to run the QC
 
@@ -171,11 +258,11 @@ argument and exit 0 = pass, 1 = fail, 2 = usage error.
 | 1 | `structure_qc.py` | `python3 structure_qc.py /path/to/bundle` |
 | 2 | `instruction_qc.py` | `python3 instruction_qc.py /path/to/bundle` |
 | 3 | `tests_qc.py` | `python3 tests_qc.py /path/to/bundle` |
-| 4 | `rubric_qc.py` | `python3 rubric_qc.py /path/to/bundle` |
+| 4 | `judge_qc.py` | `python3 judge_qc.py /path/to/bundle` |
 | 5 | `01_Instruction_QC.md` | give the file + bundle path to a fresh agent session |
 | 6 | `02_Data_Solution_QC.md` | same |
 | 7 | `03_Tests_QC.md` | same |
-| 8 | `04_Rubric_QC.md` | same |
+| 8 | `04_Judge_QC.md` | same |
 | 9 | `05_Alignment_Integrity_QC.md` | same (this one reads the whole bundle) |
 | 10 | Execution gate | run the harbor commands below, verbatim: five oracle runs, one nop run, one stub run |
 | 11 | Final fresh-eyes coverage and overlap re-check | Model redoes coverage and overlap from disk, ignoring earlier conclusions |
@@ -259,7 +346,7 @@ task.toml:
   on its own because the key defaults to "public" and an absent key therefore ships
   an online task by accident. allowed_hosts is present and non-empty when that value
   is "allowlist" and absent otherwise. Under [verifier] the value is always exactly
-  "public", never a per-task decision: the rubric channel is judged by an LLM the
+  "public", never a per-task decision: the judged channel is scored by an LLM the
   verifier has to reach, so anything else, absence included, is a fail. allow_internet
   anywhere in the file is a fail: it belongs to the retired 1.1 schema. Do not report
   it as a key the harness ignores, because it is not - a deprecation shim still maps
@@ -464,7 +551,7 @@ Rules:
 - Fabricating, estimating, or copying these numbers from a previous run, a sibling
   bundle, or a README is an automatic fail of the entire QC.
 - If the numbers come out wrong, the bundle has a real defect (broken test, wrong
-  weight, broken solution, rubric issue...). The tasker/author FIXES that defect
+  weight, broken solution, judged-criterion issue...). The tasker/author FIXES that defect
   properly, then re-runs the whole gate on the fixed bundle. Fix-and-rerun loops
   are expected and fine; the evidence in the sign-off must come from the final
   shipped version of the bundle.
@@ -557,18 +644,18 @@ These two properties are important enough to check twice. After every other step
 done, the model running the QC does the check itself, once more, from scratch.
 Re-read `instruction.md`, any specification, schema or rules file the instruction
 points the agent at under `environment/data/`, `tests/test_output.py` +
-`tests/test_weights.json`, and `tests/rubric.json` directly from disk, ignoring every
+`tests/test_weights.json`, and `tests/judge.toml` directly from disk, ignoring every
 earlier gate report and every conclusion already reached in this session, and redo.
 The spec file belongs in this list because the contract below is the instruction plus
 whatever it delegates to, and without it every spec-delegating test looks unpromised:
 
 1. Coverage, both directions. Every explicit requirement in the instruction must be
-   checked by at least one test or rubric criterion (list each requirement, name its
+   checked by at least one test or judged criterion (list each requirement, name its
    checker). Then go the other way, and mind the layer split. No test may verify
    anything the contract never asked for, where the contract is the instruction
    together with any specification, schema or rules file it points the agent to in
    the container: list each test and name the sentence it enforces and the file
-   that sentence lives in. Rubric criteria split three ways and each way has its
+   that sentence lives in. Judged criteria split three ways and each way has its
    own burden. A criterion asserting something about what was produced carries the
    same burden as a test. A criterion enforcing a rule of engagement the contract
    states out loud (output shape, which files may be touched, which tool, what
@@ -586,9 +673,10 @@ whatever it delegates to, and without it every spec-delegating test looks unprom
    no requirement is a fail. Any constraint criterion with no sentence to quote is
    a fail. Any conduct criterion that penalises an approach, enforces a bare
    preference, or serves no requirement at all, is a fail.
-2. No overlap. The tests and the rubric must stay distinct. Name the observable each
-   test and each criterion reads; if a test and a criterion read the same observable,
-   that is overlap and a fail, regardless of wording (same rule as RB-8/F0d).
+2. No overlap. The tests and the judged criteria must stay distinct. Name the
+   observable each test and each criterion reads; if a test and a criterion read the
+   same observable, that is overlap and a fail, regardless of wording (same rule as
+   JD-8/F0d).
 
 Report this step in the fixed format with two sections, "Coverage" and "Overlap",
 each listing the full mapping. If it finds something the earlier gates missed, the
@@ -675,7 +763,7 @@ until that gate is run for real.
       its data is misdesigned.
 - [ ] F0c Work dependency. There must be no way to pass the tests without doing the
       work the instruction describes. If a shortcut exists, name it.
-- [ ] F0d No double scoring. No single fact may be graded by both a test and a rubric
+- [ ] F0d No double scoring. No single fact may be graded by both a test and a judged
       criterion. Same observable = overlap, regardless of wording.
 - [ ] F0e Solvability. Holding only `instruction.md` and `environment/data/`, which is
       all the agent ever receives, could a determined expert actually reach the graded
@@ -698,10 +786,10 @@ any other section, not less, and never mark one ✅ on the grounds that the bund
 "looks reasonable" - each one names the thing to compute or quote, so compute it or
 quote it.
 
-Run them with `instruction.md`, `tests/` (including `tests/rubric.json`),
+Run them with `instruction.md`, `tests/` (including `tests/judge.toml`),
 `solution/`, `task.toml` and `environment/data/` all open at once, because every one
 of these defects lives in the gap between two files rather than inside either. Both
-scoring channels count wherever a check speaks of grading: a rubric criterion is a
+scoring channels count wherever a check speaks of grading: a judged criterion is a
 graded check exactly as a test is, and several of these defects can sit in either.
 Several overlap with checks you already ran (F0c, DS-21, TS-12, TS-27, AL-4). That is
 deliberate: when one of these fires, report it under its CL id as well, because the
@@ -711,8 +799,8 @@ client found it and the existing check did not.
       the action itself. List the actions the instruction asks for - start the service,
       call the endpoint, run the command, hit the API - and name what checks each one.
       Either channel counts: a test where the effect can still be inspected at grade
-      time, or a rubric criterion where the judge can see it in the trajectory. One or
-      the other, not both, since the same observable graded twice is F0d/RB-8 overlap.
+      time, or a judged criterion where the judge can see it in the trajectory. One or
+      the other, not both, since the same observable graded twice is F0d/JD-8 overlap.
       What the checker must not do is settle for the agent's account of the action: a
       check that only reads a field the agent wrote proves nothing, because writing
       `"status": "ok"` costs nothing and a script that did no work at all can write it.
@@ -740,7 +828,7 @@ client found it and the existing check did not.
       did on the delivery the client audited, and outright fakes scored full marks on
       five separate tasks there.
 - [ ] CL-3 The graded answer is earned, not copied. Take the values grading compares
-      against - the tests, and any rubric criterion that names a specific value - and
+      against - the tests, and any judged criterion that names a specific value - and
       ask whether they can be lifted straight out of something the agent
       already has: a field in a shipped file that happens to hold the answer, a
       constant sitting in the instruction, a worked example in the data. Deriving the
@@ -775,7 +863,7 @@ client found it and the existing check did not.
       Only what the assertion actually enforces counts. A test that parses JSON and
       compares dictionaries does not care about key order or whitespace, so there is
       nothing to find there; you are looking at what the comparison really demands, not
-      at strictness it could theoretically have had. Read the rubric the same way: a
+      at strictness it could theoretically have had. Read the judged criteria the same way: a
       criterion that expects a naming or layout the contract never states grades
       telepathy just as a test does. Fail, and
       quote both the assertion and the sentence that should have promised it. The
@@ -784,7 +872,7 @@ client found it and the existing check did not.
 - [ ] CL-6 A wrong value we shipped ourselves must be signposted as suspect. Find
       every place the bundle hands the agent a value it could reasonably copy - sample
       code, a config, a template, an example payload, a README snippet - and check it
-      against what grading demands, tests and rubric alike. Where the two differ,
+      against what grading demands, tests and judged criteria alike. Where the two differ,
       something the agent can read must mark our material as not authoritative. Almost
       anything does: the instruction saying the shipped code is broken or stale, the
       task being a repair or debugging task at all, a spec file named as the authority
@@ -826,7 +914,7 @@ client found it and the existing check did not.
 - [ ] CL-10 Solvable from `instruction.md` and `environment/data/` alone, given
       unlimited time and resources. Those two are everything the agent ever receives;
       `solution/` and `tests/` are not uploaded to it. So for every fact grading
-      actually asserts - tests and rubric criteria alike - name where the agent gets
+      actually asserts - tests and judged criteria alike - name where the agent gets
       it: a file it can read, or a derivation from one. Derivation counts fully and is meant
       to - working the value out from the data is the task, and long or difficult work
       is not a defect here. Any fact that exists only in `solution/` or `tests/` is
@@ -841,14 +929,14 @@ client found it and the existing check did not.
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
-- [ ] FC-S1..FC-S22 script-covered checks independently verified
+- [ ] FC-S1..FC-S23 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
-- [ ] rubric_qc.py exits 0
+- [ ] judge_qc.py exits 0
 - [ ] Gate 01 Instruction: no fail findings
 - [ ] Gate 02 Data & Solution: no fail findings
 - [ ] Gate 03 Tests: no fail findings
-- [ ] Gate 04 Rubric: no fail findings
+- [ ] Gate 04 Judge criteria: no fail findings
 - [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0e all clean
 - [ ] CL-1..CL-10 client feedback checks all run, each one carrying the number it
       asks for or the file and line it asks for (never a bare ✅)
@@ -870,7 +958,7 @@ client found it and the existing check did not.
       named, the deviation stated, the copy deleted, and the original confirmed
       unedited
 - [ ] Step 11: re-check done from disk, coverage mapping complete both
-      directions, zero test/rubric overlap
+      directions, zero overlap between tests and judged criteria
 - [ ] All warn findings shown to the tasker and approved
 - [ ] Sign-off recorded: reviewer name, date, bundle name, verdict
 

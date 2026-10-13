@@ -17,7 +17,7 @@ that happens again. The following rules bind every step below:
   your report accounts for 25 checks.
 - READ, do not search. Searching for a keyword and concluding from the hits is
   not reviewing. You read every in-scope file from the first line to the last:
-  every rubric criterion word by word, every test function body, the whole
+  every judged criterion word by word, every test function body, the whole
   instruction, the whole solution. grep is for LOCATING a line you will then
   read in context; it is never the basis of a verdict. "I searched for
   'without' and found nothing" is not the same as "no criterion uses negative
@@ -30,7 +30,7 @@ that happens again. The following rules bind every step below:
   trigger depth, and truth-against-the-oracle cannot be pattern-matched; they
   require you to hold two files in your head and reason. Spend the time. One
   criterion compared against one test at a time, every pair.
-- No batching shortcuts. Do not close "RB-1 through RB-15 verified" in one
+- No batching shortcuts. Do not close "JD-1 through JD-15 verified" in one
   glance. Each ID gets its own pass over the material.
 - Slow is correct. A full QC of one bundle is expected to take a long session
   and read every byte of the bundle more than once. If your pass felt quick,
@@ -42,8 +42,8 @@ You need two absolute paths before anything else:
 
 1. The QC folder (the directory this file lives in). It must contain:
    `Final_checklist.md`, `01_Instruction_QC.md`, `02_Data_Solution_QC.md`,
-   `03_Tests_QC.md`, `04_Rubric_QC.md`, `05_Alignment_Integrity_QC.md`,
-   `structure_qc.py`, `instruction_qc.py`, `tests_qc.py`, `rubric_qc.py`.
+   `03_Tests_QC.md`, `04_Judge_QC.md`, `05_Alignment_Integrity_QC.md`,
+   `structure_qc.py`, `instruction_qc.py`, `tests_qc.py`, `judge_qc.py`.
 2. The bundle path (the task directory under review).
 
 If the user did not provide the bundle path, ask for it and stop until you have
@@ -62,7 +62,7 @@ Run each script against the bundle and capture the complete output:
 python3 <QC_FOLDER>/structure_qc.py <BUNDLE_PATH>
 python3 <QC_FOLDER>/instruction_qc.py <BUNDLE_PATH>
 python3 <QC_FOLDER>/tests_qc.py <BUNDLE_PATH>
-python3 <QC_FOLDER>/rubric_qc.py <BUNDLE_PATH>
+python3 <QC_FOLDER>/judge_qc.py <BUNDLE_PATH>
 ```
 
 Record every pass, warn and fail line plus the exit code (0 pass, 1 fail,
@@ -82,10 +82,10 @@ gate owns that file.
 
 | Gate | File | Judges | Also reads (evidence) |
 |------|------|--------|-----------------------|
-| 5 | `01_Instruction_QC.md` | instruction.md | task.toml, environment/Dockerfile, environment/data/, tests/test_output.py, tests/test_weights.json, tests/rubric.json |
-| 6 | `02_Data_Solution_QC.md` | environment/Dockerfile, environment/data/, solution/ (solve.sh, solve.py, TRUTH.md) | instruction.md, task.toml, tests/test_output.py, tests/test_weights.json, tests/rubric.json |
+| 5 | `01_Instruction_QC.md` | instruction.md | task.toml, environment/Dockerfile, environment/data/, tests/test_output.py, tests/test_weights.json, tests/judge.toml |
+| 6 | `02_Data_Solution_QC.md` | environment/Dockerfile, environment/data/, solution/ (solve.sh, solve.py, TRUTH.md) | instruction.md, task.toml, tests/test_output.py, tests/test_weights.json, tests/judge.toml |
 | 7 | `03_Tests_QC.md` | tests/Dockerfile, test.sh, test_output.py, test_weights.json | instruction.md and any spec file it points at under environment/data/, task.toml |
-| 8 | `04_Rubric_QC.md` | tests/rubric.json | solution/, tests/test_output.py, tests/test_weights.json, instruction.md and any spec file it points at under environment/data/ |
+| 8 | `04_Judge_QC.md` | tests/judge.toml | solution/, tests/test_output.py, tests/test_weights.json, instruction.md and any spec file it points at under environment/data/ |
 | 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer, including the client feedback checks CL-1..CL-10 | everything |
 
 Gate 9 carries one block that is not like the others: the client feedback checks
@@ -162,7 +162,7 @@ because the bundle reads correctly.
 Follow the "Step 11" section of `Final_checklist.md` exactly. Redo the coverage
 and overlap analysis yourself from only the files it names: the instruction, any
 specification file the instruction points the agent at under environment/data/,
-test_output.py with test_weights.json, and rubric.json. Read them again from disk
+test_output.py with test_weights.json, and judge.toml. Read them again from disk
 and ignore every earlier conclusion reached in this session. Sign-off needs this
 report clean.
 
