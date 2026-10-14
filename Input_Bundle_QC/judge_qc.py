@@ -99,7 +99,7 @@ def ok(check: str, msg: str) -> None:
 # Final_checklist.md. Identical in every task: it records which judge the
 # bundle expects and how the criteria combine, and it is not a per-task choice.
 JUDGE_HEADER: list[tuple[str, object]] = [
-    ("judge", "openai/gpt-5"),
+    ("judge", "openai/gpt-5.6-sol"),
     ("mode", "individual"),
     ("reasoning_effort", "medium"),
     ("timeout", 300),

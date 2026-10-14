@@ -256,7 +256,7 @@ and partly in its `[criterion.annotations]` table.
 
 ```toml
 [judge]
-judge = "openai/gpt-5"
+judge = "openai/gpt-5.6-sol"
 mode = "individual"
 reasoning_effort = "medium"
 timeout = 300
