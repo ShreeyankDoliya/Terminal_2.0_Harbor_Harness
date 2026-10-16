@@ -45,9 +45,9 @@ Every ID:
   T12 network_mode per role, pinned hosts, no allow_internet anywhere.
   T13 pinned values ([task] name = terminal-bench/<dir> included) and
       positive-integer cpus/memory_mb/storage_mb.
-  T14 authors: non-empty array of { name, email } tables; name is a full
-      name like "Ram Lakhan" (capitalised words, single spaces); an email
-      not built from the name warns.
+  T14 authors: non-empty array of { name, email } tables; name is your own
+      full name like "Ram Lakhan" (blank or a placeholder like "Task Author"
+      fails); email ends in @ethara.ai; an email not built from the name warns.
   T15 [verifier.env] is exactly OPENAI_API_KEY = "${OPENAI_API_KEY:-}".
   X1  no em/en dash in any text file; binary-skipped files warn.
   X2  unresolved generator placeholders fail; TODO/FIXME/XXX/PLACEHOLDER
@@ -93,8 +93,24 @@ FORBIDDEN_DIRS = {"__pycache__", ".git", ".pytest_cache"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # An author field that credits nobody. Checked case-insensitively.
-PLACEHOLDER_AUTHORS = {"author", "authors", "unknown", "tbd", "todo", "name",
-                       "anonymous", "n/a", "na", "none", "me", "team"}
+# A name made only of these words is a stand-in, not a person ("Task Author",
+# "Your Name", "Test User"). Any one of the STRONG words anywhere marks it too.
+PLACEHOLDER_WORDS = {"task", "tasks", "author", "authors", "name", "names", "your", "my",
+                     "full", "first", "last", "user", "test", "tester", "sample", "example",
+                     "default", "team", "admin", "owner", "creator", "maintainer", "dev",
+                     "developer", "bundle", "terminal", "bench", "ethara", "person", "someone",
+                     "me", "none", "null", "na", "n", "a", "unknown", "anonymous", "tbd", "todo",
+                     "placeholder", "john", "jane", "doe", "foo", "bar", "xxx", "abc"}
+STRONG_PLACEHOLDER_WORDS = {"author", "authors", "placeholder", "tbd", "todo", "unknown",
+                            "anonymous", "yourname", "taskauthor", "doe", "example", "sample"}
+AUTHOR_DOMAIN = "@ethara.ai"
+
+
+def is_placeholder_name(name: str) -> bool:
+    words = [w for w in re.split(r"[^a-z]+", name.lower()) if w]
+    if not words or "<" in name or "{" in name:
+        return True
+    return all(w in PLACEHOLDER_WORDS for w in words) or any(w in STRONG_PLACEHOLDER_WORDS for w in words)
 REQUIRED = ["instruction.md", "task.toml",
             "environment/Dockerfile", "solution/solve.sh", "solution/TRUTH.md",
             "tests/Dockerfile", "tests/test.sh", "tests/test_output.py",
@@ -352,23 +368,21 @@ def check_authors(authors: object) -> None:
             fail("T14", f"{where} has unexpected keys {extra}; only name and email are allowed")
         name = entry.get("name")
         if not isinstance(name, str) or not name.strip():
-            fail("T14", f"{where} has no non-empty name")
+            fail("T14", f"{where} name is blank. Fill in your own full name, like 'Ram Lakhan'.")
         elif EMAIL_RE.match(name.strip()):
             fail("T14", f"{where} name is an email address. name holds the author's "
                         "name and nothing else; the address belongs in email.")
-        elif name.strip().lower().strip(".") in PLACEHOLDER_AUTHORS or "<" in name:
-            fail("T14", f"{where} name {name!r} is a placeholder, not an author: an "
-                        "unattributable bundle cannot be queried later. Put the "
-                        "author's real name here.")
+        elif is_placeholder_name(name):
+            fail("T14", f"{where} name {name!r} is a placeholder, not a person. Fill in your own full name, like 'Ram Lakhan'.")
         elif not AUTHOR_NAME_RE.match(name.strip()):
             fail("T14", f"{where} name {name!r} must be the author's full name as capitalised words separated by single spaces, like 'Ram Lakhan'")
         email = entry.get("email")
         if not isinstance(email, str) or not EMAIL_RE.match(email.strip()) or "<" in email:
             fail("T14", f"{where} email {email!r} is missing or not a well-formed address")
-        elif email.strip().lower().endswith(("example.com", "example.org", "example.net")):
-            fail("T14", f"{where} email {email!r} is a stand-in domain, not a real "
-                        "address for the author")
-        elif isinstance(name, str) and name.strip() and not name_matches_email(name, email):
+        elif not email.strip().lower().endswith(AUTHOR_DOMAIN):
+            fail("T14", f"{where} email {email!r} must be your ethara.ai address (ending in {AUTHOR_DOMAIN})")
+        elif (isinstance(name, str) and AUTHOR_NAME_RE.match(name.strip())
+              and not is_placeholder_name(name) and not name_matches_email(name, email)):
             warn("T14", f"{where} name {name!r} does not match the email {email!r}; "
                         "confirm it is the author")
     if not fails_for("T14"):

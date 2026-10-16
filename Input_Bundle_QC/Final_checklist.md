@@ -114,7 +114,7 @@ name = "terminal-bench/<task-name>"
 version = "1.0.0"
 description = "<one paragraph, at most 100 words>"
 keywords = ["<at least one>"]
-authors = [{ name = "<First Last, e.g. Ram Lakhan>", email = "<the author's address, built from the name>" }]
+authors = [{ name = "<your own full name, e.g. Ram Lakhan>", email = "<your address, ending in @ethara.ai>" }]
 
 [metadata]
 category = "<what the task is, agreeing with the work>"
@@ -204,8 +204,9 @@ Rules the template encodes:
   note, not a team, not a handle, not an email repeated, and never a placeholder
   such as `"Author"`. `email` must be a real, well-formed address for that author.
   An unattributable bundle cannot be queried later, which is the whole purpose of
-  the field. The name is a full name like `Ram Lakhan` (capitalised words, single
-  spaces); any other format fails. The email must be built from the name
+  the field. The name is your own full name like `Ram Lakhan` (capitalised words,
+  single spaces); blank, a placeholder like "Task Author", or any other format
+  fails. The email ends in `@ethara.ai`. The email must be built from the name
   (`ram124@`, `ram.lakhan@`, `rlakhan@` pass for `Ram Lakhan`); one that is not
   (`r43243@`) is a warn, so the tasker confirms it is the author (FC-S18).
 - `category` says what the task is. There is no fixed vocabulary to pick from, so
@@ -537,11 +538,13 @@ task.toml:
   is the author's full name as capitalised words separated by single spaces, like
   `Ram Lakhan` (at least two words; `Mary-Jane` and `O'Brien` style words are
   fine). Lowercase, all caps, a single word, an email-style handle
-  (`ram.lakhan`), a role note, a team name, the email repeated, or a placeholder
-  like "Author", "Unknown" or "TBD" is a fail, because an unattributable bundle
-  cannot be queried later. email must be a well-formed address, and an obvious
-  stand-in (example.com, a bare local part, an unresolved angle-bracket
-  placeholder) fails on the same grounds. The email must be built from the name,
+  (`ram.lakhan`), a role note, a team name or the email repeated is a fail. A
+  blank name or a placeholder ("Task Author", "Author Name", "Your Name", "Test
+  User", "John Doe", "Unknown", "TBD", or any name made only of such stand-in
+  words) is a fail with the message to fill in your own name, because an
+  unattributable bundle cannot be queried later. email must be a well-formed
+  address ending in `@ethara.ai`; any other domain, a bare local part or an
+  unresolved angle-bracket placeholder fails. The email must be built from the name,
   or it is a warn so the tasker confirms the author: digits and separators before
   `@` are ignored, and what remains must be made of the name's words, each whole
   or as its initial, in any order, with at least one word whole. For `Ram Lakhan`:
