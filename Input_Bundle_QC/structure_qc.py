@@ -45,8 +45,9 @@ Every ID:
   T12 network_mode per role, pinned hosts, no allow_internet anywhere.
   T13 pinned values ([task] name = terminal-bench/<dir> included) and
       positive-integer cpus/memory_mb/storage_mb.
-  T14 authors: non-empty array of real { name, email } tables; a name
-      unrelated to the email warns.
+  T14 authors: non-empty array of { name, email } tables; name is a full
+      name like "Ram Lakhan" (capitalised words, single spaces); an email
+      not built from the name warns.
   T15 [verifier.env] is exactly OPENAI_API_KEY = "${OPENAI_API_KEY:-}".
   X1  no em/en dash in any text file; binary-skipped files warn.
   X2  unresolved generator placeholders fail; TODO/FIXME/XXX/PLACEHOLDER
@@ -62,6 +63,7 @@ from __future__ import annotations
 import re
 import sys
 import tomllib
+from itertools import permutations
 from pathlib import Path
 from typing import Any
 
@@ -300,19 +302,29 @@ def check_agent_image_scope(bundle: Path) -> None:
         ok("S7", "agent image copies nothing from outside environment/")
 
 
+_NAME_WORD = r"[A-Z](?:[a-z]+|'[A-Z][a-z]+)(?:-[A-Z][a-z]+)*"
+AUTHOR_NAME_RE = re.compile(rf"^{_NAME_WORD}(?: {_NAME_WORD})+$")
+
+
 def name_matches_email(name: str, email: str) -> bool:
-    """True when the author name relates to the email's local part
-    (sugam.agrawal, Sugam Agrawal, sugam_agrawal and Sugam all relate to
-    sugam.agrawal@...)."""
-    local = email.strip().split("@", 1)[0].lower()
-    name_tokens = [t for t in re.split(r"[^a-z0-9]+", name.lower()) if t]
-    local_tokens = [t for t in re.split(r"[^a-z0-9]+", local) if t]
-    compact_local = "".join(local_tokens)
-    if "".join(name_tokens) == compact_local:
-        return True
-    if name_tokens and all(t in compact_local for t in name_tokens):
-        return True
-    return bool(local_tokens) and all(len(t) > 1 and t in name_tokens for t in local_tokens)
+    """True when the email's local part, digits and separators dropped, is
+    built from the name's words in any order, each word used whole, as its
+    initial, or skipped, with at least one word used whole: ram124, ram.lakhan,
+    rlakhan and lakhan.ram all relate to Ram Lakhan; r43243 does not."""
+    local = re.sub(r"[^a-z]", "", email.strip().split("@", 1)[0].lower())
+    words = [w for w in re.split(r"[^a-z]+", name.lower()) if w]
+    if not local or not words:
+        return False
+
+    def build(rest: str, ws: tuple[str, ...], whole: bool) -> bool:
+        if not ws:
+            return not rest and whole
+        w, tail = ws[0], ws[1:]
+        return ((rest.startswith(w) and build(rest[len(w):], tail, True))
+                or (rest.startswith(w[0]) and build(rest[1:], tail, whole))
+                or build(rest, tail, whole))
+
+    return any(build(local, p, False) for p in permutations(words[:4]))
 
 
 def check_authors(authors: object) -> None:
@@ -321,8 +333,9 @@ def check_authors(authors: object) -> None:
     harbor's Author model requires a non-empty ``name`` and rejects bare
     strings. On rejection the task directory stops being recognised as a task
     at all, so the bundle disappears from discovery instead of raising: nothing
-    here can be relaxed on the grounds that "it still parses". A name that
-    shares nothing with the email warns, so the tasker confirms the author.
+    here can be relaxed on the grounds that "it still parses". The name
+    must be a full name like "Ram Lakhan"; an email not built from the name
+    warns, so the tasker confirms the author.
     """
     if not isinstance(authors, list) or not authors:
         fail("T14", "[task] authors must be a non-empty array of { name, email } tables: "
@@ -347,6 +360,8 @@ def check_authors(authors: object) -> None:
             fail("T14", f"{where} name {name!r} is a placeholder, not an author: an "
                         "unattributable bundle cannot be queried later. Put the "
                         "author's real name here.")
+        elif not AUTHOR_NAME_RE.match(name.strip()):
+            fail("T14", f"{where} name {name!r} must be the author's full name as capitalised words separated by single spaces, like 'Ram Lakhan'")
         email = entry.get("email")
         if not isinstance(email, str) or not EMAIL_RE.match(email.strip()) or "<" in email:
             fail("T14", f"{where} email {email!r} is missing or not a well-formed address")
