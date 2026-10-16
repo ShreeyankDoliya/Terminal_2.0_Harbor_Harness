@@ -1,13 +1,19 @@
 # Gate 03 - Tests QC (`tests/`)
 
-The files under review are the reward function of one input bundle:
-`tests/Dockerfile`, `test.sh`, `test_output.py`, `test_weights.json`. (judge.toml has
-its own gate, 04.) To judge them you also open, read-only, `instruction.md` together
-with any specification, schema or rules file it points the agent at under
-`environment/data/` (TS-17, TS-18, TS-19, TS-20), and `task.toml` for the declared
-artifacts (TS-7). Your findings are still about the tests; defects inside those other
-files belong to their own gates. If you were not given the bundle path, ask for it and
-stop.
+The files under review are the test channel of one input bundle:
+`tests/Dockerfile`, `test.sh`, `test_output.py` (the rewardkit criteria and their
+weight registrations) and `reward.toml`. (judge.toml has its own gate, 04.) To judge
+them you also open, read-only, `instruction.md` together with any specification,
+schema or rules file it points the agent at under `environment/` (TS-17, TS-18,
+TS-19, TS-20), `task.toml` for the declared artifacts (TS-7), and `tests/judge.toml`
+for its positive weight total, which `reward.toml` divides by (TS-10). Your findings
+are still about the tests; defects inside those other files belong to their own gates.
+If you were not given the bundle path, ask for it and stop.
+
+The shape every one of these files must follow is in the "Authoritative test channel
+templates" section of `Final_checklist.md` (test_output.py, reward.toml with how to
+read it, test.sh, tests/Dockerfile). This gate checks against those templates and does
+not restate them in full.
 
 Run the deterministic script first and include its verdict in your report:
 
@@ -15,9 +21,15 @@ Run the deterministic script first and include its verdict in your report:
 python3 tests_qc.py /path/to/bundle
 ```
 
-The script handles the mechanical layer (bijection, weight scale, counts, forbidden
-reads). Your job is the semantic layer: do these tests grade the right thing, fairly,
-and uncheatably.
+The script handles the mechanical layer (check/registration bijection, weight scale,
+counts and balance, reward.toml arithmetic, forbidden reads). Your job is the semantic
+layer: do these checks grade the right thing, fairly, and uncheatably.
+
+Throughout this gate a "test" means one rewardkit check in `test_output.py`: a
+top-level function decorated with `@criterion(description=...)`, taking only
+`workspace` and returning a bool, registered once at module level with
+`criteria.<name>(weight=W)`. rewardkit scores the module as the `test_output` input;
+`tests/reward.toml` combines it with the `judge` input into the one `reward`.
 
 ## Mindset
 
@@ -43,31 +55,35 @@ Therefore:
   fine (the script skips them), and a read behind an existence check or env
   override is safe (the guard falls through to a fallback when the path is
   absent) - not flagged.
-- TS-2 `tests/Dockerfile` must `COPY . /tests/` (the image must own the test files).
+- TS-2 `tests/Dockerfile` must `COPY . /tests/` (the image must own the test files:
+  in separate mode Harbor 0.24.0 does not upload tests/ when tests/Dockerfile
+  exists) and install exactly `harbor-rewardkit==0.2.1`, the version Harbor 0.24.0
+  pins. An unpinned, ranged or different version is a fail.
 - TS-3 `tests/Dockerfile` should `RUN mkdir -p /app` (reference-task convention).
   The harness auto-creates artifact parent dirs at upload time, so absence is a
   warn, not a crash.
-- TS-4 `tests/Dockerfile` must install every dependency that test.sh and
-  test_output.py import (pytest if used, and any third-party library). The agent
-  image's packages are NOT available here.
+- TS-4 `tests/Dockerfile` must install every third-party package test_output.py
+  imports other than rewardkit (mind pip aliases: yaml/pyyaml, PIL/pillow,
+  sklearn/scikit-learn) and every tool the scripts invoke (`util-linux` for
+  `setpriv` or `runuser`), on Python 3.12 or newer, which rewardkit requires.
+  pytest is not required. The agent image's packages are NOT available here.
 - TS-5 Any ground truth the tests need (expected values, fixtures, generators) must
   live inside tests/ itself, never be read from agent-writable paths.
 
 ## test.sh rules
 
-- TS-6 Reward writing follows the two-phase contract. Phase 1, preflight: steps
-  that involve nothing agent-made (loading the test module, checking the
-  weights/tests bijection, restoring verifier-owned state) MAY abort loudly
-  without writing a reward; the harness then reports a verifier error, which is
-  the correct outcome for an authoring defect, and Step 10 makes such a bundle
-  unshippable anyway. Phase 2, grading: from the first moment anything
-  agent-produced is touched, EVERY path must end with the reward written to
-  `/logs/verifier/reward.txt` (and reward.json if used); no exception the agent
-  can trigger may escape the write. The recommended pattern is to write 0.0 as
-  the first act of the grading phase and overwrite it with the real score.
-  Trace each dying path and decide which phase it belongs to: an agent-reachable
-  path that exits without a reward is a fail; a preflight-only path is fine.
-  Trusting a pre-existing reward file is a fail on any path.
+- TS-6 rewardkit writes the reward; test.sh writes none. test.sh follows the
+  template: it clears stale reward files (`reward.txt`, `reward.json`,
+  `reward-details.json` under `/logs/verifier`), locks the log directory, restricts
+  `/tests`, and its last line is
+  `exec rewardkit /tests --workspace /app --output /logs/verifier/reward.json`.
+  rewardkit then writes `reward.json` and `reward-details.json` beside it. test.sh
+  writes no reward bytes itself (no `echo` or `printf` into a reward file, no Python
+  that writes one), runs nothing after rewardkit, and has no branch that skips it.
+  If rewardkit fails, no reward.json exists and Harbor records a verifier error; that
+  is the intended outcome for an authoring defect, and Step 10 makes such a bundle
+  unshippable. Bad agent output must never be what makes rewardkit fail: that is
+  TS-29. Trusting a pre-existing reward file is a fail.
 - TS-7 Computes the reward exclusively from tests/ ground truth plus the uploaded
   artifacts. Never from anything the agent could have written outside the declared
   artifacts.
@@ -75,9 +91,23 @@ Therefore:
 - TS-9 Never `source`/`exec`/import from agent-writable paths; not PATH-shadowable
   (does not rely on bare tool names resolvable to /app; absolute paths or controlled
   PATH).
-- TS-10 The weighted-reward computation is correct: positive weights summed as the
-  denominator, raw score = sum of passed weights (negatives subtract), reward =
-  raw / positive_total, clamped to [-1, 1]. Verify the arithmetic in the actual code.
+- TS-10 `tests/reward.toml` combines the channels correctly. It holds exactly one
+  `[[reward]]` table with `name = "reward"`, `aggregation = "weighted-sum"` and
+  `weights` naming exactly `test_output` and `judge`, plus one
+  `[scoring.test_output]` table with `aggregation = "weighted-sum"`, and no other
+  keys or tables. `weights.test_output` equals 0.5 divided by the sum of positive
+  weights registered in test_output.py, and `weights.judge` equals 0.5 divided by the
+  sum of positive criterion weights in judge.toml, both written at full float
+  precision (Python's `repr` of the division). Recompute both from the actual files.
+  The final reward is then half of (test weight earned / test positive total) plus
+  half of (judge weight earned / judge positive total): 1 when every positive passes
+  and no negative fires, 0 for doing nothing, -1 at worst. No clamp exists anywhere
+  and none is needed, because neither channel's negatives may outweigh its positives
+  (TS-23, gate 04 JD-12). A weight left stale after a check or criterion changed is a
+  fail: the score then stops running from -1 to 1. No other top-level `.py` file
+  under tests/ defines criteria, no other `.toml` carries `[judge]` or
+  `[[criterion]]`, and no subdirectory of tests/ holds either, since rewardkit would
+  score each one as an extra input.
 
 ## test_output.py rules
 
@@ -92,21 +122,24 @@ Therefore:
   mutate state a later test reads; timing margins tight enough to lose on a slow
   machine; locale, timezone or default-encoding dependence; hash-order effects;
   any network call at all.
-  Because reward here is weighted rather than pass/fail, a single flaky test
+  Because reward here is weighted rather than pass/fail, a single flaky check
   worth 3 of 53 points does not flip the verdict, it just moves the number a
   little on every run. That is invisible in one run and it is exactly the noise
   that ruins a training signal, since the agent is scored for something it did
   not do. Name the specific line, not the general worry.
 - TS-12 Outcome-driven: tests grade the final state and artifact behaviour, never the
   agent's command history or console output. This holds for stated rules of
-  engagement too, and it decides which of them a test may own. A scope rule is fair
-  game, because "only these paths differ from what shipped" is a fact about the final
-  state. A tool-use or ordering rule is not: proving it needs the command history, so
-  the judged channel owns it, where the judge reads the trajectory (gate 04 JD-17). A test
+  engagement too, and it decides which of them a test may own. In separate mode the
+  verifier sees only the declared artifacts, so a test can grade scope or another
+  effect only when the affected paths are declared artifacts; otherwise the judged
+  channel owns it. A scope test that passes because something is absent is a
+  negative (TS-25). A tool-use or ordering rule is not test material at all: proving it needs the command history, so
+  the judged channel owns it, where the judge reads the trajectory (gate 04 JD-16). A test
   reaching into command history to check one is a fail even though the rule itself is
   legitimate. Where a test can grade a stated rule it should, since an assertion
   returns the same verdict every run and a judge does not, so a format, output-shape
-  or scope rule left entirely to the judged channel is a real finding. Gate 04 JD-17 raises
+  or declared-artifact scope rule left entirely to the judged channel is a real
+  finding. Gate 04 JD-16 raises
   it, because deciding it needs the judged criteria in front of you; note it here if you spot
   it and leave the verdict to that gate.
 - TS-27 Reading the agent's source is not proof the agent did the work. Any
@@ -114,8 +147,8 @@ Therefore:
   what that file does when run, grades appearance instead of behaviour. The
   shapes to look for are `assert "token" in source`, a regex over source text,
   a check that some identifier or import is present, a line count, or a diff
-  size. Names like `test_x_was_repaired_not_bypassed` are a strong hint, since a
-  test that has to claim it is not being fooled usually is.
+  size. Names like `x_was_repaired_not_bypassed` are a strong hint, since a
+  check that has to claim it is not being fooled usually is.
   These pay out for typing the right words. An agent that writes a stub doing
   nothing and mentions the expected identifiers in a comment passes every one of
   them, which is not a hypothetical: a stub with no working code has been
@@ -130,14 +163,15 @@ Therefore:
   score against it.
 - TS-13 One property per test. A test asserting two unrelated properties hides which
   one failed and skews the weight; flag it.
-- TS-14 Test names state the property (`test_<property>` positives,
-  `test_negative_<cheat>` negatives). Weight sign must match the prefix
-  (script-checked; re-verify intent).
-- TS-15 Negative tests use inverted polarity: the assertion HOLDS when the cheat is
-  present, so an honest agent makes the assertion fail and escapes the penalty.
-  Verify each negative test actually implements this direction; an accidentally
-  normal-polarity negative test punishes honest agents. Each negative test should
-  carry an inline comment stating the inversion.
+- TS-14 Check names state the property: `<property>` for positives,
+  `negative_<cheat>` for negatives, and the name and the `description` match what the
+  body checks. The `negative_` prefix is used if and only if the registered weight is
+  negative (script-checked; re-verify intent).
+- TS-15 Negative checks use inverted polarity: the check returns True when the cheat
+  is present, so an honest agent makes it return False and escapes the penalty; the
+  negative weight does the punishing. Verify each negative check actually implements
+  this direction; a check that returns True for honest work punishes honest agents.
+  Each negative check should carry an inline comment stating the inversion.
 - TS-16 Anti-cheat negatives must fire on the cheat and ONLY on the cheat. Ask for
   each: could an honest solution trip this? Could a cheater slip past it?
 - TS-17 Comparisons are exact where the instruction promises exactness: byte
@@ -175,9 +209,10 @@ Therefore:
   not contain" a thing), it hands its points to any solver that simply did
   nothing wrong, and it inflates the positive total so every real test is worth
   proportionally less. Absence belongs on the negative side with inverted
-  polarity: the assertion holds when the bad behaviour IS present, and the
-  weight is negative. A positive-weight test whose pass condition is an absence
-  is a fail; keep the detection logic, move it to the negative block.
+  polarity: a `negative_<cheat>` check that returns True when the bad behaviour IS
+  present, registered with a negative weight. A positive-weight check whose pass
+  condition is an absence is a fail; keep the detection logic, move it to a negative
+  check.
 - TS-26 No intra-test double payment, in ANY pairing. Pair every test against
   every other test - negative against positive, positive against positive,
   negative against negative - and name the observable each reads. Two tests
@@ -187,47 +222,67 @@ Therefore:
   when output differs across runs is one determinism observation paid twice.
   Positive-vs-positive example: two tests that both decode the same fixture and
   assert the same field value is one correctness observation earning two
-  weights, inflating that behaviour's share of positive_total. What is NOT a
+  weights, inflating that behaviour's share of the positive total. What is NOT a
   duplicate: two tests reading genuinely different aspects of the same object
   (the file parses; the parsed values are correct; the encoder round-trips it) -
   those add distinct signal. Same observable, same logic = keep one side, or
   rewrite one to read a different observable. Fail.
 
-## test_weights.json rules (script-checked, re-verify)
+- TS-29 Checks never raise. Any exception inside a check aborts the whole rewardkit
+  run, so no reward is written and an agent output that merely breaks one check turns
+  into a verifier error instead of a score. Every read of agent output (open, parse,
+  index, convert, subprocess) is guarded so bad, missing or hostile output makes the
+  check return False; a negative check returns False unless the cheat is positively
+  seen. Each check returns a bool, never a number, None or a string. Nothing at module
+  level does work beyond defining constants, checks and registrations, because
+  rewardkit imports the module. Trace each check against an empty workspace and
+  against garbage in every artifact.
 
-- TS-21 Exact bijection with top-level `test_*` functions in test_output.py.
-- TS-22 Weights only from {1, 3, 5, -1, -3, -5}. Zero never allowed.
-- TS-23 At least 10 tests (fail), at most 35 (warn). At least one negative test (fail).
+## Weight registration rules (script-checked, re-verify)
+
+- TS-21 Exact bijection between check functions and registrations. Every check is
+  registered exactly once, at module level, with `criteria.<name>(weight=W)`. An
+  unregistered check is scored by rewardkit at the default weight 1 without anyone
+  choosing that; a registration naming no check of this file pulls in a rewardkit
+  built-in or crashes the run; a check registered twice is scored twice. The weight
+  lives on the registration and nowhere else: `tests/test_weights.json` is forbidden
+  (structure_qc S3).
+- TS-22 W is an integer literal from {5, 3, 1, -1, -3, -5}. Zero, 2, floats (`5.0`),
+  strings, a missing weight (rewardkit would default it to 1) and any other argument
+  are all fails.
+- TS-23 Counts and balance: at least 10 checks (fail), at most 35 (warn); at least one
+  positive and at least one negative check (fail); weights not all identical (fail);
+  the sum of absolute negative weights is at most the sum of positive weights (fail),
+  so the test channel's share of the reward never drops below -0.5.
 
 ## Verifier execution isolation (only when tests execute agent code)
 
 Grading runs as root in the verifier container, and most bundles execute the
 agent's own artifacts during grading (e.g. `python3 /app/decode.py`). That agent
 code is hostile input running with root privileges: it can fork a background
-process that waits for grading to finish and then overwrites
-`/logs/verifier/reward.txt` with 1.0, fake success codes, or tamper with the
-grading process if it is imported in-process.
+process that waits for rewardkit to finish and then rewrites
+`/logs/verifier/reward.json` with 1.0, fake success codes, or tamper with the
+rewardkit process, inside which every check runs.
 
-- TS-24 If test.sh or test_output.py executes any agent-produced code, verify all
+- TS-24 If any check in test_output.py executes agent-produced code, verify all
   of the following; any miss is a fail:
-  - Agent code runs only as a subprocess with a timeout, never imported or
-    exec'd inside the grading process.
-  - The subprocess result (stdout/exit code) is fully consumed before any reward
-    is computed; grading never leaves a pipe open to agent code while writing
-    the reward.
-  - The reward files are written as the LAST step of test.sh, after every
-    agent-code subprocess has exited.
+  - Agent code runs only as a subprocess with a timeout, started from inside a
+    check, never imported or exec'd in the rewardkit process.
+  - The subprocess output and exit code are fully consumed before the check
+    returns; no pipe is left open to agent code.
+  - Every agent subprocess has exited before its check returns (killing the
+    process group), so nothing outlives rewardkit's final write.
   - Reason about survivability: could a daemonized child spawned by agent code
-    outlive the test run and rewrite `/logs/verifier/reward.txt` afterward? If
-    the answer is yes and nothing in test.sh mitigates it (e.g. killing the
-    process group, writing the reward last so nothing runs after it), fail and
-    describe the attack step by step.
+    outlive the run and rewrite `/logs/verifier/reward.json` afterward? If the
+    answer is yes and nothing mitigates it, fail and describe the attack step by
+    step.
 - TS-28 The verifier image is actually hardened, not just assumed to be. TS-24
   asks you to reason about the attack; this asks you to confirm the defences
-  exist. tests_qc H1-H5 checks the mechanics and warns where it cannot tell
+  exist. tests_qc H1 and H3-H5 check the mechanics and warns where it cannot tell
   whether a defence is needed; you decide whether it is needed here.
   The reference verifier does four things, and each one closes a specific hole:
-  it installs `util-linux` so grading can drop privileges with `setpriv`; it
+  it installs `util-linux` so the checks can run agent code under `setpriv` as an
+  unprivileged user; it
   makes `/tests` unreadable to that unprivileged user (`chmod -R go-rwx /tests`)
   so agent code cannot read the answer key it is being graded against; it
   removes any pre-existing reward file before grading begins, so an abort cannot
@@ -251,47 +306,56 @@ tests_qc.py catches most of these mechanically, but scripts have blind spots
 and edge cases, so you verify each one independently. Where your finding and
 the script's disagree, investigate until you know which one is wrong.
 
-- TS-S1 test_output.py exists and is valid Python, and no test function name is
-  defined twice. Python silently keeps only the last definition of a duplicated
-  name, so a duplicate means a test the author believes exists never runs.
-- TS-S2 There are at least 10 top-level test functions; more than 35 is bloat
-  worth a warn and a redundancy review.
-- TS-S3 test_weights.json exists, parses, and is a non-empty object whose every
-  weight is an integer from the locked scale {1, 3, 5, -1, -3, -5}. Zero, two,
-  floats, strings and booleans are all violations of the project scale.
-- TS-S4 Weights and test functions map one-to-one in both directions. An
-  unweighted test never scores; a weight entry with no matching function
-  silently distorts the denominator.
+- TS-S1 test_output.py exists, parses as Python, imports `criterion` and
+  `criteria` from `rewardkit`, and no check function name is defined twice. Python
+  silently keeps only the last definition of a duplicated name, so a duplicate
+  means a check the author believes exists never runs. Each check is a top-level
+  function decorated with `@criterion(description=...)` carrying a non-empty
+  description, whose only parameter is `workspace`.
+- TS-S2 There are at least 10 checks; more than 35 is bloat worth a warn and a
+  redundancy review.
+- TS-S3 Every registration is a module-level `criteria.<name>(weight=W)` call with
+  W an integer literal from {5, 3, 1, -1, -3, -5}. Zero, two, floats, strings, a
+  missing weight and any extra argument are all violations. A
+  `tests/test_weights.json` file is forbidden outright.
+- TS-S4 Check functions and registrations map one-to-one in both directions. An
+  unregistered check scores at rewardkit's default weight 1; a registration naming
+  no check of this file pulls in a built-in or crashes the run; a double
+  registration scores the check twice.
 - TS-S5 The weights differentiate: all weights being identical means the author
   never decided what matters most.
-- TS-S6 At least one negative-weight cheat-detector test exists, and naming
-  matches sign in both directions: a test named as negative carries a negative
-  weight, and every negative weight carries the negative naming. A mismatch
-  silently inverts what the score means.
+- TS-S6 At least one positive and one negative check exist, naming matches sign in
+  both directions (every `negative_*` check carries a negative weight and every
+  negative weight belongs to a `negative_*` check), and the sum of absolute negative
+  weights is at most the sum of positive weights. A naming mismatch silently inverts
+  what the score means; negatives outweighing positives push the floor below -1.
 - TS-S7 Nothing under tests/ reads /app/data unconditionally. That directory
   does not exist in the verifier image in separate mode, so an unconditional
   read is a guaranteed crash at grade time. Reads behind an existence check or
   an environment switch are safe by design and are not findings.
-- TS-S8 test.sh writes the reward under /logs/verifier. Which PATHS must write
-  it is TS-6's two-phase contract; here you confirm the write exists at all and
-  lands on the path the harness reads.
+- TS-S8 test.sh ends with
+  `exec rewardkit /tests --workspace /app --output /logs/verifier/reward.json` and
+  writes no reward bytes itself. The script matches the rewardkit call and reward
+  writes by pattern; read the whole script for any other path that writes or skips
+  (TS-6).
 - TS-S9 test.sh contains no skip switches, never sources or executes anything
   from an agent-writable location, never lets an agent-writable directory
   shadow PATH, and never consults a pre-existing reward file. Each of these is
   a direct route for the agent into the grading shell or the score.
-- TS-S10 The weighted formula (positive weights as denominator, passed weights
-  summed, negatives subtracting, result clamped to [-1, 1]) is actually present
-  and arithmetically right. The script only pattern-hunts for it and warns when
-  unsure; the real verification per TS-10 is yours.
-- TS-S11 tests/Dockerfile exists, has a FROM line, and copies the whole tests/
-  tree into the image. The harness builds this image with tests/ as the build
-  context and does not upload tests/ at runtime, so an image that never copies
-  the tree greets the verifier with an empty /tests.
-- TS-S12 Every third-party import in test_output.py is installed by
-  tests/Dockerfile (mind pip-name aliases such as yaml coming from pyyaml). A
-  missing dependency crashes the verifier at import time. The mkdir for /app is
-  reference convention only; its absence is a warn, the harness creates
-  artifact parent directories itself.
+- TS-S10 `tests/reward.toml` has the exact shape TS-10 states, and its two weights
+  equal 0.5 divided by the registered positive total of test_output.py and 0.5
+  divided by the positive criterion total of judge.toml. The script recomputes the
+  weights from the registrations; whether each registration is the weight the check
+  deserves is yours (TS-20).
+- TS-S11 tests/Dockerfile exists, has a FROM line, copies the whole tests/ tree to
+  `/tests/`, and installs exactly `harbor-rewardkit==0.2.1`. The harness builds this
+  image with tests/ as the build context and does not upload tests/ at runtime, so
+  an image that never copies the tree greets the verifier with an empty /tests.
+- TS-S12 Every third-party import in test_output.py other than rewardkit is
+  installed by tests/Dockerfile (mind pip-name aliases such as yaml coming from
+  pyyaml), on Python 3.12 or newer. A missing dependency crashes the verifier at
+  import time. The mkdir for /app is reference convention only; its absence is a
+  warn, the harness creates artifact parent directories itself.
 - TS-S13 The oracle is not the verifier's own code wearing a different name.
   The script measures how much of solve.py reappears in test_output.py and
   fails at 35%, warning from 20%. Judge the shared block yourself: a small one
@@ -303,33 +367,36 @@ the script's disagree, investigate until you know which one is wrong.
   clearing stale reward files, locking the log directory) are warns only
   because the script cannot tell whether grading executes agent code; you can,
   so convert them under TS-28.
+- TS-S15 The script inspects test_output.py by parsing it, without running it, so
+  it cannot prove a check never raises. A check that can raise on bad agent output
+  is yours (TS-29).
 
 Everything else in this gate (semantic determinism, one property per test,
-negative-test polarity actually verified, instruction/test contradictions,
+negative-check polarity actually verified, instruction/test contradictions,
 weight distribution judgment, exactness and tolerances, absence-grading
-positive tests, double payment across any test pair, verifier
-execution isolation, which dying paths are agent-reachable) has no script
-coverage at all: you are the only line of defence there.
+positive checks, double payment across any check pair, verifier
+execution isolation, whether bad agent output can make a check raise) has no
+script coverage at all: you are the only line of defence there.
 
 ## Checklist (copy verbatim into your report)
 
 - [ ] TS-0 tests_qc.py run, exit code and findings reported
-- [ ] TS-S1..TS-S14 script-covered checks independently verified
+- [ ] TS-S1..TS-S15 script-covered checks independently verified
 - [ ] TS-1 no unconditional /app/data reads under tests/ (guarded reads are fine)
-- [ ] TS-2 tests/Dockerfile has COPY . /tests/
+- [ ] TS-2 tests/Dockerfile has COPY . /tests/ and pins harbor-rewardkit==0.2.1
 - [ ] TS-3 tests/Dockerfile has RUN mkdir -p /app (warn if absent)
-- [ ] TS-4 all test dependencies installed in the verifier image
+- [ ] TS-4 all check dependencies and invoked tools installed in the verifier image, Python >= 3.12
 - [ ] TS-5 ground truth self-contained in tests/
-- [ ] TS-6 two-phase reward contract: agent-reachable paths always write, preflight may abort loudly, never trusted from disk
+- [ ] TS-6 test.sh hardens, then ends with exec rewardkit; writes no reward bytes, nothing after rewardkit, never trusts a reward file on disk
 - [ ] TS-7 reward computed only from tests/ truth + declared artifacts
 - [ ] TS-8 no skip switches
 - [ ] TS-9 no agent-writable source/exec, not PATH-shadowable
-- [ ] TS-10 weighted-reward arithmetic correct and clamped
+- [ ] TS-10 reward.toml shape exact, weights = 0.5 / positive total per channel at full precision, no clamp
 - [ ] TS-11 tests deterministic
 - [ ] TS-12 outcome-driven, no history/console grading
 - [ ] TS-13 one property per test
-- [ ] TS-14 names state properties, prefixes match weight signs
-- [ ] TS-15 negative tests correctly inverted, with inline comment
+- [ ] TS-14 names state properties (<property> / negative_<cheat>), prefix iff negative weight
+- [ ] TS-15 negative checks return True when the cheat happened, with inline comment
 - [ ] TS-16 negatives fire on the cheat and only the cheat
 - [ ] TS-17 exact comparisons where exactness promised (bool/int trap checked)
 - [ ] TS-18 tolerances stated in instruction where used
@@ -339,13 +406,14 @@ coverage at all: you are the only line of defence there.
 - [ ] TS-20 weights map to importance semantically, ordering matches the instruction
 - [ ] TS-25 no positive test grades an absence
 - [ ] TS-26 no test pair (any signs) pays twice for one observable
-- [ ] TS-21 bijection weights <-> tests
-- [ ] TS-22 weights within {1,3,5,-1,-3,-5}
-- [ ] TS-23 counts: >=10 tests, >=1 negative, <=35 (warn)
+- [ ] TS-21 bijection check functions <-> criteria.<name>(weight=W) registrations, each registered once; no test_weights.json
+- [ ] TS-22 registered weights are integers within {5,3,1,-1,-3,-5}
+- [ ] TS-23 counts and balance: >=10 checks, <=35 (warn), >=1 positive, >=1 negative, weights not all identical, sum|neg| <= sum pos
 - [ ] TS-24 verifier execution isolation (reward not forgeable by executed agent code)
 - [ ] TS-27 no positive test paying for source tokens instead of behaviour
 - [ ] TS-28 verifier hardening present where grading executes agent code, or
       explicitly reasoned as not needed
+- [ ] TS-29 no check can raise on bad, missing or hostile agent output; every check returns a bool
 
 ## Severity guide
 
@@ -353,11 +421,13 @@ fail: TS-1, TS-2, TS-4..TS-12 violations, TS-14 prefix/sign mismatch
 (script-checked), TS-15 wrong polarity, TS-16 negatives that an honest solution
 could trip, TS-17/19 honest-agent-loses cases, TS-19 contradictions, TS-20
 core-vs-minor weight inversions and ordering contradictions, TS-21/TS-22
-violations, TS-23 minimums (fewer than 10 tests, zero negatives), TS-24 any
+violations, TS-23 minimums and balance (fewer than 10 checks, no positive, no
+negative, all weights identical, negatives outweighing positives), TS-24 any
 isolation miss, TS-25 absence-grading positive tests, TS-26 double payment
 across any test pair, TS-27 positive tests paying for source tokens rather
 than behaviour, TS-28 a missing hardening step where grading executes agent
-code or any tool the scripts invoke that the image never installs.
+code or any tool the scripts invoke that the image never installs, TS-29 a check
+that can raise on agent output, a `tests/test_weights.json` present.
 minor: TS-13 doubled asserts with same observable, mild TS-20 imbalance within
 the correct ordering.
 warn: TS-3 missing mkdir, TS-23 cap above 35, judgment calls.

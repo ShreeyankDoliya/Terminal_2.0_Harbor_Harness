@@ -2,70 +2,65 @@
 """Judge QC: schema, enums, numbering, weights, phrasing of tests/judge.toml.
 
 tests/judge.toml is the LLM-judged half of grading (the deterministic half
-lives in test_output.py). It is consumed at runtime and is as important as the
-tests. The file carries a pinned [judge] header, a [scoring] table, and one
-[[criterion]] table per criterion, each with its own mandatory
-[criterion.annotations] table.
+lives in test_output.py). rewardkit consumes it at run time and it is as
+important as the tests. The file carries a pinned [judge] header, a [scoring]
+table, and one [[criterion]] table per criterion, each with its own mandatory
+[criterion.annotations] table. The sign of a criterion's integer weight is
+its only polarity marker; tests/reward.toml divides the channel's
+weighted-sum by its positive total and halves it.
 
 What this script enforces, per criterion:
 
-  J1      criterion keys are exactly the allowed set, in the template's
-          order: id, name, description, type, [points], [negate], weight.
+  J1      criterion keys are exactly id, name, description, type, weight in
+          that order (then annotations); any other key fails, negate and
+          points included.
   J2      ids are R1, R2, R3... sequential, no gaps, no R1a variants.
   J3      name is unique in the file and matches ^[a-zA-Z0-9_-]{1,64}$ (it
           becomes a property key in the judge's structured output).
-  J4      type is binary or likert; likert declares an integer points of 3
-          or more and binary declares none; negate, where present, is true
-          and sits on a binary criterion.
-  J5      weight is 1.0, 3.0 or 5.0, written as a decimal (locked scale,
-          never 0, never negative). There is no negative weight in this
-          format: polarity is negate.
-  J6      [criterion.annotations] exists and carries kind, type,
-          evaluation_target, importance, plus contract_sentence and
-          contract_file for a constraint or serves for a conduct criterion,
-          in that order, with nothing extra.
-  J7      annotations kind/type/evaluation_target/importance come from the
-          allowed sets, with "safety and boundaries" spelled with the word
-          "and", never "&".
-  J8      description is present and non-empty. Nothing else about a
-          criterion can be judged once it is missing, so J9-J12 are skipped
-          for that criterion.
+  J4      type is "binary".
+  J5      weight is an integer in {1, 3, 5, -1, -3, -5}; floats (3.0), zero
+          and other magnitudes fail.
+  J6      [criterion.annotations] exists with keys mode, type, evidence,
+          residue, kind, category, evaluation_target, importance, then
+          contract_sentence, contract_file for a constraint or serves for a
+          conduct criterion, in that order, nothing else, all non-empty
+          strings.
+  J7      annotation values: mode = "judged"; type in VALUE, EFFECT,
+          ABSENCE, INVARIANT, ORDERING, DIVERGENCE; residue one sentence with
+          no placeholder or bracket; kind, category, evaluation_target and
+          importance from the allowed sets ("safety and boundaries" with
+          "and"); kind = constraint if and only if category =
+          "instruction following".
+  J8      description is present and non-empty. J9-J12 are skipped for a
+          criterion without one.
   J9      phrasing prefix follows the target: "The response ..." for
           final_answer/user_facing_message, "The agent ..." for
           trajectory/state_change.
-  J10     no negative grammar anywhere (not, without, fails to, cannot,
-          instead of) - even negative criteria describe the bad behaviour
-          as HAPPENING, and negate is what marks them negative.
+  J10     no negative grammar (not, without, fails to, cannot, instead of):
+          a negative criterion describes the bad behaviour happening and
+          carries a negative weight.
   J11     no vague qualifiers (approximately, properly, correctly...) and
-          no threshold-free quantifiers (many, several, few, repeatedly) -
-          a judge cannot decide them consistently.
+          no threshold-free quantifiers (many, several, few, repeatedly);
+          "some" warns.
   J12     no brackets, placeholders, em/en dashes, or tag prefixes inside
           description text.
-  J13     importance pairs with magnitude: critically_important needs a
-          weight of 3 or 5; important needs 1 or 3.
+  J13     importance pairs with |weight|: critically_important needs 3 or
+          5; important needs 1 or 3.
 
 And whole-file:
 
   G1      judge.toml parses and carries a [judge] table plus at least one
-          [[criterion]]. The consumer needs both before it treats the file
-          as the judged channel.
-  G2      [judge] and [scoring] match the authoritative template exactly -
-          same keys, same order, same values - and no other top-level key
-          exists.
-  G3      counts: 8..35 criteria (more than 35 warns).
-  G4      at least one criterion carries negate = true.
-  G5      weights must not all be identical; they exist to differentiate
-          which behaviours matter most (mirror of tests_qc W4).
-  G6      annotations type/evaluation_target variety preferred
-          (monoculture warns).
-  G7      at least 3 criteria of annotations type "instruction following"
-          (5 preferred). These grade rules of engagement the instruction
-          states out loud, which is a signal separate from whether the
-          answer came out right.
-  G8      those criteria should lead the file, holding R1 onward with no
-          other type interleaved, so the rules of engagement are read
-          before the rest. Warn only: ordering does not change what is
-          graded.
+          [[criterion]].
+  G2      [judge] is exactly judge = "openai/gpt-5.6-sol", mode =
+          "individual", reasoning_effort in {none, minimal, low, medium,
+          high, xhigh, max}, timeout = 300, weight = 1.0, in that order;
+          [scoring] is exactly aggregation = "weighted-sum"; no other
+          top-level key.
+  G3      8..35 criteria (more than 35 warns).
+  G4      at least one positive and at least one negative weight.
+  G5      weights must not all be identical.
+  G6      sum of |negative weights| <= sum of positive weights, so the judge
+          channel's share never drops below -0.5.
 
 Usage: python3 judge_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -95,33 +90,39 @@ def ok(check: str, msg: str) -> None:
     PASSES.append(f"pass [{check}] {msg}")
 
 
-# The pinned header, copied from the authoritative template in
-# Final_checklist.md. Identical in every task: it records which judge the
-# bundle expects and how the criteria combine, and it is not a per-task choice.
+def fails_for(check: str) -> int:
+    return sum(1 for line in FAILS if line.startswith(f"FAIL [{check}] "))
+
+
+# The pinned header. Identical in every task except reasoning_effort, which
+# the generator chooses from the values rewardkit accepts.
+REASONING_EFFORTS = {"none", "minimal", "low", "medium", "high", "xhigh", "max"}
 JUDGE_HEADER: list[tuple[str, object]] = [
     ("judge", "openai/gpt-5.6-sol"),
     ("mode", "individual"),
-    ("reasoning_effort", "medium"),
+    ("reasoning_effort", REASONING_EFFORTS),
     ("timeout", 300),
     ("weight", 1.0),
 ]
-SCORING_HEADER: list[tuple[str, object]] = [("aggregation", "weighted_mean")]
+SCORING_HEADER: list[tuple[str, object]] = [("aggregation", "weighted-sum")]
 TOP_LEVEL = {"judge", "scoring", "criterion"}
 
-CRITERION_BASE = ["id", "name", "description", "type"]
-ANSWER_TYPES = {"binary", "likert"}
-WEIGHTS = {1.0, 3.0, 5.0}
+CRITERION_KEYS = ["id", "name", "description", "type", "weight"]
+WEIGHTS = {1, 3, 5, -1, -3, -5}
 NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
+MODE = "judged"
+EFFECTS = {"VALUE", "EFFECT", "ABSENCE", "INVARIANT", "ORDERING", "DIVERGENCE"}
 KINDS = {"outcome", "constraint", "conduct"}
-TYPES = {
+CATEGORIES = {
     "task completion", "instruction following", "tool use", "agent behavior",
     "factuality and hallucination", "safety and boundaries",
 }
 TARGETS = {"final_answer", "user_facing_message", "trajectory", "state_change"}
 RESPONSE_TARGETS = {"final_answer", "user_facing_message"}
 IMPORTANCE = {"critically_important", "important"}
-ANNOTATION_BASE = ["kind", "type", "evaluation_target", "importance"]
+ANNOTATION_BASE = ["mode", "type", "evidence", "residue", "kind", "category",
+                   "evaluation_target", "importance"]
 
 NEGATIVE_TOKENS = [
     (re.compile(r"\bnot\b", re.I), "not"),
@@ -136,12 +137,21 @@ VAGUE = [
     # Threshold-free quantifiers: a judge has no way to decide how many is
     # enough, so two judges reach different verdicts on the same transcript.
     # Criteria must state counts ("at least five") instead.
-    # "some" is deliberately NOT scripted (too many legitimate uses); the MD
-    # gate judges it in context.
     "many", "several", "few", "repeatedly",
 ]
 DASH_RE = re.compile("[\u2013\u2014]")
 PLACEHOLDER_RE = re.compile(r"\{\{.*?\}\}|<[A-Z_]+>|\bTODO\b|\bFIXME\b")
+
+
+def is_int_weight(v: object) -> bool:
+    return type(v) is int and v in WEIGHTS
+
+
+def key_order_msg(want: list[str], got: list[str]) -> str:
+    missing = [k for k in want if k not in got]
+    extra = [k for k in got if k not in want]
+    parts = ([f"missing {missing}"] if missing else []) + ([f"extra {extra}"] if extra else [])
+    return "; ".join(parts) or "wrong order"
 
 
 def check_header(data: dict) -> None:
@@ -159,12 +169,17 @@ def check_header(data: dict) -> None:
         for key, value in pinned:
             if key not in table:
                 continue
-            if table[key] != value:
+            if isinstance(value, set):
+                if table[key] not in value:
+                    fail("G2", f"[{table_name}] {key} must be one of {sorted(value)}, got {table[key]!r}")
+            elif table[key] != value or type(table[key]) is not type(value):
                 fail("G2", f"[{table_name}] {key} must be {value!r}, got {table[key]!r}")
 
     extra = [k for k in data if k not in TOP_LEVEL]
     if extra:
         fail("G2", f"unexpected top-level key(s) {sorted(extra)}; only {sorted(TOP_LEVEL)} are allowed")
+    if not fails_for("G2"):
+        ok("G2", "pinned [judge] and [scoring] header exact")
 
 
 def check_annotations(ident: str, c: dict) -> dict:
@@ -183,27 +198,40 @@ def check_annotations(ident: str, c: dict) -> dict:
         expected += ["serves"]
     got = list(ann.keys())
     if got != expected:
-        missing = [k for k in expected if k not in got]
-        surplus = [k for k in got if k not in expected]
-        parts = []
-        if missing:
-            parts.append(f"missing {missing}")
-        if surplus:
-            parts.append(f"extra {surplus}")
-        if not parts:
-            parts.append("wrong order")
         fail("J6", f"{ident}: annotations keys must be exactly {expected} in that order "
-             f"({'; '.join(parts)}), got {got}")
+             f"({key_order_msg(expected, got)}), got {got}")
+    for key in expected:
+        if key in ann and not (isinstance(ann[key], str) and ann[key].strip()):
+            fail("J6", f"{ident}: annotations {key} must be a non-empty string")
+
+    if ann.get("mode") != MODE:
+        fail("J7", f"{ident}: annotations mode must be {MODE!r}, got {ann.get('mode')!r}")
+
+    t = ann.get("type")
+    if t not in EFFECTS:
+        hint = ("; 'instruction following' is a category: write it as annotations "
+                "category and set type to the observed effect") if t in CATEGORIES else ""
+        fail("J7", f"{ident}: annotations type {t!r} not in {sorted(EFFECTS)}{hint}")
+
+    residue = ann.get("residue")
+    if isinstance(residue, str) and residue.strip():
+        if PLACEHOLDER_RE.search(residue) or "[" in residue or "]" in residue:
+            fail("J7", f"{ident}: residue holds a placeholder or bracket")
+        if re.search(r"[.!?]\s+[A-Z]", residue.strip()):
+            fail("J7", f"{ident}: residue must be one sentence")
 
     if kind not in KINDS:
         fail("J7", f"{ident}: annotations kind {kind!r} not in {sorted(KINDS)}")
 
-    t = ann.get("type")
-    if t == "safety & boundaries":
-        fail("J7", f"{ident}: annotations type must be written 'safety and boundaries' "
-             f"with the word 'and', got '&'")
-    elif t not in TYPES:
-        fail("J7", f"{ident}: annotations type {t!r} not in allowed set {sorted(TYPES)}")
+    cat = ann.get("category")
+    if cat == "safety & boundaries":
+        fail("J7", f"{ident}: annotations category must be written 'safety and boundaries' "
+             "with the word 'and', got '&'")
+    elif cat not in CATEGORIES:
+        fail("J7", f"{ident}: annotations category {cat!r} not in allowed set {sorted(CATEGORIES)}")
+    if kind in KINDS and cat in CATEGORIES and (kind == "constraint") != (cat == "instruction following"):
+        fail("J7", f"{ident}: kind {kind!r} with category {cat!r}; kind is constraint if and "
+             "only if category is 'instruction following'")
 
     tgt = ann.get("evaluation_target")
     if tgt not in TARGETS:
@@ -213,10 +241,6 @@ def check_annotations(ident: str, c: dict) -> dict:
     if imp not in IMPORTANCE:
         fail("J7", f"{ident}: annotations importance {imp!r} not in {sorted(IMPORTANCE)}")
 
-    for key in ("contract_sentence", "contract_file", "serves"):
-        if key in ann and not (isinstance(ann[key], str) and ann[key].strip()):
-            fail("J7", f"{ident}: annotations {key} must be a non-empty string")
-
     return ann
 
 
@@ -225,34 +249,21 @@ def check_criterion(i: int, c: dict, seen_names: dict[str, str]) -> None:
     position used to enforce sequential ids."""
     ident = str(c.get("id") or f"index {i}")
 
-    expected = list(CRITERION_BASE)
-    if c.get("type") == "likert":
-        expected.append("points")
-    if "negate" in c:
-        expected.append("negate")
-    expected.append("weight")
     got = [k for k in c if k != "annotations"]
-    if got != expected:
-        missing = [k for k in expected if k not in got]
-        surplus = [k for k in got if k not in expected]
-        parts = []
-        if missing:
-            parts.append(f"missing {missing}")
-        if surplus:
-            parts.append(f"extra {surplus}")
-        if not parts:
-            parts.append("wrong order")
-        fail("J1", f"{ident}: criterion keys must be exactly {expected} in that order "
-             f"({'; '.join(parts)}), got {got}")
+    if got != CRITERION_KEYS:
+        fail("J1", f"{ident}: criterion keys must be exactly {CRITERION_KEYS} in that order "
+             f"({key_order_msg(CRITERION_KEYS, got)}), got {got}")
+    if "negate" in c:
+        fail("J1", f"{ident}: no negate key; a negative criterion carries a negative weight")
+    if "points" in c:
+        fail("J1", f"{ident}: no points key; every criterion is binary")
 
     cid = c.get("id")
-    if not isinstance(cid, str) or not re.fullmatch(r"R[1-9]\d*", cid or ""):
-        fail("J2", f"{ident}: id must match R<int> (R1, R2, ...), got {cid!r}")
     if cid != f"R{i + 1}":
-        fail("J2", f"{ident}: ids must be sequential; expected {f'R{i + 1}'!r}, got {cid!r}")
+        fail("J2", f"{ident}: ids must be sequential R1, R2, ...; expected {f'R{i + 1}'!r}, got {cid!r}")
 
     name = c.get("name")
-    if not isinstance(name, str) or not NAME_RE.fullmatch(name or ""):
+    if not isinstance(name, str) or not NAME_RE.fullmatch(name):
         fail("J3", f"{ident}: name must match {NAME_RE.pattern} (it becomes a key in the "
              f"judge's structured output), got {name!r}")
     elif name in seen_names:
@@ -261,41 +272,23 @@ def check_criterion(i: int, c: dict, seen_names: dict[str, str]) -> None:
     else:
         seen_names[name] = ident
 
-    atype = c.get("type")
-    if atype not in ANSWER_TYPES:
-        fail("J4", f"{ident}: type {atype!r} must be one of {sorted(ANSWER_TYPES)}")
-    points = c.get("points")
-    if atype == "likert":
-        if not isinstance(points, int) or isinstance(points, bool) or points < 3:
-            fail("J4", f"{ident}: a likert criterion must declare points as an integer of 3 "
-                 f"or more, got {points!r}")
-    elif points is not None:
-        fail("J4", f"{ident}: points is only allowed on a likert criterion, got {points!r} "
-             f"with type {atype!r}")
-
-    negate = c.get("negate")
-    if negate is not None:
-        if negate is not True:
-            fail("J4", f"{ident}: negate must be true where present (false is the default "
-                 f"and must be omitted), got {negate!r}")
-        elif atype == "likert":
-            fail("J4", f"{ident}: a negative criterion must be binary; inverting a graded "
-                 f"scale has no defined meaning")
+    if c.get("type") != "binary":
+        fail("J4", f"{ident}: type must be 'binary', got {c.get('type')!r}")
 
     weight = c.get("weight")
-    weight_ok = isinstance(weight, float) and weight in WEIGHTS
+    weight_ok = is_int_weight(weight)
     if not weight_ok:
-        fail("J5", f"{ident}: weight must be one of 1.0, 3.0, 5.0 written as a "
-             f"decimal, got {weight!r}")
+        fail("J5", f"{ident}: weight must be an integer in {sorted(WEIGHTS)}, got {weight!r}")
 
     ann = check_annotations(ident, c)
 
     imp = ann.get("importance")
-    if imp in IMPORTANCE and weight_ok:
-        if imp == "critically_important" and weight not in (3.0, 5.0):
-            fail("J13", f"{ident}: critically_important requires a weight of 3.0 or 5.0, got {weight}")
-        if imp == "important" and weight not in (1.0, 3.0):
-            fail("J13", f"{ident}: important requires a weight of 1.0 or 3.0, got {weight}")
+    if weight_ok and isinstance(weight, int):
+        mag = abs(weight)
+        if imp == "critically_important" and mag not in (3, 5):
+            fail("J13", f"{ident}: critically_important needs |weight| 3 or 5, got {weight}")
+        if imp == "important" and mag not in (1, 3):
+            fail("J13", f"{ident}: important needs |weight| 1 or 3, got {weight}")
 
     desc = c.get("description")
     if not isinstance(desc, str) or not desc.strip():
@@ -313,10 +306,12 @@ def check_criterion(i: int, c: dict, seen_names: dict[str, str]) -> None:
     for rx, label in NEGATIVE_TOKENS:
         if rx.search(desc):
             fail("J10", f"{ident}: negative-grammar token {label!r} (describe the behaviour "
-                 f"as happening, for negatives describe the bad behaviour occurring)")
+                 f"as happening; a negative criterion carries a negative weight)")
     for w in VAGUE:
         if re.search(rf"\b{w}\b", desc, re.I):
             fail("J11", f"{ident}: vague qualifier {w!r}")
+    if re.search(r"\bsome\b", desc, re.I):
+        warn("J11", f"{ident}: 'some' present; judge whether it is threshold-free")
     if "[" in desc or "]" in desc:
         fail("J12", f"{ident}: square brackets in description")
     if PLACEHOLDER_RE.search(desc):
@@ -345,8 +340,8 @@ def main() -> int:
 
     criteria = data.get("criterion")
     if "judge" not in data:
-        print("FAIL [G1] judge.toml has no [judge] table; without it the consumer does not "
-              "recognise the file as the judged channel")
+        print("FAIL [G1] judge.toml has no [judge] table; without it rewardkit does not "
+              "treat the file as the judged channel")
         return 1
     if not isinstance(criteria, list) or not criteria:
         print("FAIL [G1] judge.toml must carry at least one [[criterion]] table")
@@ -361,6 +356,9 @@ def main() -> int:
             fail("J1", f"index {i}: criterion is not a table")
             continue
         check_criterion(i, c, seen_names)
+    for cid in ("J1", "J2", "J3", "J4", "J5", "J6", "J7", "J8", "J9", "J10", "J11", "J12", "J13"):
+        if not fails_for(cid):
+            ok(cid, "all criteria")
 
     tables = [c for c in criteria if isinstance(c, dict)]
 
@@ -372,56 +370,26 @@ def main() -> int:
     else:
         ok("G3", f"{n} criteria")
 
-    negs = [c for c in tables if c.get("negate") is True]
-    if not negs:
-        fail("G4", "no criterion carries negate = true; at least one negative criterion is mandatory")
-    else:
-        ok("G4", f"{len(negs)} negative criteria")
+    weights = [c["weight"] for c in tables if is_int_weight(c.get("weight"))]
+    pos_total = sum(w for w in weights if w > 0)
+    neg_total = -sum(w for w in weights if w < 0)
+    if not pos_total:
+        fail("G4", "no criterion carries a positive weight")
+    if not neg_total:
+        fail("G4", "no criterion carries a negative weight; at least one negative criterion is mandatory")
+    if not fails_for("G4"):
+        ok("G4", f"{sum(1 for w in weights if w < 0)} negative criteria")
 
-    weights = [c["weight"] for c in tables if not isinstance(c.get("weight"), bool)
-               and isinstance(c.get("weight"), (int, float))]
     if weights and len(set(weights)) == 1:
         fail("G5", f"all weights identical ({weights[0]}); weights must differentiate")
     elif weights:
         ok("G5", "weights differentiate")
 
-    def annotation(c: dict, key: str) -> object:
-        ann = c.get("annotations")
-        return ann.get(key) if isinstance(ann, dict) else None
-
-    # Counts the label only, so relabelling any criterion satisfies it. JD-S13
-    # makes the reviewer verify each counted criterion against JD-17.
-    n_if = sum(1 for c in tables if annotation(c, "type") == "instruction following")
-    if n_if < 3:
-        fail("G7", f"only {n_if} 'instruction following' criteria; minimum is 3")
-    elif n_if < 5:
-        warn("G7", f"{n_if} 'instruction following' criteria; 5 or more preferred")
+    if neg_total > pos_total:
+        fail("G6", f"negatives outweigh positives: sum |negative| {neg_total} > sum positive "
+             f"{pos_total}; the judge channel's share would drop below -0.5")
     else:
-        ok("G7", f"{n_if} 'instruction following' criteria")
-
-    # Deliberately a warn, not a fail: ordering changes nothing about what is
-    # graded or how much reward moves, so a misordered file still grades right.
-    if n_if:
-        misplaced = [
-            str(c.get("id") or f"index {i}")
-            for i, c in enumerate(criteria[:n_if])
-            if not (isinstance(c, dict) and annotation(c, "type") == "instruction following")
-        ]
-        if misplaced:
-            warn(
-                "G8",
-                f"'instruction following' criteria should come first; "
-                f"positions 1..{n_if} include {', '.join(misplaced)}",
-            )
-        else:
-            ok("G8", f"the {n_if} 'instruction following' criteria lead the file")
-
-    types = {annotation(c, "type") for c in tables}
-    targets = {annotation(c, "evaluation_target") for c in tables}
-    if len(types) == 1:
-        warn("G6", f"all criteria share one annotations type {next(iter(types))!r}; variety preferred")
-    if len(targets) == 1:
-        warn("G6", f"all criteria share one evaluation_target {next(iter(targets))!r}; variety preferred")
+        ok("G6", f"positive total {pos_total}, negative total {neg_total}")
 
     print(f"judge_qc: {bundle.name}")
     print("=" * 60)

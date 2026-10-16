@@ -30,7 +30,7 @@ that happens again. The following rules bind every step below:
   trigger depth, and truth-against-the-oracle cannot be pattern-matched; they
   require you to hold two files in your head and reason. Spend the time. One
   criterion compared against one test at a time, every pair.
-- No batching shortcuts. Do not close "JD-1 through JD-15 verified" in one
+- No batching shortcuts. Do not close "JD-1 through JD-14 verified" in one
   glance. Each ID gets its own pass over the material.
 - Slow is correct. A full QC of one bundle is expected to take a long session
   and read every byte of the bundle more than once. If your pass felt quick,
@@ -51,7 +51,8 @@ it. Never guess a path, never pick a bundle yourself, never hardcode one.
 
 Then read `Final_checklist.md` in full. It is the authority on the bundle
 contract, the harness facts, the authoritative task.toml and judge.toml
-templates, the verdict model, the output format, and the run order. Everything
+templates, the authoritative test channel templates (test_output.py, reward.toml,
+test.sh, tests/Dockerfile), the verdict model, the output format, and the run order. Everything
 below assumes you have it loaded.
 
 ## Step 1-4: run the four scripts
@@ -82,10 +83,10 @@ gate owns that file.
 
 | Gate | File | Judges | Also reads (evidence) |
 |------|------|--------|-----------------------|
-| 5 | `01_Instruction_QC.md` | instruction.md | task.toml, environment/Dockerfile, environment/data/, tests/test_output.py, tests/test_weights.json, tests/judge.toml |
-| 6 | `02_Data_Solution_QC.md` | environment/Dockerfile, environment/data/, solution/ (solve.sh, solve.py, TRUTH.md) | instruction.md, task.toml, tests/test_output.py, tests/test_weights.json, tests/judge.toml |
-| 7 | `03_Tests_QC.md` | tests/Dockerfile, test.sh, test_output.py, test_weights.json | instruction.md and any spec file it points at under environment/data/, task.toml |
-| 8 | `04_Judge_QC.md` | tests/judge.toml | solution/, tests/test_output.py, tests/test_weights.json, instruction.md and any spec file it points at under environment/data/ |
+| 5 | `01_Instruction_QC.md` | instruction.md | task.toml, environment/Dockerfile, environment/, tests/test_output.py, tests/judge.toml |
+| 6 | `02_Data_Solution_QC.md` | environment/Dockerfile, environment/, solution/ (solve.sh, solve.py, TRUTH.md) | instruction.md, task.toml, tests/test_output.py, tests/judge.toml |
+| 7 | `03_Tests_QC.md` | tests/Dockerfile, test.sh, test_output.py (checks and weight registrations), reward.toml | instruction.md and any spec file it points at under environment/, task.toml, tests/judge.toml (positive total for reward.toml) |
+| 8 | `04_Judge_QC.md` | tests/judge.toml | solution/, tests/test_output.py, tests/reward.toml, instruction.md and any spec file it points at under environment/ |
 | 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer, including the client feedback checks CL-1..CL-10 | everything |
 
 Gate 9 carries one block that is not like the others: the client feedback checks
@@ -126,9 +127,9 @@ For every gate, without exception:
 
 Follow the "Step 10" section of `Final_checklist.md` exactly. Start with the
 preflight it specifies (`harbor --version`, `docker ps`, and listing the bundle
-path) and paste that output. `harbor --version` must read 0.23.0 or newer, since
-older releases predate `network_mode` and therefore cannot apply the policy this
-bundle pins; upgrading that one CLI is allowed and is the only installation this
+path) and paste that output. `harbor --version` must read 0.24.0 or newer, the
+release whose separate-mode verifier and rewardkit 0.2.1 pin this bundle shape
+assumes; upgrading that one CLI is allowed and is the only installation this
 QC ever performs. Nothing else gets installed or started: if harbor is missing
 entirely, Docker is not running, or WSL is not set up, do not fix it, because
 provisioning the machine is not part of reviewing a bundle. Then run the harbor
@@ -143,8 +144,9 @@ a temp directory, set `network_mode = "public"` in the copy only - in
 review is never edited. The oracle runs five times and
 every one must read exactly 1.000, reported individually, because a single run
 cannot distinguish a correct verifier from a flaky one. nop must score exactly
-0.000. Read each number from the trial directory's `result.json` or
-`verifier/reward.txt` rather than guessing from console output; a trial that
+0.000. Read each number from the trial directory's `result.json`
+(`verifier_result.rewards.reward`) or `verifier/reward.json`, which rewardkit
+writes, rather than guessing from console output; a trial that
 errored produced no score at all and does not count. Then build the stub
 described in that section from `task.toml` alone, run it, and report its score
 with the tests that paid and your judgement. Quote every path, since project
@@ -163,8 +165,8 @@ because the bundle reads correctly.
 
 Follow the "Step 11" section of `Final_checklist.md` exactly. Redo the coverage
 and overlap analysis yourself from only the files it names: the instruction, any
-specification file the instruction points the agent at under environment/data/,
-test_output.py with test_weights.json, and judge.toml. Read them again from disk
+specification file the instruction points the agent at under environment/,
+test_output.py with its weight registrations, and judge.toml. Read them again from disk
 and ignore every earlier conclusion reached in this session. Sign-off needs this
 report clean.
 

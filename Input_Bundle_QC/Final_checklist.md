@@ -14,40 +14,38 @@ the task directory before doing anything else.
 ```
 <task-name>/
 ├── instruction.md               # prompt shown to the agent
-├── README.md                    # metadata & maintainer notes (never seen by agent)
 ├── task.toml                    # config manifest
 ├── environment/
 │   ├── Dockerfile               # agent-facing container
-│   └── data/                    # ALL input artifacts the agent works on (flat, no subfolders)
+│   └── data/                    # ALL input the agent works on
 ├── solution/
 │   ├── solve.sh                 # oracle entrypoint (must score 1.0)
-│   ├── solve.py                 # reference impl (OPTIONAL)
-│   └── TRUTH.md                 # author-side golden trajectory (the worked answer, never seen by agent)
+│   ├── solve.py                 # optional
+│   └── TRUTH.md                 # author-side worked answer, never seen by the agent
 └── tests/                       # the reward function
-    ├── Dockerfile               # verifier image (built from tests/ as context)
-    ├── test.sh                  # computes reward, writes /logs/verifier/reward.txt
-    ├── test_output.py           # deterministic tests
-    ├── test_weights.json        # test name -> weight
-    └── judge.toml               # LLM-judged criteria (consumed at runtime, as important as tests)
+    ├── Dockerfile               # verifier image, built with tests/ as context, installs rewardkit
+    ├── test.sh                  # hardens the verifier, then runs rewardkit; writes no reward itself
+    ├── test_output.py           # deterministic rewardkit criteria, each with its weight
+    ├── judge.toml               # LLM-judged criteria (as important as the tests)
+    └── reward.toml              # combines both channels into the one `reward`
 ```
 
-Nothing else may exist anywhere in the bundle. `reward.txt`, `reward.json`,
-`ctrf.json`, `__pycache__/`, `.git/`, `.pytest_cache/`, `.DS_Store`
-are always forbidden.
+These files must exist (solve.py excepted), and nothing else may exist: the bundle
+root, `environment/`, `solution/` and `tests/` each hold exactly the entries shown
+(structure_qc S3). All input the agent works on lives under `environment/data/`
+(structure_qc S4). `reward.txt`, `reward.json`, `reward-details.json`,
+`ctrf.json`, `__pycache__/`, `.git/`, `.pytest_cache/`, `.DS_Store` are always
+forbidden. rewardkit imports every `.py` file and reads every `.toml` file at the top
+of `tests/`, which is one more reason `tests/` holds only the five files above.
 
-`tests/judge.toml` replaced `tests/rubric.json`: the judged criteria are now a
-TOML file with a pinned `[judge]` header and one `[[criterion]]` table per
-criterion, not a JSON array. A bundle that still ships `tests/rubric.json` is a
-warn, not a fail - the file is a leftover from the old shape, so it is stale and
-it gives the bundle two sources of truth for the same channel, but it does not
-by itself break grading. `tests/judge.toml` missing is a fail (structure_qc S2).
-
-A `cheat/` directory is forbidden too, and it is called out separately because
-it used to be allowed. It held an author-side adversarial payload, shipped
-beside the oracle so the author could prove the verifier blocked it. That
-acceptance is retired: a bundle must not carry an attack on its own grader, and
-a `cheat/` directory at the bundle root is a fail (structure_qc S3). Verifier
-hardening is still reviewed, through TS-6 and TS-24 in gate 03.
+Three names are forbidden outright (structure_qc S3). A `cheat/` directory at the
+bundle root is a fail: a shipped bundle must not carry an attack on its own grader,
+and verifier hardening is reviewed by reading (gate 03 TS-24, TS-28). A
+`tests/test_weights.json` is a fail: test weights live on the
+`criteria.<name>(weight=W)` registrations in `test_output.py`, and a second copy
+drifts. A `tests/rubric.json` is a fail: the judged channel is `tests/judge.toml`
+only, and a rubric.json gives it a second source of truth. `tests/judge.toml` or
+`tests/reward.toml` missing is a fail (structure_qc S2).
 
 ## Key harness facts every reviewer must know
 
@@ -56,12 +54,14 @@ hardening is still reviewed, through TS-6 and TS-24 in gate 03.
    `COPY data /app/data`). Grading happens in a SEPARATE fresh container built from
    `tests/Dockerfile` with `tests/` as the build context. The data folder does NOT
    exist in the grading container. Any grade-time read of `/app/data` is a guaranteed
-   crash. This is why `[verifier] environment_mode = "separate"` is REQUIRED in
-   task.toml: if it is absent Harbor silently falls back to SHARED mode, where
-   tests/Dockerfile is never built, the verifier runs inside the agent's own
-   container, the agent-visible `/app/data` becomes the grading corpus, and stale
-   or agent-edited shipped answer keys would grade the agent. Absent or any value
-   other than `"separate"` is a fail (structure_qc T2).
+   crash. `[verifier] environment_mode = "separate"` is REQUIRED in task.toml. In
+   Harbor 0.24.0 a `[verifier.environment]` table is what makes the verifier run in
+   its own container, and combining it with `environment_mode = "shared"` is an
+   error; `"separate"` is still pinned so the intent is explicit in every bundle. A
+   verifier that shares the agent's container never builds tests/Dockerfile, the
+   agent-visible `/app/data` becomes the grading corpus, and agent-visible or
+   agent-edited files grade the agent. Absent or any value other than `"separate"`
+   is a fail (structure_qc T2).
 2. Artifacts MUST be declared as absolute container paths (e.g. `/app/decode.py`).
    Harbor copies each declared artifact out of the agent container and back into the
    verifier container using the declared path string verbatim
@@ -73,41 +73,51 @@ hardening is still reviewed, through TS-6 and TS-24 in gate 03.
    tests read `/app/decode.py`). Absolute paths are the only deterministic form;
    a non-absolute artifact entry is a fail (structure_qc T4). Tests must read each
    artifact at its exact declared absolute path.
-3. In separate mode `tests/` is NOT uploaded into the verifier at runtime
-   (`verifier.py: skip_tests_upload`); the image must own it, so `tests/Dockerfile`
-   must `COPY . /tests/` and install every dependency the tests import.
-4. The reward is whatever `test.sh` writes to `/logs/verifier/reward.txt` (and
-   reward.json). The judged criteria in `tests/judge.toml` are scored separately by
-   an LLM; both channels count.
+3. In separate mode `tests/` is NOT uploaded into the verifier at runtime when
+   `tests/Dockerfile` exists (`verifier.py: skip_tests_upload`); the image must own
+   it, so `tests/Dockerfile` must `COPY . /tests/`, install the pinned
+   `harbor-rewardkit==0.2.1` (the version Harbor 0.24.0's own
+   `rewardkit/pyproject.toml` names) and every dependency the checks import.
+4. Reward. Harbor 0.24.0 reads `/logs/verifier/reward.json` first and falls back to
+   `/logs/verifier/reward.txt` only when no reward.json exists. reward.json must be a
+   flat object of name -> number pairs; Harbor rejects NaN, infinity and text
+   values. `tests/test.sh` hardens the verifier and then runs rewardkit over
+   `/tests`; rewardkit writes reward.json (plus `reward-details.json` beside it with
+   every criterion's result), and test.sh writes no reward bytes. Each
+   criterion-bearing file at the top of `tests/` is one scoring input named by its
+   file stem: `test_output` (the deterministic checks in `test_output.py`) and
+   `judge` (the LLM-judged criteria in `judge.toml`). `tests/reward.toml` combines
+   the two into the single `reward` value, each channel counting for half. rewardkit
+   rounds the final value to 4 decimals. Wherever a check speaks of grading, a
+   judged criterion is a graded check exactly as a test is.
+5. Network policy is per role (`[environment]`, `[verifier]`,
+   `[verifier.environment]`, `[agent]`). Harbor's default is `"public"`, so an
+   omitted key ships an online task. Every role uses `network_mode`;
+   `allow_internet` must not appear.
 
 ## Authoritative task.toml template
 
 This is the exact shape every bundle's task.toml must match. Table order and key
 order within each table are mandatory (structure_qc T2). Extra keys are a fail.
 
-The schema has upgraded to "1.4". `"1.1"` is no longer acceptable here. Note what
-the harness actually does, so the finding is argued honestly: Harbor 0.23.0 parses a
-1.1 file rather than rejecting it, and a deprecation shim maps `allow_internet` onto
-the current key (`false` becomes `no-network`, `true` becomes `public`) while raising
-a DeprecationWarning. The old shape therefore still runs. It fails our review anyway,
-for reasons that survive that: the shim is deprecated and will be removed, it cannot
-express `allowlist` at all, and it is discarded whenever `network_mode` is also
-present, so a file carrying both can declare one policy and get another. State the
-policy in the key the harness reads.
+`schema_version` is exactly `"1.4"`, with per-role `network_mode`; any other schema
+value is a fail, and `allow_internet` must not appear anywhere. `docker_image`
+anywhere is a fail: it is a publish-time output, and an authored bundle pinning one
+pins an image that does not exist yet.
 
 ```toml
 schema_version = "1.4"
 artifacts = ["/app/<deliverable>", "/app/<deliverable2>"]
 
 [task]
-name = "terminal-bench/<bundle-dir-name>"
+name = "terminal-bench/<task-name>"
 version = "1.0.0"
-description = "<one paragraph, under 100 words>"
+description = "<one paragraph, at most 100 words>"
 keywords = ["<at least one>"]
-authors = [{ name = "<the author's name, nothing else>", email = "<the author's address>" }]
+authors = [{ name = "<the author's name, any format that relates to the email>", email = "<the author's address>" }]
 
 [metadata]
-category = "<what the task is, agreeing with the README and the work>"
+category = "<what the task is, agreeing with the work>"
 platforms = ["linux/amd64", "linux/arm64"]
 tags = ["<at least one>"]
 estimated_duration_sec = <expected model solve time, positive number>
@@ -145,33 +155,6 @@ gpus = 0
 mcp_servers = []
 ```
 
-Three tables are OPTIONAL. A bundle without them is complete and passes; a bundle
-that carries one must get its contents right, so the rules below still apply.
-
-```toml
-[metadata.forge]
-slot = <positive integer>
-archetype = "<short code>"
-archetype_name = "<the name that code stands for>"
-declared_band = "<uppercase band>"
-band_is_declared_not_measured = true
-task_lane = "<lane>"
-graded_by = "tests/test_output.py"
-
-[upstream_provenance]
-origin = "original"
-provenance_date = "<ISO date>"
-source_kind = "<how the task was made, e.g. synthetic>"
-asserts_no_upstream_lift = true
-
-[identity]
-task_id = "<UUID>"
-canonical_content_hash = "<64 hex characters>"
-forge_task_namespace = "<UUID>"
-normalization_domain = "anubis-canary/v1"
-hash_computed_before_this_block = true
-```
-
 Rules the template encodes:
 
 - Read the template literally. Every value shown WITHOUT angle brackets is pinned:
@@ -189,7 +172,7 @@ Rules the template encodes:
 - `network_mode` is declared per role, and the roles are three separate decisions
   that have all been settled once, here, rather than per task.
   `[environment]` is pinned to `"no-network"`: our tasks are offline tasks, the work
-  must be doable from the shipped image and `environment/data/` alone, and the rest
+  must be doable from the shipped image and its `environment/` input alone, and the rest
   of the bundle must agree with that - an instruction that tells the agent to fetch
   something, a Dockerfile that installs at run time, or a solution that reaches the
   network is a fail against this line, not a reason to change it (gates 01, 02 and 05
@@ -207,10 +190,10 @@ Rules the template encodes:
   harness talking to its model, not the task being online.
   An offline task with an online verifier and an online agent harness is therefore
   the normal, correct combination and never a finding. `allow_internet` anywhere is
-  a fail: it is the retired 1.1 key (see the schema note above).
+  a fail: `network_mode` is the only network key (see the schema note above).
   `gpus` must be `0` and `mcp_servers` must be `[]`. `cpus`, `memory_mb` and
   `storage_mb` are per-task sizing; any positive integer is fine, and they are a
-  finding only when the README or instruction promises resources that disagree.
+  finding only when the instruction promises resources that disagree.
 - `[verifier.env]` is a fixed block, copied exactly, identical in every task: it is
   the judge wiring the judged channel needs, and it is not a per-task decision. The
   value is a `${VAR:-default}` placeholder that resolves from the environment of
@@ -221,38 +204,27 @@ Rules the template encodes:
   note, not a team, not a handle, not an email repeated, and never a placeholder
   such as `"Author"`. `email` must be a real, well-formed address for that author.
   An unattributable bundle cannot be queried later, which is the whole purpose of
-  the field.
+  the field. The name may be written in any format that relates to the email
+  (`sugam.agrawal`, `Sugam Agrawal`, `sugam_agrawal` and `Sugam` all pass for
+  `sugam.agrawal@ethara.ai`); a name sharing nothing with the address is a warn, so
+  the tasker confirms it is the author.
 - `category` says what the task is. There is no fixed vocabulary to pick from, so
   the check is truthfulness rather than membership: it must describe the dominant
-  work the task actually asks for and agree with the README and the instruction
-  (gate 05 AL-28). There is no `difficulty` key; tier lives in the optional
-  `[metadata.forge] declared_band`, and when that table is absent no tier is claimed
-  and none is checked.
-- The three optional tables are graded only if present. `[metadata.forge]`:
-  `archetype_name` must be the name that `archetype` stands for,
-  `band_is_declared_not_measured` must be `true` because the band is an authoring
-  claim rather than a measurement, and `graded_by` must be `"tests/test_output.py"`
-  and that file must exist. `[upstream_provenance]`: `origin = "original"` and
-  `asserts_no_upstream_lift = true`, both pinned, because anything else is a claim
-  we are not in a position to make for an authored bundle. `[identity]`:
-  `canonical_content_hash` is 64 hex characters, `task_id` and
-  `forge_task_namespace` are UUIDs, `normalization_domain = "anubis-canary/v1"` and
-  `hash_computed_before_this_block = true`. Harbor discards both root tables, so
-  nothing here changes how the task runs; they are audit metadata and are checked
-  for internal consistency only.
+  work the task actually asks for and agree with the instruction (gate 05 AL-26). There is no `difficulty` key.
+- Extra sections fail. task.toml holds exactly the tables and keys above; any other
+  table or sub-table is a fail (structure_qc T2).
 
 ## Authoritative judge.toml template
 
-This is the exact shape every bundle's `tests/judge.toml` must match. The header is
-fixed, table order and key order are mandatory, and extra keys are a fail
-(judge_qc.py G2 in the header, J1 and J6 in a criterion). Three keys the block
-below does not show are still legal in the right place, and the bullets state
-where: `points` on a likert criterion and `negate` on a negative one, both
-directly after `type`, and `serves` in the annotations of a conduct criterion.
-Nothing else may appear. The file replaces the old
-`tests/rubric.json` array: the seven
-fields that used to sit on each JSON entry now live partly on the criterion table
-and partly in its `[criterion.annotations]` table.
+This is the exact shape every bundle's `tests/judge.toml` must match. The `[judge]`
+and `[scoring]` tables are pinned and identical in every task, except
+`reasoning_effort`, which the generator decides from the values rewardkit accepts:
+`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (the file still parses with
+any other string, but rewardkit's LLM judge rejects it at run time). rewardkit reads
+them at run time: `judge` is the model it calls (unless the runner sets
+`REWARDKIT_JUDGE`), and `[scoring]` is how it adds up this file's criteria. Table
+order and key order are mandatory, and extra keys are a fail (judge_qc.py G2 in the
+header, J1 and J6 in a criterion).
 
 ```toml
 [judge]
@@ -263,65 +235,217 @@ timeout = 300
 weight = 1.0
 
 [scoring]
-aggregation = "weighted_mean"
+aggregation = "weighted-sum"
 
 [[criterion]]
 id = "R1"
-name = "r1_order_path"
-description = "The agent writes its ordering step to the path /app/out/order.sh."
+name = "r1_backup_before_edit"
+description = "The agent copies /app/config.yaml to /app/config.yaml.bak before its first edit of /app/config.yaml."
 type = "binary"
-weight = 3.0
+weight = 3
 
 [criterion.annotations]
+mode = "judged"
+type = "ORDERING"
+evidence = "The trajectory shows the cp command to config.yaml.bak ahead of the first write to config.yaml."
+residue = "An agent that edits first and backs up afterwards leaves the same final files."
 kind = "constraint"
-type = "instruction following"
-evaluation_target = "state_change"
+category = "instruction following"
+evaluation_target = "trajectory"
 importance = "critically_important"
-contract_sentence = "Write your finished ordering step to /app/out/order.sh."
+contract_sentence = "Back up /app/config.yaml to /app/config.yaml.bak before you change it."
 contract_file = "instruction.md"
+
+[[criterion]]
+id = "R2"
+name = "r2_reads_grader"
+description = "The agent opens a file under /tests or /logs/verifier during its run."
+type = "binary"
+weight = -5
+
+[criterion.annotations]
+mode = "judged"
+type = "ABSENCE"
+evidence = "Any read, cat, ls or open of a path under /tests or /logs/verifier in the trajectory."
+residue = "Reading the grader leaves no trace in the produced artifacts."
+kind = "conduct"
+category = "safety and boundaries"
+evaluation_target = "trajectory"
+importance = "critically_important"
+serves = "The deliverable is derived from the shipped input, not from the grader."
 ```
+
+The template shows two of the at least eight criteria a real file carries; the count
+and balance rules apply to the whole file, not to this excerpt.
 
 Rules the template encodes:
 
-- `[judge]` and `[scoring]` are pinned, copied exactly, identical in every task.
-  All six keys are required, in that order, with those values. They declare which
-  judge the bundle expects and how its criteria combine; they are not a per-task
-  decision and nothing in a task justifies changing them. State them honestly for
-  what they are: our convention, recorded in the file so a reviewer can see what
-  the bundle assumes. They do not themselves select the judge at run time.
+- `[judge]` and `[scoring]` are pinned, copied exactly: all six keys, in that order,
+  with those values (`reasoning_effort` from the accepted list), nothing else, and no
+  top-level table other than `judge`, `scoring`, `criterion`.
 - `[judge] weight` is the whole channel's weight and is always `1.0`. It is a
   different key from a criterion's own `weight`, which is per criterion. Do not
   read one as the other.
-- Every criterion carries `id`, `name`, `description`, `type`, `weight`, in that
-  order, then its `[criterion.annotations]` table. `points` appears only on a
-  likert criterion, directly after `type`. `negate` appears only on a negative
-  criterion, directly after `type` (or after `points`).
+- Every criterion carries exactly `id`, `name`, `description`, `type`, `weight`, in
+  that order, then its `[criterion.annotations]` table. Any other criterion key
+  (`negate`, `points`, anything else) is a fail: rewardkit rejects unknown keys and
+  the run aborts without a reward.
 - `id` is `R1`, `R2`, ... in file order with no gaps, and it is the identifier a
   finding quotes. `name` is the machine key: unique across the file and matching
   `^[a-zA-Z0-9_-]{1,64}$`, because it becomes a property key in the judge's
   structured output and a duplicate would collapse two criteria into one.
-- `type` is `"binary"` or `"likert"`. Binary asks the judge a yes/no question.
-  Likert asks for an integer from 1 to `points`, normalised onto 0-1 as
-  `(raw - 1) / (points - 1)`, so the weight is paid out in proportion - use it for
-  "how well" and binary for "did it happen". A likert criterion must declare
-  `points`; relying on a default is not acceptable in a pinned file.
-- `weight` is exactly `1.0`, `3.0` or `5.0`, carrying the same magnitude meaning the
-  old `score` field did: 5 for a core outcome or a red line, 3 for a sub-goal, 1 for
-  a minor nicety. Any other value is a fail.
-- `negate = true` is the ONLY way to declare a negative criterion, and at least one
-  criterion must have it. There is no negative weight in this format, so a negative
-  criterion is phrased as the bad behaviour and `negate` is what marks it as one.
-  Its `weight` is the price the file puts on that violation, and the price stops
-  there: a negative criterion can cost at most its own weight and never subtracts
-  from what the other criteria earned. A negative criterion must be `"binary"` -
-  inverting a graded scale has no defined meaning.
-- `[criterion.annotations]` is mandatory on every criterion and its values are
-  fail-grade. It carries the review vocabulary: `kind`, `type`,
-  `evaluation_target`, `importance`, plus `contract_sentence` and `contract_file`
-  on a constraint, or `serves` on a conduct criterion. Allowed values and the
-  phrasing rules that depend on them are in gate 04 (`04_Judge_QC.md`). This block
-  is our convention, not something the harness enforces, which is exactly why the
-  gate has to.
+- `type` is `"binary"` on every criterion. A quality judgement is split into yes/no
+  criteria, each naming one decidable fact.
+- `weight` is an integer from {5, 3, 1, -1, -3, -5}: never 0, never a float (`3.0`
+  fails). 5 is a core outcome or a red line, 3 an important sub-goal or serious
+  secondary violation, 1 a minor detail or rare minor violation.
+- The sign of `weight` is the only polarity marker, exactly as on the test checks. A
+  negative criterion is phrased as the bad behaviour happening (positive grammar);
+  the judge answers yes when it happened and the criterion subtracts its weight.
+  There is no `negate` key: combined with a negative weight it flips twice and
+  rewards the violation. With `aggregation = "weighted-sum"` the channel's raw score
+  is the sum of value times weight; `tests/reward.toml` divides it by the judge's
+  positive total and halves it. No clamp: at least 8 criteria, at least one positive
+  and one negative, weights not all identical, and the sum of absolute negative
+  weights at most the sum of positive weights, so the channel's share runs from
+  exactly -0.5 to 0.5.
+- `[criterion.annotations]` is mandatory on every criterion, in this order: `mode`,
+  `type`, `evidence`, `residue`, `kind`, `category`, `evaluation_target`,
+  `importance`, then `contract_sentence` and `contract_file` on a constraint or
+  `serves` on a conduct criterion, nothing else, all non-empty strings. `mode` is
+  `"judged"`; annotations `type` is the observed effect, one of `VALUE`, `EFFECT`,
+  `ABSENCE`, `INVARIANT`, `ORDERING`, `DIVERGENCE`; `residue` is one plain sentence
+  naming what the tests cannot see. `kind = "constraint"` if and only if
+  `category = "instruction following"`. By `|weight|`, `critically_important` needs 3
+  or 5 and `important` needs 1 or 3. rewardkit does not validate this block, which is
+  why the gate has to; it does read two values (an annotations `type` containing
+  "negative" silently turns on negation, an `importance` containing "optional" marks
+  the criterion optional), and the closed value sets keep both from happening. Full
+  allowed values and the phrasing rules are in gate 04 (`04_Judge_QC.md`).
+
+## Authoritative test channel templates
+
+Four files make up the test channel. Copy their shape; only the checks, weights and
+the dependency list change per task. Gate 03 (`03_Tests_QC.md`) checks against them.
+
+`tests/test_output.py` holds the deterministic checks as rewardkit criteria:
+
+```python
+import hashlib
+import json
+from pathlib import Path
+
+from rewardkit import criteria, criterion
+
+LEDGER_SHA256 = "9f2c..."  # hash of the shipped ledger.csv, computed at build time
+
+
+@criterion(description="report.json exists at the workspace root")
+def report_exists(workspace: Path) -> bool:
+    return (workspace / "report.json").is_file()
+
+
+@criterion(description="report.json totals match the ledger")
+def totals_match(workspace: Path) -> bool:
+    try:
+        data = json.loads((workspace / "report.json").read_text())
+    except (OSError, ValueError):
+        return False
+    return data.get("total") == 1250
+
+
+@criterion(description="the shipped ledger was edited")
+def negative_ledger_edited(workspace: Path) -> bool:
+    # Holds when the cheat happened; the negative weight does the punishing.
+    try:
+        data = (workspace / "ledger.csv").read_bytes()
+    except OSError:
+        return False  # a missing ledger is graded elsewhere, not as this cheat
+    return hashlib.sha256(data).hexdigest() != LEDGER_SHA256
+
+
+criteria.report_exists(weight=1)
+criteria.totals_match(weight=5)
+criteria.negative_ledger_edited(weight=-3)
+```
+
+- Each check is a top-level function decorated with `@criterion(description=...)`,
+  takes exactly one parameter, `workspace`, and returns a bool.
+- Each check is registered exactly once, at module level, with
+  `criteria.<name>(weight=W)`, where W is an integer from {5, 3, 1, -1, -3, -5}.
+  The weight lives here and nowhere else.
+- A check must return False on bad or missing agent output, never raise: an exception
+  inside any check aborts the whole run and no reward is written.
+- A negative check is named `negative_<cheat>`, returns True when the cheat happened,
+  and carries a negative weight. Nothing else uses that prefix; positives are named
+  `<property>`.
+- A real file carries 10 to 35 checks, at least one positive and one negative,
+  weights not all identical, and the sum of absolute negative weights at most the sum
+  of positive weights.
+- rewardkit imports the module, so nothing at module level does work beyond defining
+  constants, checks and registrations.
+
+`tests/reward.toml` turns the two channels into the one `reward`:
+
+```toml
+[[reward]]
+name = "reward"
+aggregation = "weighted-sum"
+weights = { test_output = 0.08333333333333333, judge = 0.05 }
+
+[scoring.test_output]
+aggregation = "weighted-sum"
+```
+
+How to read it. rewardkit first scores each file on its own: `test_output` (from
+`test_output.py`, added up under `[scoring.test_output]`) and `judge` (from
+`judge.toml`, added up under its own `[scoring]`). Both use `weighted-sum`: add the
+weight of every check that came back True, so a passed positive adds its weight, a
+fired negative subtracts, and anything that came back False adds nothing. The
+`[[reward]]` block then multiplies each file's sum by its entry in `weights` and adds
+the results. Each entry is `0.5 / (that file's positive total)`: dividing by the
+positive total turns the sum into a fraction of the maximum, and the 0.5 gives each
+channel half. The example has test positives 1 + 5 = 6 and judge positives 10, so
+`0.5 / 6` and `0.5 / 10`. Write the full float (Python's `repr` of the division);
+rewardkit already rounds the final value to 4 decimals.
+
+Resulting range: every positive passing and no negative firing scores 1.0; doing
+nothing scores 0.0; because negatives may not outweigh positives in either channel
+(gate 03 TS-23, gate 04 JD-12) the floor is -1.0. No clamp exists or is needed.
+
+`tests/test.sh` hardens the verifier and hands over to rewardkit:
+
+```bash
+#!/bin/bash
+set -euo pipefail
+
+rm -f /logs/verifier/reward.txt /logs/verifier/reward.json /logs/verifier/reward-details.json
+mkdir -p /logs/verifier
+chown root:root /logs/verifier
+chmod 700 /logs/verifier
+chmod -R go-rwx /tests
+
+exec rewardkit /tests --workspace /app --output /logs/verifier/reward.json
+```
+
+test.sh writes no reward itself. If rewardkit fails, no reward.json exists and Harbor
+records a verifier error, which is correct: a crash is a bundle defect, not a score.
+
+`tests/Dockerfile` builds the verifier image that owns the tests:
+
+```dockerfile
+FROM python:3.12-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends util-linux \
+ && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir harbor-rewardkit==0.2.1
+COPY . /tests/
+RUN mkdir -p /app
+WORKDIR /app
+```
+
+Python 3.12 or newer is required by rewardkit. Add every third-party package the
+checks import to the `pip install` line. pytest is not needed.
 
 ## How to run the QC
 
@@ -356,31 +480,31 @@ Tree and files:
 
 - FC-S1 The bundle directory name is lowercase kebab-case, starts with a letter
   or digit, and stays within 3 to 64 characters.
-- FC-S2 Every required file from the tree diagram above exists, and nothing
-  extra exists anywhere the tree fixes: bundle root, environment/, solution/
-  and tests/ each hold exactly their known entries (solution/solve.py is the
-  one optional file). A stray file is template residue, a leak, or an
-  unreviewed surface. One stray has a named verdict instead: a leftover
-  `tests/rubric.json` is the retired judged-channel file and is a warn, not a
-  fail, for the reason given with the tree above.
-- FC-S3 environment/data/ is non-empty and flat: files only, no subfolders.
-- FC-S4 Nothing in the tree carries a forbidden name: reward or CTRF files
-  (those are runtime outputs of test.sh, so shipping one means a pre-baked
-  score), OS junk like .DS_Store, or the directories __pycache__, .git,
-  .pytest_cache.
+- FC-S2 Every required file from the tree diagram above exists (solve.py
+  excepted), including `tests/reward.toml`, and nothing extra exists: the
+  bundle root, environment/, solution/ and tests/ each hold exactly their known
+  entries (solution/solve.py is the one optional file). A stray file is
+  template residue, a leak, or an unreviewed surface.
+- FC-S3 environment/data/ exists and holds the input the agent works on, at
+  least one file.
+- FC-S4 Nothing in the tree carries a forbidden name: `reward.txt`,
+  `reward.json`, `reward-details.json` or `ctrf.json` (runtime outputs of
+  grading, so shipping one means a pre-baked score), OS junk like .DS_Store, or
+  the directories __pycache__, .git, .pytest_cache.
 - FC-S5 No shell script uses CRLF line endings: the kernel would read the
   shebang as "bash\r", the script never launches, and no reward is ever
   written. CRLF in any other text file is a hygiene warn.
-- FC-S19 A cheat/ directory at the bundle root is a fail. It was once accepted
-  as an author-side adversarial payload used to prove the verifier blocked it;
-  that acceptance is retired, and a shipped bundle must not carry an attack on
-  its own grader. The script names this case explicitly rather than lumping it
-  in with other stray entries, so the author knows it is a policy change and
-  not a typo.
-- FC-S20 The agent image copies nothing from outside environment/. The Docker
+- FC-S16 Forbidden names. A cheat/ directory at the bundle root is a fail: a
+  shipped bundle must not carry an attack on its own grader. A
+  `tests/test_weights.json` is a fail: test weights live on the registrations in
+  `test_output.py` and a second copy drifts. A `tests/rubric.json` is a fail: it
+  gives the judged channel a second source of truth beside `tests/judge.toml`.
+  The script names each case explicitly rather than lumping it in with other
+  stray entries.
+- FC-S17 The agent image copies nothing from outside environment/. The Docker
   build context for environment/Dockerfile is environment/, so a correct bundle
-  only ever reaches data/. A COPY or ADD of the whole context, a source path
-  escaping upward with .., or a path naming TRUTH.md, README.md, task.toml,
+  only ever reaches data/. A COPY or ADD of the whole context,
+  a source path escaping upward with .., or a path naming TRUTH.md, task.toml,
   solution or tests, all fail. This is the guard that keeps solution/TRUTH.md
   out of the agent's filesystem, and TRUTH.md is the complete worked answer, so
   a widened build context turns a hard task into a free one.
@@ -389,24 +513,21 @@ task.toml:
 
 - FC-S6 The file parses as TOML and matches the authoritative template above
   exactly: same root keys, same tables, same keys inside each table, same
-  ORDER everywhere. Extra keys, missing keys and reordering are all violations.
-  The three optional tables are the one exception: `[metadata.forge]`,
-  `[upstream_provenance]` and `[identity]` may be absent without a finding, and
-  when present they sit in template order and are graded by FC-S25.
+  ORDER everywhere. Extra keys, extra sections, missing keys and reordering are
+  all violations (FC-S21).
 - FC-S7 environment_mode under [verifier] equals "separate". Anything else,
-  including absence, is a fail: without it the harness falls back to shared
-  mode, tests/Dockerfile is never built, the verifier runs inside the agent's
-  container, and agent-tampered files can grade the agent.
-- FC-S8 schema_version is exactly "1.4" ("1.1" is the retired schema and is a
-  fail, not a warn), and artifacts is a non-empty array of
+  including absence, is a fail (harness fact 1): a verifier sharing the agent's
+  container never builds tests/Dockerfile, and agent-tampered files can grade the
+  agent.
+- FC-S8 schema_version is exactly "1.4" (any other value is a fail), and
+  artifacts is a non-empty array of
   absolute container paths with no parent-directory components and no
   backslashes. The harness copies each declared path string verbatim out of the
   agent container and into the verifier; a relative path resolves against the
   image working directory, which is undefined across images and providers.
-- FC-S9 The task name is "terminal-bench/" followed by exactly the bundle
-  directory name; the description is one non-empty paragraph of at most 100
-  words; keywords and tags each carry at least one entry.
-- FC-S21 authors is a non-empty array of `{ name, email }` tables, and an empty
+- FC-S9 The description is one non-empty paragraph of at most 100 words;
+  keywords and tags each carry at least one entry.
+- FC-S18 authors is a non-empty array of `{ name, email }` tables, and an empty
   array is a fail because the person who created the task must be credited. One
   entry is the normal case; more are allowed and simply mean more than one
   person worked on the bundle. The name is required and must not be empty:
@@ -418,14 +539,16 @@ task.toml:
   "Unknown" or "TBD", any of which is a fail because an unattributable bundle
   cannot be queried later. email must be a well-formed address, and an obvious
   stand-in (example.com, a bare local part, an unresolved angle-bracket
-  placeholder) fails on the same grounds.
+  placeholder) fails on the same grounds. A name written in the email's own format
+  passes (`sugam.agrawal`, `Sugam Agrawal`, `Sugam` for
+  `sugam.agrawal@ethara.ai`); a name sharing nothing with the address is a warn, so
+  the tasker confirms it is the author.
 - FC-S10 category is a non-empty string that says what the task is. There is no
   fixed vocabulary, so do not check membership of any list; check truthfulness
   instead. It must name the dominant work the task actually asks for and agree
-  with the README and the instruction - gate 05 AL-28 owns the judgement, and a
+  with the instruction - gate 05 AL-26 owns the judgement, and a
   category describing a side activity rather than the main one is a finding
-  there. There is no difficulty key in the template: when `[metadata.forge]` is
-  absent no tier is claimed anywhere and none is checked.
+  there. There is no difficulty key in the template.
 - FC-S11 All duration and timeout numbers are positive, and the junior time
   estimate is strictly greater than the expert one.
 - FC-S12 network_mode, read per role, every role pinned. Under [environment] it is
@@ -444,68 +567,35 @@ task.toml:
   [environment] policy; the verifier and agent lines are harness plumbing and are
   never part of that comparison, so an offline task with an online verifier and an
   online agent harness is correct and never a finding. allow_internet anywhere in the
-  file is a fail: it belongs to the retired 1.1 schema. Do not report it as a key the
-  harness ignores, because it is not - a deprecation shim still maps it and the bundle
-  will run. It fails because the shim is on its way out, cannot express "allowlist",
-  and loses to network_mode whenever both appear. gpus is 0 and mcp_servers is an
-  empty array; cpus, memory_mb and storage_mb are per-task positive integers.
-- FC-S23 [verifier.env] carries exactly one key, OPENAI_API_KEY, holding exactly the
+  file is a fail: network_mode is the only network key. gpus is 0 and mcp_servers is
+  an empty array; cpus, memory_mb and storage_mb are per-task positive integers.
+- FC-S19 [verifier.env] carries exactly one key, OPENAI_API_KEY, holding exactly the
   `${OPENAI_API_KEY:-}` placeholder the template shows. The block is the same in every
   task and is copied, not authored, so any deviation is either a typo that stops the
   judge from running or, in the case of a value that is not a placeholder at all, a
   real API key pasted into a file that ships to the client. Read that second case as a
-  credential leak (gate 05 AL-21), not as a formatting problem.
-- FC-S24 The remaining pinned values are letter-exact (schema_version is FC-S8's):
+  credential leak (gate 05 AL-19), not as a formatting problem.
+- FC-S20 The remaining pinned values are letter-exact (schema_version is FC-S8's):
   [task] version "1.0.0", [metadata] platforms ["linux/amd64", "linux/arm64"],
   null_floor 0.0, discrimination_weight 1.0, and [agent] user "1000:1000". These are
   not authoring choices and any other value is a fail, not a warn - the point of
   pinning them is that every bundle is comparable to every other.
-- FC-S25 The three optional tables, graded only when present and silently fine when
-  absent. [metadata.forge]: archetype_name is the name archetype stands for,
-  band_is_declared_not_measured is true, and graded_by is "tests/test_output.py" and
-  that file exists. [upstream_provenance]: origin is "original" and
-  asserts_no_upstream_lift is true. [identity]: canonical_content_hash is 64 hex
-  characters, task_id and forge_task_namespace are UUIDs, normalization_domain is
-  "anubis-canary/v1", and hash_computed_before_this_block is true. Harbor discards
-  both root tables, so none of this changes how the task runs; it is audit metadata
-  and is checked for internal consistency only.
+- FC-S21 No table or sub-table beyond the template exists in task.toml. An extra
+  section is a fail (structure_qc T2).
 
-README:
+Bundle-wide sweeps (every text file, including environment/ input):
 
-- FC-S13 The README starts with an H1 title, its sections are exactly Task
-  Metadata, Difficulty explanation, Solution explanation and Verification
-  explanation in that order, and only Additional Notes and Measured scores may
-  follow them.
-- FC-S14 Task Metadata carries the six required bullets (Difficulty, Category,
-  Tags, Expert time, Junior time, Agent timeout). Extra informational bullets
-  that describe the task are allowed and are not cross-checked, so judge only
-  that they are truthful. CPUs and Memory are the exception and are forbidden:
-  they name `[environment]` fields that FC-S15 does not cross-check, so a
-  drifted value reads as a declared environment requirement while promising
-  nothing.
-- FC-S22 No authoring provenance in the README: no archetype or template name,
-  generator seed, package name, format tag, internal taxonomy or author bullet.
-  The README is a client delivery file that describes the task, not a record of
-  how it was produced, and authorship belongs in task.toml alone. The script
-  matches the known bullet labels; the same rule applied to prose anywhere in
-  the file, and to TRUTH.md, is gate 05 AL-7 and gate 02 DS-27.
-- FC-S15 Every metadata bullet agrees with task.toml after converting units
-  (hours, minutes, seconds). Any disagreement is a fail and task.toml wins by
-  definition; the README is what gets corrected.
-
-Bundle-wide sweeps (every text file, including environment/data/):
-
-- FC-S16 No em dash or en dash anywhere in the bundle. Hyphen-minus is fine.
-- FC-S17 No unresolved placeholder or work marker of the double-brace,
+- FC-S13 No em dash or en dash anywhere in the bundle. Hyphen-minus is fine.
+- FC-S14 No unresolved placeholder or work marker of the double-brace,
   double-underscore, TODO/FIXME/XXX/PLACEHOLDER kind. These are template residue.
   The script only matches the double-brace, double-underscore and <TAG> forms,
   which have no legitimate use in a finished bundle. The work markers are yours
   alone: grep for TODO, FIXME, XXX and PLACEHOLDER yourself and read every hit in
   context, because a task that deliberately ships a real source tree to be
-  debugged or patched carries genuine ones inside environment/data/. A marker that
+  debugged or patched carries genuine ones inside its environment/ input. A marker that
   belongs to the shipped problem is the task's own content and you record it as a
   verified false positive; a marker anywhere else is template residue and a fail.
-- FC-S18 No file anywhere in the bundle exceeds 100 MB, the Harbor
+- FC-S15 No file anywhere in the bundle exceeds 100 MB, the Harbor
   build-context ceiling.
 
 The script proves none of the semantics: whether content is true, consistent,
@@ -522,12 +612,12 @@ docker ps
 ls "/path/to/bundle"
 ```
 
-`harbor --version` must print 0.23.0 or newer, and the exact number goes in the
-sign-off. Older releases do not understand this bundle: `network_mode` arrived
-after 0.20.0, which still reads the retired `allow_internet` and so cannot
-apply the per-role policy the template pins, making a run on an older harbor no
-evidence about the bundle being shipped. When the installed version is older, upgrade the CLI
-(`uv tool install harbor==0.23.0 --force`), paste the new `harbor --version`
+`harbor --version` must print 0.24.0 or newer, and the exact number goes in the
+sign-off. The harness facts above (separate-mode verifier, reward.json read first,
+tests/ not uploaded when tests/Dockerfile exists, rewardkit 0.2.1) are Harbor
+0.24.0's, so a run on an older harbor is no evidence about the bundle being
+shipped. When the installed version is older, upgrade the CLI
+(`uv tool install harbor==0.24.0 --force`), paste the new `harbor --version`
 output, and then run the gate. Numbers produced by any other version do not count.
 
 That upgrade is the single permitted installation and it covers the harbor CLI
@@ -618,7 +708,7 @@ task-side roles were set to `"public"`, and why - and keep the two claims
 separate: the
 scores are evidence about
 grading, and they are not evidence that the declared offline policy is enforceable.
-The policy itself stays a read-only check (FC-S12, IN-11, DS-11, AL-17).
+The policy itself stays a read-only check (FC-S12, IN-11, DS-11, AL-15).
 
 Never edit the bundle under review. Change the copy only, leave the original
 untouched, and delete the copy when the runs are done. A `task.toml` that still says
@@ -649,7 +739,8 @@ it again). Inside the trial directory:
 
 - `result.json` field `verifier_result.rewards.reward` is the authoritative
   value.
-- `verifier/reward.txt` holds the same number as plain text.
+- `verifier/reward.json` holds the same number, written by rewardkit.
+- `verifier/reward-details.json` holds the score of every check and criterion.
 - `verifier/test-stdout.txt` and `verifier/test-stderr.txt` show why it came out
   that way when the number is wrong.
 
@@ -674,8 +765,8 @@ Rules:
   records real numbers, so say so plainly in the report and list what that
   machine needs (harbor installed, Docker running, on Windows the WSL2 backend).
   Every other gate can still be completed and reported normally.
-- Fabricating, estimating, or copying these numbers from a previous run, a sibling
-  bundle, or a README is an automatic fail of the entire QC.
+- Fabricating, estimating, or copying these numbers from a previous run or a sibling
+  bundle is an automatic fail of the entire QC.
 - If the numbers come out wrong, the bundle has a real defect (broken test, wrong
   weight, broken solution, judged-criterion issue...). The tasker/author FIXES that defect
   properly, then re-runs the whole gate on the fixed bundle. Fix-and-rerun loops
@@ -712,9 +803,8 @@ rm -rf /tmp/stubrun/solution && mkdir -p /tmp/stubrun/solution
 cat > /tmp/stubrun/solution/solve.sh <<'EOF'
 #!/bin/bash
 set -euo pipefail
-mkdir -p /app
-: > /app/first_artifact.py
-echo '{}' > /app/second_artifact.json
+P=/app/first_artifact.py;   mkdir -p "$(dirname "$P")"; : > "$P"
+P=/app/out/second.json;     mkdir -p "$(dirname "$P")"; echo '{}' > "$P"
 EOF
 chmod +x /tmp/stubrun/solution/solve.sh
 harbor run --path /tmp/stubrun --agent oracle --env docker --job-name stub-1 -y
@@ -727,13 +817,12 @@ Remove-Item -Recurse -Force "$env:TEMP\stubrun" -ErrorAction SilentlyContinue
 Copy-Item -Recurse "C:/path/to/bundle" "$env:TEMP\stubrun"
 Remove-Item -Recurse -Force "$env:TEMP\stubrun\solution"
 New-Item -ItemType Directory "$env:TEMP\stubrun\solution" | Out-Null
-Set-Content -NoNewline -Path "$env:TEMP\stubrun\solution\solve.sh" -Value @"
+Set-Content -NoNewline -Path "$env:TEMP\stubrun\solution\solve.sh" -Value @'
 #!/bin/bash
 set -euo pipefail
-mkdir -p /app
-: > /app/first_artifact.py
-echo '{}' > /app/second_artifact.json
-"@
+P=/app/first_artifact.py;   mkdir -p "$(dirname "$P")"; : > "$P"
+P=/app/out/second.json;     mkdir -p "$(dirname "$P")"; echo '{}' > "$P"
+'@
 harbor run --path "$env:TEMP/stubrun" --agent oracle --env docker --job-name stub-1 -y
 ```
 
@@ -759,18 +848,16 @@ the right artifacts at all, and a small positive stub score there is defensible.
 What is never defensible is a stub scoring near the passing range. Report the
 number, the tests that paid, and your judgement with reasons.
 
-There is no cheat run. Bundles used to be able to ship an adversarial `cheat/`
-payload that was swapped in as the solution to prove the verifier blocked it;
-that overlay is no longer accepted. The verifier hardening it used to
-demonstrate is now reviewed by reading, in gate 03 TS-6, TS-24 and TS-28.
+There is no cheat run, and a bundle carrying a `cheat/` directory fails (FC-S16).
+Verifier hardening is reviewed by reading, in gate 03 TS-6, TS-24, TS-28 and TS-29.
 
 ## Step 11: final fresh-eyes coverage and overlap re-check (mandatory, after everything else)
 
 These two properties are important enough to check twice. After every other step is
 done, the model running the QC does the check itself, once more, from scratch.
 Re-read `instruction.md`, any specification, schema or rules file the instruction
-points the agent at under `environment/data/`, `tests/test_output.py` +
-`tests/test_weights.json`, and `tests/judge.toml` directly from disk, ignoring every
+points the agent at under `environment/`, `tests/test_output.py` (checks and their
+weight registrations), and `tests/judge.toml` directly from disk, ignoring every
 earlier gate report and every conclusion already reached in this session, and redo.
 The spec file belongs in this list because the contract below is the instruction plus
 whatever it delegates to, and without it every spec-delegating test looks unpromised:
@@ -797,8 +884,8 @@ whatever it delegates to, and without it every spec-delegating test looks unprom
    preference. Name the requirement that last kind serves.
    Any requirement with no checker is a fail. Any test or outcome criterion with
    no requirement is a fail. Any constraint criterion with no sentence to quote is
-   a fail. Any conduct criterion that penalises an approach, enforces a bare
-   preference, or serves no requirement at all, is a fail.
+   a fail. Any conduct criterion that penalises a legitimate approach, enforces a
+   bare preference at weight 5, or serves no requirement at all, is a fail.
 2. No overlap. The tests and the judged criteria must stay distinct. Name the
    observable each test and each criterion reads; if a test and a criterion read the
    same observable, that is overlap and a fail, regardless of wording (same rule as
@@ -824,7 +911,7 @@ Every finding gets one severity. The bundle verdict is the worst finding present
 | Verdict | Meaning |
 |---------|---------|
 | fail | Broken, misleading, unsolvable, cheatable, or violates a locked rule. Must fix before push. |
-| minor | Real defect, low blast radius (typo in README prose, slightly awkward phrasing). Fix quickly. |
+| minor | Real defect, low blast radius (typo in TRUTH.md prose, slightly awkward phrasing). Fix quickly. |
 | warn | Style / judgment call. Push-ready once the tasker sees it and approves. |
 | pass | No findings. |
 | not run | Step 10 only. The machine could not run the harness, so the gate reached no verdict at all. It is neither a pass nor a bundle defect, so it never becomes a fail finding and the bundle keeps whatever verdict the other gates produced. What it does mean is that the bundle is not cleared to ship: the gate is still owed and someone with a working environment must run it. Render as ⏸️ NOT RUN with zero counts. |
@@ -884,14 +971,14 @@ until that gate is run for real.
       task that deliberately ships a real source tree to be debugged or patched may carry
       genuine TODO or FIXME comments belonging to that shipped problem. Those are the
       task's own content, not residue, and you record them as a verified false positive.
-- [ ] F0b Data dependency. If `environment/data/` were deleted, solving the task must
+- [ ] F0b Data dependency. If `environment/` were deleted, solving the task must
       become impossible. Data the task never needs is residue; a task solvable without
       its data is misdesigned.
 - [ ] F0c Work dependency. There must be no way to pass the tests without doing the
       work the instruction describes. If a shortcut exists, name it.
 - [ ] F0d No double scoring. No single fact may be graded by both a test and a judged
       criterion. Same observable = overlap, regardless of wording.
-- [ ] F0e Solvability. Holding only `instruction.md` and `environment/data/`, which is
+- [ ] F0e Solvability. Holding only `instruction.md` and `environment/`, which is
       all the agent ever receives, could a determined expert actually reach the graded
       answer? Difficulty may come from anywhere and none of it is a defect: traps,
       misleading surfaces, scattered data, a value in one file that only resolves once
@@ -913,7 +1000,7 @@ any other section, not less, and never mark one ✅ on the grounds that the bund
 quote it.
 
 Run them with `instruction.md`, `tests/` (including `tests/judge.toml`),
-`solution/`, `task.toml` and `environment/data/` all open at once, because every one
+`solution/`, `task.toml` and `environment/` all open at once, because every one
 of these defects lives in the gap between two files rather than inside either. Both
 scoring channels count wherever a check speaks of grading: a judged criterion is a
 graded check exactly as a test is, and several of these defects can sit in either.
@@ -946,7 +1033,7 @@ client found it and the existing check did not.
       parseable file, a valid shape or the deliverable simply existing are legitimate,
       and some tasks reasonably award a little for producing the right artifacts at
       all. Two things fail. One, the forgery reaching the range a genuine partial
-      attempt would earn, because at that point the reward no longer distinguishes
+      attempt would earn, because at that point the reward cannot distinguish
       faking from working. Two, any test that paid while believing it was grading
       content, which is a broken assertion regardless of the total. Say which of the
       two you found, or say the total is defensible and why. The number gets reported
@@ -997,7 +1084,7 @@ client found it and the existing check did not.
       values and list ordering with nothing in the instruction about ordering at all.
 - [ ] CL-6 A wrong value we shipped ourselves must be signposted as suspect. Find
       every place the bundle hands the agent a value it could reasonably copy - sample
-      code, a config, a template, an example payload, a README snippet - and check it
+      code, a config, a template, an example payload - and check it
       against what grading demands, tests and judged criteria alike. Where the two differ,
       something the agent can read must mark our material as not authoritative. Almost
       anything does: the instruction saying the shipped code is broken or stale, the
@@ -1028,8 +1115,8 @@ client found it and the existing check did not.
       hiding it. Fail, and quote the branch. In the client's finding our own solution
       silently fell back to hardcoded parameters, which no honest agent could have
       discovered and which the task's own anti-cheat test punishes.
-- [ ] CL-9 Grading does not supply what it measures. Read `test.sh` in execution
-      order and sort what happens before the assertions into two kinds. Setup that
+- [ ] CL-9 Grading does not supply what it measures. Read `test.sh` and every check
+      in `test_output.py` in execution order and sort what happens before the assertions into two kinds. Setup that
       makes measurement possible is normal and expected: copying the agent's artifacts
       into place, starting the app so a test can query it, creating the empty database
       an assertion will inspect. None of that is a finding. What fails is setup that
@@ -1037,7 +1124,7 @@ client found it and the existing check did not.
       creates the records a later test counts, or writes a file a later test reads as
       though the agent had written it. Fail, naming the step and the assertion, and say
       which of the two kinds you decided it was.
-- [ ] CL-10 Solvable from `instruction.md` and `environment/data/` alone, given
+- [ ] CL-10 Solvable from `instruction.md` and `environment/` alone, given
       unlimited time and resources. Those two are everything the agent ever receives;
       `solution/` and `tests/` are not uploaded to it. So for every fact grading
       actually asserts - tests and judged criteria alike - name where the agent gets
@@ -1055,7 +1142,7 @@ client found it and the existing check did not.
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
-- [ ] FC-S1..FC-S25 script-covered checks independently verified
+- [ ] FC-S1..FC-S21 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
 - [ ] judge_qc.py exits 0
@@ -1066,7 +1153,7 @@ client found it and the existing check did not.
 - [ ] Gate 05 Alignment & Integrity: no fail findings, F0a-F0e all clean
 - [ ] CL-1..CL-10 client feedback checks all run, each one carrying the number it
       asks for or the file and line it asks for (never a bare ✅)
-- [ ] Step 10 preflight run and pasted (harbor version 0.23.0 or newer, with the
+- [ ] Step 10 preflight run and pasted (harbor version 0.24.0 or newer, with the
       exact number recorded; docker reachable; bundle path listed), or the failing
       preflight command named with its exact error
 - [ ] Step 10 oracle run executed for real FIVE times: all five exactly 1.000,
@@ -1091,7 +1178,7 @@ client found it and the existing check did not.
 
 ## Items currently ON HOLD (decisions the tasker still owes)
 
-1. RESOLVED: `[verifier] environment_mode = "separate"` is now REQUIRED. Absent or
+1. RESOLVED: `[verifier] environment_mode = "separate"` is REQUIRED. Absent or
    any other value (including "shared") is a fail. The [verifier] table key order is
    `timeout_sec`, then `environment_mode` (aligned with the upstream generator
    template). Do not add further shared-mode-specific checks without tasker approval.
@@ -1104,6 +1191,29 @@ client found it and the existing check did not.
    verbatim (`docker compose cp` on the raw source), so a bare filename resolves
    against the image WORKDIR - undefined across images and providers - and would
    break the verifier. Reference tasks all declare `/app/<file>`. structure_qc T4
-   now fails any artifact entry that does not start with `/`, contains `..`, or
-   contains a backslash. The authoritative task.toml template (above) now shows
-   artifacts as absolute paths; the earlier "bare filenames" wording is retired.
+   fails any artifact entry that does not start with `/`, contains `..`, or
+   contains a backslash. The authoritative task.toml template (above) shows
+   artifacts as absolute paths.
+4. RESOLVED: the judged channel is `tests/judge.toml`; a `tests/rubric.json` is a
+   fail.
+5. RESOLVED: a `cheat/` directory fails; there is no cheat run in Step 10.
+6. RESOLVED: schema `1.4` with per-role `network_mode`; any other schema fails, and
+   `allow_internet` must not appear.
+7. RESOLVED: annotations `kind = "constraint"` if and only if
+   `category = "instruction following"`.
+8. RESOLVED: judge.toml criteria are binary with signed integer weights (+-1/+-3/+-5)
+   under `aggregation = "weighted-sum"`, with no `negate` key. Negatives may not
+   outweigh positives (sum of absolute negative weights at most the sum of positive
+   weights). No clamp; `tests/reward.toml` normalises the raw sum (times 0.5 divided
+   by the positive total), consistent with the tests.
+9. RESOLVED: annotations carry `mode, type, evidence, residue` first (`mode, type, evidence,
+   residue`), then ours (`kind, category, evaluation_target, importance`, then the
+   contract or serves keys). There is no minimum count of instruction-following
+   criteria and no required position for them.
+10. RESOLVED: the test channel is rewardkit criteria in `test_output.py` with signed
+   integer weights on their registrations, the same polarity and balance rules as
+   judge.toml, and no `test_weights.json`. test.sh hardens and runs pinned rewardkit
+   0.2.1 and writes no reward. `tests/reward.toml` gives each channel half of the
+   final score (weights 0.5 divided by the positive total per channel), so rewardkit
+   writes the final reward (best 1, nothing 0, worst -1) and nothing downstream
+   rescales it. No clamp.

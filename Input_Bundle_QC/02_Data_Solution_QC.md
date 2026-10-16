@@ -1,10 +1,10 @@
 # Gate 02 - Data, Environment & Solution QC
 
-The files under review are `environment/` (Dockerfile + data/) and `solution/`
+The files under review are `environment/` (Dockerfile + `data/`) and `solution/`
 (solve.sh, solve.py, TRUTH.md) of one input bundle. To judge them you also open, read-only,
 `instruction.md` (DS-3, DS-10, DS-19, DS-20, DS-21, DS-25), `task.toml` (DS-14,
-DS-25) and `tests/test_output.py` with `tests/test_weights.json` (DS-15, DS-22, DS-24,
-DS-25). Your findings
+DS-25), `tests/test_output.py` with its weight registrations (DS-15, DS-22, DS-24,
+DS-25) and `tests/judge.toml` (DS-17, DS-22). Your findings
 are still about the data, the environment and the solution (TRUTH.md included); defects inside
 those other files belong to their own gates. If you were not given the bundle path,
 ask for it and stop.
@@ -18,12 +18,12 @@ down what you concluded, and only then open TRUTH.md to check whether it agrees.
 Use it to verify, never to orient.
 
 There is no script for this gate alone; `structure_qc.py` already verified the tree,
-flat data folder, and dash sweep. Your job is semantic: is the data right for THIS
+the environment/ layout, and dash sweep. Your job is semantic: is the data right for THIS
 task, does the container actually support the task, and does the oracle actually
 solve it.
 
 One check here does lean on a script number. DS-24 quotes the oracle-versus-verifier
-overlap that `tests_qc.py` reports as O1. If you already have that output, read the
+overlap that `tests_qc.py` reports (its oracle-overlap line). If you already have that output, read the
 number off it. If you do not, run `python3 tests_qc.py /path/to/bundle` and take it
 from there. Either way the number only tells you where to look; DS-24 is decided by
 reading the two files.
@@ -39,10 +39,12 @@ decides solvability too: a single missing binary makes an otherwise perfect task
 score zero for every honest agent.
 The solution is the proof the task is solvable; treat it as evidence, not decoration.
 
-## environment/data/ rules
+## environment/ rules
 
-- DS-1 Non-empty and flat (no subfolders). Script-checked; re-verify visually.
-- DS-2 Necessary: deleting data/ must make the task unsolvable. If the agent could
+- DS-1 All input lives in environment/data/ and at least one file exists there;
+  environment/ holds only the Dockerfile and data/. Script-checked; re-verify
+  visually.
+- DS-2 Necessary: deleting environment/data/ must make the task unsolvable. If the agent could
   complete the task without ever opening the data, the data is residue - fail.
 - DS-3 Referentially complete and truthful: every data file the instruction
   references exists here with the exact name; every claim the instruction makes
@@ -50,7 +52,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   Open the files and verify, never infer from file name only. Note this is a much
   weaker property than the data being enough to solve the task, which is DS-21.
   A bundle can pass DS-3 cleanly and still be impossible.
-- DS-4 NO ANSWERS IN DATA - strict, no exceptions. Nothing under data/ may contain,
+- DS-4 NO ANSWERS IN DATA - strict, no exceptions. Nothing in environment/data/ may contain,
   encode, or make trivially derivable the expected final output of the task. A
   `*.solution.*` file, an answer key, a "labelled" file whose labels are the graded
   output, expected-output examples that the tests grade against - all fail.
@@ -65,8 +67,8 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   of expected outputs, a walkthrough that computes a graded result, or prose stating
   the answer to a case anything grades is a leak whatever the document is titled.
   Confirm the answer genuinely is not recoverable by reading it, then move on.
-- DS-5 No template residue (the script no longer matches TODO/FIXME/XXX/
-  PLACEHOLDER, so search for those yourself and read each hit in context):
+- DS-5 No template residue (read every TODO/FIXME/XXX/PLACEHOLDER hit in context
+  yourself; whatever the script reports on those markers is a lead, not a verdict):
   a partial spec with "(redacted)" sections, generic
   sample_NNN/field_NNN corpora, or any file that reads as boilerplate from another
   task is a fail. The known-bad inherited pattern is a `<TAG>-v1.0-DRAFT.md` spec
@@ -81,8 +83,8 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 
 - DS-8 Must never COPY tests/ or solution/ content into the agent image, in any
   form.
-- DS-9 Must end up with the data at /app/data (the conventional `COPY data /app/data`).
-  If data is placed elsewhere, the instruction must consistently use that path.
+- DS-9 Must copy data/ into the image at the path the instruction uses
+  (/app/data), and the instruction must use those paths consistently.
 - DS-10 Solvability: every tool, interpreter, package or library that the instruction
   or the reference solution needs must be installed by this Dockerfile. Compare the
   instruction's demands and solve.sh/solve.py imports line by line against what the
@@ -114,10 +116,10 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - DS-15 Walk through solve.sh mentally against the tests: would it plausibly score
   1.0? Every artifact produced, formats matching what tests expect, edge cases the
   tests grade actually handled. If you can name a test it would fail, that is a fail.
-- DS-16 The oracle MAY read environment/data/ (allowed - it runs in the agent
+- DS-16 The oracle MAY read environment/ (allowed - it runs in the agent
   container where /app/data exists).
-- DS-17 The oracle must never read or reference tests/ (test_output.py, weights,
-  judge.toml) - an oracle that peeks at the grader is a fail.
+- DS-17 The oracle must never read or reference tests/ (test_output.py,
+  judge.toml, reward.toml) - an oracle that peeks at the grader is a fail.
 - DS-18 Idempotency: running solve.sh twice should not corrupt the result - warn only.
 - DS-19 Stack conformance: solution code must respect constraints the contract
   imposes on the agent (stdlib-only, specific language, which files may be
@@ -140,7 +142,8 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - DS-24 The oracle is an independent implementation, not a copy of the
   verifier. Open `solution/solve.py` and `tests/test_output.py` side by side and
   judge whether the oracle solves the task or merely re-runs the grader's own
-  code. tests_qc O1 measures line overlap and fails at 35%, but the number is
+  code. tests_qc measures shared substantive lines, fails at 35% and warns from
+  20%, but the number is
   only a prompt to look: a small shared block can be the whole answer, and a
   large one can be incidental.
   This matters because a copied oracle is guaranteed to score 1.000. It cannot
@@ -158,7 +161,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
 - DS-21 Solvable from what the agent actually receives. This is the mirror of
   DS-2: DS-2 asks whether the data is needed, this asks whether it is enough.
   Close `solution/` and `tests/` in your head and hold only what the agent holds,
-  which is `instruction.md` plus everything under `environment/data/`. Nothing
+  which is `instruction.md` plus everything under `environment/`. Nothing
   else reaches the agent.
   One question: could a determined expert, given unlimited time and skill and
   nothing but those files, actually arrive at the graded answer? If yes, this
@@ -193,7 +196,7 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   summary, and include the ones built at runtime rather than written as
   constants, since string formatting hides them from any search. Then for each
   one, find where the agent could learn it: the instruction, a specification or
-  schema file under `environment/data/`, or the shipped data itself, including
+  schema file under `environment/`, or the shipped data itself, including
   the interiors of any archive the agent is given. Name the file for each.
   Any required literal that appears in no agent-visible file is a fail, because
   no amount of skill produces a name nobody supplied. Report the count and the
@@ -202,12 +205,12 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   and the grader then insists on is the single most common way a solvable task
   becomes unpassable.
 - DS-26 Nothing that gives away the answer is reachable anywhere in the agent
-  image. DS-4 covers `environment/data/`, which is where reviewers look. This
+  image. DS-4 covers `environment/`, which is where reviewers look. This
   covers everywhere else, because the agent has a whole filesystem and the
   instruction only points at part of it.
   Read `environment/Dockerfile` line by line and follow what each step leaves
   behind. Check for: a COPY or ADD that lands solution material outside
-  `data/`, a RUN step that writes a worked answer, an expected output or a
+  /app/data, a RUN step that writes a worked answer, an expected output or a
   reference artifact into `/tmp`, `/root`, `/opt`, `/usr/local` or the image's
   working directory; a build stage that produces the answer and is then copied
   from; a package, wheel, git checkout or archive whose contents include the
@@ -232,9 +235,9 @@ this gate.
   after the fact, but nothing proves the prose still describes the code. Read the
   `Root cause` and `Solution shape` sections against `solution/solve.py` and
   confirm they describe the same mechanism, not an earlier draft of it. Read the
-  `Verification` section against `tests/test_weights.json` and `tests/judge.toml`
-  and confirm the stated counts, weight totals and named negative tests are the
-  real ones. Read the `Defect` section against the task and confirm each item
+  `Verification` section against the weight registrations in
+  `tests/test_output.py` and the criteria in `tests/judge.toml` and confirm the
+  stated counts, weight totals and named negatives are the real ones. Read the `Defect` section against the task and confirm each item
   marked focal, drift or trap really is one: a "trap" nothing in the data can
   spring, or a "focal" item no test grades, is a claim the bundle does not honour.
   A TRUTH.md that describes a different task, a superseded solution, or grading
@@ -267,20 +270,19 @@ this gate.
   built this task, and it ships to the client. Treat it exactly as you would the
   same claim in prose: it comes out.
   Fail on process narration and on authoring or tooling attribution, naming the
-  section and quoting the line. The same rule covers README.md, checked in gate
-  05 AL-7 and by structure_qc R6.
+  section and quoting the line.
 
 ## Checklist (copy verbatim into your report)
 
-- [ ] DS-1 data/ non-empty and flat
+- [ ] DS-1 input in environment/data/, non-empty; environment/ holds only Dockerfile and data/
 - [ ] DS-2 data necessary: task unsolvable without it
 - [ ] DS-3 every referenced file present, every claim about the data true
-- [ ] DS-4 no answers or answer-derivable content in data/
+- [ ] DS-4 no answers or answer-derivable content in environment/data/
 - [ ] DS-5 no template residue, no redacted-spec pattern
 - [ ] DS-6 data internally consistent with the task story
 - [ ] DS-7 no em/en dashes in text data
 - [ ] DS-8 Dockerfile copies nothing from tests/ or solution/
-- [ ] DS-9 data lands at /app/data (or path used consistently)
+- [ ] DS-9 input lands where the instruction says (conventionally /app/data)
 - [ ] DS-10 every needed tool/library installed in the image
 - [ ] DS-11 offline contract respected (every layer, oracle included, runs with no network)
 - [ ] DS-12 no secrets, host paths, or machine-specific assumptions
@@ -294,7 +296,7 @@ this gate.
       including rules of engagement stated in a shipped rules file
 - [ ] DS-20 oracle obeys every contract rule, wherever stated, including rules no
       test triggers
-- [ ] DS-21 solvable from instruction.md + data/ alone (hard is fine; only
+- [ ] DS-21 solvable from instruction.md + environment/ input alone (hard is fine; only
       genuinely unreachable information fails)
 - [ ] DS-22 TRUTH.md describes the shipped solution, the real grading and a
       defect list the bundle honours (read only after DS-21 was decided)
