@@ -83,7 +83,12 @@ Therefore:
   If rewardkit fails, no reward.json exists and Harbor records a verifier error; that
   is the intended outcome for an authoring defect, and Step 10 makes such a bundle
   unshippable. Bad agent output must never be what makes rewardkit fail: that is
-  TS-29. Trusting a pre-existing reward file is a fail.
+  TS-29. Trusting a pre-existing reward file is a fail. The same verifier error is
+  also the intended outcome of a real agent run with no `OPENAI_API_KEY` (rewardkit
+  raises "Missing credentials") or with no `/logs/agent/trajectory.json` (rewardkit
+  raises "Trajectory not found"): a run whose judged half was never scored has no
+  reward to report, so neither is a finding and neither may be worked around in
+  test.sh. Step 10 avoids both by running the tests-only copy `exe_copy.py` builds.
 - TS-7 Computes the reward exclusively from tests/ ground truth plus the uploaded
   artifacts. Never from anything the agent could have written outside the declared
   artifacts.
@@ -351,6 +356,9 @@ the script's disagree, investigate until you know which one is wrong.
   `/tests/`, and installs exactly `harbor-rewardkit==0.2.1`. The harness builds this
   image with tests/ as the build context and does not upload tests/ at runtime, so
   an image that never copies the tree greets the verifier with an empty /tests.
+  It also sets `ENV LITELLM_LOCAL_MODEL_COST_MAP=True` (K7): otherwise litellm's
+  GitHub cost-map fetch fails behind the verifier allowlist and rewardkit can
+  deadlock at shutdown before writing reward.json.
 - TS-S12 Every third-party import in test_output.py other than rewardkit is
   installed by tests/Dockerfile (mind pip-name aliases such as yaml coming from
   pyyaml), on Python 3.12 or newer. A missing dependency crashes the verifier at
@@ -383,7 +391,7 @@ script coverage at all: you are the only line of defence there.
 - [ ] TS-0 tests_qc.py run, exit code and findings reported
 - [ ] TS-S1..TS-S15 script-covered checks independently verified
 - [ ] TS-1 no unconditional /app/data reads under tests/ (guarded reads are fine)
-- [ ] TS-2 tests/Dockerfile has COPY . /tests/ and pins harbor-rewardkit==0.2.1
+- [ ] TS-2 tests/Dockerfile has COPY . /tests/, pins harbor-rewardkit==0.2.1 and sets LITELLM_LOCAL_MODEL_COST_MAP=True
 - [ ] TS-3 tests/Dockerfile has RUN mkdir -p /app (warn if absent)
 - [ ] TS-4 all check dependencies and invoked tools installed in the verifier image, Python >= 3.12
 - [ ] TS-5 ground truth self-contained in tests/

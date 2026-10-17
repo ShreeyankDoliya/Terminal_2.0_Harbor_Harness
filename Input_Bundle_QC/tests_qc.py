@@ -25,9 +25,9 @@ What this script enforces:
   B1-B5  test.sh: ends with the exact rewardkit line run once, no skip
          switches, no sourcing or PATH shadowing, writes no reward itself,
          no exit/return/|| path that skips rewardkit.
-  K1-K6  tests/Dockerfile: FROM, COPY . /tests/, mkdir -p /app (warn),
+  K1-K7  tests/Dockerfile: FROM, COPY . /tests/, mkdir -p /app (warn),
          every third-party import installed, harbor-rewardkit==0.2.1 pinned,
-         Python 3.12 or newer.
+         Python 3.12 or newer, LITELLM_LOCAL_MODEL_COST_MAP=True.
   R1-R5  tests/reward.toml: parses with only reward and scoring tables,
          one [[reward]] of the pinned shape, channel weights equal to
          0.5 / positive total, [scoring.test_output] pinned, no other
@@ -71,6 +71,11 @@ Every ID:
   K4  every third-party import of test_output.py is installed.
   K5  rewardkit installed as exactly harbor-rewardkit==0.2.1.
   K6  a python:X.Y base image is 3.12 or newer.
+  K7  ENV LITELLM_LOCAL_MODEL_COST_MAP=True. Without it litellm (imported by
+      rewardkit) fetches its cost map from GitHub at import; the verifier's
+      allowlist blocks that, and the failure warning races interpreter
+      shutdown into an import deadlock that kills rewardkit before it writes
+      reward.json (about half of runs with no route to GitHub).
   R1  reward.toml parses; top level is exactly reward and scoring.
   R2  exactly one [[reward]] with keys name, aggregation, weights;
       name = "reward", aggregation = "weighted-sum", weights naming exactly
@@ -246,6 +251,10 @@ def check_test_output(bundle: Path) -> tuple[ast.Module | None, str, dict[str, F
         if not (isinstance(desc, ast.Constant) and isinstance(desc.value, str) and desc.value.strip()):
             fail("A4", f"check {node.name} (line {node.lineno}) needs "
                        '@criterion(description="...") with a non-empty string')
+        elif "{" in desc.value or "}" in desc.value:
+            fail("A4", f"check {node.name} (line {node.lineno}) description contains a brace; "
+                       "rewardkit 0.2.1 runs str.format on it at import, raises KeyError "
+                       "and writes no reward")
         a = node.args
         params = [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs]
         if params != ["workspace"] or a.vararg or a.kwarg:
@@ -567,6 +576,13 @@ def check_dockerfile(bundle: Path, imports: set[str]) -> None:
             fail("K5", f"rewardkit installed as {spec!r}; pin exactly {REWARDKIT_PIN}")
     if not fails_for("K5"):
         ok("K5", f"{REWARDKIT_PIN} pinned")
+
+    if re.search(r"^ENV\s+LITELLM_LOCAL_MODEL_COST_MAP=(?:True|true|1)\s*$", text, re.M):
+        ok("K7", "LITELLM_LOCAL_MODEL_COST_MAP=True set")
+    else:
+        fail("K7", "tests/Dockerfile must set 'ENV LITELLM_LOCAL_MODEL_COST_MAP=True': without "
+             "it litellm fetches its cost map from GitHub, the verifier allowlist blocks it, and "
+             "rewardkit can deadlock at shutdown before writing reward.json")
 
     m = re.search(r"^FROM\s+(?:\S+/)?python:(\d+)\.(\d+)", text, re.M)
     if m and (int(m.group(1)), int(m.group(2))) < (3, 12):

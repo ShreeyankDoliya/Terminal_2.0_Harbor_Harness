@@ -94,6 +94,12 @@ only, and a rubric.json gives it a second source of truth. `tests/judge.toml` or
    `[verifier.environment]`, `[agent]`). Harbor's default is `"public"`, so an
    omitted key ships an online task. Every role uses `network_mode`;
    `allow_internet` must not appear.
+6. `[agent] user = "1000:1000"` runs the agent, and the oracle's `solve.sh`, as uid
+   1000, not root. Every directory a declared artifact is written into must be
+   writable by that uid in the image `environment/Dockerfile` builds (for example
+   `RUN mkdir -p /app && chown 1000:1000 /app` before `COPY data /app/data`), or
+   the oracle dies with `PermissionError` before writing anything and Step 10
+   reads 0.000. A root-owned output directory is a fail (gate 02).
 
 ## Authoritative task.toml template
 
@@ -233,6 +239,7 @@ judge = "openai/gpt-5.6-sol"
 mode = "individual"
 reasoning_effort = "medium"
 timeout = 300
+atif-trajectory = "/logs/agent/trajectory.json"
 weight = 1.0
 
 [scoring]
@@ -281,9 +288,16 @@ and balance rules apply to the whole file, not to this excerpt.
 
 Rules the template encodes:
 
-- `[judge]` and `[scoring]` are pinned, copied exactly: all six keys, in that order,
+- `[judge]` and `[scoring]` are pinned, copied exactly: all seven keys, in that order,
   with those values (`reasoning_effort` from the accepted list), nothing else, and no
   top-level table other than `judge`, `scoring`, `criterion`.
+- `[judge] atif-trajectory` is pinned to `"/logs/agent/trajectory.json"`, the path
+  where Harbor leaves the agent's ATIF trajectory. rewardkit 0.2.1 hands the judge
+  the trajectory only when this key names it; without it every criterion whose
+  `evaluation_target` is `trajectory` or `state_change` is judged blind. When the
+  file is absent at grade time rewardkit raises `Trajectory not found`, writes no
+  reward.json and Harbor records a verifier error, so a missing trajectory can never
+  turn into a silent score.
 - `[judge] weight` is the whole channel's weight and is always `1.0`. It is a
   different key from a criterion's own `weight`, which is per criterion. Do not
   read one as the other.
@@ -372,6 +386,9 @@ criteria.negative_ledger_edited(weight=-3)
 
 - Each check is a top-level function decorated with `@criterion(description=...)`,
   takes exactly one parameter, `workspace`, and returns a bool.
+  The description holds no `{` or `}`: rewardkit 0.2.1 runs `str.format` on it when
+  the module is imported, so a brace raises KeyError and no reward is written
+  (tests_qc A4).
 - Each check is registered exactly once, at module level, with
   `criteria.<name>(weight=W)`, where W is an integer from {5, 3, 1, -1, -3, -5}.
   The weight lives here and nowhere else.
@@ -440,10 +457,19 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends util-linux \
  && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir harbor-rewardkit==0.2.1
+ENV LITELLM_LOCAL_MODEL_COST_MAP=True
 COPY . /tests/
 RUN mkdir -p /app
 WORKDIR /app
 ```
+
+The `ENV` line is required (tests_qc.py K7). rewardkit imports litellm, which
+fetches its model cost map from GitHub at import time. The verifier's allowlist
+only reaches the OpenAI hosts, so that fetch fails, and the warning it logs races
+interpreter shutdown into an import deadlock: rewardkit dies before writing
+reward.json in about half of runs, and Harbor records a verifier error on a
+correct submission. Step 10 never sees this because its copy runs with a public
+network.
 
 Python 3.12 or newer is required by rewardkit. Add every third-party package the
 checks import to the `pip install` line. pytest is not needed.
@@ -466,7 +492,7 @@ argument and exit 0 = pass, 1 = fail, 2 = usage error.
 | 7 | `03_Tests_QC.md` | same |
 | 8 | `04_Judge_QC.md` | same |
 | 9 | `05_Alignment_Integrity_QC.md` | same (this one reads the whole bundle) |
-| 10 | Execution gate | run the harbor commands below, verbatim: five oracle runs, one nop run, one stub run |
+| 10 | Execution gate | build the tests-only copies with `exe_copy.py`, then run the harbor commands below, verbatim: five oracle runs, one nop run, one stub run |
 | 11 | Final fresh-eyes coverage and overlap re-check | Model redoes coverage and overlap from disk, ignoring earlier conclusions |
 
 ## Script-covered checks (the script tests these, check them yourself anyway)
@@ -646,33 +672,72 @@ hand back.
   retrying with correct quoting before concluding anything, because it is a
   mistake in the command rather than a missing tool.
 
-Then the runs. The oracle runs five times, not once, because one run cannot tell
-a correct verifier from a flaky one:
+Then build the execution copy. Step 10 never runs the bundle under review
+directly: it runs a tests-only copy that `exe_copy.py` builds from the exact bytes
+being shipped, and it never runs the judged channel at all.
+
+Why tests-only. Harbor 0.24.0 runs the same verifier for every agent, and the
+oracle (uploads `solution/` and runs `solve.sh`), nop (does nothing) and stub
+agents make no model calls and leave no real trajectory. Run with the judge, the
+verifier either aborts (no `OPENAI_API_KEY`: rewardkit 0.2.1 raises "Missing
+credentials", writes no reward.json, and Harbor records a verifier error, not 0)
+or scores the trajectory criteria against an empty trajectory. Neither is
+evidence about the bundle. What Step 10 measures is whether the declared
+artifacts and the deterministic reward function agree, so it measures exactly
+that, with no key and no cost. The judged channel is still checked: gate 04 reads
+it, and `exe_copy.py` refuses to build unless `tests/judge.toml` loads under the
+rewardkit 0.2.1 schema. It is validated, never executed, and the sign-off says so.
 
 ```
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-1 -y
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-2 -y
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-3 -y
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-4 -y
-harbor run --path "/path/to/bundle" --agent oracle --env docker --job-name oracle-5 -y
-harbor run --path "/path/to/bundle" --agent nop    --env docker --job-name nop-1 -y
+python3 <QC_FOLDER>/exe_copy.py "/path/to/bundle" /tmp/step10run
+python3 <QC_FOLDER>/exe_copy.py "/path/to/bundle" /tmp/stubrun --stub
 ```
+
+The script refuses (exit 1) when `tests/judge.toml` does not load or when
+tests_qc.py A1-A4 or W1-W7 fails, because a tests-only score built on broken
+weights proves nothing. Otherwise it copies the bundle and changes exactly these
+things in the copy, printing each one; paste that output into the sign-off:
+
+- deletes `tests/judge.toml`;
+- rewrites `tests/reward.toml` to `weights = { test_output = 1 / positive total }`
+  (full float), so every positive passing and no negative firing reads exactly
+  1.0 and doing nothing reads exactly 0.0 - the same channel the shipped bundle
+  scores at half weight;
+- sets `network_mode = "public"` in `[environment]`, `[verifier]` and
+  `[verifier.environment]` and drops their `allowed_hosts` lines (the host limit
+  below); `[agent]` is left alone;
+- with `--stub`, replaces `solution/` with the stub described below.
+
+Then the runs, from the copies. The oracle runs five times, not once, because one
+run cannot tell a correct verifier from a flaky one:
+
+```
+harbor run --path /tmp/step10run --agent oracle --env docker --job-name oracle-1 -y
+harbor run --path /tmp/step10run --agent oracle --env docker --job-name oracle-2 -y
+harbor run --path /tmp/step10run --agent oracle --env docker --job-name oracle-3 -y
+harbor run --path /tmp/step10run --agent oracle --env docker --job-name oracle-4 -y
+harbor run --path /tmp/step10run --agent oracle --env docker --job-name oracle-5 -y
+harbor run --path /tmp/step10run --agent nop    --env docker --job-name nop-1 -y
+harbor run --path /tmp/stubrun   --agent oracle --env docker --job-name stub-1 -y
+```
+
+Five runs is enough to prove determinism here because nothing in the tests-only
+channel is stochastic: a disagreement among the five is a flaky check, never
+noise from a model.
 
 `-y` is not optional. The `[verifier.env]` block makes Harbor stop and ask
 "Tasks in this run will load these from your environment. Proceed?", and without
 `-y` the command sits waiting for input and then aborts. Harbor also prints
 "The verifier.env contains an API key ... You will incur costs associated with the
-API calls" on every run. That line is expected and is not a finding: our template
-pins `OPENAI_API_KEY` to an empty `${OPENAI_API_KEY:-}` placeholder, so nothing is
-spent unless the reviewer's own environment exports a key.
+API calls" on every run. That line is expected and is not a finding: the copy has
+no judge, so nothing is spent even when the reviewer's environment exports a key.
 
 On Windows run these from PowerShell or from WSL. The commands themselves are
 identical; only the path form changes, and forward slashes are accepted, so
-`--path "C:/Users/you/bundles/my-task"` works and avoids backslash escaping.
+`"C:/Users/you/bundles/my-task"` works and avoids backslash escaping.
 
-One host limitation you will hit on most machines. Any role declaring
-`no-network` or `allowlist` can make Harbor refuse to start at all, and the
-template pins every role to one or the other:
+The host limitation the network rewrite works around. Any role declaring
+`no-network` or `allowlist` can make Harbor refuse to start at all:
 
 ```
 ValueError: network_mode='no-network' is not supported by
@@ -681,46 +746,25 @@ EnvironmentType.DOCKER environment.
 
 That is the host, not the bundle. Harbor checks whether the Docker daemon's kernel
 can enforce the policy (it probes for `CONFIG_NFT_FIB_INET`); Docker Desktop's VM
-kernel does not have it, so Harbor disables egress control and then declines any
-policy it cannot enforce. It aborts before building a container, there is no
-override flag, and only `"public"` runs. Do not report this as a bundle defect and
-do not treat it as a reason to skip the gate.
-
-Run from a copy instead:
-
-```
-cp -R "/path/to/bundle" /tmp/step10run
-# in /tmp/step10run/task.toml ONLY, set network_mode = "public" in all three
-# places and delete the two allowed_hosts lines that go with them:
-#   [environment]          no-network -> public
-#   [verifier]             allowlist  -> public   (drop allowed_hosts)
-#   [verifier.environment] allowlist  -> public   (drop allowed_hosts)
-harbor run --path /tmp/step10run --agent oracle --env docker --job-name oracle-1 -y
-```
-
-All three task-side roles have to move, not just `[environment]`. The template pins the task to
-`"no-network"` and both verifier roles to `"allowlist"`, and this host can run
-neither: the refusal is about egress control in general, so `allowlist` is rejected
-for exactly the same reason `no-network` is. `[agent]` is also pinned to
-`"allowlist"`, but the oracle, nop and stub agents make no model calls, so leaving
-it alone costs nothing - if a run does trip on it, flip it the same way and record
+kernel does not have it, so Harbor declines any policy it cannot enforce, and
+`allowlist` is rejected for exactly the same reason `no-network` is. Opening the
+network changes no score: the oracle does the work offline from the shipped data,
+nop does nothing, the stub only touches the declared paths, and the copy has no
+judge to reach. Keep the two claims separate in the sign-off: the scores are
+evidence about grading, not evidence that the declared offline policy is
+enforceable. The policy itself stays a read-only check (FC-S12, IN-11, DS-11,
+AL-15). If a run trips on `[agent]`, flip it the same way in the copy and record
 that too.
 
-This is sound because of what Step 10 measures. The oracle, nop and stub runs are
-about whether the declared artifacts and the reward function agree: the oracle does
-the work offline from the shipped data, nop does nothing, and the stub only touches
-the declared paths. None of them need the network, so opening it changes no score.
-Say so in the sign-off - record that the runs came from a copy whose three
-task-side roles were set to `"public"`, and why - and keep the two claims
-separate: the
-scores are evidence about
-grading, and they are not evidence that the declared offline policy is enforceable.
-The policy itself stays a read-only check (FC-S12, IN-11, DS-11, AL-15).
+Real agent runs are not Step 10. They grade both channels on the shipped bundle
+and must pass the judge key, e.g. `--ve OPENAI_API_KEY=$OPENAI_API_KEY`; without
+it the verifier errors by design, because a run whose judged half was never
+scored has no reward to report.
 
-Never edit the bundle under review. Change the copy only, leave the original
-untouched, and delete the copy when the runs are done. A `task.toml` that still says
-`"public"` after the review, or a bundle carrying leftover run output, is a worse
-defect than the one you were working around.
+Never edit the bundle under review. Change the copies only, and delete both copies
+when the runs are done. A `task.toml` that says `"public"`, a missing
+`judge.toml`, or a tests-only `reward.toml` in the bundle after the review is a
+worse defect than the one you were working around.
 
 Required outcomes, no exceptions:
 
@@ -759,7 +803,8 @@ and treat Step 10 as unmet until a clean run produces a real number.
 Rules:
 
 - The scores MUST come from real, freshly executed runs of the commands above
-  on the exact bytes being shipped. Paste the actual command output and the job
+  on the exe_copy.py copies of the exact bytes being shipped. Paste the exe_copy.py
+  output, the actual command output and the job
   directory path into the sign-off as evidence.
 - When the environment cannot support the runs, mark Step 10 NOT RUN. That
   verdict is only valid when the preflight was actually attempted and the report
@@ -781,7 +826,7 @@ Rules:
   shipped version of the bundle.
 - What is forbidden is making the numbers without fixing anything: pre-writing
   reward files, skipping or stubbing tests, weakening a test just so the oracle
-  squeaks past while the underlying defect stays, or running a modified copy of
+  squeaks past while the underlying defect stays, or running any copy other than the ones exe_copy.py built from
   the bundle that is not what ships.
 - oracle < 1.000 means the reference solution cannot earn full reward. nop above
   0.000 means reward is obtainable with zero work; nop below 0.000 means a
@@ -795,51 +840,15 @@ earned by *looking* like the work was done, and that is the gap real bundles
 fall through: an agent that creates the expected files, empty, with the expected
 names, and stops.
 
-Build the stub by hand from `task.toml` alone. The harness runs
-`solution/solve.sh`, so the stub IS a `solve.sh`: one script that creates each
-path listed in `artifacts` as an empty file, or as an empty JSON object where the
-contract requires JSON, and does nothing else. No logic, no values, no copying
-from the oracle, no `solve.py`.
-
-Run it against a scratch copy so the shipped bundle is never touched. Replace the
-`/app/...` paths below with the real entries from this bundle's `artifacts`:
-
-```
-rm -rf /tmp/stubrun && cp -r "/path/to/bundle" /tmp/stubrun
-rm -rf /tmp/stubrun/solution && mkdir -p /tmp/stubrun/solution
-cat > /tmp/stubrun/solution/solve.sh <<'EOF'
-#!/bin/bash
-set -euo pipefail
-P=/app/first_artifact.py;   mkdir -p "$(dirname "$P")"; : > "$P"
-P=/app/out/second.json;     mkdir -p "$(dirname "$P")"; echo '{}' > "$P"
-EOF
-chmod +x /tmp/stubrun/solution/solve.sh
-harbor run --path /tmp/stubrun --agent oracle --env docker --job-name stub-1 -y
-```
-
-On Windows, from PowerShell:
-
-```
-Remove-Item -Recurse -Force "$env:TEMP\stubrun" -ErrorAction SilentlyContinue
-Copy-Item -Recurse "C:/path/to/bundle" "$env:TEMP\stubrun"
-Remove-Item -Recurse -Force "$env:TEMP\stubrun\solution"
-New-Item -ItemType Directory "$env:TEMP\stubrun\solution" | Out-Null
-Set-Content -NoNewline -Path "$env:TEMP\stubrun\solution\solve.sh" -Value @'
-#!/bin/bash
-set -euo pipefail
-P=/app/first_artifact.py;   mkdir -p "$(dirname "$P")"; : > "$P"
-P=/app/out/second.json;     mkdir -p "$(dirname "$P")"; echo '{}' > "$P"
-'@
-harbor run --path "$env:TEMP/stubrun" --agent oracle --env docker --job-name stub-1 -y
-```
-
-The agent is `oracle` because that is the agent that uploads `solution/` and
-executes `solve.sh`; what makes this the stub run is that `solution/` now holds the
-stub instead of the reference solution. The harness chmods the script itself, so
-its permissions do not matter. Read the score from the same place as the other
-runs. If the run errors rather than scoring, the stub script is broken rather than
-the bundle: usually a write into a directory that does not exist yet, or an
-`artifacts` path the stub never creates. Fix the stub and run it again.
+The stub is built from `task.toml` alone: `exe_copy.py --stub` replaces
+`solution/` in its copy with one `solve.sh` that creates each path listed in
+`artifacts` as an empty file, or as `{}` for a `.json` artifact, and does nothing
+else. No logic, no values, no copying from the oracle, no `solve.py`. Read the
+generated script before running it. The agent is `oracle` because that is the
+agent that uploads `solution/` and executes `solve.sh`; what makes this the stub
+run is that `solution/` now holds the stub. Read the score from the same place as
+the other runs. If the run errors rather than scoring, find out why before
+concluding anything about the bundle.
 
 There is no fixed number to hit. Judge it. A stub earning close to zero is
 correct. A stub earning a substantial share of the reward means the tests are
@@ -1172,12 +1181,13 @@ client found it and the existing check did not.
        three run lines ⏸️ rather than ✅ or ❌, keep the preflight line ✅ because
       it was attempted and reported, and state plainly that the bundle is not
       cleared to ship until the runs happen elsewhere)
-- [ ] Step 10 runs made from the bundle as authored, or - when the host could not
-      enforce a declared `no-network` or `"allowlist"` policy - from a temporary copy
-      whose `[environment]`, `[verifier]` and `[verifier.environment]`
-      `network_mode` were all set to `"public"` and whose two `allowed_hosts`
-      lines were deleted, with the copy path named, the deviation stated, the
-      copy deleted, and the original confirmed unedited
+- [ ] Step 10 runs made from `exe_copy.py` copies only: its full output pasted
+      (judge.toml validated against the rewardkit 0.2.1 schema, judge.toml deleted,
+      tests-only reward.toml weight, network roles opened), scores recorded as
+      TESTS-ONLY, both copies deleted, and the original confirmed unedited
+- [ ] Every oracle or empty-run score claimed anywhere in the bundle (TRUTH.md
+      included) is scoped to the test channel; no judged-channel oracle score is
+      claimed, because none can exist
 - [ ] Step 11: re-check done from disk, coverage mapping complete both
       directions, zero overlap between tests and judged criteria
 - [ ] All warn findings shown to the tasker and approved

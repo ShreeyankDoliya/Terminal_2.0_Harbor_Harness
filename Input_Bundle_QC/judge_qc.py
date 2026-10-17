@@ -53,7 +53,8 @@ And whole-file:
           [[criterion]].
   G2      [judge] is exactly judge = "openai/gpt-5.6-sol", mode =
           "individual", reasoning_effort in {none, minimal, low, medium,
-          high, xhigh, max}, timeout = 300, weight = 1.0, in that order;
+          high, xhigh, max}, timeout = 300, atif-trajectory =
+          "/logs/agent/trajectory.json", weight = 1.0, in that order;
           [scoring] is exactly aggregation = "weighted-sum"; no other
           top-level key.
   G3      8..35 criteria (more than 35 warns).
@@ -102,6 +103,9 @@ JUDGE_HEADER: list[tuple[str, object]] = [
     ("mode", "individual"),
     ("reasoning_effort", REASONING_EFFORTS),
     ("timeout", 300),
+    # Without this key rewardkit 0.2.1 never hands the trajectory to the judge,
+    # so every trajectory / state_change criterion would be judged blind.
+    ("atif-trajectory", "/logs/agent/trajectory.json"),
     ("weight", 1.0),
 ]
 SCORING_HEADER: list[tuple[str, object]] = [("aggregation", "weighted-sum")]

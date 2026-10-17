@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Build the tests-only copy of a bundle that the Step 10 execution gate runs.
+
+Why a copy exists: the shipped bundle grades with both channels, and the judged
+channel calls an LLM through tests/judge.toml. The oracle, nop and stub agents
+make no model calls and leave no real trajectory, so running the judge on them
+either aborts the verifier (no OPENAI_API_KEY: rewardkit raises and writes no
+reward.json) or scores the trajectory criteria against nothing. Step 10 measures
+whether the declared artifacts and the deterministic reward function agree, so
+it runs on a copy whose reward is the test channel alone. The bundle under
+review is never touched.
+
+What the copy changes, and nothing else:
+
+  1. Refuses to build when tests/judge.toml does not load under the rewardkit
+     0.2.1 schema (judged offline, never executed) or when the test channel's
+     weights fail tests_qc.py A1-A4 / W1-W7.
+  2. Deletes tests/judge.toml.
+  3. Rewrites tests/reward.toml to weights = { test_output = 1 / positive total },
+     so a full pass reads exactly 1.0 and doing nothing reads exactly 0.0.
+  4. Sets network_mode = "public" in [environment], [verifier] and
+     [verifier.environment] and drops their allowed_hosts lines, because Harbor
+     refuses no-network/allowlist on hosts whose Docker kernel cannot enforce
+     them (Docker Desktop). [agent] is left alone.
+  5. With --stub, replaces solution/ with a solve.sh that only creates each
+     declared artifact empty ({} for .json), for the stub run.
+
+Every change is printed. Exit codes: 0 copy built, 1 refused, 2 usage error.
+
+Usage:
+  python3 exe_copy.py <BUNDLE_PATH> <DEST_DIR> [--stub]
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+# Key sets of rewardkit 0.2.1 models.py (JudgeTomlConfig, JudgeConfig,
+# CriterionConfig, ScoringConfig), all extra="forbid". Used only when rewardkit
+# itself is not importable on the host.
+TOP_KEYS = {"judge", "criterion", "scoring"}
+JUDGE_KEYS = {
+    "judge", "model", "version", "files", "mode", "timeout", "reasoning_effort",
+    "isolated", "cwd", "reference", "atif-trajectory", "atif_trajectory",
+    "mcp_servers", "weight", "prompt_template",
+}
+CRITERION_KEYS = {
+    "description", "type", "name", "id", "points", "min", "max", "weight",
+    "files", "negate", "optional", "annotations",
+}
+SCORING_KEYS = {"aggregation", "threshold"}
+NETWORK_TABLES = {"environment", "verifier", "verifier.environment"}
+GATING_IDS = re.compile(r"^FAIL \[(A[1-4]|W[1-7])\]")
+
+
+def log(msg: str) -> None:
+    print(f"[exe-copy] {msg}")
+
+
+def judge_load_errors(path: Path) -> list[str]:
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        return [f"tests/judge.toml does not parse: {exc}"]
+    try:
+        from rewardkit.models import JudgeTomlConfig  # type: ignore[import-not-found]
+    except ImportError:
+        JudgeTomlConfig = None
+    if JudgeTomlConfig is not None:
+        try:
+            JudgeTomlConfig.model_validate(raw)
+        except Exception as exc:
+            return [f"tests/judge.toml rejected by rewardkit: {exc}"]
+        return []
+    errors = [f"unknown top-level key {k!r}" for k in sorted(set(raw) - TOP_KEYS)]
+    judge = raw.get("judge")
+    if not isinstance(judge, dict):
+        errors.append("[judge] table missing")
+    else:
+        errors += [f"unknown [judge] key {k!r}" for k in sorted(set(judge) - JUDGE_KEYS)]
+    errors += [
+        f"unknown [scoring] key {k!r}"
+        for k in sorted(set(raw.get("scoring") or {}) - SCORING_KEYS)
+    ]
+    crits = raw.get("criterion")
+    if not isinstance(crits, list) or not crits:
+        errors.append("no [[criterion]] table")
+    else:
+        for i, c in enumerate(crits, 1):
+            if "description" not in c:
+                errors.append(f"criterion #{i} has no description")
+            errors += [f"criterion #{i} unknown key {k!r}" for k in sorted(set(c) - CRITERION_KEYS)]
+    return errors
+
+
+def test_channel_errors(bundle: Path) -> list[str]:
+    proc = subprocess.run(
+        [sys.executable, str(HERE / "tests_qc.py"), str(bundle)],
+        capture_output=True, text=True, check=False,
+    )
+    return [ln for ln in proc.stdout.splitlines() if GATING_IDS.match(ln)]
+
+
+def positive_total(test_output: Path) -> int:
+    tree = ast.parse(test_output.read_text(encoding="utf-8"))
+    total = 0
+    for node in tree.body:
+        call = node.value if isinstance(node, ast.Expr) else None
+        if (
+            isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Attribute)
+            and isinstance(call.func.value, ast.Name)
+            and call.func.value.id == "criteria"
+        ):
+            for kw in call.keywords:
+                if (
+                    kw.arg == "weight"
+                    and isinstance(kw.value, ast.Constant)
+                    and isinstance(kw.value.value, int)
+                    and kw.value.value > 0
+                ):
+                    total += kw.value.value
+    return total
+
+
+def tests_only_reward_toml(pos: int) -> str:
+    return (
+        "[[reward]]\n"
+        'name = "reward"\n'
+        'aggregation = "weighted-sum"\n'
+        f"weights = {{ test_output = {1 / pos!r} }}\n"
+        "\n"
+        "[scoring.test_output]\n"
+        'aggregation = "weighted-sum"\n'
+    )
+
+
+def open_network(task_toml: Path) -> list[str]:
+    changes: list[str] = []
+    table = ""
+    out: list[str] = []
+    for line in task_toml.read_text(encoding="utf-8").splitlines(keepends=True):
+        header = re.match(r"^\s*\[([^\[\]]+)\]\s*$", line)
+        if header:
+            table = header.group(1).strip()
+        elif table in NETWORK_TABLES:
+            key = line.split("=", 1)[0].strip()
+            if key == "allowed_hosts":
+                changes.append(f"[{table}] dropped {line.strip()}")
+                continue
+            if key == "network_mode":
+                changes.append(f"[{table}] {line.strip()} -> network_mode = \"public\"")
+                line = 'network_mode = "public"\n'
+        out.append(line)
+    task_toml.write_text("".join(out), encoding="utf-8")
+    return changes
+
+
+def write_stub(dest: Path) -> list[str]:
+    artifacts = tomllib.loads((dest / "task.toml").read_text(encoding="utf-8")).get("artifacts") or []
+    lines = ["#!/bin/bash", "set -euo pipefail"]
+    for path in artifacts:
+        body = "echo '{}' > \"$P\"" if path.endswith(".json") else ': > "$P"'
+        lines.append(f"P={path}; mkdir -p \"$(dirname \"$P\")\"; {body}")
+    shutil.rmtree(dest / "solution")
+    (dest / "solution").mkdir()
+    stub = dest / "solution" / "solve.sh"
+    stub.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    stub.chmod(0o755)
+    return [f"solution/ replaced by a stub solve.sh creating {len(artifacts)} empty artifact(s)"]
+
+
+def main(argv: list[str]) -> int:
+    args = [a for a in argv if a != "--stub"]
+    stub = len(args) != len(argv)
+    if len(args) != 2:
+        print((__doc__ or "").split("Usage:")[-1].strip(), file=sys.stderr)
+        return 2
+    bundle, dest = Path(args[0]).resolve(), Path(args[1]).resolve()
+    if not (bundle / "task.toml").is_file() or not (bundle / "tests").is_dir():
+        print(f"usage error: {bundle} is not a bundle", file=sys.stderr)
+        return 2
+    if dest.exists():
+        print(f"usage error: {dest} already exists; pick a fresh directory", file=sys.stderr)
+        return 2
+
+    refusals = judge_load_errors(bundle / "tests" / "judge.toml")
+    refusals += test_channel_errors(bundle)
+    if refusals:
+        for r in refusals:
+            log(f"REFUSED: {r}")
+        return 1
+    pos = positive_total(bundle / "tests" / "test_output.py")
+    if pos <= 0:
+        log("REFUSED: test_output.py registers no positive weight")
+        return 1
+
+    shutil.copytree(bundle, dest)
+    log(f"copied {bundle} -> {dest}")
+    log("tests/judge.toml loads under the rewardkit 0.2.1 schema (validated, not executed)")
+    (dest / "tests" / "judge.toml").unlink()
+    log("deleted tests/judge.toml")
+    (dest / "tests" / "reward.toml").write_text(tests_only_reward_toml(pos), encoding="utf-8")
+    log(f"tests/reward.toml -> weights = {{ test_output = {1 / pos!r} }} (1 / positive total {pos})")
+    for change in open_network(dest / "task.toml"):
+        log(f"task.toml {change}")
+    if stub:
+        for change in write_stub(dest):
+            log(change)
+    log("scores from this copy are TESTS-ONLY; the bundle under review was not edited")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

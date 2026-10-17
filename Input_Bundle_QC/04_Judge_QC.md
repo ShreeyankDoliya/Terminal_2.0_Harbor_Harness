@@ -389,7 +389,8 @@ the script's disagree, investigate until you know which one is wrong.
   file as the judged channel, so a `[[criterion]]` list under a missing `[judge]`
   header is silently not graded.
 - JD-S2 The `[judge]` and `[scoring]` header tables match the authoritative
-  template in `Final_checklist.md` exactly - the same six keys, in the same order,
+  template in `Final_checklist.md` exactly - the same seven keys (including
+  `atif-trajectory = "/logs/agent/trajectory.json"`), in the same order,
   with the same values (`reasoning_effort` may be any value rewardkit accepts), and
   nothing extra; no top-level table other than `judge`, `scoring`, `criterion`
   (script G2).

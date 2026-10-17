@@ -43,7 +43,8 @@ You need two absolute paths before anything else:
 1. The QC folder (the directory this file lives in). It must contain:
    `Final_checklist.md`, `01_Instruction_QC.md`, `02_Data_Solution_QC.md`,
    `03_Tests_QC.md`, `04_Judge_QC.md`, `05_Alignment_Integrity_QC.md`,
-   `structure_qc.py`, `instruction_qc.py`, `tests_qc.py`, `judge_qc.py`.
+   `structure_qc.py`, `instruction_qc.py`, `tests_qc.py`, `judge_qc.py`,
+   `exe_copy.py`.
 2. The bundle path (the task directory under review).
 
 If the user did not provide the bundle path, ask for it and stop until you have
@@ -132,25 +133,26 @@ release whose separate-mode verifier and rewardkit 0.2.1 pin this bundle shape
 assumes; upgrading that one CLI is allowed and is the only installation this
 QC ever performs. Nothing else gets installed or started: if harbor is missing
 entirely, Docker is not running, or WSL is not set up, do not fix it, because
-provisioning the machine is not part of reviewing a bundle. Then run the harbor
-commands against the exact bytes under review, passing `-y` so the `[verifier.env]`
-confirmation prompt does not stall them. One exception to "exact bytes": our
-template pins the task to `no-network` and the verifier to `allowlist`, and Harbor
-refuses to start on hosts whose Docker kernel cannot enforce either, which includes
-Docker Desktop. That is a host limit and not a bundle defect, so copy the bundle to
-a temp directory, set `network_mode = "public"` in the copy only - in
-`[environment]`, `[verifier]` and `[verifier.environment]` alike, dropping the
-`allowed_hosts` lines - run from there, and record the deviation; the bundle under
-review is never edited. The oracle runs five times and
+provisioning the machine is not part of reviewing a bundle. Then build the
+tests-only copies with `python3 <QC_FOLDER>/exe_copy.py "<BUNDLE_PATH>" /tmp/step10run`
+and the same with `/tmp/stubrun --stub`, and paste their output. The copy drops
+`tests/judge.toml` (after validating it against the rewardkit 0.2.1 schema), sets
+`reward.toml` to the test channel alone at `1 / positive total`, and opens the
+three task-side network roles that Docker Desktop cannot enforce. Oracle, nop and
+stub make no model calls and leave no trajectory, so the judged channel is
+validated here and never executed; the scores are TESTS-ONLY and the sign-off
+says so. Run the harbor commands against those copies, passing `-y` so the
+`[verifier.env]` confirmation prompt does not stall them. The bundle under review
+is never edited. The oracle runs five times and
 every one must read exactly 1.000, reported individually, because a single run
 cannot distinguish a correct verifier from a flaky one. nop must score exactly
 0.000. Read each number from the trial directory's `result.json`
 (`verifier_result.rewards.reward`) or `verifier/reward.json`, which rewardkit
 writes, rather than guessing from console output; a trial that
-errored produced no score at all and does not count. Then build the stub
-described in that section from `task.toml` alone, run it, and report its score
-with the tests that paid and your judgement. Quote every path, since project
-paths contain spaces, and on Windows use the PowerShell forms given there.
+errored produced no score at all and does not count. Then run the stub copy and
+report its score with the tests that paid and your judgement. Quote every path,
+since project paths contain spaces, and on Windows use the PowerShell forms given
+there.
 
 When the preflight fails, mark Step 10 `⏸️ NOT RUN`, name the preflight command
 that failed, quote its exact error, and state what the machine is missing. NOT RUN
