@@ -104,7 +104,6 @@ class ArchetypeManifest(TypedDict):
     default_keywords: list[str]
     source_archives: NotRequired[list[SourceArchive]]
     post_generate: NotRequired[list[str]]
-    allow_internet: NotRequired[bool]
 
 
 # ---------------------------------------------------------------------------
@@ -900,32 +899,62 @@ def _keywords_toml_array(raw: str) -> str:
     return "[" + ", ".join(json.dumps(tok) for tok in tokens) + "]"
 
 
-_AUTHOR_ENTRY_RE = re.compile(
-    r"^[^@\s()]+@[^@\s()]+\.[^@\s()]+(?:\s+\(([^()]{1,64})\))?$"
-)
+# Harbor 0.24 QC (FC-S18) requires every author to carry a real full name
+# ("First Last" or "First Middle Last", each word capitalised with the rest
+# lowercase) plus an email whose local part is built from the name words.  We
+# therefore accept ``--author`` only in the explicit ``Full Name <email>`` form
+# so neither half can be inferred wrongly.  See structure_qc.AUTHOR_NAME_RE and
+# structure_qc.name_matches_email for the authoritative shape.
+_AUTHOR_NAME_WORD_RE = re.compile(r"^[A-Z](?:[a-z]+|'[A-Z][a-z]+)(?:-[A-Z][a-z]+)*$")
+_AUTHOR_EMAIL_RE = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
+_AUTHOR_ENTRY_RE = re.compile(r"^(?P<name>.+?)\s*<(?P<email>[^<>]+)>\s*$")
+
+
+def _author_name_is_real(name: str) -> bool:
+    words = name.split(" ")
+    if len(words) < 2:
+        return False
+    return all(_AUTHOR_NAME_WORD_RE.match(w) for w in words)
+
+
+def _author_email_is_built_from_name(name: str, email: str) -> bool:
+    """Mirror of structure_qc.name_matches_email.
+
+    Returns True when the email local part (letters only, lower-cased) can be
+    assembled from the author's name words (any order, each word used whole,
+    as its initial, or skipped, with at least one word used whole).
+    """
+    local = re.sub(r"[^a-z]", "", email.split("@", 1)[0].lower())
+    words = [w for w in re.split(r"[^a-z]+", name.lower()) if w]
+    if not local or not words:
+        return False
+    from itertools import permutations
+
+    def build(rest: str, ws: tuple[str, ...], whole: bool) -> bool:
+        if not ws:
+            return not rest and whole
+        w, tail = ws[0], ws[1:]
+        return ((rest.startswith(w) and build(rest[len(w):], tail, True))
+                or (rest.startswith(w[0]) and build(rest[1:], tail, whole))
+                or build(rest, tail, whole))
+
+    return any(build(local, p, False) for p in permutations(words[:4]))
 
 
 def _split_author_entry(entry: str) -> tuple[str, str]:
-    """Split ``email (note)`` into the ``(name, email)`` pair harbor wants.
-
-    ``harbor.models.task.config.Author`` requires ``name`` and treats ``email``
-    as optional, while ``--author`` is email-first with an optional role note.
-    The note therefore becomes the name, and a bare email doubles as its own
-    display name so the required field is never empty.
-    """
+    """Split ``"Full Name <email@domain>"`` into ``(name, email)``."""
     match = _AUTHOR_ENTRY_RE.match(entry)
     if match is None:
         raise ValueError(f"not a validated --author entry: {entry!r}")
-    email = entry.split(" ", 1)[0]
-    note = (match.group(1) or "").strip()
-    return note or email, email
+    return match.group("name").strip(), match.group("email").strip()
 
 
 def _authors_toml_array(entries: list[str]) -> str:
-    """Render ``[task].authors`` as TOML inline tables.
+    """Render ``[task].authors`` as TOML inline tables of ``{name, email}``.
 
-    A bare array of strings parses as TOML but fails ``Author`` validation, and
-    harbor then discovers zero tasks, so the array must carry tables.
+    Harbor 0.24 QC rejects bare-string authors and author tables whose ``name``
+    is not a real human name (structure_qc FC-S18).  The generator therefore
+    always emits inline tables and refuses to render a placeholder.
     """
     tables = []
     for entry in entries:
@@ -941,16 +970,36 @@ def _validate_author_entries(entries: list[str]) -> list[str]:
         entry = raw.strip()
         if not entry:
             _die("--author values must not be blank")
-        if not _AUTHOR_ENTRY_RE.match(entry):
+        match = _AUTHOR_ENTRY_RE.match(entry)
+        if match is None:
             _die(
-                f"--author {raw!r} must be 'email@example.com' or "
-                "'email@example.com (Short Note)' (note <=64 chars, "
-                "no nested parentheses)"
+                f"--author {raw!r} must be 'Full Name <email@example.com>' "
+                "(two or more capitalised words, then the author's email in "
+                "angle brackets; QC FC-S18 rejects any other shape)."
             )
-        email = entry.split(" ", 1)[0].casefold()
-        if email in seen_emails:
+        name = match.group("name").strip()
+        email = match.group("email").strip()
+        if not _author_name_is_real(name):
+            _die(
+                f"--author {raw!r}: name {name!r} must be two or more "
+                "capitalised words like 'Ram Lakhan'; placeholders, handles "
+                "and all-caps initials fail QC FC-S18."
+            )
+        if not _AUTHOR_EMAIL_RE.match(email):
+            _die(
+                f"--author {raw!r}: email {email!r} is not a well-formed "
+                "address."
+            )
+        if not _author_email_is_built_from_name(name, email):
+            _die(
+                f"--author {raw!r}: email local part must be built from the "
+                f"name words (e.g. {name.split()[0].lower()}.{name.split()[-1].lower()}"
+                f"@...); QC FC-S18 refuses unrelated local parts."
+            )
+        key = email.casefold()
+        if key in seen_emails:
             _die(f"--author lists {email!r} more than once")
-        seen_emails.add(email)
+        seen_emails.add(key)
         cleaned.append(entry)
     return cleaned
 
@@ -1313,7 +1362,12 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{PRODUCER_SYSTEM}}": args.producer_system,
         "{{ARCHETYPE}}": args.archetype,
         "{{ARTIFACTS}}": args.artifacts_toml,
-        "{{DIFFICULTY}}": args.difficulty,
+        # DIFFICULTY/ALLOW_INTERNET placeholders are kept for backward
+        # compatibility with any legacy template that still references them;
+        # the authoritative Harbor 0.24 task.toml template drops both keys
+        # entirely (QC T2, T12).  The generator never emits them in task.toml.
+        "{{DIFFICULTY}}": "",
+        "{{ALLOW_INTERNET}}": "",
         "{{CATEGORY}}": cat["display"],
         "{{TASK_TAGS}}": tags_toml,
         "{{ESTIMATED_DURATION_SEC}}": _format_number(args.estimated_duration_sec),
@@ -1326,8 +1380,10 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{AGENT_TIMEOUT_SEC_INT}}": str(int(args.agent_timeout_sec)),
         "{{AGENT_TIMEOUT_HR}}": f"{args.agent_timeout_sec / 3600:g}",
         "{{BUILD_TIMEOUT_SEC}}": _format_number(args.build_timeout_sec),
+        "{{CPUS}}": str(args.cpus),
+        "{{MEMORY_MB}}": str(args.memory_mb),
+        "{{STORAGE_MB}}": str(args.storage_mb),
         "{{DOCKER_IMAGE}}": args.docker_image,
-        "{{ALLOW_INTERNET}}": "true",  # forced: generated bundles are always online
         "{{MCP_SERVERS}}": args.mcp_servers_toml,
     }
 
@@ -2327,12 +2383,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Comma-separated tag list for [metadata].tags (defaults to --keywords).",
     )
     p.add_argument(
-        "--difficulty",
-        choices=("trivial", "easy", "medium", "hard", "expert"),
-        default=None,
-        help="Task difficulty written to [metadata].difficulty (default: hard).",
-    )
-    p.add_argument(
         "--docker-image",
         default=None,
         help=(
@@ -2379,27 +2429,15 @@ def _build_parser() -> argparse.ArgumentParser:
         help="[environment].build_timeout_sec (default: 900.0).",
     )
     p.add_argument(
-        "--allow-internet",
-        action=argparse.BooleanOptionalAction,
-        default=None,
-        help="DEPRECATED / no-op.  Generated bundles always set "
-        "[environment].allow_internet = true, because allow_internet=false maps to "
-        "network_mode='no-network', which Docker Desktop on macOS rejects at trial "
-        "construction.  This flag is still accepted for backward compatibility but "
-        "is ignored; the emitted value is always true.",
-    )
-    p.add_argument(
         "--author",
         dest="authors",
         action="append",
         default=None,
-        metavar="EMAIL[ (NOTE)]",
-        help="Contributor email for [task].authors.  Repeatable.  Accepts "
-        "'alice@example.com' or 'alice@example.com (IB Created)' when "
-        "multiple people work on the same task and you want to record who "
-        "did what in <=64 chars.  Emitted as a harbor Author table, where the "
-        "note becomes the name and a bare email doubles as its own name.  "
-        "Omit to emit 'authors = []'.",
+        metavar="NAME <EMAIL>",
+        help="Contributor for [task].authors.  Repeatable.  Must be in the form "
+        "'Full Name <email@example.com>', where the name is two or more "
+        "capitalised words (e.g. 'Ram Lakhan') and the email's local part is "
+        "built from those words.  Harbor 0.24 QC FC-S18 rejects anything else.",
     )
     p.add_argument(
         "--archetype",
