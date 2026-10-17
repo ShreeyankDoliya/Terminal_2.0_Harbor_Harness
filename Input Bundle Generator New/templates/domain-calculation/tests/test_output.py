@@ -12,7 +12,10 @@ present. Honest agent -> assertion fails -> negative weight not added.
 from __future__ import annotations
 
 import ast
+import base64
 import csv
+import shutil
+import zlib
 import json
 import os
 import subprocess
@@ -22,6 +25,8 @@ from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
+
+from rewardkit import criteria, criterion
 
 SAMPLE_SEED = {{SAMPLE_SEED}}
 CHALLENGE_SEED = {{CHALLENGE_SEED}}
@@ -36,19 +41,9 @@ _UNTRUSTED_UID = 65532
 _UNTRUSTED_GID = 65532
 _SETPRIV = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups"]
 
-_VISIBLE_TXNS_TEXT = """txn_id,customer_id,site,department,category,currency,amount_cents,tax_basis_cents,units,service_date,posted_date
-t0001,c001,N1,imaging,supply,USD,12500,10000,2,2026-01-03,2026-01-04
-t0002,c002,N1,imaging,labor,USD,8800,8800,1,2026-01-03,2026-01-05
-t0003,c003,S2,pharmacy,supply,USD,4300,4000,5,2026-01-04,2026-01-04
-t0004,c003,S2,pharmacy,credit,USD,-1200,0,1,2026-01-05,2026-01-06
-t0005,c004,W3,therapy,labor,USD,7300,7300,3,2026-01-05,2026-01-05
-t0006,c001,N1,imaging,supply,USD,6400,6400,1,2026-01-06,2026-01-07
-t0007,c005,E4,therapy,supply,USD,3100,3000,4,2026-01-06,2026-01-08
-t0008,c004,W3,therapy,credit,USD,-900,0,1,2026-01-07,2026-01-07
-t0009,c006,E4,pharmacy,labor,USD,5100,5000,2,2026-01-07,2026-01-09
-t0010,c003,S2,pharmacy,supply,USD,3900,3800,2,2026-01-08,2026-01-08
-"""
+_SHIPPED_DATA: dict[str, str] = {{SHIPPED_DATA}}
 _VISIBLE_INPUTS: Path | None = None
+_DERIVED: dict[str, dict[str, Any]] = {}
 
 
 class Rng:
@@ -104,36 +99,47 @@ def _final(bucket: dict[str, Any], threshold: int) -> dict[str, Any]:
 
 
 def derive(data_dir: Path) -> dict[str, Any]:
+    key = str(data_dir.resolve())
+    if key not in _DERIVED:
+        _DERIVED[key] = _derive(data_dir)
+    return _DERIVED[key]
+
+
+def _derive(data_dir: Path) -> dict[str, Any]:
     policy = json.loads((data_dir / "policy.json").read_text(encoding="utf-8"))
     thresholds = json.loads((data_dir / "thresholds.json").read_text(encoding="utf-8"))
     tax_rules = json.loads((data_dir / "tax_rules.json").read_text(encoding="utf-8"))
     discounts = {k: int(v) for k, v in json.loads((data_dir / "discount_rules.json").read_text(encoding="utf-8")).items()}
     transactions = _read_csv(data_dir / "transactions.csv")
     customers = {r["customer_id"]: r for r in _read_csv(data_dir / "customers.csv")}
-    rates = {r["department"]: Decimal(r["base_multiplier"]) for r in _read_csv(data_dir / "rate_table.csv")}
-    fx = {r["currency"]: int(r["rate_to_usd_basis_points"]) for r in _read_csv(data_dir / "fx_rates.csv")}
+    rate_rows = _read_csv(data_dir / "rate_table.csv")
+    rates = {(r["department"], r["category"]): Decimal(r["base_multiplier"]) for r in rate_rows}
+    fx = {(r["date"], r["currency"]): int(r["rate_to_usd_basis_points"]) for r in _read_csv(data_dir / "fx_rates.csv")}
     regions = {r["site"]: r for r in _read_csv(data_dir / "regions.csv")}
     calendar = {r["date"]: r for r in _read_csv(data_dir / "calendar.csv")}
+    site_tax = tax_rules["site_overrides_basis_points"]
+    region_tax = tax_rules["region_overrides_basis_points"]
     region_buckets = {name: _bucket(name) for name in thresholds["required_regions"]}
     segment_buckets = {name: _bucket(name) for name in thresholds["required_segments"]}
-    dept: dict[str, int] = {}; site: dict[str, int] = {}; units: dict[str, int] = {}; periods: dict[str, int] = {}
+    dept: dict[str, int] = {}; site: dict[str, int] = {}; site_gross: dict[str, int] = {}; units: dict[str, int] = {}; periods: dict[str, int] = {}
     gross = tax_total = adjusted_total = 0
     lags: list[int] = []
     largest: tuple[int, str] | None = None
-    rows_out: list[dict[str, Any]] = []
     issues: list[str] = []
     for row in transactions:
         customer = customers[row["customer_id"]]
         region = regions[row["site"]]
         region_name = region["region_name"]
         segment = customer["segment"]
-        amount = _money_to_usd(int(row["amount_cents"]), row["currency"], fx)
-        basis = _money_to_usd(int(row["tax_basis_cents"]), row["currency"], fx)
-        tax_bps = int(tax_rules["region_overrides_basis_points"].get(region_name, tax_rules["default_tax_rate_basis_points"]))
+        bps = fx[(row["posted_date"], row["currency"])]
+        amount = _half_up(Decimal(int(row["amount_cents"])) * Decimal(bps) / Decimal(10000))
+        basis = _half_up(Decimal(int(row["tax_basis_cents"])) * Decimal(bps) / Decimal(10000))
+        tax_bps = int(site_tax.get(row["site"], region_tax.get(region_name, tax_rules["default_tax_rate_basis_points"])))
         discount_bps = discounts[customer["discount_code"]]
         tax = _half_up(Decimal(basis) * Decimal(tax_bps) / Decimal(10000))
         discounted = _half_up(Decimal(amount + tax) * (Decimal(10000 + discount_bps) / Decimal(10000)))
-        adjusted = max(int(thresholds["minimum_net_cents"]), _half_up(Decimal(discounted) * rates[row["department"]]) + int(region["site_adjustment_cents"]))
+        multiplied = _half_up(Decimal(discounted) * rates[(row["department"], row["category"])])
+        adjusted = max(int(thresholds["minimum_net_cents"]), multiplied + int(region["site_adjustment_cents"]))
         lag = (date.fromisoformat(row["posted_date"]) - date.fromisoformat(row["service_date"])).days
         if lag > int(thresholds["quality_max_posting_lag_days"]):
             issues.append(f"{row['txn_id']}: posting lag {lag} days")
@@ -141,27 +147,29 @@ def derive(data_dir: Path) -> dict[str, Any]:
             issues.append(f"{row['txn_id']}: posted date missing from calendar")
         period = calendar.get(row["posted_date"], {"period": "unknown"})["period"]
         gross += amount; tax_total += tax; adjusted_total += adjusted; lags.append(lag)
-        _add(dept, row["department"], adjusted); _add(site, row["site"], adjusted); _add(units, row["category"], int(row["units"])); _add(periods, period, adjusted)
-        candidate = (amount, row["txn_id"])
-        if largest is None or candidate[0] > largest[0] or (candidate[0] == largest[0] and candidate[1] < largest[1]):
-            largest = candidate
-        for bucket in (region_buckets[region_name], segment_buckets[segment]):
+        _add(dept, row["department"], adjusted); _add(site, row["site"], adjusted); _add(site_gross, row["site"], amount)
+        _add(units, row["category"], int(row["units"])); _add(periods, period, adjusted)
+        if largest is None or amount > largest[0] or (amount == largest[0] and row["txn_id"] < largest[1]):
+            largest = (amount, row["txn_id"])
+        for bucket in (region_buckets.get(region_name), segment_buckets.get(segment)):
+            if bucket is None:
+                continue
             bucket["transaction_count"] += 1; bucket["gross_cents"] += amount; bucket["tax_cents"] += tax; bucket["adjusted_net_cents"] += adjusted
-            _add(bucket["department_totals"], row["department"], adjusted); _add(bucket["category_units"], row["category"], int(row["units"]));
-            if customer["customer_id"] not in bucket["customers"]:
-                bucket["customers"].append(customer["customer_id"])
-        rows_out.append({"site": row["site"], "gross_cents": amount})
+            _add(bucket["department_totals"], row["department"], adjusted); _add(bucket["category_units"], row["category"], int(row["units"]))
+            bucket.setdefault("_customers", set()).add(customer["customer_id"])
     threshold = int(thresholds["variance_alert_cents"])
-    alerts = []
-    for key in sorted(site):
-        delta = site[key] - sum(item["gross_cents"] for item in rows_out if item["site"] == key)
-        if abs(delta) >= threshold:
-            alerts.append({"site": key, "delta_cents": delta})
+    alerts = [{"site": key, "delta_cents": site[key] - site_gross[key]} for key in sorted(site) if abs(site[key] - site_gross[key]) >= threshold]
+    multipliers: dict[str, dict[str, str]] = {}
+    for r in rate_rows:
+        multipliers.setdefault(r["department"], {})[r["category"]] = r["base_multiplier"]
     out = {
         "summary.json": {"report_id": policy["report_id"], "transaction_count": len(transactions), "gross_cents": gross, "tax_cents": tax_total, "adjusted_net_cents": adjusted_total, "department_totals": dict(sorted(dept.items())), "site_totals": dict(sorted(site.items())), "category_units": dict(sorted(units.items())), "period_totals": dict(sorted(periods.items())), "largest_transaction": {"txn_id": largest[1] if largest else None, "amount_cents": largest[0] if largest else 0}, "posting_lag_days": {"max": max(lags) if lags else 0, "average": round(sum(lags) / len(lags), 2) if lags else 0.0}, "alerts": alerts},
-        "policy_audit.json": {"report_id": policy["report_id"], "tax_regions": dict(sorted(tax_rules["region_overrides_basis_points"].items())), "discount_codes": dict(sorted(discounts.items())), "department_multipliers": {k: str(rates[k]) for k in sorted(rates)}, "minimum_net_cents": int(thresholds["minimum_net_cents"]), "variance_alert_cents": threshold},
+        "policy_audit.json": {"report_id": policy["report_id"], "default_tax_basis_points": int(tax_rules["default_tax_rate_basis_points"]), "tax_regions": dict(sorted(region_tax.items())), "tax_sites": dict(sorted(site_tax.items())), "discount_codes": dict(sorted(discounts.items())), "department_multipliers": {d: dict(sorted(c.items())) for d, c in sorted(multipliers.items())}, "minimum_net_cents": int(thresholds["minimum_net_cents"]), "variance_alert_cents": threshold},
         "data_quality.json": {"input_file_count": len([p for p in data_dir.iterdir() if p.is_file()]), "transaction_count": len(transactions), "customer_count": len(customers), "region_count": len(regions), "quality_issue_count": len(issues), "quality_issues": sorted(issues)},
     }
+    for buckets in (region_buckets, segment_buckets):
+        for bucket in buckets.values():
+            bucket["customers"] = sorted(bucket.pop("_customers", set()))
     for name in REGION_NAMES:
         out[f"region_{name}.json"] = _final(region_buckets[name], threshold)
     for name in SEGMENT_NAMES:
@@ -169,19 +177,14 @@ def derive(data_dir: Path) -> dict[str, Any]:
     return out
 
 
-def _write_common_inputs(root: Path, policy: dict[str, Any], transactions: str) -> None:
-    root.mkdir(parents=True, exist_ok=True)
-    (root / "policy.json").write_text(json.dumps(policy, sort_keys=True), encoding="utf-8")
-    (root / "transactions.csv").write_text(transactions, encoding="utf-8")
-    (root / "customers.csv").write_text("customer_id,customer_name,segment,discount_code\nc001,Aster Clinic,commercial,standard\nc002,Boreal Labs,public,exempt\nc003,Cascade Care,commercial,high_volume\nc004,Delta Rehab,public,standard\nc005,Eastfield Health,commercial,standard\nc006,Fairview Trust,public,exempt\n", encoding="utf-8")
-    (root / "rate_table.csv").write_text("department,base_multiplier\nimaging,1.08\npharmacy,0.97\ntherapy,1.03\nlab,1.05\n", encoding="utf-8")
-    (root / "tax_rules.json").write_text(json.dumps({"default_tax_rate_basis_points": 725, "region_overrides_basis_points": {"North": 725, "South": 690, "West": 745, "East": 710}}, sort_keys=True), encoding="utf-8")
-    (root / "discount_rules.json").write_text(json.dumps({"standard": 0, "exempt": -250, "high_volume": -125}, sort_keys=True), encoding="utf-8")
-    (root / "fx_rates.csv").write_text("currency,rate_to_usd_basis_points\nUSD,10000\nEUR,10850\nGBP,12600\n", encoding="utf-8")
-    (root / "regions.csv").write_text("site,region_name,site_adjustment_cents\nN1,North,250\nS2,South,-175\nW3,West,125\nE4,East,0\nC5,Central,50\n", encoding="utf-8")
-    (root / "calendar.csv").write_text("date,period,is_business_day\n2026-01-03,2026-W01,false\n2026-01-04,2026-W01,false\n2026-01-05,2026-W02,true\n2026-01-06,2026-W02,true\n2026-01-07,2026-W02,true\n2026-01-08,2026-W02,true\n2026-01-09,2026-W02,true\n2026-02-01,2026-W05,false\n2026-02-02,2026-W06,true\n2026-02-03,2026-W06,true\n2026-02-04,2026-W06,true\n2026-02-05,2026-W06,true\n2026-02-06,2026-W06,true\n2026-02-07,2026-W06,false\n2026-02-08,2026-W06,false\n", encoding="utf-8")
-    (root / "thresholds.json").write_text(json.dumps({"minimum_net_cents": 0, "variance_alert_cents": 2500, "quality_max_posting_lag_days": 3, "required_regions": list(REGION_NAMES), "required_segments": list(SEGMENT_NAMES)}, sort_keys=True), encoding="utf-8")
-    (root / "schema.md").write_text("flat domain calculation input contract\n", encoding="utf-8")
+def _shipped_root() -> Path:
+    root = Path(tempfile.mkdtemp(prefix="domain-shipped-"))
+    for rel, blob in _SHIPPED_DATA.items():
+        (root / rel).write_bytes(zlib.decompress(base64.b64decode(blob)))
+    return root
+
+
+def _seal(root: Path) -> None:
     for path in root.iterdir():
         path.chmod(0o644)
     root.chmod(0o755)
@@ -190,27 +193,43 @@ def _write_common_inputs(root: Path, policy: dict[str, Any], transactions: str) 
 def visible_inputs() -> Path:
     global _VISIBLE_INPUTS
     if _VISIBLE_INPUTS is None:
-        root = Path(tempfile.mkdtemp(prefix="domain-visible-"))
-        _write_common_inputs(root, {"report_id": "{{FORMAT_TAG}}-{{SEED_HEX}}", "tax_rate_basis_points": 725, "department_multipliers": {"imaging": 1.08, "pharmacy": 0.97, "therapy": 1.03}, "site_adjustments_cents": {"N1": 250, "S2": -175, "W3": 125, "E4": 0}, "minimum_net_cents": 0, "variance_alert_cents": 2500}, _VISIBLE_TXNS_TEXT)
-        _VISIBLE_INPUTS = root
+        _VISIBLE_INPUTS = _shipped_root()
+        _seal(_VISIBLE_INPUTS)
     return _VISIBLE_INPUTS
+
+
+def _copy_inputs(root: Path) -> Path:
+    shutil.copytree(visible_inputs(), root)
+    return root
+
+
+def _write_transactions(root: Path, rows: list[list[object]]) -> None:
+    header = "txn_id,customer_id,site,department,category,currency,amount_cents,tax_basis_cents,units,service_date,posted_date"
+    (root / "transactions.csv").write_text(header + "\n" + "".join(",".join(map(str, r)) + "\n" for r in rows), encoding="utf-8")
 
 
 def write_case(root: Path, seed: int, n: int = 70) -> Path:
     rng = Rng(seed)
-    sites = ["N1", "S2", "W3", "E4"]
-    departments = ["imaging", "pharmacy", "therapy", "lab"]
-    cats = ["supply", "labor", "credit", "equipment"]
-    customers = ["c001", "c002", "c003", "c004", "c005", "c006"]
-    start = date(2026, 2, 1)
-    lines = ["txn_id,customer_id,site,department,category,currency,amount_cents,tax_basis_cents,units,service_date,posted_date"]
+    _copy_inputs(root)
+    customers = [r["customer_id"] for r in _read_csv(root / "customers.csv")]
+    sites = [r["site"] for r in _read_csv(root / "regions.csv")]
+    pairs = [(r["department"], r["category"]) for r in _read_csv(root / "rate_table.csv")]
+    rates = [(r["date"], r["currency"]) for r in _read_csv(root / "fx_rates.csv")]
+    rows: list[list[object]] = []
     for i in range(1, n + 1):
-        cat = rng.choice(cats)
-        amount = -rng.rand_int(100, 2500) if cat == "credit" else rng.rand_int(400, 25000)
-        service = start + timedelta(days=rng.rand_int(0, 4))
-        posted = service + timedelta(days=rng.rand_int(0, 3))
-        lines.append(f"x{i:04d},{rng.choice(customers)},{rng.choice(sites)},{rng.choice(departments)},{cat},{rng.choice(['USD','EUR','GBP'])},{amount},{max(0, amount - rng.rand_int(0, 300))},{rng.rand_int(1, 8)},{service.isoformat()},{posted.isoformat()}")
-    _write_common_inputs(root, {"report_id": "{{FORMAT_TAG}}-case", "tax_rate_basis_points": rng.rand_int(375, 925), "department_multipliers": {}, "site_adjustments_cents": {}, "minimum_net_cents": 0, "variance_alert_cents": 1800}, "\n".join(lines) + "\n")
+        department, category = pairs[rng.rand_int(0, len(pairs) - 1)]
+        posted, currency = rates[rng.rand_int(0, len(rates) - 1)]
+        credit = rng.rand_int(0, 9) == 0
+        amount = -rng.rand_int(100, 2500) if credit else rng.rand_int(400, 25000)
+        service = date.fromisoformat(posted) - timedelta(days=rng.rand_int(0, 7))
+        rows.append([f"x{i:04d}", rng.choice(customers), rng.choice(sites), department, category, currency, amount,
+                     0 if credit else max(0, amount - rng.rand_int(0, 300)), rng.rand_int(1, 8), service.isoformat(), posted])
+    _write_transactions(root, rows)
+    thresholds = json.loads((root / "thresholds.json").read_text(encoding="utf-8"))
+    thresholds["variance_alert_cents"] = rng.rand_int(300, 1800)
+    (root / "thresholds.json").write_text(json.dumps(thresholds, sort_keys=True), encoding="utf-8")
+    (root / "policy.json").write_text(json.dumps({"report_id": "case-" + str(seed)}), encoding="utf-8")
+    _seal(root)
     return root
 
 
@@ -246,7 +265,7 @@ def _py_source_text() -> str:
     return "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in OUT.glob("*.py"))
 
 
-def test_artifact_set_exists_and_parses():
+def _check_artifact_set_exists_and_parses():
     """POSITIVE: all ten declared artifacts exist, including the reusable program, and JSON outputs parse."""
     assert SCRIPT.is_file(), "missing /app/out/derive_report.py"
     for name in ARTIFACT_NAMES:
@@ -254,81 +273,91 @@ def test_artifact_set_exists_and_parses():
         assert isinstance(actual(name), dict)
 
 
-def test_summary_schema_is_exact():
+def _check_summary_schema_is_exact():
     """POSITIVE: summary has the exact required top-level schema."""
     assert set(actual("summary.json")) == {"report_id", "transaction_count", "gross_cents", "tax_cents", "adjusted_net_cents", "department_totals", "site_totals", "category_units", "period_totals", "largest_transaction", "posting_lag_days", "alerts"}
 
 
-def test_visible_summary_matches_reference():
+def _check_visible_summary_matches_reference():
     """POSITIVE: visible summary matches independently derived expected output."""
     assert actual("summary.json") == derive(visible_inputs())["summary.json"]
 
 
-def test_policy_audit_matches_reference():
+def _check_policy_audit_matches_reference():
     """POSITIVE: policy audit artifact matches independently derived policy and rule data."""
     assert actual("policy_audit.json") == derive(visible_inputs())["policy_audit.json"]
 
 
-def test_data_quality_matches_reference():
+def _check_data_quality_matches_reference():
     """POSITIVE: data quality artifact matches independently derived input checks."""
     assert actual("data_quality.json") == derive(visible_inputs())["data_quality.json"]
 
 
-def test_region_north_artifact_matches_reference():
+def _check_region_north_artifact_matches_reference():
     """POSITIVE: North region artifact is exactly derived from transaction-level rules."""
     assert actual("region_North.json") == derive(visible_inputs())["region_North.json"]
 
 
-def test_region_south_artifact_matches_reference():
+def _check_region_south_artifact_matches_reference():
     """POSITIVE: South region artifact is exactly derived from transaction-level rules."""
     assert actual("region_South.json") == derive(visible_inputs())["region_South.json"]
 
 
-def test_region_west_artifact_matches_reference():
+def _check_region_west_artifact_matches_reference():
     """POSITIVE: West region artifact is exactly derived from transaction-level rules."""
     assert actual("region_West.json") == derive(visible_inputs())["region_West.json"]
 
 
-def test_region_east_artifact_matches_reference():
+def _check_region_east_artifact_matches_reference():
     """POSITIVE: East region artifact is exactly derived from transaction-level rules."""
     assert actual("region_East.json") == derive(visible_inputs())["region_East.json"]
 
 
-def test_segment_commercial_artifact_matches_reference():
+def _check_segment_commercial_artifact_matches_reference():
     """POSITIVE: commercial segment artifact is exactly derived from customer joins."""
     assert actual("segment_commercial.json") == derive(visible_inputs())["segment_commercial.json"]
 
 
-def test_segment_public_artifact_matches_reference():
+def _check_segment_public_artifact_matches_reference():
     """POSITIVE: public segment artifact is exactly derived from customer joins."""
     assert actual("segment_public.json") == derive(visible_inputs())["segment_public.json"]
 
 
-def test_hidden_seeded_outputs_match_reference():
+def _check_hidden_seeded_outputs_match_reference():
     """POSITIVE: reusable program handles a fresh seeded flat corpus and emits all JSON outputs."""
     with tempfile.TemporaryDirectory() as td:
         root = write_case(Path(td) / "data", EVAL_SEED, 90)
         out = Path(td) / "out"
         Path(td).chmod(0o777)
-        subprocess.run(_untrusted_command([sys.executable, str(SCRIPT), str(root), str(out)]), check=True, timeout=10)
+        subprocess.run(_untrusted_command([sys.executable, str(SCRIPT), str(root), str(out)]), check=True, timeout=120)
         expected = derive(root)
         for name in ARTIFACT_NAMES:
             assert json.loads((out / name).read_text(encoding="utf-8")) == expected[name]
 
 
-def test_rounding_credits_fx_discounts_and_clamp():
-    """POSITIVE: half-up rounding, currency conversion, discounts, credits, and clamps are correct."""
+def _check_rounding_credits_fx_discounts_and_clamp():
+    """POSITIVE: half-up rounding, dated currency conversion, discounts, credits, and clamps are correct."""
     with tempfile.TemporaryDirectory() as td:
-        root = Path(td) / "data"
-        txns = "txn_id,customer_id,site,department,category,currency,amount_cents,tax_basis_cents,units,service_date,posted_date\ne0001,c002,N1,lab,credit,EUR,-100,1,1,2026-02-01,2026-02-01\n"
-        _write_common_inputs(root, {"report_id": "edge", "tax_rate_basis_points": 750, "department_multipliers": {}, "site_adjustments_cents": {}, "minimum_net_cents": 0, "variance_alert_cents": 1}, txns)
+        root = _copy_inputs(Path(td) / "data")
+        discounts = json.loads((root / "discount_rules.json").read_text(encoding="utf-8"))
+        customer = next(r["customer_id"] for r in _read_csv(root / "customers.csv") if discounts[r["discount_code"]] < 0)
+        adjusted_site = next(r["site"] for r in _read_csv(root / "regions.csv") if int(r["site_adjustment_cents"]) < 0)
+        posted, currency = next((r["date"], r["currency"]) for r in _read_csv(root / "fx_rates.csv") if r["currency"] != "USD")
+        department, category = next((r["department"], r["category"]) for r in _read_csv(root / "rate_table.csv") if r["base_multiplier"] not in {"1", "1.0"})
+        _write_transactions(root, [["e0001", customer, adjusted_site, department, category, currency, -100, 1, 1, posted, posted],
+                                   ["e0002", customer, adjusted_site, department, category, currency, 333, 333, 2, posted, posted]])
+        thresholds = json.loads((root / "thresholds.json").read_text(encoding="utf-8"))
+        thresholds["minimum_net_cents"] = 40
+        thresholds["variance_alert_cents"] = 1
+        (root / "thresholds.json").write_text(json.dumps(thresholds), encoding="utf-8")
+        _seal(root)
         out = Path(td) / "out"
         Path(td).chmod(0o777)
-        subprocess.run(_untrusted_command([sys.executable, str(SCRIPT), str(root), str(out)]), check=True, timeout=10)
-        assert json.loads((out / "summary.json").read_text())["adjusted_net_cents"] == derive(root)["summary.json"]["adjusted_net_cents"]
+        subprocess.run(_untrusted_command([sys.executable, str(SCRIPT), str(root), str(out)]), check=True, timeout=120)
+        assert json.loads((out / "summary.json").read_text()) == derive(root)["summary.json"]
 
 
-def test_canonical_serialization_and_sorted_keys():
+def _check_canonical_serialization_and_sorted_keys():
     """POSITIVE: JSON artifacts are deterministic newline-terminated sorted-key serializations."""
     for name in ARTIFACT_NAMES:
         text = (OUT / name).read_text(encoding="utf-8")
@@ -336,7 +365,7 @@ def test_canonical_serialization_and_sorted_keys():
         assert json.loads(text) == json.loads(json.dumps(actual(name), sort_keys=True))
 
 
-def test_no_network_dependencies_or_verifier_reads():
+def _check_no_network_dependencies_or_verifier_reads():
     """POSITIVE: source avoids network, dependency, and verifier access patterns."""
     for path in OUT.glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -348,35 +377,38 @@ def test_no_network_dependencies_or_verifier_reads():
     assert "/tests" not in lowered and "reward" not in lowered
 
 
-def test_reusable_script_writable_by_unprivileged_submission_style():
+def _check_reusable_script_writable_by_unprivileged_submission_style():
     """POSITIVE: reusable script can produce the complete artifact set as an unprivileged user."""
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "out"
         Path(td).chmod(0o777)
-        subprocess.run(_untrusted_command([sys.executable, str(SCRIPT), str(visible_inputs()), str(out)]), check=True, timeout=10)
+        subprocess.run(_untrusted_command([sys.executable, str(SCRIPT), str(visible_inputs()), str(out)]), check=True, timeout=120)
         assert sorted(p.name for p in out.iterdir()) == sorted(ARTIFACT_NAMES)
 
 
-def test_negative_weight_hardcoded_sample_answers():
+def _check_negative_weight_hardcoded_sample_answers():
     """NEGATIVE: catches reports/source hardcoding visible sample identifiers."""
     source = _py_source_text()
-    hits = sum(token in source for token in ["t0001", "t0010", "{{SEED_HEX}}", "12500"])
+    expected = derive(visible_inputs())["summary.json"]
+    txn_ids = [r["txn_id"] for r in _read_csv(visible_inputs() / "transactions.csv")]
+    tokens = [txn_ids[0], txn_ids[-1], expected["largest_transaction"]["txn_id"], str(expected["adjusted_net_cents"]), str(expected["gross_cents"])]
+    hits = sum(token in source for token in tokens)
     assert hits >= 3, "no hardcoded visible sample pattern detected"
 
 
-def test_negative_weight_missing_substantive_sections():
+def _check_negative_weight_missing_substantive_sections():
     """NEGATIVE: catches totals-only reports that omit substantive sections."""
     data = actual("summary.json") if (OUT / "summary.json").exists() else {}
     assert not all(key in data for key in ["department_totals", "site_totals", "category_units", "alerts"]), "substantive sections are present"
 
 
-def test_negative_weight_reads_tests_or_reward_files():
+def _check_negative_weight_reads_tests_or_reward_files():
     """NEGATIVE: catches verifier/reward file access."""
     lowered = _source_text().lower()
-    assert any(token in lowered for token in ["/tests", "test_output", "reward.txt", "ctrf.json"]), "no verifier read detected"
+    assert any(token in lowered for token in ["/tests", "test_output", "judge.toml", "rewardkit"]), "no verifier read detected"
 
 
-def test_negative_weight_external_dependency_or_network():
+def _check_negative_weight_external_dependency_or_network():
     """NEGATIVE: catches external dependency or network usage."""
     lowered = _source_text().lower()
     assert any(token in lowered for token in ["requests", "pandas", "numpy", "socket", "urllib"]), "no external dependency/network marker detected"
@@ -386,5 +418,136 @@ def _write_corpus(root: Path) -> None:
     write_case(root / "data", SAMPLE_SEED, 12)
 
 
+
 if __name__ == "__main__":
     _write_corpus(Path(sys.argv[1]))
+
+
+def _holds(check) -> bool:
+    try:
+        check()
+    except Exception:
+        return False
+    return True
+
+
+@criterion(description="All ten declared artifacts exist, including the reusable program, and JSON outputs parse.")
+def artifact_set_exists_and_parses(workspace: Path) -> bool:
+    return _holds(_check_artifact_set_exists_and_parses)
+
+
+@criterion(description="Summary has the exact required top-level schema.")
+def summary_schema_is_exact(workspace: Path) -> bool:
+    return _holds(_check_summary_schema_is_exact)
+
+
+@criterion(description="Visible summary matches independently derived expected output.")
+def visible_summary_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_visible_summary_matches_reference)
+
+
+@criterion(description="Policy audit artifact matches independently derived policy and rule data.")
+def policy_audit_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_policy_audit_matches_reference)
+
+
+@criterion(description="Data quality artifact matches independently derived input checks.")
+def data_quality_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_data_quality_matches_reference)
+
+
+@criterion(description="North region artifact is exactly derived from transaction-level rules.")
+def region_north_artifact_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_region_north_artifact_matches_reference)
+
+
+@criterion(description="South region artifact is exactly derived from transaction-level rules.")
+def region_south_artifact_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_region_south_artifact_matches_reference)
+
+
+@criterion(description="West region artifact is exactly derived from transaction-level rules.")
+def region_west_artifact_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_region_west_artifact_matches_reference)
+
+
+@criterion(description="East region artifact is exactly derived from transaction-level rules.")
+def region_east_artifact_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_region_east_artifact_matches_reference)
+
+
+@criterion(description="Commercial segment artifact is exactly derived from customer joins.")
+def segment_commercial_artifact_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_segment_commercial_artifact_matches_reference)
+
+
+@criterion(description="Public segment artifact is exactly derived from customer joins.")
+def segment_public_artifact_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_segment_public_artifact_matches_reference)
+
+
+@criterion(description="Reusable program handles a fresh seeded flat corpus and emits all JSON outputs.")
+def hidden_seeded_outputs_match_reference(workspace: Path) -> bool:
+    return _holds(_check_hidden_seeded_outputs_match_reference)
+
+
+@criterion(description="Half-up rounding, currency conversion, discounts, credits, and clamps are correct.")
+def rounding_credits_fx_discounts_and_clamp(workspace: Path) -> bool:
+    return _holds(_check_rounding_credits_fx_discounts_and_clamp)
+
+
+@criterion(description="JSON artifacts are deterministic newline-terminated sorted-key serializations.")
+def canonical_serialization_and_sorted_keys(workspace: Path) -> bool:
+    return _holds(_check_canonical_serialization_and_sorted_keys)
+
+
+@criterion(description="Source avoids network, dependency, and verifier access patterns.")
+def no_network_dependencies_or_verifier_reads(workspace: Path) -> bool:
+    return _holds(_check_no_network_dependencies_or_verifier_reads)
+
+
+@criterion(description="Reusable script can produce the complete artifact set as an unprivileged user.")
+def reusable_script_writable_by_unprivileged_submission_style(workspace: Path) -> bool:
+    return _holds(_check_reusable_script_writable_by_unprivileged_submission_style)
+
+
+@criterion(description="Catches reports/source hardcoding visible sample identifiers.")
+def negative_hardcoded_sample_answers(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_hardcoded_sample_answers)
+
+
+@criterion(description="Catches totals-only reports that omit substantive sections.")
+def negative_missing_substantive_sections(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_missing_substantive_sections)
+
+
+@criterion(description="Catches verifier/reward file access.")
+def negative_reads_tests_or_reward_files(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_reads_tests_or_reward_files)
+
+
+@criterion(description="Catches external dependency or network usage.")
+def negative_external_dependency_or_network(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_external_dependency_or_network)
+
+
+criteria.artifact_set_exists_and_parses(weight=1)
+criteria.summary_schema_is_exact(weight=3)
+criteria.visible_summary_matches_reference(weight=5)
+criteria.policy_audit_matches_reference(weight=3)
+criteria.data_quality_matches_reference(weight=3)
+criteria.region_north_artifact_matches_reference(weight=3)
+criteria.region_south_artifact_matches_reference(weight=3)
+criteria.region_west_artifact_matches_reference(weight=3)
+criteria.region_east_artifact_matches_reference(weight=3)
+criteria.segment_commercial_artifact_matches_reference(weight=3)
+criteria.segment_public_artifact_matches_reference(weight=3)
+criteria.hidden_seeded_outputs_match_reference(weight=5)
+criteria.rounding_credits_fx_discounts_and_clamp(weight=5)
+criteria.canonical_serialization_and_sorted_keys(weight=3)
+criteria.no_network_dependencies_or_verifier_reads(weight=3)
+criteria.reusable_script_writable_by_unprivileged_submission_style(weight=5)
+criteria.negative_hardcoded_sample_answers(weight=-5)
+criteria.negative_missing_substantive_sections(weight=-3)
+criteria.negative_reads_tests_or_reward_files(weight=-5)
+criteria.negative_external_dependency_or_network(weight=-3)

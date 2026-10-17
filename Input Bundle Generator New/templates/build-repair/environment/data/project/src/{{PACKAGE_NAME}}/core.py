@@ -8,7 +8,7 @@ import tomli
 from .reports import DEFAULT_LABEL
 from .metrics import bucket_for_score
 
-EXPECTED_VERSION = "1.0.0"
+EXPECTED_VERSION = "{{REQUIRED_VERSION}}"
 
 
 def load_manifest(path: str | Path) -> dict:

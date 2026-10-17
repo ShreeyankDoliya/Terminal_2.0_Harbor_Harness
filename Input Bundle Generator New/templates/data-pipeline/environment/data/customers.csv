@@ -1,8 +1,0 @@
-customer_id,name,segment,region
-C001,Ada Retail,consumer,north
-C002,Babbage LLC,corporate,east
-C003,Curie Shop,smb,west
-C004,Delta Foods,enterprise,south
-C005,Evergreen Co,consumer,central
-C006,Fjord Partners,corporate,north
-C007,Ginkgo Studio,smb,east

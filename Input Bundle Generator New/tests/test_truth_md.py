@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -19,6 +20,8 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+
+os.environ["IBG_MEMORY"] = "off"
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,6 +73,8 @@ def generate(out: Path, name: str, *flags: str) -> Path:
         [
             sys.executable,
             str(GENERATOR),
+            "--author",
+            "Ram Lakhan <ram.lakhan@ethara.ai>",
             "--out",
             str(out),
             "--name",
@@ -292,9 +297,14 @@ class TruthGenerationTests(unittest.TestCase):
         for archetype, bundle in self.bundles.items():
             with self.subTest(archetype=archetype):
                 text = self.truth(archetype)
-                weights = json.loads(
-                    (bundle / "tests" / "test_weights.json").read_text(encoding="utf-8")
-                )
+                source = (bundle / "tests" / "test_output.py").read_text(encoding="utf-8")
+                weights = {
+                    name: int(w)
+                    for name, w in re.findall(
+                        r"^criteria\.(\w+)\(weight=(-?\d+)\)$", source, re.M
+                    )
+                }
+                self.assertTrue(weights, "no criteria registrations found")
                 positive_total = sum(w for w in weights.values() if w > 0)
                 negative_total = sum(w for w in weights.values() if w < 0)
                 self.assertIn(
@@ -304,16 +314,16 @@ class TruthGenerationTests(unittest.TestCase):
                     str(negative_total), text, "negative weight total not stated"
                 )
                 for name in weights:
-                    self.assertIn(name, text, f"test {name} is never named")
+                    self.assertIn(name, text, f"check {name} is never named")
 
     def test_rubric_criteria_are_reproduced(self) -> None:
         for archetype, bundle in self.bundles.items():
             with self.subTest(archetype=archetype):
                 text = self.truth(archetype)
-                rubric = json.loads(
-                    (bundle / "tests" / "rubric.json").read_text(encoding="utf-8")
+                judge = tomllib.loads(
+                    (bundle / "tests" / "judge.toml").read_text(encoding="utf-8")
                 )
-                self.assertIn(f"{len(rubric)} criteria", text)
+                self.assertIn(f"{len(judge['criterion'])} criteria", text)
 
     def test_declared_artifacts_are_reproduced(self) -> None:
         for archetype, bundle in self.bundles.items():
@@ -325,11 +335,11 @@ class TruthGenerationTests(unittest.TestCase):
                 for artifact in declared["artifacts"]:
                     self.assertIn(artifact, text, f"artifact {artifact} is never named")
 
-    def test_channel_combining_formula_is_not_transcribed(self) -> None:
-        """The runner harness owns that rule; a bundle stating it would drift."""
+    def test_channel_combining_rule_matches_reward_toml(self) -> None:
+        """tests/reward.toml gives each channel half; TRUTH.md must say the same."""
         for archetype in self.bundles:
             with self.subTest(archetype=archetype):
-                self.assertIn("runner harness", self.truth(archetype))
+                self.assertIn("gives each half", self.truth(archetype))
 
     def test_truth_md_is_not_shipped_into_the_agent_image(self) -> None:
         for archetype, bundle in self.bundles.items():
@@ -363,7 +373,7 @@ class TruthValidatorRejectionTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.bundle = generate(
-            Path(self._tmp.name), "truth-reject", "--archetype", "data-pipeline"
+            Path(self._tmp.name), "truth-reject", "--archetype", "cli-config"
         )
         self.truth = self.bundle / "solution" / "TRUTH.md"
         self.assertEqual(
@@ -434,19 +444,22 @@ class TruthValidatorRejectionTests(unittest.TestCase):
         self.assert_rejected("FAIL[§15.7]")
 
     def test_contradicting_the_weight_total_is_rejected(self) -> None:
-        weights_path = self.bundle / "tests" / "test_weights.json"
-        weights = json.loads(weights_path.read_text(encoding="utf-8"))
-        name = next(k for k, v in weights.items() if v > 0)
-        weights[name] += 2
-        weights_path.write_text(json.dumps(weights, indent=2) + "\n", encoding="utf-8")
+        tests_py = self.bundle / "tests" / "test_output.py"
+        source = tests_py.read_text(encoding="utf-8")
+        match = re.search(r"^criteria\.(\w+)\(weight=1\)$", source, re.M)
+        self.assertIsNotNone(match, "fixture needs a weight-1 check to raise")
+        tests_py.write_text(
+            source.replace(match.group(0), f"criteria.{match.group(1)}(weight=3)", 1),
+            encoding="utf-8",
+        )
         self.assert_rejected("FAIL[§15.8]")
 
     def test_unnamed_negative_test_is_rejected(self) -> None:
-        weights_path = self.bundle / "tests" / "test_weights.json"
-        weights = json.loads(weights_path.read_text(encoding="utf-8"))
-        old = next(k for k, v in weights.items() if v < 0)
-        weights["test_negative_weight_undocumented_vector"] = weights.pop(old)
-        weights_path.write_text(json.dumps(weights, indent=2) + "\n", encoding="utf-8")
+        tests_py = self.bundle / "tests" / "test_output.py"
+        source = tests_py.read_text(encoding="utf-8")
+        old = re.search(r"^criteria\.(negative_\w+)\(weight=-\d\)$", source, re.M).group(1)
+        source = re.sub(rf"\b{old}\b", "negative_undocumented_vector", source)
+        tests_py.write_text(source, encoding="utf-8")
         self.assert_rejected("FAIL[§15.8]")
 
 
@@ -461,6 +474,8 @@ class TruthGeneratorContractTests(unittest.TestCase):
                     [
                         sys.executable,
                         str(GENERATOR),
+                        "--author",
+                        "Ram Lakhan <ram.lakhan@ethara.ai>",
                         "--out",
                         tmp,
                         "--name",
@@ -493,6 +508,8 @@ class TruthGeneratorContractTests(unittest.TestCase):
                     [
                         sys.executable,
                         str(GENERATOR),
+                        "--author",
+                        "Ram Lakhan <ram.lakhan@ethara.ai>",
                         "--out",
                         tmp,
                         "--name",
@@ -536,6 +553,8 @@ class TruthGeneratorContractTests(unittest.TestCase):
                     [
                         sys.executable,
                         str(GENERATOR),
+                        "--author",
+                        "Ram Lakhan <ram.lakhan@ethara.ai>",
                         "--out",
                         str(out),
                         "--name",

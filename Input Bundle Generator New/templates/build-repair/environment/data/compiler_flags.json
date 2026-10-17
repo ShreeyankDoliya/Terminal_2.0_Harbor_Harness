@@ -1,8 +1,0 @@
-{
-  "python": "3.12",
-  "bytecode_check": true,
-  "isolated_import": true,
-  "max_api_call_seconds": 5,
-  "zip_compression": "stored",
-  "deterministic_zip_timestamps": "1980-01-01T00:00:00"
-}

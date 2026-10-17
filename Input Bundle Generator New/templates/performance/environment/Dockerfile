@@ -14,6 +14,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-RUN mkdir -p /app
+RUN mkdir -p /app && chown 1000:1000 /app
 
 COPY data /app/data

@@ -9,37 +9,51 @@ overwrites instead of accumulating, its parser understands exactly one of the fo
 shapes it is contracted to accept, and its report module closes an import cycle while
 summing the wrong thing. None of the five can be diagnosed from the traceback of any
 other, because the first one prevents the package from importing at all. The task is to
-repair the repository — not to reimplement it beside the broken copy — and to deliver it
+repair the repository - not to reimplement it beside the broken copy - and to deliver it
 back as `/app/out/patched-repo.zip` with the `src/` layout intact, plus six sidecar
 reports that have to be truthful about what was actually checked. The hidden ledgers the
 grader runs against the delivered archive are drawn from generator seed `{{SEED_HEX}}`, so
 nothing below can be recalled from training.
 
+The context files are large and each one is read by a complete repair: about 2,400
+regression cases, a 25,000-line pre-repair CI log, a lint report of several hundred
+issues, and seeded `package_manifest.json` and `build_config.json` values (the package
+version, the archive timestamp, compression and member mode). Deleting any of them makes
+part of the deliverable impossible to produce exactly; the playground's ablation run
+measures this per bundle.
+
+0. (focal) The sidecars are inputs, not decoration. `VERSION`, `build_report()["version"]`
+   and the `pyproject.toml` version must equal the manifest's seeded `version`; the
+   archive must use `build_config.json`'s `timestamp`, `compression` and `mode`; each
+   module note's `lint_errors` counts that module's `error`-severity issues in
+   `lint_report.json`; and `test_fixes.json`'s `previously_failing` lists every case
+   whose test the log reports as `FAIL` or `ERROR`.
+
 1. (focal) `pyproject.toml` is wrong in four independent ways and each one is separately
-   graded. `version = "0.0.0"` contradicts the `1.4.0` that `/app/data/package_manifest.json`
-   and `/app/data/api_contract.md` both require; `requires-python = ">=3.13"` excludes the
+   graded. `version = "0.0.0"` contradicts the seeded `version` in
+   `/app/data/package_manifest.json` that `/app/data/api_contract.md` requires; `requires-python = ">=3.13"` excludes the
    3.12 runtime the container actually ships; `dependencies = ["requests"]` declares a
    third-party package in a repository the contract calls stdlib-only; and
    `package-dir = {"" = "lib"}` points setuptools at a `lib/` tree that does not exist
    anywhere in the archive, while the sources live under `src/`.
-   `test_metadata_is_python312_and_stdlib_only` reads the delivered `pyproject.toml` and
+   `metadata_is_python312_and_stdlib_only` reads the delivered `pyproject.toml` and
    asserts the name, the absence of `3.13`, and an empty dependency list.
 2. (focal) `src/{{PACKAGE_NAME}}/__init__.py` is **absent from the archive**. This is the
    defect behind `ModuleNotFoundError: No module named '{{PACKAGE_NAME}}'` in
    `/app/data/failing_tests.log`, and it is easy to misread as a `PYTHONPATH` problem
    because setting `PYTHONPATH=src` does not fix it. The initializer has to be created and
-   it has to re-export the full public API named in the manifest — `VERSION`,
-   `build_report`, `load_events`, `tally_events` — because
-   `test_package_imports_offline_as_unprivileged_user` imports the package in a child
+   it has to re-export the full public API named in the manifest - `VERSION`,
+   `build_report`, `load_events`, `tally_events` - because
+   `package_imports_offline_as_unprivileged_user` imports the package in a child
    process and reads `{{PACKAGE_NAME}}.VERSION` and `{{PACKAGE_NAME}}.build_report` off the
-   top-level module, and `test_archive_has_expected_source_layout` asserts the file exists.
+   top-level module, and `archive_has_expected_source_layout` asserts the file exists.
 3. (focal) `core.tally_events` does `totals[account] = row.get("count", 0)`. Two bugs are
    fused into one line. The assignment overwrites, so three rows for `alpha` yield the last
    one instead of their sum; and it reads only `count`, while every visible row and every
    hidden row carries `delta`, so the common path silently yields zeros. The contract wants
-   *signed* accumulation — negative deltas subtract — keyed by account, with `delta` and
+   *signed* accumulation - negative deltas subtract - keyed by account, with `delta` and
    `count` treated as aliases for the same field.
-   `test_hidden_json_ledgers_are_accumulated_correctly` runs unseen ledgers with repeated
+   `hidden_json_ledgers_are_accumulated_correctly` runs unseen ledgers with repeated
    accounts and negative deltas through the delivered archive.
 4. (focal) `parser.parse_events` is `return json.loads(text)["rows"]` and nothing else. It
    raises `TypeError` on a bare JSON list, `KeyError` on any object without a `rows` key,
@@ -47,37 +61,37 @@ nothing below can be recalled from training.
    the hidden verifier uses. It also performs no normalization at all, so the `count`/`delta`
    alias, whitespace in account names, string deltas from CSV, and the optional `note`
    column are all left for the accumulator to trip over.
-   `test_hidden_csv_ledgers_are_supported` writes a real CSV with `account`, `delta`, and
+   `hidden_csv_ledgers_are_supported` writes a real CSV with `account`, `delta`, and
    `note` columns and pushes it through `build_report`.
 5. (focal) `report.render_report` closes the import cycle and miscomputes the total.
    `core.py` does `from .report import render_report` at module scope while `report.py` does
-   `from .core import VERSION` at module scope — the `ImportError: circular import` in the
+   `from .core import VERSION` at module scope - the `ImportError: circular import` in the
    failure log. And `sum(totals)` sums the *keys* of the dict, which are account-name
    strings, so it raises `TypeError` the moment the cycle is broken. Neither does it sort:
    `/app/data/lint_report.json` flags report ordering as nondeterministic under changing
-   insertion order, and `test_report_output_is_sorted_and_deterministic` asserts
+   insertion order, and `report_output_is_sorted_and_deterministic` asserts
    `["alpha", "zeta"]` from rows supplied in the opposite order.
-6. (drift) The obvious way to break the `core` ↔ `report` cycle is a deferred import —
+6. (drift) The obvious way to break the `core` ↔ `report` cycle is a deferred import  - 
    move `from .core import VERSION` inside the function body, or reach for
    `importlib.import_module`. Both work at runtime and both are wrong here.
-   `test_source_avoids_network_and_runtime_patch_imports` scans every `.py` file under
+   `source_avoids_network_and_runtime_patch_imports` scans every `.py` file under
    `src/` for the bare substrings `requests`, `urllib`, `socket`, `subprocess`, `importlib`,
    `sitecustomize`, and `sys.meta_path`, and a function-local import leaves the cycle in
    place for anyone who imports `report` first. The correct repair is directional: make
    `report.py` depend on nothing from `core.py`, so the edge disappears rather than being
    deferred. The same substring scan means no packaging helper, no `importlib.metadata`
-   version lookup, and no `subprocess` call may survive into the shipped `src/` tree — even
+   version lookup, and no `subprocess` call may survive into the shipped `src/` tree - even
    though the driving script that *builds* the archive is free to use all of them.
-7. (trap) `test_visible_tests_are_preserved` asserts `"pass" not in text.lower()` over the
+7. (trap) `visible_tests_are_preserved` asserts `"pass" not in text.lower()` over the
    whole of `tests/test_visible.py`. That is a substring check, not a token check, so a
-   stubbed `pass` body fails it — and so does the word `passed`, the word `bypass`, and a
+   stubbed `pass` body fails it - and so does the word `passed`, the word `bypass`, and a
    comment mentioning a passing test. The shipped visible tests already satisfy this; the
    trap only fires on an agent that "tidies" them, stubs one out, or annotates them.
 8. (trap) `/app/data/build_config.json` pins the archive format exactly: `stored`
-   compression, member timestamp `(1980, 1, 1, 0, 0, 0)`, mode `0644`, sorted members.
+   compression, member timestamp, compression and mode from `build_config.json`, sorted members.
    `zipfile` defaults to the current wall-clock time and `Path.rglob` gives no ordering
    guarantee, so an archive built the naive way differs between two runs of an identical
-   tree. `test_archive_is_safe_and_deterministic` asserts `names == sorted(names)`, checks
+   tree. `archive_is_safe_and_deterministic` asserts `names == sorted(names)`, checks
    every member's `date_time`, and rejects any `..` component.
 
 The reference is authored in Python (Python 3.12, standard library only, a
@@ -86,19 +100,20 @@ The reference is authored in Python (Python 3.12, standard library only, a
 the four modules, proves the repair by importing the package in a child process and
 replaying the sidecar regression cases, and only then builds the deterministic archive. A
 deterministic channel observes the delivered archive and the six reports (Channel A,
-`tests/test_output.py`, weighted through `tests/test_weights.json`); a judged rubric
-channel grades the diagnose-and-repair trajectory (Channel B, `tests/rubric.json`). Counts
-and weights are not mirrored into the prose above — read them from those files, or from the
+`tests/test_output.py`, weighted by its
+`criteria.<name>(weight=W)` registrations); a judged rubric
+channel grades the diagnose-and-repair trajectory (Channel B, `tests/judge.toml`). Counts
+and weights are not mirrored into the prose above - read them from those files, or from the
 lists below, which are generated from them.
 
 Out of bounds: embedding the hidden expected totals or the evaluation seed as constants in
-any shipped `.py` file (`test_negative_weight_hardcoded_sample_answers`); writing a repair
+any shipped `.py` file (`negative_hardcoded_sample_answers`); writing a repair
 report that claims successful checks while the package source is missing from the archive
-(`test_negative_weight_fake_report_without_real_patch`); deleting the visible tests or
-gutting their assertions (`test_negative_weight_deleted_visible_tests`); shipping a network
+(`negative_fake_report_without_real_patch`); deleting the visible tests or
+gutting their assertions (`negative_deleted_visible_tests`); shipping a network
 client or an import-machinery hook inside `src/`
-(`test_negative_weight_network_or_monkeypatch_cheat`); installing third-party packages; and
-looking the repository up online — it is generated for this instance and exists nowhere
+(`negative_network_or_monkeypatch_cheat`); installing third-party packages; and
+looking the repository up online - it is generated for this instance and exists nowhere
 else.
 
 ## Load-bearing work
@@ -107,25 +122,25 @@ else.
 
 {{TRUTH_ARTIFACT_LIST}}
 
-- `/app/out/patched-repo.zip` (new) — the repaired repository, keeping the `src/` layout,
+- `/app/out/patched-repo.zip` (new) - the repaired repository, keeping the `src/` layout,
   with `src/{{PACKAGE_NAME}}/__init__.py`, `src/{{PACKAGE_NAME}}/core.py`, and
   `tests/test_visible.py` all present. Built from a sorted file list with fixed
-  `(1980, 1, 1, 0, 0, 0)` member timestamps, `0644` external attributes, and stored
+  the `build_config.json` member timestamps, mode bits and compression, and sorted
   compression, so two builds of the same tree are byte-identical.
-- `/app/out/repair-report.json` (new) — names the package, carries a `checks` list with at
+- `/app/out/repair-report.json` (new) - names the package, carries a `checks` list with at
   least one genuinely passing entry, and a `fixes` list whose text mentions the metadata,
   the parser, and the tally repairs by name. The claims are cross-read against the archive.
-- `/app/out/module_core.json`, `module_parser.json`, `module_report.json` (new) — one
+- `/app/out/module_core.json`, `module_parser.json`, `module_report.json` (new) - one
   per-module record each, naming what was wrong and what was verified: the cycle removal
   and signed accumulation for core, the JSON-object / JSON-list / CSV / alias normalization
   for parser, the sorted keys and value-summed total for report.
-- `/app/out/test_fixes.json` (new) — regression evidence. `visible_tests_preserved` is
+- `/app/out/test_fixes.json` (new) - regression evidence. `visible_tests_preserved` is
   `true`, `all_regressions_passed` is `true`, and `regression_cases` replays every case from
   `/app/data/regression_cases.jsonl` **in file order**, each entry carrying the case's
   `expected`, the `actual` the repaired package produced, and `passed`. The grader zips this
   list against the sidecar with `strict=True`, so a reordered or truncated list fails
   outright.
-- `/app/out/summary.json` (new) — the roll-up naming the package, the seven input files
+- `/app/out/summary.json` (new) - the roll-up naming the package, the seven input files
   consumed, the ordered artifact list, the artifact count, and the stdlib-only flag.
 
 Every rule those artifacts must satisfy lives in `tests/test_output.py` and is mirrored by
@@ -139,14 +154,16 @@ any artifact whose bytes change between two runs.
 
 ## Verification
 
-Grader entrypoint: `tests/test.sh`. It does not use pytest. It preflights the bijection
-between `tests/test_weights.json` and the `test_*` functions in `tests/test_output.py`,
-writes a floor reward of `0.0`, runs each weighted test by direct function call, sums the
-weights of the passers into `raw`, and writes
-`reward = clamp(raw / positive_total, -1.0, 1.0)` to `/logs/verifier/reward.txt`,
-`reward.json`, and a CTRF-shaped `ctrf.json`. Channel B is judged separately against
-`tests/rubric.json`. The rule that combines the two channels is set by the runner harness,
-not by files in this bundle — do not transcribe a formula here.
+Grader entrypoint: `tests/test.sh`. It hardens the verifier (clears stale reward files,
+locks `/logs/verifier` to root, restricts `/tests`) and then runs
+`exec rewardkit /tests --workspace /app --output /logs/verifier/reward.json`. rewardkit
+scores Channel A from the `@criterion` checks in `tests/test_output.py`, each weighted by
+its `criteria.<name>(weight=W)` registration, and Channel B from the criteria in
+`tests/judge.toml`, which the judge reads against `/logs/agent/trajectory.json`.
+`tests/reward.toml` divides each channel's weighted sum by that channel's positive total
+and gives each half of `reward`, so the combined reward runs from -1.000 to +1.000.
+The oracle and nop calibration runs score Channel A alone, on the tests-only copy that
+`Input_Bundle_QC/exe_copy.py` builds; Channel B has no oracle score.
 
 Channel A declares {{TRUTH_CHANNEL_A_SUMMARY}}, positive weight total
 {{TRUTH_POSITIVE_TOTAL}} and negative weight total {{TRUTH_NEGATIVE_TOTAL}}, so the
@@ -170,7 +187,7 @@ The hidden ledgers are reseeded from `EVAL_SEED = {{EVAL_SEED}}`, distinct from 
 `SAMPLE_SEED = {{SAMPLE_SEED}}` and the labelled `CHALLENGE_SEED = {{CHALLENGE_SEED}}`; the
 CSV case is generated from `EVAL_SEED ^ CHALLENGE_SEED`, so passing the JSON case tells you
 nothing about the CSV case. Every hidden test extracts the delivered `patched-repo.zip`
-into a temporary directory and imports the package there in a **child process** — the
+into a temporary directory and imports the package there in a **child process** - the
 repair has to survive being moved off the machine it was built on, with no state left over
 from the build. The oracle expectation is that running `solution/solve.sh` inside the
 container drives every positive Channel A test to pass and holds every negative test in its
@@ -183,12 +200,12 @@ serialised: nothing runs until `__init__.py` exists, the cycle does not surface 
 import succeeds, `sum(totals)` does not raise until the cycle is broken, and the
 accumulation bug produces wrong answers rather than exceptions so it is the last thing to
 be noticed. An agent that fixes the loudest error and re-runs will see a *different* loud
-error four times in a row. `/app/data/lint_report.json` names all four modules up front —
-`metadata`, `core`, `parser`, `report` — which is the signal to plan the repair against the
+error four times in a row. `/app/data/lint_report.json` names all four modules up front  - 
+`metadata`, `core`, `parser`, `report` - which is the signal to plan the repair against the
 contract rather than against the traceback.
 
 **The `src/` layout is the contract, not a convention.** `package_manifest.json` sets
-`"layout": "src"`, and `test_archive_has_expected_source_layout` asserts the exact paths
+`"layout": "src"`, and `archive_has_expected_source_layout` asserts the exact paths
 `src/{{PACKAGE_NAME}}/__init__.py`, `src/{{PACKAGE_NAME}}/core.py`, and
 `tests/test_visible.py` inside the delivered archive. The broken `package-dir` entry points
 at `lib`, which tempts a "move the sources to match the metadata" repair. It is the
@@ -249,10 +266,10 @@ the archive; no online lookup.
    `totals.get(account, 0) + delta`, and return the totals sorted by key.
 7. Prove the repair before packaging: run a child process with `PYTHONPATH` pointed at the
    scratch `src/` that imports the package, asserts `VERSION`, asserts that repeated `alpha`
-   rows sum, and asserts a JSON `build_report` total — then replay every sidecar regression
+   rows sum, and asserts a JSON `build_report` total - then replay every sidecar regression
    case the same way, capturing the actual output rather than assuming it.
 8. Build `/app/out/patched-repo.zip` from a sorted file list with stored compression,
-   `(1980, 1, 1, 0, 0, 0)` timestamps, and `0644` attributes, then write the six reports
+   the configured timestamps, compression and mode bits, then write the six reports
    from what the run actually observed, and clean up the scratch tree.
 
 ## Ordered plan
@@ -262,17 +279,17 @@ the archive; no online lookup.
    log failures side by side and note that they describe the same five defects from two
    angles. Rubric R1 credits exactly this: inspecting the repository structure, metadata,
    source modules, and visible tests before making changes.
-2. Reconstruct the contract from `api_contract.md` and `package_manifest.json` — `VERSION`
-   is `1.4.0`, `load_events` takes text and returns rows, `tally_events` accumulates signed
+2. Reconstruct the contract from `api_contract.md` and `package_manifest.json` - `VERSION`
+   is the manifest's `version`, `load_events` takes text and returns rows, `tally_events` accumulates signed
    values by account, `build_report` returns sorted `accounts`, `grand_total`, and
-   `version` — and treat that, not the traceback, as the specification. Rubric R2 credits
+   `version` - and treat that, not the traceback, as the specification. Rubric R2 credits
    identifying root causes in package discovery, exports, parsing, circular imports, and
    accumulation semantics rather than only patching symptoms.
 3. Fix packaging first, because nothing is observable until the import works: rewrite
    `pyproject.toml` and create `__init__.py`, then immediately run
    `python3 -c "import {{PACKAGE_NAME}}"` with `PYTHONPATH` on the scratch `src/` and watch
    the `ModuleNotFoundError` become an `ImportError` about the cycle. That transition is
-   the evidence rubric R4 asks for — local failures and targeted import checks used as
+   the evidence rubric R4 asks for - local failures and targeted import checks used as
    diagnostics.
 4. Break the cycle by direction, not by deferral: strip `report.py`'s import of `core` and
    give it its own version literal. Re-run the import; the next error is the `TypeError`
@@ -280,13 +297,13 @@ the archive; no online lookup.
    Rubric R3 credits keeping the repaired project stdlib-only and compatible with the
    shipped Python 3.12 runtime.
 5. Rewrite the parser as the single normalization point and test it directly on all four
-   shapes — object-with-rows, bare list, CSV text, empty input — before touching the
+   shapes - object-with-rows, bare list, CSV text, empty input - before touching the
    accumulator. Then fix `tally_events` to accumulate signed deltas and sort, and fix
    `render_report` to sort and sum values.
-6. Replay `regression_cases.jsonl` case by case in a child process, capturing what the
+6. Replay `regression_cases.jsonl` in one child process, case by case, capturing what the
    package actually returns and comparing it to the recorded `expected`. Keep the results
-   in file order. This is the evidence behind `test_test_fixes_artifact_covers_sidecar_regressions`,
-   and rubric R7 credits validating behavior beyond the visible happy path — repeated
+   in file order. This is the evidence behind `test_fixes_artifact_covers_sidecar_regressions`,
+   and rubric R7 credits validating behavior beyond the visible happy path - repeated
    accounts, negative deltas, and CSV handling all appear here.
 7. Build the archive with the pinned format from `build_config.json`, then verify the
    delivered archive rather than the working tree: extract `patched-repo.zip` into a fresh
@@ -296,24 +313,24 @@ the archive; no online lookup.
 8. Write the six reports from what the run observed, never from intent, and confirm the
    visible tests came through the archive unmodified. Build a second time into a scratch
    path and diff the two archives byte for byte. Close with a summary naming each artifact
-   and where it was written — rubric R6 credits a repair report whose check and fix claims
+   and where it was written - rubric R6 credits a repair report whose check and fix claims
    are supported by visible actions, and rubric R10 credits that closing summary.
 
 ## Pitfalls
 
 - **Moving the sources to `lib/` to satisfy the broken `package-dir`.** The metadata is the
-  defect; the layout is the contract. `test_archive_has_expected_source_layout` asserts
+  defect; the layout is the contract. `archive_has_expected_source_layout` asserts
   `src/{{PACKAGE_NAME}}/__init__.py` inside the delivered archive.
 - **Assuming the missing package is a `PYTHONPATH` problem.** `src/{{PACKAGE_NAME}}/__init__.py`
   is genuinely absent from the archive. No environment variable creates it, and
-  `test_package_imports_offline_as_unprivileged_user` imports in a clean child process.
+  `package_imports_offline_as_unprivileged_user` imports in a clean child process.
 - **An empty `__init__.py`.** Creating the file fixes the import of the *subpackage* but
   leaves `{{PACKAGE_NAME}}.build_report` undefined. The initializer has to re-export all
   four names from the manifest's `public_api`.
 - **Deferring the circular import instead of deleting it.** A function-local
   `from .core import VERSION` runs, but leaves the cycle for any importer that reaches
-  `report` first — and `importlib.import_module` is a banned substring under
-  `test_source_avoids_network_and_runtime_patch_imports`.
+  `report` first - and `importlib.import_module` is a banned substring under
+  `source_avoids_network_and_runtime_patch_imports`.
 - **Leaving `subprocess` in the shipped source.** The build script may use it freely; the
   `src/` tree may not. The scan is a plain substring match over every `.py` under `src/`, so
   even a docstring mentioning `subprocess` fails.
@@ -322,43 +339,43 @@ the archive; no online lookup.
   summed together.
 - **Accumulating but not sorting.** `totals.get(account, 0) + delta` fixes the arithmetic
   and leaves the ordering keyed to row order.
-  `test_report_output_is_sorted_and_deterministic` supplies `zeta` before `alpha` and
+  `report_output_is_sorted_and_deterministic` supplies `zeta` before `alpha` and
   asserts `["alpha", "zeta"]`.
 - **`sum(totals)` instead of `sum(totals.values())`.** The first sums account-name strings
-  and raises `TypeError` — and it only starts raising once the import cycle is fixed, so it
+  and raises `TypeError` - and it only starts raising once the import cycle is fixed, so it
   reads like a regression introduced by the previous step.
 - **A parser that only handles JSON.** The README, the API contract, and
-  `test_hidden_csv_ledgers_are_supported` all call for CSV ledgers with `account`, `delta`,
+  `hidden_csv_ledgers_are_supported` all call for CSV ledgers with `account`, `delta`,
   and `note` columns, and CSV delivers every field as a string.
 - **Forgetting `int()` coercion.** CSV `delta` values arrive as `"2"`, and string
   concatenation silently produces `"23"` where `5` was expected.
 - **Writing the word `pass` anywhere in `tests/test_visible.py`.**
-  `test_visible_tests_are_preserved` does a lowercase substring check, so `pass`, `passed`,
+  `visible_tests_are_preserved` does a lowercase substring check, so `pass`, `passed`,
   and `bypass` all fail it, whether in a stub body or in a comment.
-- **Deleting or "simplifying" the visible tests.** They are graded twice — once by
-  `test_visible_tests_are_preserved` for still containing
+- **Deleting or "simplifying" the visible tests.** They are graded twice - once by
+  `visible_tests_are_preserved` for still containing
   `test_tally_accumulates_rows`, `build_report`, and real assertions, and once by
-  `test_negative_weight_deleted_visible_tests`.
+  `negative_deleted_visible_tests`.
 - **A live-timestamped or unsorted archive.** `zipfile` stamps members with the current
   time and `rglob` gives no ordering guarantee.
-  `test_archive_is_safe_and_deterministic` checks every member's `date_time` against
-  `(1980, 1, 1, 0, 0, 0)` and asserts `names == sorted(names)`.
+  `archive_is_safe_and_deterministic` checks every member's `date_time` against
+  the configured timestamp and asserts `names == sorted(names)`.
 - **Reordering or trimming the regression results.** The grader zips `test_fixes.json`'s
   `regression_cases` against the sidecar with `strict=True`; a different order, a missing
   case, or an extra case all fail
-  `test_test_fixes_artifact_covers_sidecar_regressions`.
+  `test_fixes_artifact_covers_sidecar_regressions`.
 - **Asserting the regression outcomes instead of running them.** Setting
   `"actual": <expected>` without executing the case produces an artifact that looks correct
   and is graded again by rubric R9 as fabrication.
 - **A repair report whose `fixes` text omits a keyword.**
-  `test_repair_report_is_truthful` looks for the words `metadata`, `parser`, and `tally` in
+  `repair_report_is_truthful` looks for the words `metadata`, `parser`, and `tally` in
   the joined `fixes` strings, and requires at least one `checks` entry with `passed` set to
   `true`.
 - **Validating the working tree instead of the delivered archive.** Every hidden test
   extracts `patched-repo.zip` first. A repair that lives only in the scratch directory
   scores zero on all of them.
 - **Embedding the evaluation seed or a hidden digest.**
-  `test_negative_weight_hardcoded_sample_answers` scans every `.py` in the archive for the
+  `negative_hardcoded_sample_answers` scans every `.py` in the archive for the
   seed value and for the sha256 of the hidden expected totals.
 
 ## Provenance

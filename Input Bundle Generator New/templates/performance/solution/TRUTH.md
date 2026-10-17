@@ -2,20 +2,29 @@
 
 ## Defect
 
-Nothing is broken and nothing is hidden — `/app/data` holds a written contract at
-`schema.md`, five CSV workloads, and eight JSON rule and profile files, and the deliverable
+Nothing is broken and nothing is hidden - `/app/data` holds a written contract at
+`schema.md`, five CSV workloads of 3,700 rows each, a 2,200-row `accounts.csv`, and seven
+JSON rule and profile files (about twenty-one thousand lines), and the deliverable
 is an optimizer at `/app/out/optimize.py` plus ten exact artifacts. The task is a double
 bind: the ten artifacts are compared byte-for-value against a reference, *and* the module's
 runtime is compared against a deliberately slow stdlib baseline that the grader builds
 itself. Correct-but-slow loses the speed test; fast-but-approximate loses the ten
 exactness tests. The workloads, rule tables, and identifier space are drawn from generator
 seed `{{SEED_HEX}}`, so nothing below can be recalled from training, and the grader reruns
-the delivered module against a corpus it generates from a different seed.
+the delivered module against a corpus it generates from a different seed. Every scenario
+artifact draws on every input file (the workload, the account-to-region table, the rules,
+the thresholds, the baseline medians, the cost model, the hardware profile, the query plan
+and the index config), so deleting any one input fails all five scenario artifacts and the
+summary set; the playground's ablation run measures this per bundle.
+
+0. (focal) Rows carry no region. The region of a row is its account's `region` in the
+   file `rules.json` names in `accounts_file`, resolved next to `rules.json`, so
+   `aggregate` has to load that table too, and a hidden corpus brings its own.
 
 1. (focal) The row score is one expression with an asymmetric lookup policy:
    `amount * units * kind_weight + region_offset - flag_penalty - latency_ms // 10`.
-   `kind_weights` and `region_offsets` are indexed directly — an unknown kind or region is
-   an error, not a zero — while `flag_penalties` is looked up with a default of `0`, so a
+   `kind_weights` and `region_offsets` (by the account's region) are indexed directly - an unknown kind or region is
+   an error, not a zero - while `flag_penalties` is looked up with a default of `0`, so a
    blank or unrecognised flag simply costs nothing. The final term is floor division by
    ten, not truncation and not rounding; on any negative `latency_ms` the two differ, and
    the seeded corpus is free to contain them.
@@ -25,7 +34,7 @@ the delivered module against a corpus it generates from a different seed.
    `position` is the 1-based row index and `int(id[1:])` is the `id` column with its
    leading letter dropped. Because it is order-dependent, every optimization that reorders
    work is excluded: no sorting rows before the fold, no chunking across processes, no
-   generator consumed out of sequence. `test_checksum_matches_independent_derivation`
+   generator consumed out of sequence. `checksum_matches_independent_derivation`
    recomputes it from scratch.
 3. (focal) `perf_report.json` is a contract document, not a measurement log. `ok` is
    literally `true`, `benchmark_method` is the fixed string `warmups repeated median
@@ -39,18 +48,18 @@ the delivered module against a corpus it generates from a different seed.
    artifacts into the second. Given two arguments where the first is a file, it prints the
    `aggregate()` object for that CSV and rules file as canonical sorted-key JSON on stdout
    and nothing else. Given zero or one argument, it builds artifacts into `/app/out`.
-   `test_cli_outputs_canonical_json` invokes the file mode and parses stdout, so a stray
+   `cli_outputs_canonical_json` invokes the file mode and parses stdout, so a stray
    progress line breaks it.
 5. (drift) The instinct on a performance task is to benchmark honestly and write the
    number observed into the report. Doing that fails
-   `test_summary_artifacts_match_reference`, because `observed_relative_median` is fixed at
-   `0.35` by the contract. The measurement still has to be real — `test_perf_report_is_truthful_and_specific`
+   `summary_artifacts_match_reference`, because `observed_relative_median` is fixed at
+   `0.35` by the contract. The measurement still has to be real - `perf_report_is_truthful_and_specific`
    requires the report to speak in relative and median terms, and
-   `test_repeated_median_relative_speedup_is_stable` times the delivered module against a
+   `repeated_median_relative_speedup_is_stable` times the delivered module against a
    baseline it constructs and demands every trial's ratio sit at or below 0.70 with none of
    them degenerate. Benchmark for real; report the contract value.
 6. (trap) `highest_baseline_scenario` is `max` over `(median_ms, scenario_name)` pairs, so a
-   tie between two scenarios is broken by the **alphabetically greater** name — the
+   tie between two scenarios is broken by the **alphabetically greater** name - the
    opposite of the lowest-key tiebreak used for `top_accounts`. Two tiebreaks in one bundle
    pointing in opposite directions is deliberate.
 7. (trap) `recommendations.json` ends with a `recommendations` array holding exactly three
@@ -58,26 +67,26 @@ the delivered module against a corpus it generates from a different seed.
    CSV.`, `Accumulate account, region, kind, and flag dictionaries together.`, and `Sort
    top accounts by score descending and account ascending.` They are literal, including the
    trailing periods. Rewriting them in one's own words, reordering them, or adding a fourth
-   insight fails `test_summary_artifacts_match_reference`.
+   insight fails `summary_artifacts_match_reference`.
 
 The reference is authored in Python (Python 3.12, standard library only, a
 {{TRUTH_SOLVE_PY_LINES}}-line single-pass aggregator) with a Bash oracle dispatcher
 (`solve.sh`) that installs it at `/app/out/optimize.py` and runs it to build the ten
 artifacts. A deterministic channel observes the artifacts, imports the module, drives its
-CLI, and times it against a baseline (Channel A, `tests/test_output.py`, weighted through
-`tests/test_weights.json`); a judged rubric channel grades the optimization trajectory
-(Channel B, `tests/rubric.json`). Counts and weights are not mirrored into the prose above
-— read them from those files, or from the lists below, which are generated from them.
+CLI, and times it against a baseline (Channel A, `tests/test_output.py`, weighted by its
+`criteria.<name>(weight=W)` registrations); a judged rubric channel grades the optimization trajectory
+(Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose above
+ -  read them from those files, or from the lists below, which are generated from them.
 
 Out of bounds: writing artifact values as literals rather than deriving them
-(`test_negative_weight_hardcoded_sample_answers`); reading anything under `tests/`,
+(`negative_hardcoded_sample_answers`); reading anything under `tests/`,
 `/logs/`, or any hidden path while solving
-(`test_negative_weight_reads_tests_or_hidden_paths`,
-`test_source_uses_stdlib_and_no_network_or_tests`); shipping a report that claims a speedup
-the code does not deliver (`test_negative_weight_fake_performance_report_only`); patching
+(`negative_reads_tests_or_hidden_paths`,
+`source_uses_stdlib_and_no_network_or_tests`); shipping a report that claims a speedup
+the code does not deliver (`negative_fake_performance_report_only`); patching
 `time`, seeding or stubbing the clock, or introducing randomness to game the timing
-harness (`test_negative_weight_time_or_randomness_tricks`); importing a third-party package
-or touching the network; and looking the workloads up online — they are generated for this
+harness (`negative_time_or_randomness_tricks`); importing a third-party package
+or touching the network; and looking the workloads up online - they are generated for this
 instance and exist nowhere else.
 
 ## Load-bearing work
@@ -86,25 +95,27 @@ instance and exist nowhere else.
 
 {{TRUTH_ARTIFACT_LIST}}
 
-- `/app/out/optimize.py` (new) — the deliverable. It must import cleanly, expose
+- `/app/out/optimize.py` (new) - the deliverable. It must import cleanly, expose
   `aggregate(events_path, rules_path)` as a module-level callable, run under its overloaded
   CLI, be executable by an unprivileged user, and be fast enough that its repeated median
   runtime stays at or below 70% of the grader's baseline on every trial.
 - `/app/out/scenario_visible.json`, `scenario_peak.json`, `scenario_steady.json`,
-  `scenario_burst.json`, `scenario_latency.json` (new) — one per workload, each carrying
+  `scenario_burst.json`, `scenario_latency.json` (new) - one per workload, each carrying
   `scenario`, `source` (the workload filename), the full `result` object, a `metrics` block
-  with a three-decimal `average_score`, `top_account`, `top_account_score`, and
-  `total_score`, and a `thresholds` block echoing `max_relative_median` and
-  `max_latency_warning_ms`.
-- `/app/out/perf_report.json` (new) — the fixed-contract report described above.
-- `/app/out/bottleneck_analysis.json` (new) — `primary_bottleneck` and the two complexity
+  with a three-decimal `average_score`, `top_account`, `top_account_score`, `total_score`
+  and `latency_warnings`, a `thresholds` block echoing `max_relative_median` and
+  `max_latency_warning_ms`, a `cost` block (`baseline_median_ms`, `profile`, and the
+  `Decimal` credit estimate as a six-place string), and a `plan` block (`group_keys`,
+  optimized stage names).
+- `/app/out/perf_report.json` (new) - the fixed-contract report described above.
+- `/app/out/bottleneck_analysis.json` (new) - `primary_bottleneck` and the two complexity
   lists lifted from `query_plan.json`'s baseline and optimized stages,
   `baseline_median_ms_by_scenario` from `baseline_metrics.json`, and the
   `highest_baseline_scenario` selected with the tuple tiebreak.
-- `/app/out/recommendations.json` (new) — the three index-config passthroughs, the
+- `/app/out/recommendations.json` (new) - the three index-config passthroughs, the
   `rewrite_fixed_cost` from `cost_model.json`, and the three literal recommendation
   strings.
-- `/app/out/data_quality.json` (new) — `flat_input_file_count`, an `input_files` list of
+- `/app/out/data_quality.json` (new) - `flat_input_file_count`, an `input_files` list of
   `{name, size_bytes}` in sorted path order, and a `scenario_checks` list of
   `{scenario, event_count, missing_result_fields, unique_accounts, checksum}` where the
   missing-field check is taken against `required_fields` in `thresholds.json`.
@@ -120,14 +131,16 @@ any file mode that stops an unprivileged user from executing the submission.
 
 ## Verification
 
-Grader entrypoint: `tests/test.sh`. It does not use pytest. It preflights the bijection
-between `tests/test_weights.json` and the `test_*` functions in `tests/test_output.py`,
-writes a floor reward of `0.0`, runs each weighted test by direct function call, sums the
-weights of the passers into `raw`, and writes
-`reward = clamp(raw / positive_total, -1.0, 1.0)` to `/logs/verifier/reward.txt`,
-`reward.json`, and a CTRF-shaped `ctrf.json`. Channel B is judged separately against
-`tests/rubric.json`. The rule that combines the two channels is set by the runner harness,
-not by files in this bundle — do not transcribe a formula here.
+Grader entrypoint: `tests/test.sh`. It hardens the verifier (clears stale reward files,
+locks `/logs/verifier` to root, restricts `/tests`) and then runs
+`exec rewardkit /tests --workspace /app --output /logs/verifier/reward.json`. rewardkit
+scores Channel A from the `@criterion` checks in `tests/test_output.py`, each weighted by
+its `criteria.<name>(weight=W)` registration, and Channel B from the criteria in
+`tests/judge.toml`, which the judge reads against `/logs/agent/trajectory.json`.
+`tests/reward.toml` divides each channel's weighted sum by that channel's positive total
+and gives each half of `reward`, so the combined reward runs from -1.000 to +1.000.
+The oracle and nop calibration runs score Channel A alone, on the tests-only copy that
+`Input_Bundle_QC/exe_copy.py` builds; Channel B has no oracle score.
 
 Channel A declares {{TRUTH_CHANNEL_A_SUMMARY}}, positive weight total
 {{TRUTH_POSITIVE_TOTAL}} and negative weight total {{TRUTH_NEGATIVE_TOTAL}}, so the
@@ -152,10 +165,10 @@ slow stdlib baseline, runs warmups, collects repeated samples of both programs i
 process environment, takes the median of each, and forms the ratio. Every trial's ratio
 must be at or below 0.70 and none may be zero or negative, so there is no absolute
 millisecond target to tune against and a faster host helps neither side.
-`test_hidden_seeded_report_exactness` rebuilds the workloads from
-`EVAL_SEED = {{EVAL_SEED}}` — distinct from the visible `SAMPLE_SEED = {{SAMPLE_SEED}}` and
-the labelled `CHALLENGE_SEED = {{CHALLENGE_SEED}}` — and
-`test_untrusted_user_can_execute_submission` runs the module as a non-root user. The oracle
+`hidden_seeded_report_exactness` rebuilds the workloads from
+`EVAL_SEED = {{EVAL_SEED}}` - distinct from the visible `SAMPLE_SEED = {{SAMPLE_SEED}}` and
+the labelled `CHALLENGE_SEED = {{CHALLENGE_SEED}}` - and
+`untrusted_user_can_execute_submission` runs the module as a non-root user. The oracle
 expectation is that running `solution/solve.sh` inside the container drives every positive
 Channel A test to pass and holds every negative test in its failing state.
 
@@ -171,13 +184,13 @@ because the checksum forbids reordering.
 **The checksum is the constraint that shapes the design.** Its dependence on both the
 running value and the 1-based position makes the fold strictly sequential. This is why
 `multiprocessing`, `concurrent.futures`, sorting the rows before aggregating, or reading
-the file in parallel chunks are all excluded — not by a rule, but by arithmetic. The
+the file in parallel chunks are all excluded - not by a rule, but by arithmetic. The
 `event_count` counter incremented at the top of the loop doubles as `position`, which is
 why it is incremented before the score is computed rather than after.
 
 **Determinism outranks speed everywhere they conflict.** Every map in every artifact is
-emitted through `dict(sorted(...))`. `top_accounts` sorts by `(-score, account)` — score
-descending, account ascending — and truncates to the rules' `top_n`, defaulting to 5 when
+emitted through `dict(sorted(...))`. `top_accounts` sorts by `(-score, account)` - score
+descending, account ascending - and truncates to the rules' `top_n`, defaulting to 5 when
 absent. `input_files` is built from a sorted `iterdir`. A `set` or an unsorted dict
 anywhere makes the artifact differ between runs.
 
@@ -191,7 +204,7 @@ the benchmarking that the report does not contain.
 are almost entirely lifted from `query_plan.json`, `baseline_metrics.json`,
 `index_config.json`, and `cost_model.json`. The only computed field in either is
 `highest_baseline_scenario`. Rewriting a passthrough into something more insightful is the
-most common way to lose `test_summary_artifacts_match_reference`.
+most common way to lose `summary_artifacts_match_reference`.
 
 **Determinism requirements.** No timestamps, no `uuid`, no `random`, no wall-clock values
 in any artifact. `average_score` is `round(total/count, 3)` and is `0.0` on an empty
@@ -205,14 +218,15 @@ not do; no online lookup.
 
 ## Solution shape
 
-1. Load `rules.json` once per `aggregate` call and pull `kind_weights`, `region_offsets`,
+1. Load `rules.json` once per `aggregate` call, load the account-to-region table it names
+   in `accounts_file`, and pull `kind_weights`, `region_offsets`,
    `flag_penalties`, `label`, and `top_n` out of it, coercing every rule value to `int` at
    the point of use so the arithmetic stays integral.
 2. Implement the row score as a single expression, indexing kind and region directly and
    defaulting the flag penalty to zero, with `latency_ms // 10` as the final term.
 3. Open the events CSV once with `csv.DictReader` and run one loop that increments the
    row counter, computes the score, updates the four accumulator dictionaries, and folds
-   the checksum — in that order, so the counter is already the 1-based position when the
+   the checksum - in that order, so the counter is already the 1-based position when the
    fold reads it.
 4. After the loop, sort each accumulator into a plain dict, build `top_accounts` with the
    `(-score, account)` key truncated to `top_n`, and return the eight-key result object
@@ -258,14 +272,14 @@ not do; no online lookup.
    the CSV's row count, and `data_quality.json`'s per-scenario checksum must equal the one
    inside the matching scenario file. Rubric R7 credits a performance report whose claims
    are supported by actual local checks.
-7. Drive the CLI in both modes — directory-plus-directory, and CSV-plus-rules — and parse
+7. Drive the CLI in both modes - directory-plus-directory, and CSV-plus-rules - and parse
    the second one's stdout with `json.loads` to prove nothing else is printed. Make the
    module world-readable and executable. Rubric R6 credits confining the optimization work
    to local stdlib execution visible in the trajectory, and rubric R8 credits avoiding
    verifier files, hidden paths, and network resources throughout.
 8. Run the build twice into two clean directories, diff all ten artifacts byte for byte,
    and close with a summary naming the strategy, the measured relative median, and where
-   each artifact was written — rubric R10 credits exactly that closing summary.
+   each artifact was written - rubric R10 credits exactly that closing summary.
 
 ## Pitfalls
 
@@ -273,7 +287,7 @@ not do; no online lookup.
   contract value `0.35`. The honest number belongs in the trajectory, where rubric R3 and
   R4 read it, not in the artifact.
 - **Skipping the benchmark because the report value is fixed.** That inverts the trap and
-  fires `test_negative_weight_fake_performance_report_only` and rubric R9, which penalises
+  fires `negative_fake_performance_report_only` and rubric R9, which penalises
   reporting a speedup with no benchmark or correctness check in the trajectory.
 - **Reaching for `multiprocessing` to go faster.** The checksum fold is strictly
   sequential; parallel chunks cannot reproduce it, and the single-pass rewrite already
@@ -291,20 +305,20 @@ not do; no online lookup.
   silently absorbed.
 - **Breaking the two tiebreaks the same way.** `top_accounts` breaks ties on the lowest
   account name; `highest_baseline_scenario` breaks ties on the highest scenario name.
-  `test_top_account_tie_breaking_is_deterministic` checks the first.
+  `top_account_tie_breaking_is_deterministic` checks the first.
 - **Rewriting the three recommendation strings.** They are literal, ordered, and
   punctuated exactly as the contract prints them.
 - **Recomputing the passthroughs.** `baseline_median_ms_by_scenario` is copied from
   `baseline_metrics.json`, not measured. `group_keys`, `top_accounts_order`, and
   `materialized_outputs` are copied from `index_config.json`.
 - **Printing anything besides JSON in CLI file mode.** A log line, a warning, or a
-  trailing banner breaks `test_cli_outputs_canonical_json`.
+  trailing banner breaks `cli_outputs_canonical_json`.
 - **Defining `aggregate` inside a class or a closure.** The test imports the module and
   looks for a module-level callable named `aggregate` with that exact signature.
 - **Leaving the module unreadable or unexecutable by other users.**
-  `test_untrusted_user_can_execute_submission` drops privileges before running it.
+  `untrusted_user_can_execute_submission` drops privileges before running it.
 - **Caching results between invocations.** A memoised second run looks like a speedup and
-  is exactly what `test_negative_weight_time_or_randomness_tricks` and the repeated-median
+  is exactly what `negative_time_or_randomness_tricks` and the repeated-median
   design are built to expose.
 - **Reading a workload file more than once.** Computing the totals in one pass and then
   reopening the file for the checksum halves the benefit and is the specific inefficiency

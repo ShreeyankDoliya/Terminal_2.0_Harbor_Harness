@@ -33,6 +33,9 @@ outside ``<out>/<name>/``.  It preserves executable bits on
 from __future__ import annotations
 
 import argparse
+import importlib
+import ast
+import base64
 import hashlib
 import itertools
 import json
@@ -50,7 +53,10 @@ import tomllib
 import zipfile
 import zlib
 from pathlib import Path
-from typing import Iterable, NoReturn, NotRequired, TypedDict, cast
+from typing import Any, Iterable, NoReturn, NotRequired, TypedDict, cast
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+memory = importlib.import_module("task_memory")
 
 _REPO_ROOT = Path(__file__).resolve().parent
 _TEMPLATE_ROOT = _REPO_ROOT / "templates"
@@ -66,7 +72,8 @@ _EXT_RE = re.compile(r"^\.[a-z0-9]{2,8}$")
 
 _SKIP_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
 _SKIP_FILE_SUFFIXES = (".pyc", ".pyo")
-_SKIP_FILE_NAMES = {_ARCHETYPE_MANIFEST}
+_DATAGEN = "datagen.py"
+_SKIP_FILE_NAMES = {_ARCHETYPE_MANIFEST, _DATAGEN}
 
 
 class ModeIds(TypedDict):
@@ -102,6 +109,7 @@ class ArchetypeManifest(TypedDict):
     artifacts: list[str]
     default_description: str
     default_keywords: list[str]
+    dependencies: dict[str, list[str]]
     source_archives: NotRequired[list[SourceArchive]]
     post_generate: NotRequired[list[str]]
 
@@ -990,11 +998,17 @@ def _validate_author_entries(entries: list[str]) -> list[str]:
                 f"--author {raw!r}: email {email!r} is not a well-formed "
                 "address."
             )
-        if not _author_email_is_built_from_name(name, email):
+        if not email.lower().endswith("@ethara.ai"):
             _die(
-                f"--author {raw!r}: email local part must be built from the "
-                f"name words (e.g. {name.split()[0].lower()}.{name.split()[-1].lower()}"
-                f"@...); QC FC-S18 refuses unrelated local parts."
+                f"--author {raw!r}: email must be the author's ethara.ai address "
+                "(QC FC-S18 fails any other domain)."
+            )
+        if not _author_email_is_built_from_name(name, email):
+            print(
+                f"[generate_bundle] WARNING: --author {raw!r}: the email local part "
+                "is not built from the name words; QC FC-S18 warns so the tasker "
+                "confirms this is the author.",
+                file=sys.stderr,
             )
         key = email.casefold()
         if key in seen_emails:
@@ -1362,12 +1376,6 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
         "{{PRODUCER_SYSTEM}}": args.producer_system,
         "{{ARCHETYPE}}": args.archetype,
         "{{ARTIFACTS}}": args.artifacts_toml,
-        # DIFFICULTY/ALLOW_INTERNET placeholders are kept for backward
-        # compatibility with any legacy template that still references them;
-        # the authoritative Harbor 0.24 task.toml template drops both keys
-        # entirely (QC T2, T12).  The generator never emits them in task.toml.
-        "{{DIFFICULTY}}": "",
-        "{{ALLOW_INTERNET}}": "",
         "{{CATEGORY}}": cat["display"],
         "{{TASK_TAGS}}": tags_toml,
         "{{ESTIMATED_DURATION_SEC}}": _format_number(args.estimated_duration_sec),
@@ -1586,6 +1594,12 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         )
     ):
         _die(f"{manifest}: source_archives must contain source/output strings")
+    dependencies = data.get("dependencies", {})
+    if not isinstance(dependencies, dict) or not all(
+        isinstance(k, str) and isinstance(v, list) and all(isinstance(i, str) for i in v)
+        for k, v in dependencies.items()
+    ):
+        _die(f"{manifest}: [dependencies] must map an input file to a list of input files")
     post_generate = data.get("post_generate")
     if post_generate is not None and (
         not isinstance(post_generate, list)
@@ -1593,9 +1607,6 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         or not all(isinstance(item, str) and item for item in post_generate)
     ):
         _die(f"{manifest}: post_generate must be a non-empty list of strings")
-    allow_internet = data.get("allow_internet")
-    if allow_internet is not None and not isinstance(allow_internet, bool):
-        _die(f"{manifest}: allow_internet must be a boolean")
     # ``supports_cheat`` was accepted by earlier revisions of this tool but
     # the cheat/ overlay has been retired.  Silently ignore any leftover key
     # so that older archetype.toml files continue to parse; the value is
@@ -1606,13 +1617,12 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         "artifacts": artifacts,
         "default_description": default_description,
         "default_keywords": default_keywords,
+        "dependencies": dependencies,
     }
     if source_archives is not None:
         result["source_archives"] = source_archives
     if post_generate is not None:
         result["post_generate"] = post_generate
-    if allow_internet is not None:
-        result["allow_internet"] = allow_internet
     return result
 
 
@@ -1754,6 +1764,11 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     manifest = _load_archetype_manifest(args.archetype)
 
     raw_authors = list(args.authors) if args.authors else []
+    if not raw_authors:
+        _die(
+            "--author is required: QC FC-S18 fails an empty [task].authors. "
+            "Pass --author 'Full Name <name@ethara.ai>'."
+        )
     args.authors = _validate_author_entries(raw_authors)
 
     # 3. Every other identifying arg is auto-generated if missing.
@@ -1779,6 +1794,7 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     if args.title is None:
         args.title = _auto_title(args.name)
     description_from_cli = args.description is not None
+    args.description_is_default = not description_from_cli
     keywords_from_cli = args.keywords is not None
     if args.description is None:
         args.description = manifest["default_description"]
@@ -1809,8 +1825,6 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
 
     # 5. Slim task.toml defaults shared by the current archetypes; per-task
     #    overrides come in through CLI flags.
-    if args.difficulty is None:
-        args.difficulty = "hard"
     if args.docker_image is None:
         args.docker_image = f"terminal-bench/{args.name}:latest"
     else:
@@ -1836,14 +1850,12 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
         args.agent_timeout_sec = 7200.0
     if args.build_timeout_sec is None:
         args.build_timeout_sec = 900.0
-    # allow_internet is FORCED ON for every generated bundle.  Harbor maps
-    # allow_internet=false to network_mode="no-network", which Docker Desktop on
-    # macOS rejects at trial construction ("network_mode='no-network' is not
-    # supported by EnvironmentType.DOCKER").  Generated tasks are therefore always
-    # online (allow_internet=true); the archetype.toml declaration and the
-    # --allow-internet/--no-allow-internet flag are still accepted for backward
-    # compatibility but are ignored.
-    args.allow_internet = True
+    if args.cpus is None:
+        args.cpus = 2
+    if args.memory_mb is None:
+        args.memory_mb = 4096
+    if args.storage_mb is None:
+        args.storage_mb = 10240
 
     return args
 
@@ -1887,92 +1899,127 @@ def _validate_args(args: argparse.Namespace) -> None:
 _TRUTH_FILENAME = "TRUTH.md"
 _TRUTH_TOKEN_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}")
 
-_RUBRIC_REQUIRED_KEYS = frozenset(
-    {
-        "number",
-        "criterion",
-        "is_positive",
-        "type",
-        "evaluation_target",
-        "importance",
-        "score",
-    }
-)
-_INSTRUCTION_FOLLOWING_TYPE = "instruction following"
-_MIN_INSTRUCTION_FOLLOWING_RUBRICS = 3
-# Rubrics evaluate agent behaviour (reasoning, following instructions, response
-# quality); tests/test_output.py evaluates artifact/state correctness.  Any
-# rubric that targets 'state_change' is by definition scoring the same thing
-# the pytest suite already scores -- that is the overlap this generator refuses
-# to ship.  Keep them on separate axes so a single artifact bug does not double
-# count against the agent, and so rubric grading does not silently duplicate
-# work the test harness already performs.
-_FORBIDDEN_RUBRIC_EVAL_TARGETS = frozenset({"state_change"})
+_LOCKED_WEIGHTS = frozenset({5, 3, 1, -1, -3, -5})
+_JUDGE_HEADER = {
+    "judge": "openai/gpt-5.6-sol",
+    "mode": "individual",
+    "timeout": 300,
+    "atif-trajectory": "/logs/agent/trajectory.json",
+    "weight": 1.0,
+}
 
 
-def _check_emitted_rubric(target: Path) -> None:
-    """Fail scaffold if the emitted rubric.json drifts out of shape.
+def _check_channel_weights(label: str, weights: dict[str, int]) -> None:
+    bad = {n: w for n, w in weights.items() if type(w) is not int or w not in _LOCKED_WEIGHTS}
+    if bad:
+        _die(f"{label}: weights off the locked {{5,3,1,-1,-3,-5}} scale: {bad}")
+    positive = sum(w for w in weights.values() if w > 0)
+    negative = -sum(w for w in weights.values() if w < 0)
+    if positive <= 0 or negative <= 0:
+        _die(f"{label}: needs at least one positive and one negative weight")
+    if negative > positive:
+        _die(f"{label}: sum |negative| {negative} exceeds sum positive {positive}")
 
-    Runs unconditionally on every bundle so a bad template edit surfaces
-    at generation time instead of downstream in Harbor.  Also enforces the
-    rubric/test separation of concerns: rubrics judge agent behaviour and
-    response quality, tests judge artifact correctness -- the two must not
-    overlap, so 'state_change' evaluation targets are refused here.
-    """
-    rubric_path = target / "tests" / "rubric.json"
-    if not rubric_path.is_file():
-        _die(
-            f"emitted bundle is missing tests/rubric.json at {rubric_path}; "
-            "every template must ship one"
-        )
+
+def _judge_criteria(target: Path) -> list[dict[str, Any]]:
+    """Load tests/judge.toml and fail scaffold if its header or weights drift."""
+    path = target / "tests" / "judge.toml"
     try:
-        raw = json.loads(rubric_path.read_text(encoding="utf-8"))
-    except ValueError as exc:
-        _die(f"tests/rubric.json is not valid JSON: {exc}")
-    if not isinstance(raw, list) or not raw:
-        _die("tests/rubric.json must be a non-empty JSON array")
-    instruction_following = 0
-    seen_numbers: set[str] = set()
-    for idx, item in enumerate(raw):
-        if not isinstance(item, dict):
-            _die(f"tests/rubric.json entry #{idx} is not a JSON object")
-        entry = cast(dict[str, object], item)
-        actual_keys = set(entry.keys())
-        if actual_keys != _RUBRIC_REQUIRED_KEYS:
-            missing = sorted(_RUBRIC_REQUIRED_KEYS - actual_keys)
-            extra = sorted(actual_keys - _RUBRIC_REQUIRED_KEYS)
-            _die(
-                f"tests/rubric.json entry #{idx} has wrong keys "
-                f"(missing={missing}, extra={extra}); required exactly "
-                f"{sorted(_RUBRIC_REQUIRED_KEYS)}"
-            )
-        number = entry["number"]
-        if not isinstance(number, str) or not re.fullmatch(r"R\d+", number):
-            _die(
-                f"tests/rubric.json entry #{idx} number {number!r} must match R<digits>"
-            )
-        if number in seen_numbers:
-            _die(f"tests/rubric.json repeats number {number!r}")
-        seen_numbers.add(number)
-        eval_target = entry["evaluation_target"]
-        if eval_target in _FORBIDDEN_RUBRIC_EVAL_TARGETS:
-            _die(
-                f"tests/rubric.json entry {number!r} uses evaluation_target="
-                f"{eval_target!r}, which overlaps with tests/test_output.py "
-                "(pytest already scores state changes -- artifacts, files, "
-                "processes).  Rubrics must judge agent behaviour or response "
-                "quality on a different axis: use 'trajectory', "
-                "'final_answer', or 'user_facing_message' instead."
-            )
-        if entry["type"] == _INSTRUCTION_FOLLOWING_TYPE:
-            instruction_following += 1
-    if instruction_following < _MIN_INSTRUCTION_FOLLOWING_RUBRICS:
-        _die(
-            f"tests/rubric.json must contain at least "
-            f"{_MIN_INSTRUCTION_FOLLOWING_RUBRICS} entries of "
-            f"type={_INSTRUCTION_FOLLOWING_TYPE!r}; found "
-            f"{instruction_following}"
-        )
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        _die(f"tests/judge.toml could not be read: {exc}")
+    header = raw.get("judge") or {}
+    drift = {k: header.get(k) for k, v in _JUDGE_HEADER.items() if header.get(k) != v}
+    if drift:
+        _die(f"tests/judge.toml [judge] drifts from the pinned header: {drift}")
+    criteria = raw.get("criterion") or []
+    if len(criteria) < 8:
+        _die(f"tests/judge.toml carries {len(criteria)} criteria; QC requires at least 8")
+    _check_channel_weights(
+        "tests/judge.toml", {str(c.get("id")): c.get("weight") for c in criteria}
+    )
+    return criteria
+
+
+def _test_registrations(target: Path) -> dict[str, int]:
+    """Read the criteria.<name>(weight=W) registrations from tests/test_output.py."""
+    path = target / "tests" / "test_output.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    weights: dict[str, int] = {}
+    for node in tree.body:
+        call = node.value if isinstance(node, ast.Expr) else None
+        if (
+            isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Attribute)
+            and isinstance(call.func.value, ast.Name)
+            and call.func.value.id == "criteria"
+        ):
+            for kw in call.keywords:
+                if kw.arg == "weight":
+                    weights[call.func.attr] = ast.literal_eval(kw.value)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "criterion":
+            for kw in node.keywords:
+                text = kw.value.value if isinstance(kw.value, ast.Constant) else ""
+                text = text if isinstance(text, str) else ""
+                if kw.arg == "description" and ("{" in text or "}" in text):
+                    _die(
+                        f"tests/test_output.py line {node.lineno}: rewardkit runs "
+                        "str.format on @criterion descriptions, so a brace aborts "
+                        "the verifier; reword the description without braces"
+                    )
+    if not weights:
+        _die("tests/test_output.py registers no criteria.<name>(weight=W)")
+    _check_channel_weights("tests/test_output.py", weights)
+    return weights
+
+
+_SHIPPED_DATA_TOKEN = "{{SHIPPED_DATA}}"
+
+
+def _embed_shipped_data(target: Path) -> None:
+    """Inline environment/data into test_output.py for grade-time reference values.
+
+    The verifier is a separate container built from tests/ alone, so /app/data
+    never exists at grade time. Checks that recompute expectations from the
+    shipped input read this embedded copy instead.
+    """
+    tests_py = target / "tests" / "test_output.py"
+    text = tests_py.read_text(encoding="utf-8")
+    if _SHIPPED_DATA_TOKEN not in text:
+        return
+    data_dir = target / "environment" / "data"
+    blobs = {
+        path.relative_to(data_dir).as_posix(): base64.b64encode(
+            zlib.compress(path.read_bytes(), 9)
+        ).decode("ascii")
+        for path in sorted(data_dir.rglob("*"))
+        if path.is_file()
+    }
+    tests_py.write_text(
+        text.replace(_SHIPPED_DATA_TOKEN, json.dumps(blobs, indent=4)),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
+def _write_reward_toml(target: Path) -> None:
+    """Emit tests/reward.toml: each channel counts 0.5 / its positive total."""
+    test_pos = sum(w for w in _test_registrations(target).values() if w > 0)
+    judge_pos = sum(
+        int(c["weight"]) for c in _judge_criteria(target) if int(c["weight"]) > 0
+    )
+    (target / "tests" / "reward.toml").write_text(
+        "[[reward]]\n"
+        'name = "reward"\n'
+        'aggregation = "weighted-sum"\n'
+        f"weights = {{ test_output = {0.5 / test_pos!r}, judge = {0.5 / judge_pos!r} }}\n"
+        "\n"
+        "[scoring.test_output]\n"
+        'aggregation = "weighted-sum"\n',
+        encoding="utf-8",
+        newline="\n",
+    )
 
 
 def _sha256_file(path: Path) -> str:
@@ -1996,23 +2043,12 @@ def _truth_bullets(lines: list[str]) -> str:
 
 
 def _truth_weight_facts(target: Path) -> dict[str, str]:
-    weights_path = target / "tests" / "test_weights.json"
-    raw = _read_json(weights_path, "tests/test_weights.json")
-    if not isinstance(raw, dict) or not raw:
-        _die("tests/test_weights.json must be a non-empty JSON object")
-    weights: dict[str, int] = {}
-    for name, value in raw.items():
-        if not isinstance(value, int) or isinstance(value, bool):
-            _die(f"tests/test_weights.json: weight for '{name}' is not an integer")
-        weights[str(name)] = value
+    weights = _test_registrations(target)
 
     positives = {n: w for n, w in weights.items() if w > 0}
     negatives = {n: w for n, w in weights.items() if w < 0}
     positive_total = sum(positives.values())
     negative_total = sum(negatives.values())
-    if positive_total <= 0:
-        _die("tests/test_weights.json declares no positive weight to divide by")
-
     floor = max(-1.0, negative_total / positive_total)
     positive_lines = [f"- `{n}` (weight {w})" for n, w in positives.items()]
     negative_lines = [f"- `{n}` (weight {w})" for n, w in negatives.items()]
@@ -2036,41 +2072,25 @@ def _truth_weight_facts(target: Path) -> dict[str, str]:
 
 
 def _truth_rubric_facts(target: Path) -> dict[str, str]:
-    rubric_path = target / "tests" / "rubric.json"
-    raw = _read_json(rubric_path, "tests/rubric.json")
-    if not isinstance(raw, list) or not raw:
-        _die("tests/rubric.json must be a non-empty JSON array")
-
+    criteria = _judge_criteria(target)
     lines: list[str] = []
-    positive = 0
-    negative = 0
-    positive_total = 0
-    negative_total = 0
-    for item in raw:
-        if not isinstance(item, dict):
-            _die("tests/rubric.json entries must be JSON objects")
-        number = str(item.get("number", "?"))
-        criterion = str(item.get("criterion", "")).strip()
-        score = item.get("score", 0)
-        if not isinstance(score, int) or isinstance(score, bool):
-            _die(f"tests/rubric.json: score for {number} is not an integer")
-        if item.get("is_positive", True):
-            positive += 1
-            positive_total += max(score, 0)
-        else:
-            negative += 1
-            negative_total += min(score, 0)
-        target_field = str(item.get("evaluation_target", "trajectory"))
-        lines.append(f"- **{number}** ({score:+d}, {target_field}) — {criterion}")
+    weights = [int(c["weight"]) for c in criteria]
+    positive_total = sum(w for w in weights if w > 0)
+    negative_total = sum(w for w in weights if w < 0)
+    positive = sum(1 for w in weights if w > 0)
+    negative = len(weights) - positive
+    for c, w in zip(criteria, weights):
+        target_field = (c.get("annotations") or {}).get("evaluation_target", "trajectory")
+        lines.append(f"- **{c['id']}** ({w:+d}, {target_field}): {str(c['description']).strip()}")
 
     return {
-        "{{TRUTH_RUBRIC_COUNT}}": str(len(raw)),
+        "{{TRUTH_RUBRIC_COUNT}}": str(len(criteria)),
         "{{TRUTH_RUBRIC_POSITIVE_COUNT}}": str(positive),
         "{{TRUTH_RUBRIC_NEGATIVE_COUNT}}": str(negative),
         "{{TRUTH_RUBRIC_POSITIVE_TOTAL}}": str(positive_total),
         "{{TRUTH_RUBRIC_NEGATIVE_TOTAL}}": str(negative_total),
         "{{TRUTH_RUBRIC_SUMMARY}}": (
-            f"{len(raw)} criteria ({positive} positive / {negative} negative), "
+            f"{len(criteria)} criteria ({positive} positive / {negative} negative), "
             f"positive total {positive_total}"
         ),
         "{{TRUTH_RUBRIC_LIST}}": _truth_bullets(lines),
@@ -2136,24 +2156,25 @@ def _truth_provenance_block(
     verified_by = (
         "Not yet measured. This instance was scaffolded by generate_bundle.py "
         f"from the {args.archetype} archetype and has not been through an "
-        "oracle / nop / agent calibration sweep. Run the bundle with the oracle "
-        "agent (expected reward 1.000) and the nop agent (expected reward "
-        "0.000) before recording any figure here, and never present a target or "
-        "an estimate as a measurement."
+        "oracle / nop / agent calibration sweep. Build the tests-only copy with "
+        "Input_Bundle_QC/exe_copy.py, then run the oracle agent five times "
+        "(expected reward exactly 1.000 each) and the nop agent (expected "
+        "exactly 0.000) on it before recording any figure here. Those figures "
+        "cover the test channel in tests/test_output.py only; the judged channel "
+        "has no oracle score. Never present a target or an estimate as a "
+        "measurement."
     )
     caveat = (
-        f"Channel A carries {facts['{{TRUTH_POSITIVE_COUNT}}']} positive tests "
-        f"worth {facts['{{TRUTH_POSITIVE_TOTAL}}']} weight and "
-        f"{facts['{{TRUTH_NEGATIVE_COUNT}}']} polarity-inverted negative tests "
-        f"worth {facts['{{TRUTH_NEGATIVE_TOTAL}}']} weight, so the theoretical "
-        f"reward range is {facts['{{TRUTH_REWARD_RANGE}}']}. Channel B carries "
-        f"{facts['{{TRUTH_RUBRIC_COUNT}}']} rubric criteria worth "
-        f"{facts['{{TRUTH_RUBRIC_POSITIVE_TOTAL}}']} positive points. The rule "
-        "that combines the two channels belongs to the runner harness, not to "
-        "this bundle, so no combined formula is transcribed here. A partial "
-        "attempt normally scores far higher on Channel B than on Channel A, "
-        "because the rubric grades derivation and trajectory while Channel A "
-        "grades exact bytes."
+        f"The test channel carries {facts['{{TRUTH_POSITIVE_COUNT}}']} positive "
+        f"checks worth {facts['{{TRUTH_POSITIVE_TOTAL}}']} weight and "
+        f"{facts['{{TRUTH_NEGATIVE_COUNT}}']} negative checks worth "
+        f"{facts['{{TRUTH_NEGATIVE_TOTAL}}']} weight, so on its own it ranges "
+        f"{facts['{{TRUTH_REWARD_RANGE}}']}. The judged channel carries "
+        f"{facts['{{TRUTH_RUBRIC_COUNT}}']} criteria worth "
+        f"{facts['{{TRUTH_RUBRIC_POSITIVE_TOTAL}}']} positive points. "
+        "tests/reward.toml divides each channel's weighted sum by its positive "
+        "total and gives each half of the reward, so the combined reward runs "
+        "from -1.000 to +1.000 with no clamp."
     )
     lines = [
         "```yaml",
@@ -2226,6 +2247,22 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
 
     subs = _build_substitutions(args)
 
+    if memory.enabled() and not args.allow_duplicate:
+        reasons = memory.duplicate_reasons(
+            memory.load(),
+            name=args.name,
+            archetype=args.archetype,
+            seed=args.seed,
+            premise=args.description,
+            premise_is_default=args.description_is_default,
+        )
+        if reasons:
+            _die(
+                "task memory refuses a repeat idea: " + "; ".join(reasons)
+                + f" (ledger {memory.ledger_path()}; pass --allow-duplicate to override)",
+                code=1,
+            )
+
     out_root = Path(args.out).expanduser().resolve()
     if not out_root.is_dir():
         _die(f"--out '{out_root}' is not an existing directory")
@@ -2290,6 +2327,8 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
 
         _preserve_exec(src, dst)
 
+    _run_datagen(template_dir, target, args, subs)
+
     for archive in source_archives:
         _write_source_archive(template_dir, target, archive, subs)
 
@@ -2300,10 +2339,72 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
     _ensure_exec(target / "solution" / "solve.sh")
     _ensure_exec(target / "tests" / "test.sh")
 
-    _check_emitted_rubric(target)
+    _embed_shipped_data(target)
+    _write_reward_toml(target)
     _write_truth_md(target, args)
+    _remember(target, args)
 
     return target
+
+
+def _run_datagen(
+    template_dir: Path, target: Path, args: argparse.Namespace, subs: dict[str, str]
+) -> None:
+    """Run the archetype's datagen.py, which writes the seeded input files.
+
+    datagen may add entries to ``subs``; source archives are rendered afterwards,
+    so archived sources can use values the data generator chose.
+    """
+    script = template_dir / _DATAGEN
+    if not script.is_file():
+        return
+    namespace: dict[str, Any] = {"__name__": f"datagen_{args.archetype.replace('-', '_')}"}
+    exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), namespace)
+    generate = namespace.get("generate")
+    if not callable(generate):
+        _die(f"{script} must define generate(data_dir, seed, subs)")
+    generate(target / "environment" / "data", _derive_seed(args.seed, "data"), subs)
+
+
+def _remember(target: Path, args: argparse.Namespace) -> None:
+    if not memory.enabled():
+        return
+    subs = _build_substitutions(args)
+    row = memory.build_row(
+        target,
+        archetype=args.archetype,
+        category=args.category,
+        seed=args.seed,
+        title=args.title,
+        premise=args.description,
+        premise_is_default=args.description_is_default,
+        dependencies={
+            _apply_substitutions(name, subs): [_apply_substitutions(n, subs) for n in needs]
+            for name, needs in args.archetype_manifest.get("dependencies", {}).items()
+        },
+    )
+    if not args.allow_duplicate:
+        reasons = memory.duplicate_reasons(
+            memory.load(),
+            name=args.name,
+            archetype=args.archetype,
+            seed=args.seed,
+            premise=args.description,
+            premise_is_default=args.description_is_default,
+            data_digest=row["data_hash"],
+        )
+        if reasons:
+            shutil.rmtree(target)
+            _die("task memory refuses a repeat idea: " + "; ".join(reasons), code=1)
+    memory.upsert(row)
+    print(f"[generate_bundle] memory:   recorded in {memory.ledger_path()}")
+
+
+def _positive_int(raw: str) -> int:
+    value = int(raw)
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"must be a positive integer, got {raw!r}")
+    return value
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -2429,6 +2530,27 @@ def _build_parser() -> argparse.ArgumentParser:
         help="[environment].build_timeout_sec (default: 900.0).",
     )
     p.add_argument(
+        "--cpus",
+        dest="cpus",
+        type=_positive_int,
+        default=None,
+        help="[environment].cpus (default: 2).",
+    )
+    p.add_argument(
+        "--memory-mb",
+        dest="memory_mb",
+        type=_positive_int,
+        default=None,
+        help="[environment].memory_mb (default: 4096).",
+    )
+    p.add_argument(
+        "--storage-mb",
+        dest="storage_mb",
+        type=_positive_int,
+        default=None,
+        help="[environment].storage_mb (default: 10240).",
+    )
+    p.add_argument(
         "--author",
         dest="authors",
         action="append",
@@ -2454,6 +2576,12 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Overwrite an existing <out>/<name>/ tree.",
     )
+    p.add_argument(
+        "--allow-duplicate",
+        action="store_true",
+        help="Generate even when memory/ideas.jsonl already holds the same idea "
+        "(same archetype+seed, identical input data, or near-duplicate premise).",
+    )
     return p
 
 
@@ -2477,8 +2605,9 @@ def main(argv: list[str] | None = None) -> int:
             parent=_REPO_ROOT, target=target
         )
     )
-    print("  2. harbor run --path <bundle> --agent oracle   # expect reward 1.000")
-    print("  3. harbor run --path <bundle> --agent nop      # expect reward < 1.000")
+    print("  2. python3 Input_Bundle_QC/exe_copy.py <bundle> /tmp/step10run   # tests-only copy")
+    print("  3. harbor run --path /tmp/step10run --agent oracle -y   # expect exactly 1.000, five runs")
+    print("  4. harbor run --path /tmp/step10run --agent nop -y      # expect exactly 0.000")
     return 0
 
 

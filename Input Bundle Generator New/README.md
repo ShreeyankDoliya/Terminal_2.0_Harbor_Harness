@@ -20,7 +20,7 @@ This folder ships:
 | `ARCHETYPE_SELECTION.md` | How the generator auto-selects an archetype per domain (`auto`/`random`/explicit) so bundles vary in shape. |
 | `generate_bundle.py` | Scaffolds a seeded bundle from a selected archetype and its manifest. |
 | `validate_bundle.py` | Lints an existing bundle against `FORMAT_SPEC.md`. Zero-warning pass is required before a bundle ships. |
-| `templates/` | Per-archetype template trees. Each contains `archetype.toml`, instructions, environment data, oracle, tests, and rubric. |
+| `templates/` | Per-archetype template trees. Each contains `archetype.toml`, instructions, environment data, oracle, tests, and judge criteria. |
 
 The generator currently provides eight independent archetypes:
 
@@ -88,48 +88,97 @@ python3 generate_bundle.py \
     --seed 4058222581 \
     --name my-new-task
 
-# Record contributor email(s) on [task].authors (repeatable; short note optional):
+# --author is required and repeatable: "Full Name <name@ethara.ai>" (QC FC-S18):
 python3 generate_bundle.py \
     --out ../Tasks_INPUT/ \
     --archetype format-recovery \
     --category file-operations \
     --seed 4058222581 \
     --name my-new-task \
-    --author "alice@example.com (IB Created)" \
-    --author "bob@example.com (Rubric Author)"
+    --author "Ram Lakhan <ram.lakhan@ethara.ai>"
 
-# Lint against the format spec:
+# Lint: runs the generator's own checks plus the four Input_Bundle_QC scripts:
 python3 validate_bundle.py ../Tasks_INPUT/my-new-task/
 
-# Optionally prove nop < 1.0 and oracle/post = 1.0 in Docker:
-python3 validate_bundle.py ../Tasks_INPUT/my-new-task/ --semantic \
-    --semantic-report /tmp/my-new-task-semantic.json
-
-# Dry-run oracle & no-op end-to-end on Docker:
-harbor run --path ../Tasks_INPUT/my-new-task/ --agent oracle --env docker
-harbor run --path ../Tasks_INPUT/my-new-task/ --agent nop    --env docker
+# Step 10 (Final_checklist.md): build the tests-only copies, then run harbor 0.24 on them.
+python3 ../Input_Bundle_QC/exe_copy.py ../Tasks_INPUT/my-new-task/ /tmp/step10run
+python3 ../Input_Bundle_QC/exe_copy.py ../Tasks_INPUT/my-new-task/ /tmp/stubrun --stub
+harbor run --path /tmp/step10run --agent oracle --env docker -y   # five times, exactly 1.000 each
+harbor run --path /tmp/step10run --agent nop    --env docker -y   # exactly 0.000
+harbor run --path /tmp/stubrun   --agent oracle --env docker -y   # judge the score
 ```
 
-The bundle is ready to ship when `validate_bundle.py` prints zero errors, the
-oracle scores `1.000`, and the no-op baseline remains below `1.000`.
+The contract is `Input_Bundle_QC/Final_checklist.md`; where this README or
+`FORMAT_SPEC.md` disagree with it, the checklist wins. A bundle is ready for the
+model gates when `validate_bundle.py` reports no FAIL, the five tests-only oracle
+runs read exactly `1.000`, and nop reads exactly `0.000`.
 
-### Rubric invariants the generator enforces
+### What every scaffold emits and checks
 
-Every scaffold runs a structural check on the emitted `tests/rubric.json` and
-refuses to write the bundle if any of the following holds:
+- `tests/` holds exactly `Dockerfile`, `test.sh`, `test_output.py`, `judge.toml`,
+  `reward.toml`. `test_output.py` registers rewardkit `@criterion` checks with
+  `criteria.<name>(weight=W)`; `judge.toml` carries the pinned `[judge]` header,
+  including `atif-trajectory = "/logs/agent/trajectory.json"`, and at least 8
+  `[[criterion]]` tables.
+- `tests/reward.toml` is computed at scaffold time: each channel weighs
+  `0.5 / its positive total`. The generator refuses to write a bundle whose
+  `judge.toml` header drifts or whose weights in either channel leave the locked
+  `{5,3,1,-1,-3,-5}` scale, lack a positive or a negative, or let negatives
+  outweigh positives.
+- Checks that recompute expectations from the shipped input read an embedded copy of
+  `environment/data` (the `{{SHIPPED_DATA}}` token in `test_output.py`), because the
+  verifier container never has `/app/data`.
+- `environment/Dockerfile` gives uid 1000 ownership of `/app`, because
+  `[agent] user = "1000:1000"` runs the agent and the oracle as that uid.
 
-1. The array is empty, invalid JSON, or contains entries whose key set is
-   not exactly
-   `{number, criterion, is_positive, type, evaluation_target, importance, score}`.
-2. Fewer than **three** entries have `type = "instruction following"`.
-3. Any entry sets `evaluation_target = "state_change"`.
+- Each archetype's `datagen.py` (never copied into a bundle) writes the seeded input
+  files after the templates are copied: tens of thousands of lines across files that
+  depend on one another, so no file can be skipped. Embedded data is zlib-compressed.
+- `tests/Dockerfile` sets `ENV LITELLM_LOCAL_MODEL_COST_MAP=True` (QC K7); without it
+  rewardkit can deadlock at shutdown when the verifier cannot reach GitHub.
 
-Rule (3) exists because the automated pytest suite in `tests/test_output.py`
-already grades every artifact and state change — that is the whole purpose of
-`test_weights.json`. A `state_change` rubric would score the same property a
-second time and let a single artifact bug cost the agent twice. Rubrics must
-stay on the process/response axes: `trajectory`, `final_answer`, or
-`user_facing_message`. See `FORMAT_SPEC.md` §7 for the full rule.
+### Playground: test one bundle before QC
+
+```bash
+python3 playground.py ../Tasks_INPUT/my-new-task/            # static + docker layers
+python3 playground.py ../Tasks_INPUT/my-new-task/ --skip-docker
+OPENAI_API_KEY=... python3 playground.py ../Tasks_INPUT/my-new-task/ --model
+```
+
+Never edits the bundle. Exit 0 when nothing FAILs.
+
+- Static: every output path in `instruction.md` is graded (A1); keys the tests read
+  appear in agent-visible files (A2, warn); judge `contract_sentence`s are verbatim in
+  the instruction (A3); every data file is named by the instruction or a spec (A4);
+  inputs total at least 20,000 lines and every record file (csv/tsv/jsonl/txt/log) at
+  least 2,000 (A5); the four QC scripts report no FAIL.
+- Docker, on `exe_copy.py` tests-only copies: oracle exactly 1.0, nop exactly 0.0,
+  stub near zero, and ablation: the oracle is rerun once per data file with that file
+  deleted from `/app/data` and must score at most the archetype's `ablation_max`
+  (`archetype.toml`, default 0.5). Archetypes whose tests grade mostly on
+  verifier-generated data declare a higher ceiling, because no shipped file can affect
+  that weight. This is a local check; it does not replace Harbor Step 10.
+- `--model` (advisory) sends the agent-visible files, the grader and the QC gate 01/05
+  alignment checks to the judge model and prints its findings. It uploads bundle
+  content to api.openai.com.
+
+### Memory: one ledger of task ideas
+
+`memory/ideas.jsonl` gets one row per generated bundle: archetype, seed, premise, the
+graded ideas (check descriptions and judge criteria), input files with line counts and
+hashes, the `[dependencies]` graph from `archetype.toml`, and later the playground
+result, Step 10 scores and delivery status. Nothing from it is written into a bundle.
+The generator refuses a repeat idea (same archetype and seed, byte-identical inputs,
+or a near-duplicate premise) unless `--allow-duplicate` is passed.
+
+```bash
+python3 task_memory.py list
+python3 task_memory.py show my-new-task
+python3 task_memory.py set-status my-new-task delivered --note "batch 4"
+python3 task_memory.py record-step10 my-new-task --oracle 1,1,1,1,1 --nop 0 --stub 0.02
+```
+
+`IBG_MEMORY=off` disables it (the unit tests do); `IBG_MEMORY_PATH` points elsewhere.
 
 ### Lint an existing bundle
 
@@ -184,22 +233,21 @@ Full directory shape (every entry is mandatory unless noted `optional`):
 
 ```
 <bundle-name>/
-├── instruction.md              agent-visible task description (<1500 tokens)
-├── task.toml                   Harbor + guide dual-schema configuration
-├── README.md                   human-visible prose (difficulty / solution / verification explanations)
+├── instruction.md              agent-visible task description
+├── task.toml                   schema 1.4, the pinned Final_checklist.md template
 ├── environment/
-│   ├── Dockerfile              agent image (digest-pinned public.ecr.aws base)
+│   ├── Dockerfile              agent image (digest-pinned public.ecr.aws base, /app owned by uid 1000)
 │   └── data/                   archetype input data; no hidden answers
-└── solution/
-    ├── solve.sh                oracle dispatcher (chmod +x)
-    ├── solve.py                oracle reference implementation
-    └── TRUTH.md                author-side golden trajectory: the derivation that answers instruction.md
+├── solution/
+│   ├── solve.sh                oracle dispatcher (chmod +x)
+│   ├── solve.py                oracle reference implementation
+│   └── TRUTH.md                author-side golden trajectory: the derivation that answers instruction.md
 └── tests/
-    ├── Dockerfile              verifier image (pytest deps pinned)
-    ├── test.sh                 verifier entrypoint; writes reward.json + reward.txt + ctrf.json (chmod +x)
-    ├── test_output.py          archetype-specific checker and hidden-ground-truth logic
-    ├── test_weights.json       per-test signed weights (positive total drives reward denominator)
-    └── rubric.json             LLM-judged behavior criteria (grades process and response, not outputs — see FORMAT_SPEC.md §7)
+    ├── Dockerfile              verifier image: python:3.12-slim + harbor-rewardkit==0.2.1
+    ├── test.sh                 hardens the verifier, then exec rewardkit; writes no reward itself
+    ├── test_output.py          rewardkit @criterion checks + criteria.<name>(weight=W) registrations
+    ├── judge.toml              LLM-judged criteria, pinned [judge] header incl. atif-trajectory
+    └── reward.toml             0.5 / positive total per channel, generated at scaffold time
 ```
 
 See `FORMAT_SPEC.md` for the exact contents required in each file.
@@ -267,12 +315,12 @@ describe.
 | `{{TRUTH_SOLVE_PY_LINES}}` | line count of the generated `solution/solve.py` |
 | `{{TRUTH_ARTIFACT_COUNT}}` / `{{TRUTH_ARTIFACT_LIST}}` | `[task] artifacts` in the generated `task.toml` |
 | `{{TRUTH_DATA_FILE_COUNT}}` / `{{TRUTH_DATA_FILE_LIST}}` | the generated `environment/data/` tree |
-| `{{TRUTH_TEST_COUNT}}`, `{{TRUTH_POSITIVE_COUNT}}`, `{{TRUTH_NEGATIVE_COUNT}}` | `tests/test_weights.json` |
-| `{{TRUTH_POSITIVE_TOTAL}}`, `{{TRUTH_NEGATIVE_TOTAL}}` | signed weight sums from `tests/test_weights.json` |
+| `{{TRUTH_TEST_COUNT}}`, `{{TRUTH_POSITIVE_COUNT}}`, `{{TRUTH_NEGATIVE_COUNT}}` | `criteria.<name>(weight=W)` in `tests/test_output.py` |
+| `{{TRUTH_POSITIVE_TOTAL}}`, `{{TRUTH_NEGATIVE_TOTAL}}` | signed weight sums from the `tests/test_output.py` registrations |
 | `{{TRUTH_REWARD_FLOOR}}`, `{{TRUTH_REWARD_RANGE}}` | derived from those two totals |
 | `{{TRUTH_CHANNEL_A_SUMMARY}}` | one-line summary of the Channel A test split |
 | `{{TRUTH_POSITIVE_TEST_LIST}}` / `{{TRUTH_NEGATIVE_TEST_LIST}}` | bulleted test names with their weights |
-| `{{TRUTH_RUBRIC_*}}` | counts, totals and criteria text from `tests/rubric.json` |
+| `{{TRUTH_RUBRIC_*}}` | counts, totals and criteria text from `tests/judge.toml` |
 | `{{TRUTH_PROVENANCE_BLOCK}}` | the whole fenced `yaml` provenance block |
 
 Generation fails loudly rather than silently degrading: if an archetype has no
@@ -284,7 +332,7 @@ Generation fails loudly rather than silently degrading: if an archetype has no
 A new archetype under `templates/` **must** ship a `solution/TRUTH.md` or generation will
 abort. Copy the closest existing one as a skeleton, then rewrite the prose against
 that archetype's real `instruction.md`, `solution/solve.py`, `tests/test_output.py`
-and `tests/rubric.json`. Two mechanical rules:
+and `tests/judge.toml`. Two mechanical rules:
 
 - Multi-line tokens (`{{TRUTH_ARTIFACT_LIST}}`, `{{TRUTH_POSITIVE_TEST_LIST}}`,
   `{{TRUTH_RUBRIC_LIST}}`, `{{TRUTH_PROVENANCE_BLOCK}}`) must sit at column 0 with

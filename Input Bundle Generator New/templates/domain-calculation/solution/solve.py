@@ -1,193 +1,195 @@
 #!/usr/bin/env python3
+"""derive_report.py: the reconciliation report described in /app/data/schema.md.
+
+Usage: python3 derive_report.py DATA_DIR OUT_DIR
+"""
 from __future__ import annotations
 
 import csv
 import json
 import sys
+from collections import Counter, defaultdict
+from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
-from typing import Any
 
-REGION_NAMES = ("North", "South", "West", "East")
-SEGMENT_NAMES = ("commercial", "public")
+TEN_K = Decimal(10000)
 
 
-def half_up(value: Decimal) -> int:
-    return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+def cents(value: Decimal) -> int:
+    return int(value.to_integral_value(rounding=ROUND_HALF_UP))
 
 
-def read_csv(path: Path) -> list[dict[str, str]]:
-    with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+def rows(folder: Path, name: str) -> list[dict[str, str]]:
+    with open(folder / name, newline="", encoding="utf-8") as handle:
+        return [dict(r) for r in csv.DictReader(handle)]
 
 
-def read_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
+def doc(folder: Path, name: str):
+    return json.loads((folder / name).read_text(encoding="utf-8"))
 
 
-def money_to_usd(amount: int, currency: str, fx: dict[str, int]) -> int:
-    return half_up(Decimal(amount) * Decimal(fx[currency]) / Decimal(10000))
+@dataclass
+class Line:
+    txn_id: str
+    customer: str
+    site: str
+    region: str
+    segment: str
+    department: str
+    category: str
+    units: int
+    gross: int
+    tax: int
+    net: int
+    lag: int
+    period: str
+    in_calendar: bool
 
 
-def add_total(target: dict[str, int], key: str, value: int) -> None:
-    target[key] = target.get(key, 0) + value
+class Rules:
+    def __init__(self, folder: Path) -> None:
+        self.policy = doc(folder, "policy.json")
+        self.limits = doc(folder, "thresholds.json")
+        taxes = doc(folder, "tax_rules.json")
+        self.tax_default = int(taxes["default_tax_rate_basis_points"])
+        self.tax_by_region = {k: int(v) for k, v in taxes["region_overrides_basis_points"].items()}
+        self.tax_by_site = {k: int(v) for k, v in taxes["site_overrides_basis_points"].items()}
+        self.discount = {k: int(v) for k, v in doc(folder, "discount_rules.json").items()}
+        self.people = {r["customer_id"]: r for r in rows(folder, "customers.csv")}
+        self.sites = {r["site"]: r for r in rows(folder, "regions.csv")}
+        self.multiplier_text: dict[str, dict[str, str]] = defaultdict(dict)
+        for r in rows(folder, "rate_table.csv"):
+            self.multiplier_text[r["department"]][r["category"]] = r["base_multiplier"]
+        self.fx = {(r["date"], r["currency"]): Decimal(r["rate_to_usd_basis_points"]) for r in rows(folder, "fx_rates.csv")}
+        self.periods = {r["date"]: r["period"] for r in rows(folder, "calendar.csv")}
+
+    def tax_rate(self, site: str, region: str) -> int:
+        if site in self.tax_by_site:
+            return self.tax_by_site[site]
+        return self.tax_by_region.get(region, self.tax_default)
+
+    def price(self, raw: dict[str, str]) -> Line:
+        person = self.people[raw["customer_id"]]
+        place = self.sites[raw["site"]]
+        rate = self.fx[(raw["posted_date"], raw["currency"])]
+        gross = cents(Decimal(int(raw["amount_cents"])) * rate / TEN_K)
+        basis = cents(Decimal(int(raw["tax_basis_cents"])) * rate / TEN_K)
+        tax = cents(basis * Decimal(self.tax_rate(raw["site"], place["region_name"])) / TEN_K)
+        after_discount = cents((gross + tax) * (TEN_K + self.discount[person["discount_code"]]) / TEN_K)
+        scaled = cents(after_discount * Decimal(self.multiplier_text[raw["department"]][raw["category"]]))
+        net = max(int(self.limits["minimum_net_cents"]), scaled + int(place["site_adjustment_cents"]))
+        posted = raw["posted_date"]
+        return Line(
+            txn_id=raw["txn_id"], customer=raw["customer_id"], site=raw["site"], region=place["region_name"],
+            segment=person["segment"], department=raw["department"], category=raw["category"],
+            units=int(raw["units"]), gross=gross, tax=tax, net=net,
+            lag=(date.fromisoformat(posted) - date.fromisoformat(raw["service_date"])).days,
+            period=self.periods.get(posted, "unknown"), in_calendar=posted in self.periods,
+        )
 
 
-def empty_bucket(name: str) -> dict[str, Any]:
+def ordered(counter) -> dict:
+    return {key: counter[key] for key in sorted(counter)}
+
+
+def rollup(label: str, lines: list[Line], alert_at: int) -> dict:
+    gross = sum(x.gross for x in lines)
+    net = sum(x.net for x in lines)
+    by_dept: Counter = Counter()
+    by_cat: Counter = Counter()
+    for x in lines:
+        by_dept[x.department] += x.net
+        by_cat[x.category] += x.units
     return {
-        "name": name,
-        "transaction_count": 0,
-        "gross_cents": 0,
-        "tax_cents": 0,
-        "adjusted_net_cents": 0,
-        "department_totals": {},
-        "category_units": {},
-        "customers": [],
-        "alerts": [],
+        "name": label, "transaction_count": len(lines), "gross_cents": gross,
+        "tax_cents": sum(x.tax for x in lines), "adjusted_net_cents": net,
+        "department_totals": ordered(by_dept), "category_units": ordered(by_cat),
+        "customers": sorted({x.customer for x in lines}),
+        "alerts": [{"name": label, "delta_cents": net - gross}] if abs(net - gross) >= alert_at else [],
     }
 
 
-def finalize_bucket(bucket: dict[str, Any], alert_threshold: int) -> dict[str, Any]:
-    delta = bucket["adjusted_net_cents"] - bucket["gross_cents"]
-    if abs(delta) >= alert_threshold:
-        bucket["alerts"] = [{"name": bucket["name"], "delta_cents": delta}]
-    bucket["department_totals"] = dict(sorted(bucket["department_totals"].items()))
-    bucket["category_units"] = dict(sorted(bucket["category_units"].items()))
-    bucket["customers"] = sorted(bucket["customers"])
-    return bucket
+def build(folder: Path) -> dict[str, dict]:
+    rules = Rules(folder)
+    ledger = rows(folder, "transactions.csv")
+    lines = [rules.price(raw) for raw in ledger]
+    alert_at = int(rules.limits["variance_alert_cents"])
+    lag_limit = int(rules.limits["quality_max_posting_lag_days"])
 
+    site_net: Counter = Counter()
+    site_gross: Counter = Counter()
+    dept: Counter = Counter()
+    units: Counter = Counter()
+    period: Counter = Counter()
+    for x in lines:
+        site_net[x.site] += x.net
+        site_gross[x.site] += x.gross
+        dept[x.department] += x.net
+        units[x.category] += x.units
+        period[x.period] += x.net
+    top = min(lines, key=lambda x: (-x.gross, x.txn_id)) if lines else None
+    issues = []
+    for x in lines:
+        if x.lag > lag_limit:
+            issues.append(f"{x.txn_id}: posting lag {x.lag} days")
+        if not x.in_calendar:
+            issues.append(f"{x.txn_id}: posted date missing from calendar")
 
-def derive(data_dir: str | Path) -> dict[str, Any]:
-    root = Path(data_dir)
-    policy = read_json(root / "policy.json")
-    thresholds = read_json(root / "thresholds.json")
-    tax_rules = read_json(root / "tax_rules.json")
-    discounts = {k: int(v) for k, v in read_json(root / "discount_rules.json").items()}
-    transactions = read_csv(root / "transactions.csv")
-    customers = {row["customer_id"]: row for row in read_csv(root / "customers.csv")}
-    rates = {row["department"]: Decimal(row["base_multiplier"]) for row in read_csv(root / "rate_table.csv")}
-    fx = {row["currency"]: int(row["rate_to_usd_basis_points"]) for row in read_csv(root / "fx_rates.csv")}
-    regions = {row["site"]: row for row in read_csv(root / "regions.csv")}
-    calendar = {row["date"]: row for row in read_csv(root / "calendar.csv")}
-
-    region_buckets = {name: empty_bucket(name) for name in thresholds["required_regions"]}
-    segment_buckets = {name: empty_bucket(name) for name in thresholds["required_segments"]}
-    department_totals: dict[str, int] = {}
-    site_totals: dict[str, int] = {}
-    category_units: dict[str, int] = {}
-    period_totals: dict[str, int] = {}
-    gross = tax_total = adjusted_total = 0
-    lags: list[int] = []
-    largest: tuple[int, str] | None = None
-    row_outputs: list[dict[str, Any]] = []
-    quality_issues: list[str] = []
-
-    for row in transactions:
-        customer = customers[row["customer_id"]]
-        region = regions[row["site"]]
-        region_name = region["region_name"]
-        segment = customer["segment"]
-        amount = money_to_usd(int(row["amount_cents"]), row["currency"], fx)
-        basis = money_to_usd(int(row["tax_basis_cents"]), row["currency"], fx)
-        tax_bps = int(tax_rules["region_overrides_basis_points"].get(region_name, tax_rules["default_tax_rate_basis_points"]))
-        discount_bps = discounts[customer["discount_code"]]
-        tax = half_up(Decimal(basis) * Decimal(tax_bps) / Decimal(10000))
-        discounted = half_up(Decimal(amount + tax) * (Decimal(10000 + discount_bps) / Decimal(10000)))
-        multiplied = half_up(Decimal(discounted) * rates[row["department"]])
-        adjusted = max(int(thresholds["minimum_net_cents"]), multiplied + int(region["site_adjustment_cents"]))
-        service = date.fromisoformat(row["service_date"])
-        posted = date.fromisoformat(row["posted_date"])
-        lag = (posted - service).days
-        if lag > int(thresholds["quality_max_posting_lag_days"]):
-            quality_issues.append(f"{row['txn_id']}: posting lag {lag} days")
-        if row["posted_date"] not in calendar:
-            quality_issues.append(f"{row['txn_id']}: posted date missing from calendar")
-        period = calendar.get(row["posted_date"], {"period": "unknown"})["period"]
-
-        gross += amount
-        tax_total += tax
-        adjusted_total += adjusted
-        lags.append(lag)
-        add_total(department_totals, row["department"], adjusted)
-        add_total(site_totals, row["site"], adjusted)
-        add_total(category_units, row["category"], int(row["units"]))
-        add_total(period_totals, period, adjusted)
-        candidate = (amount, row["txn_id"])
-        if largest is None or candidate[0] > largest[0] or (candidate[0] == largest[0] and candidate[1] < largest[1]):
-            largest = candidate
-
-        for bucket in (region_buckets[region_name], segment_buckets[segment]):
-            bucket["transaction_count"] += 1
-            bucket["gross_cents"] += amount
-            bucket["tax_cents"] += tax
-            bucket["adjusted_net_cents"] += adjusted
-            add_total(bucket["department_totals"], row["department"], adjusted)
-            add_total(bucket["category_units"], row["category"], int(row["units"]))
-            if customer["customer_id"] not in bucket["customers"]:
-                bucket["customers"].append(customer["customer_id"])
-
-        row_outputs.append({"txn_id": row["txn_id"], "site": row["site"], "region": region_name, "segment": segment, "gross_cents": amount, "tax_cents": tax, "adjusted_net_cents": adjusted})
-
-    alert_threshold = int(thresholds["variance_alert_cents"])
-    alerts = []
-    for site in sorted(site_totals):
-        site_gross = sum(item["gross_cents"] for item in row_outputs if item["site"] == site)
-        delta = site_totals[site] - site_gross
-        if abs(delta) >= alert_threshold:
-            alerts.append({"site": site, "delta_cents": delta})
-
-    summary = {
-        "report_id": policy["report_id"],
-        "transaction_count": len(transactions),
-        "gross_cents": gross,
-        "tax_cents": tax_total,
-        "adjusted_net_cents": adjusted_total,
-        "department_totals": dict(sorted(department_totals.items())),
-        "site_totals": dict(sorted(site_totals.items())),
-        "category_units": dict(sorted(category_units.items())),
-        "period_totals": dict(sorted(period_totals.items())),
-        "largest_transaction": {"txn_id": largest[1] if largest else None, "amount_cents": largest[0] if largest else 0},
-        "posting_lag_days": {"max": max(lags) if lags else 0, "average": round(sum(lags) / len(lags), 2) if lags else 0.0},
-        "alerts": alerts,
+    report = {
+        "summary.json": {
+            "report_id": rules.policy["report_id"],
+            "transaction_count": len(lines),
+            "gross_cents": sum(x.gross for x in lines),
+            "tax_cents": sum(x.tax for x in lines),
+            "adjusted_net_cents": sum(x.net for x in lines),
+            "department_totals": ordered(dept),
+            "site_totals": ordered(site_net),
+            "category_units": ordered(units),
+            "period_totals": ordered(period),
+            "largest_transaction": {"txn_id": top.txn_id if top else None, "amount_cents": top.gross if top else 0},
+            "posting_lag_days": {
+                "max": max((x.lag for x in lines), default=0),
+                "average": round(sum(x.lag for x in lines) / len(lines), 2) if lines else 0.0,
+            },
+            "alerts": [{"site": s, "delta_cents": site_net[s] - site_gross[s]}
+                       for s in sorted(site_net) if abs(site_net[s] - site_gross[s]) >= alert_at],
+        },
+        "policy_audit.json": {
+            "report_id": rules.policy["report_id"],
+            "default_tax_basis_points": rules.tax_default,
+            "tax_regions": ordered(rules.tax_by_region),
+            "tax_sites": ordered(rules.tax_by_site),
+            "discount_codes": ordered(rules.discount),
+            "department_multipliers": {d: ordered(rules.multiplier_text[d]) for d in sorted(rules.multiplier_text)},
+            "minimum_net_cents": int(rules.limits["minimum_net_cents"]),
+            "variance_alert_cents": alert_at,
+        },
+        "data_quality.json": {
+            "input_file_count": sum(1 for p in folder.iterdir() if p.is_file()),
+            "transaction_count": len(lines),
+            "customer_count": len(rules.people),
+            "region_count": len(rules.sites),
+            "quality_issue_count": len(issues),
+            "quality_issues": sorted(issues),
+        },
     }
-    policy_audit = {
-        "report_id": policy["report_id"],
-        "tax_regions": dict(sorted(tax_rules["region_overrides_basis_points"].items())),
-        "discount_codes": dict(sorted(discounts.items())),
-        "department_multipliers": {key: str(rates[key]) for key in sorted(rates)},
-        "minimum_net_cents": int(thresholds["minimum_net_cents"]),
-        "variance_alert_cents": alert_threshold,
-    }
-    data_quality = {
-        "input_file_count": len([p for p in root.iterdir() if p.is_file()]),
-        "transaction_count": len(transactions),
-        "customer_count": len(customers),
-        "region_count": len(regions),
-        "quality_issue_count": len(quality_issues),
-        "quality_issues": sorted(quality_issues),
-    }
-    artifacts: dict[str, Any] = {"summary.json": summary, "policy_audit.json": policy_audit, "data_quality.json": data_quality}
-    for name in REGION_NAMES:
-        artifacts[f"region_{name}.json"] = finalize_bucket(region_buckets[name], alert_threshold)
-    for name in SEGMENT_NAMES:
-        artifacts[f"segment_{name}.json"] = finalize_bucket(segment_buckets[name], alert_threshold)
-    return artifacts
-
-
-def write_artifacts(data_dir: str | Path, out_dir: str | Path) -> None:
-    target = Path(out_dir)
-    target.mkdir(parents=True, exist_ok=True)
-    artifacts = derive(data_dir)
-    for filename in sorted(artifacts):
-        (target / filename).write_text(json.dumps(artifacts[filename], indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    for name in rules.limits["required_regions"]:
+        report[f"region_{name}.json"] = rollup(name, [x for x in lines if x.region == name], alert_at)
+    for name in rules.limits["required_segments"]:
+        report[f"segment_{name}.json"] = rollup(name, [x for x in lines if x.segment == name], alert_at)
+    return report
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 3:
         print("usage: derive_report.py DATA_DIR OUT_DIR", file=sys.stderr)
         return 2
-    write_artifacts(argv[1], argv[2])
+    out = Path(argv[2])
+    out.mkdir(parents=True, exist_ok=True)
+    for filename, payload in sorted(build(Path(argv[1])).items()):
+        (out / filename).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return 0
 
 

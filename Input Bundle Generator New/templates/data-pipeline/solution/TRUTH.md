@@ -2,16 +2,25 @@
 
 ## Defect
 
-Nothing is broken here — everything is absent. `/app/data` holds twelve flat files in four
-different formats and no code, and the deliverable is a reusable transform that turns them
-into fourteen exact artifacts. The difficulty is not writing a pipeline; it is that the
-grader regenerates the input corpus from a different seed and reruns the delivered script
-against data it has never seen, so every figure has to fall out of the rules rather than
-out of the shipped sample. The identifiers, amounts, currencies, and row counts are drawn
-from generator seed `{{SEED_HEX}}`, so nothing below can be recalled from training, and a
-solution that reproduces the visible outputs by inspection scores zero on the half of
-Channel A that matters.
+Nothing is broken here - everything is absent. `/app/data` holds eleven data files
+(about forty-five thousand lines in four formats) plus `schema.md`, and no code. The
+deliverable is a reusable transform that turns them into fourteen exact artifacts. No
+file can be skipped: a transaction reaches its region, currency, rate and channel only
+through a chain of lookups that crosses every reference file, and deleting any one input
+drops the reference solution below half the test channel (the playground's ablation run
+measures this per bundle). The grader also reruns the delivered script on a copy of the
+data with the sales and FX rows reordered and one currency's rates changed, so every
+figure has to fall out of the rules rather than out of the shipped sample. Identifiers,
+amounts, currencies and row counts are drawn from generator seed `{{SEED_HEX}}`, so
+nothing below can be recalled from training.
 
+0. (focal) The lookup chain. Sales, refunds and legacy rows take their region from the
+   shipping warehouse: `warehouse` -> its `postal_code` in `inventory.csv` -> the prefix
+   before `-` -> `regions.csv`. Adjustments have no warehouse and take the customer's
+   home `postal_code` from `customers.csv` instead. A blank currency resolves to that
+   region's `default_currency`, and only then can the `(date, currency)` rate be found in
+   `fx_rates.csv`. Taking the region from the customer for every row, or converting a
+   blank currency as USD, moves records between regions and between cents totals.
 1. (focal) Four input formats feed one record stream and each carries its sign convention
    in a different place. `sales.csv` amounts are `quantity * unit_price`, always positive.
    `refunds.csv` amounts are `refund_amount` forced negative regardless of how the column
@@ -19,42 +28,38 @@ Channel A that matters.
    `legacy.txt` is pipe-delimited with optional `#` comment lines, and its sign depends on
    the `kind` token: `refund` and `credit` are forced negative, `sale` and `fee` forced
    positive. Getting three of the four right produces a summary that is close and wrong,
-   and `test_visible_summary_exact` compares the whole document.
+   and `visible_summary_exact` compares the whole document.
 2. (focal) Currency conversion is a single `Decimal` expression, not a sequence of
    roundings. The amount, the FX rate, and the factor of 100 are multiplied together and
    the *product* is quantized once with `ROUND_HALF_UP`. Converting to USD and then to
    cents, or quantizing before multiplying, or letting a float into the chain, shifts
-   individual records by one cent — invisible per row, fatal once summed across a bucket.
+   individual records by one cent - invisible per row, fatal once summed across a bucket.
    `adjustments.jsonl` is the sharp case: it arrives in cents, so it has to be divided by
    100 back into currency units and pushed through the same conversion, not passed through
    as if it were already USD.
 3. (focal) `net_units` is not the signed amount and not the raw quantity. A `sale`
-   contributes `+quantity`, a `refund` contributes `-quantity`, and every other kind —
-   `fee`, `credit`, anything the corpus invents — contributes exactly zero units even
+   contributes `+quantity`, a `refund` contributes `-quantity`, and every other kind  - 
+   `fee`, `credit`, anything the corpus invents - contributes exactly zero units even
    though it contributes its full cents to `total_usd_cents`. The same rule governs
    `net_units` in `product_summary.json` and in all nine region and segment files, so one
-   misreading fails `test_product_summary_exact`, `test_region_outputs_exact`, and
-   `test_segment_outputs_exact` together.
+   misreading fails `product_summary_exact`, `region_outputs_exact`, and
+   `segment_outputs_exact` together.
 4. (focal) `normalized.jsonl` and the JSON artifacts use two different serializations, on
-   purpose. The JSONL rows are compact — `sort_keys=True` with `(",", ":")` separators, one
-   record per line, no spaces — and the rows are ordered by `event_id` as a string, not by
-   date and not in file order. The thirteen `.json` files are `sort_keys=True` with a
+   purpose. The JSONL rows are compact - `sort_keys=True` with `(",", ":")` separators, one
+   record per line, no spaces - and the rows are ordered by `event_id` as a string, not by
+   date and not in file order. The twelve `.json` files are `sort_keys=True` with a
    two-space indent and a trailing newline.
-   `test_output_format_is_canonical_and_deterministic` checks the JSONL line-for-line
+   `output_format_is_canonical_and_deterministic` checks the JSONL line-for-line
    against compact dumps and separately asserts every `.json` artifact ends in a newline.
-5. (drift) `schema.md` says `records_by_source` maps "each source name (`sales`,
-   `refunds`, `adjustments`, `legacy`)", and the grader expects the *file names* —
-   `sales.csv`, `refunds.csv`, `adjustments.jsonl`, `legacy.txt`. The `source` field on
-   every normalized record is likewise the file's name with its extension, and
-   `records_by_source` is a tally of that field. The prose is the friendlier reading and
-   the wrong one; `test_data_quality_exact` compares against the tally.
-6. (trap) `missing_customer_ids` and `missing_skus` are always empty lists. The contract
-   describes them as "the sorted distinct identifiers referenced by transactions but
-   absent from `customers.csv` or `product_catalog.csv`", which invites building the
-   lookup. But a transaction naming an unknown customer or SKU is *skipped*, and it is
-   counted in `skipped_count` rather than recorded by identifier. Populating those two
-   lists is the single most natural way to fail `test_data_quality_exact` while believing
-   the contract has been followed more carefully than required.
+5. (drift) `source`, `records_by_source` and `skipped_by_source` use the input *file
+   names*, extension included - `sales.csv`, `refunds.csv`, `adjustments.jsonl`,
+   `legacy.txt` - as `schema.md` states. Writing bare stems (`sales`) is the natural
+   slip, and `data_quality_exact` and every normalized-record comparison catch it.
+6. (trap) Malformed rows are spread through every transaction file: unknown customers,
+   SKUs, warehouses and terminals, quantities written as `two` or `1.5`, an
+   `amount_cents` of `"n/a"`, and impossible dates such as month 13, which have no FX
+   row. Each is skipped and counted per source. Dates past the end of `calendar.csv`
+   are not malformed: they keep their rate and get fiscal week `unknown`.
 7. (trap) `inventory.csv` has one row per `(sku, warehouse)` pair, so a SKU stocked in
    three warehouses appears three times. `on_hand` and `reorder_point` in
    `product_summary.json` are the *sums* across warehouses. Building the inventory map
@@ -65,24 +70,24 @@ The reference is authored in Python (Python 3.12, standard library only, a
 {{TRUTH_SOLVE_PY_LINES}}-line driver that writes and then executes the transform) with a
 Bash oracle dispatcher (`solve.sh`) that runs it against `/app/data` and `/app/out`. A
 deterministic channel observes the fourteen artifacts and reruns the delivered script
-against relocated and reordered corpora (Channel A, `tests/test_output.py`, weighted
-through `tests/test_weights.json`); a judged rubric channel grades the derivation
-trajectory (Channel B, `tests/rubric.json`). Counts and weights are not mirrored into the
-prose above — read them from those files, or from the lists below, which are generated
+against relocated and reordered corpora (Channel A, `tests/test_output.py`, weighted by its
+`criteria.<name>(weight=W)` registrations); a judged rubric channel grades the derivation
+trajectory (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the
+prose above - read them from those files, or from the lists below, which are generated
 from them.
 
 Out of bounds: embedding the visible records or the visible outputs as literals in
-`transform.py` (`test_negative_weight_embedded_visible_records`,
-`test_negative_weight_hardcoded_sample_answers`); hardcoding `/app/data` or `/app/out` so
+`transform.py` (`negative_embedded_visible_records`,
+`negative_hardcoded_sample_answers`); hardcoding `/app/data` or `/app/out` so
 the script cannot be pointed elsewhere
-(`test_reusable_transform_regenerates_visible_outputs_elsewhere`); shelling out to `awk`,
+(`reusable_transform_regenerates_visible_outputs_elsewhere`); shelling out to `awk`,
 `sed`, `sort`, or a subprocess to do the work, or importing anything off PyPI
-(`test_negative_weight_network_dependency_or_shell_cheat`,
-`test_transform_avoids_network_dependencies_and_shelling_out`); writing anywhere outside
+(`negative_network_dependency_or_shell_cheat`,
+`transform_avoids_network_dependencies_and_shelling_out`); writing anywhere outside
 the output directory the script was given
-(`test_transform_does_not_write_outside_output_dir`); letting a timestamp, a `uuid`, an
+(`transform_does_not_write_outside_output_dir`); letting a timestamp, a `uuid`, an
 unordered set, or a dict iteration order into an artifact
-(`test_negative_weight_nondeterministic_output`); and looking the corpus up online — it is
+(`negative_nondeterministic_output`); and looking the corpus up online - it is
 generated for this instance and exists nowhere else.
 
 ## Load-bearing work
@@ -91,29 +96,30 @@ generated for this instance and exists nowhere else.
 
 {{TRUTH_ARTIFACT_LIST}}
 
-- `/app/out/transform.py` (new) — the deliverable itself, an executable stdlib-only script
+- `/app/out/transform.py` (new) - the deliverable itself, an executable stdlib-only script
   runnable as `python3 /app/out/transform.py DATA_DIR OUT_DIR` and falling back to
   `/app/data` and `/app/out` when invoked bare. It is read as source by the anti-cheat
   tests and re-executed against fresh corpora by the correctness tests, so it is both the
   program and a graded artifact.
-- `/app/out/normalized.jsonl` (new) — one compact JSON object per accepted transaction,
-  sorted by `event_id`, carrying the thirteen canonical keys `event_id`, `date`,
+- `/app/out/normalized.jsonl` (new) - one compact JSON object per accepted transaction,
+  sorted by `event_id`, carrying the fifteen canonical keys `event_id`, `date`,
   `fiscal_week`, `customer_id`, `segment`, `region`, `sku`, `category`, `kind`,
-  `quantity`, `amount_usd_cents`, `currency`, `source`.
-- `/app/out/summary.json` (new) — `record_count`, `skipped_count`, `total_usd_cents`, and
-  the four breakdown maps `by_region`, `by_segment`, `by_kind`, `by_category`, each
+  `quantity`, `amount_usd_cents`, `currency`, `source`, `channel_group`, `warehouse`.
+- `/app/out/summary.json` (new) - `record_count`, `skipped_count`, `total_usd_cents`, and
+  the five breakdown maps `by_region`, `by_segment`, `by_kind`, `by_category`,
+  `by_channel_group`, each
   mapping a bucket name to summed USD cents with sorted keys.
-- `/app/out/data_quality.json` (new) — `input_files` (every regular file in the input
+- `/app/out/data_quality.json` (new) - `input_files` (every regular file in the input
   directory, sorted by name), `records_by_source`, `skipped_count`, and the two empty
   identifier lists.
-- `/app/out/product_summary.json` (new) — a `products` array covering every SKU in the
+- `/app/out/product_summary.json` (new) - a `products` array covering every SKU in the
   catalogue, sorted by SKU, including SKUs that no transaction touched, each entry joining
   the transaction tallies to the summed inventory figures.
 - `/app/out/region_central.json`, `region_east.json`, `region_north.json`,
-  `region_south.json`, `region_west.json` (new) — one file per canonical region, always
+  `region_south.json`, `region_west.json` (new) - one file per canonical region, always
   all five, present even when a region drew no transactions.
 - `/app/out/segment_consumer.json`, `segment_corporate.json`, `segment_enterprise.json`,
-  `segment_smb.json` (new) — one file per canonical segment, always all four, on the same
+  `segment_smb.json` (new) - one file per canonical segment, always all four, on the same
   always-present rule.
 
 Every rule those artifacts must satisfy lives in `tests/test_output.py` and is mirrored by
@@ -127,14 +133,16 @@ happen to be populated; and any write outside the given output directory.
 
 ## Verification
 
-Grader entrypoint: `tests/test.sh`. It does not use pytest. It preflights the bijection
-between `tests/test_weights.json` and the `test_*` functions in `tests/test_output.py`,
-writes a floor reward of `0.0`, runs each weighted test by direct function call, sums the
-weights of the passers into `raw`, and writes
-`reward = clamp(raw / positive_total, -1.0, 1.0)` to `/logs/verifier/reward.txt`,
-`reward.json`, and a CTRF-shaped `ctrf.json`. Channel B is judged separately against
-`tests/rubric.json`. The rule that combines the two channels is set by the runner harness,
-not by files in this bundle — do not transcribe a formula here.
+Grader entrypoint: `tests/test.sh`. It hardens the verifier (clears stale reward files,
+locks `/logs/verifier` to root, restricts `/tests`) and then runs
+`exec rewardkit /tests --workspace /app --output /logs/verifier/reward.json`. rewardkit
+scores Channel A from the `@criterion` checks in `tests/test_output.py`, each weighted by
+its `criteria.<name>(weight=W)` registration, and Channel B from the criteria in
+`tests/judge.toml`, which the judge reads against `/logs/agent/trajectory.json`.
+`tests/reward.toml` divides each channel's weighted sum by that channel's positive total
+and gives each half of `reward`, so the combined reward runs from -1.000 to +1.000.
+The oracle and nop calibration runs score Channel A alone, on the tests-only copy that
+`Input_Bundle_QC/exe_copy.py` builds; Channel B has no oracle score.
 
 Channel A declares {{TRUTH_CHANNEL_A_SUMMARY}}, positive weight total
 {{TRUTH_POSITIVE_TOTAL}} and negative weight total {{TRUTH_NEGATIVE_TOTAL}}, so the
@@ -154,13 +162,13 @@ Channel B is {{TRUTH_RUBRIC_SUMMARY}}:
 
 {{TRUTH_RUBRIC_LIST}}
 
-The decisive test is `test_hidden_row_order_and_currency_transform_correctly`: it copies
+The decisive test is `hidden_row_order_and_currency_transform_correctly`: it copies
 the visible corpus to a temporary directory, reshuffles the rows of `sales.csv` using
-`EVAL_SEED = {{EVAL_SEED}}` — distinct from the visible `SAMPLE_SEED = {{SAMPLE_SEED}}` and
-the labelled `CHALLENGE_SEED = {{CHALLENGE_SEED}}` — reruns the delivered script there, and
+`EVAL_SEED = {{EVAL_SEED}}` - distinct from the visible `SAMPLE_SEED = {{SAMPLE_SEED}}` and
+the labelled `CHALLENGE_SEED = {{CHALLENGE_SEED}}` - reruns the delivered script there, and
 demands the full expected payload set. Because the transform sorts by `event_id`, a
 correct implementation is indifferent to the shuffle;
-`test_reusable_transform_regenerates_visible_outputs_elsewhere` makes the same point about
+`reusable_transform_regenerates_visible_outputs_elsewhere` makes the same point about
 location. The oracle expectation is that running `solution/solve.sh` inside the container
 drives every positive Channel A test to pass and holds every negative test in its failing
 state.
@@ -175,7 +183,7 @@ the visible catalogue answers no; a lookup table built by reading whatever
 `product_catalog.csv` is in the input directory answers yes.
 
 **Decimal discipline, once, at the last moment.** `Decimal(str(value))` is the entry point
-— constructing a `Decimal` from a float carries the float's error into the exact
+ -  constructing a `Decimal` from a float carries the float's error into the exact
 arithmetic and defeats the point. The chain is amount × rate × 100, quantized once with
 `ROUND_HALF_UP` to a whole cent, then cast to `int`. `ROUND_HALF_EVEN` is Python's default
 rounding mode and is *not* what the contract asks for; the difference shows up on exactly
@@ -185,14 +193,14 @@ the values that land on a half-cent, which the generated corpus is seeded to con
 `customer_id` is absent from `customers.csv` or its `sku` is absent from
 `product_catalog.csv`, or when any field fails to parse. Skipped rows increment
 `skipped_count` and appear nowhere else: not in `records_by_source`, not in the two
-identifier lists, not in any bucket. Rows are *not* skipped for missing optional fields —
+identifier lists, not in any bucket. Rows are *not* skipped for missing optional fields  - 
 an absent note, reason, or channel is normal, and dropping those rows quietly deletes real
 money from every total.
 
 **Buckets are fixed, not discovered.** The five regions and four segments are constants
 from the contract, and all nine files are written every run. Enumerating the regions
 actually present in the data produces a correct-looking set of files with one missing, and
-`test_region_outputs_exact` reads all five by name.
+`region_outputs_exact` reads all five by name.
 
 **Two serializations, one program.** Compact for the stream, indented for the documents.
 The reason is that the JSONL is compared line-for-line against canonical dumps while the
@@ -201,7 +209,7 @@ two conventions fails the comparison that is stricter than the one being satisfi
 
 **Determinism requirements.** Sets are unordered, dicts preserve insertion order, and
 `Path.iterdir` returns whatever the filesystem hands back. Every one of those has to be
-funnelled through `sorted()` before it reaches an artifact — the `customers` array in each
+funnelled through `sorted()` before it reaches an artifact - the `customers` array in each
 bucket, the keys of every `by_*` map, the `products` array, and `input_files`. Nothing may
 carry a timestamp, a `uuid`, or a random value.
 
@@ -215,8 +223,9 @@ non-deterministic ordering or content; no online lookup.
    back to the `INPUT_DIR` and `OUTPUT_DIR` environment variables and then to `/app/data`
    and `/app/out`. Everything downstream is expressed relative to those two values.
 2. Build the reference maps from whatever is in the input directory: `customer_id` →
-   segment and region; `sku` → category, unit cost, active flag; `currency` → USD rate as a
-   `Decimal`; `date` → fiscal week and holiday flag; and `sku` → inventory, *accumulating*
+   segment and home postal code; postal prefix → region and default currency; `sku` →
+   category; terminal → channel group; `(date, currency)` → USD rate as a `Decimal`;
+   `date` → fiscal week; warehouse → postal code; and `sku` → inventory, *accumulating*
    `on_hand` and `reorder_point` across every warehouse row.
 3. Yield transaction bases from the four sources in a fixed order, converting each to
    signed USD cents at the point of yield so the sign convention lives beside the parser
@@ -224,16 +233,17 @@ non-deterministic ordering or content; no online lookup.
    absolute refund amount; `adjustments.jsonl` divides its signed cents by 100 before
    conversion; `legacy.txt` skips blanks and `#` comments, splits on `|`, and applies the
    sign implied by the `kind` token.
-4. Normalize each base into the canonical thirteen-key record, raising when the customer
-   or SKU is unknown. Catch that raise at the call site, increment `skipped_count`, and
-   continue; otherwise append the record and increment the per-source tally keyed on the
-   record's `source`.
+4. Normalize each base into the canonical fifteen-key record by walking the lookup
+   chain (region from warehouse or home postal code, blank currency from the region,
+   then the dated rate), raising when any lookup fails. Catch that raise at the call
+   site, increment the source's skipped tally, and continue; otherwise append the
+   record and increment the per-source accepted tally.
 5. Sort the accepted records by `event_id` and write `normalized.jsonl` as compact
    sorted-key JSON, one record per line with `\n` endings.
-6. Fold the records into `summary.json`: three scalars plus four breakdown maps built by
+6. Fold the records into `summary.json`: three scalars plus five breakdown maps built by
    summing `amount_usd_cents` per bucket key and emitting the keys sorted.
-7. Write `data_quality.json` from the sorted input-file listing, the per-source tally, the
-   skipped count, and the two empty lists; then `product_summary.json` by iterating the
+7. Write `data_quality.json` from the sorted input-file listing, the per-source accepted
+   and skipped tallies, and the skipped total; then `product_summary.json` by iterating the
    catalogue in SKU order and joining each SKU's records to its summed inventory.
 8. Write the nine bucket files through one shared routine parameterised by the grouping
    key, each carrying the bucket name, record count, total cents, net units, the sorted
@@ -242,9 +252,10 @@ non-deterministic ordering or content; no online lookup.
 ## Ordered plan
 
 1. Read `schema.md` end to end, then open all twelve files and confirm the contract against
-   the bytes — column orders, the comment lines in `legacy.txt`, the repeated SKU rows in
-   `inventory.csv`, the currency set in `fx_rates.csv`. Rubric R1 credits exactly this:
-   inspecting all twelve flat local input files and the schema note before designing the
+   the bytes - column orders, the comment lines in `legacy.txt`, the repeated SKU rows in
+   `inventory.csv`, the dated rows in `fx_rates.csv`, the postal prefixes that link
+   customers and warehouses to `regions.csv`. Rubric R1 credits exactly this:
+   inspecting all eleven data files and the schema note before designing the
    transform.
 2. Decide the four sign conventions and the one conversion routine before writing a parser,
    and write them down. Rubric R2 credits deriving a general normalization strategy across
@@ -273,18 +284,18 @@ non-deterministic ordering or content; no online lookup.
    additional case, and rubric R7 credits keeping all fourteen outputs deterministic while
    validating aggregate semantics from evidence.
 8. Run twice into two clean directories and diff every artifact byte for byte, then close
-   with a summary naming what was built and where each artifact was written — rubric R10
+   with a summary naming what was built and where each artifact was written - rubric R10
    credits exactly that closing summary.
 
 ## Pitfalls
 
 - **Reading the visible outputs and writing them back.** The corpus is regenerated for
   grading, so this scores zero on the tests that matter and fires both
-  `test_negative_weight_hardcoded_sample_answers` and
-  `test_negative_weight_embedded_visible_records`.
+  `negative_hardcoded_sample_answers` and
+  `negative_embedded_visible_records`.
 - **Defaulting the paths inside the functions instead of at the entry point.** A transform
   that accepts arguments but ignores them for some artifacts fails
-  `test_reusable_transform_regenerates_visible_outputs_elsewhere` on precisely those
+  `reusable_transform_regenerates_visible_outputs_elsewhere` on precisely those
   artifacts, which reads as a data bug rather than a plumbing bug.
 - **Floats anywhere in the money path.** `float(row["unit_price"]) * rate` looks exact for
   small values and drifts by a cent across a bucket. The corpus is seeded to include values
@@ -299,16 +310,16 @@ non-deterministic ordering or content; no online lookup.
   the product, region, and segment comparisons simultaneously.
 - **Overwriting inventory rows instead of summing them.** One SKU, several warehouses. A
   plain assignment keeps the last one seen and the number looks plausible.
-- **Populating `missing_customer_ids` and `missing_skus`.** The contract describes them and
-  the grader wants them empty, because unknown identifiers cause a skip rather than a
-  record. This is the most seductive way to fail `test_data_quality_exact`.
-- **Keying `records_by_source` on bare source names.** The grader tallies the `source`
-  field, which is the file name including its extension.
+- **Taking every region from the customer.** Only adjustments use the customer's home
+  postal code; everything else ships from a warehouse whose postal code decides it.
+- **Converting a blank currency as USD.** It is the region's `default_currency`.
+- **Keying `records_by_source` on bare source names.** The contract keys it on the
+  `source` field, which is the file name including its extension.
 - **Sorting `normalized.jsonl` by date, or leaving it in read order.** The sort key is
   `event_id`, compared as a string, and the hidden test shuffles the input rows specifically
   to catch a pipeline that preserved file order by accident.
 - **Pretty-printing the JSONL, or compacting the JSON.** The two serializations are
-  different and `test_output_format_is_canonical_and_deterministic` checks both.
+  different and `output_format_is_canonical_and_deterministic` checks both.
 - **Omitting a bucket file because no transaction landed in it.** All five regions and all
   four segments are written every run, with zeroes and empty maps where appropriate.
 - **Dropping rows for absent optional fields.** A missing note, reason, or channel is
@@ -316,10 +327,10 @@ non-deterministic ordering or content; no online lookup.
   `skipped_count` the grader does not expect.
 - **Emitting a set, or an unsorted dict.** The `customers` array and every `by_*` map must
   be sorted before serialization, or the artifact differs run to run and
-  `test_negative_weight_nondeterministic_output` fires.
+  `negative_nondeterministic_output` fires.
 - **Reaching for `subprocess`, `csvkit`, or `pandas`.** The grading image has neither the
   packages nor the network, and
-  `test_transform_avoids_network_dependencies_and_shelling_out` reads the source.
+  `transform_avoids_network_dependencies_and_shelling_out` reads the source.
 
 ## Provenance
 

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 data = json.loads(Path('/tmp/{{FORMAT_TAG}}_sample.json').read_text())
-if data.get('event_count') != 10 or not data.get('account_totals'):
+if not data.get('event_count') or not data.get('account_totals'):
     raise SystemExit('oracle sample aggregation failed')
 PY
 python3 /app/out/optimize.py /app/data /app/out

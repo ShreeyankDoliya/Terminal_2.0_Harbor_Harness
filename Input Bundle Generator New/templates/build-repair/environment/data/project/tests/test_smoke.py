@@ -9,7 +9,7 @@ import {{PACKAGE_NAME}}
 
 class PackageSmokeTests(unittest.TestCase):
     def test_version_and_batch_summary(self):
-        self.assertEqual({{PACKAGE_NAME}}.__version__, "1.0.0")
+        self.assertEqual({{PACKAGE_NAME}}.__version__, "{{REQUIRED_VERSION}}")
         entries = [
             {"name": "alpha", "expected": 100, "observed": 100, "seconds": 3},
             {"name": "beta", "expected": 100, "observed": 130, "seconds": 40, "critical": True},

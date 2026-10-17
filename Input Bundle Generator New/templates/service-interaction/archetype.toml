@@ -3,10 +3,20 @@ summary = "Drive a deterministic local service simulator through real CLI/API in
 artifacts = ["/app/out/final_state.json", "/app/out/report.json", "/app/out/scenario_alpha.json", "/app/out/scenario_beta.json", "/app/out/scenario_mode.json", "/app/out/transcript_summary.json", "/app/out/summary.json"]
 min_inputs = 6
 min_outputs = 6
-allow_internet = true
 default_description = "Operate a deterministic local service simulator offline through its CLI and HTTP API, then emit final state and a truthful interaction report."
+# Playground ablation ceiling. scenarios.json only names the three scenario
+# files and their descriptions, so deleting it costs those checks plus the
+# summary (~0.4 of the test weight) rather than the whole run.
+ablation_max = 0.7
 default_keywords = ["python", "service", "api", "cli", "stdlib"]
 
 [[source_archives]]
 source = "environment/data/service"
 output = "environment/data/service.zip"
+
+# Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+[dependencies]
+"request_log.jsonl" = ["approvals.csv", "auth_policy.json", "api_contract.md"]
+"service.zip" = ["seed_config.json", "api_contract.md"]
+"scenarios.json" = ["request_log.jsonl"]
+"expected_schema.json" = ["seed_config.json"]

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import os
@@ -28,15 +29,26 @@ ARTIFACTS = [
     "/app/out/transcript_summary.json",
     "/app/out/summary.json",
 ]
-SIDE_INPUTS = [
-    "api_contract.md",
-    "sample_requests.jsonl",
-    "expected_schema.json",
-    "seed_config.json",
-    "scenarios.jsonl",
-    "auth_policy.json",
-    "service.zip",
-]
+
+
+def replay_plan() -> list[dict]:
+    data = Path("/app/data")
+    with open(data / "approvals.csv", newline="", encoding="utf-8") as fh:
+        cleared = {row["approval_id"] for row in csv.DictReader(fh) if row["status"] == "approved"}
+    channels = set(json.loads((data / "auth_policy.json").read_text(encoding="utf-8"))["allowed_channels"])
+    log = [json.loads(line) for line in (data / "request_log.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    done: set[str] = set()
+    plan = []
+    for req in sorted(log, key=lambda item: item["seq"]):
+        if req["approval"] not in cleared or req["channel"] not in channels:
+            continue
+        if req["action"] not in ("add", "multiply", "set") or req["key"] not in ("alpha", "beta", "mode_code"):
+            continue
+        if not isinstance(req["amount"], int) or isinstance(req["amount"], bool) or req["idempotency_key"] in done:
+            continue
+        done.add(req["idempotency_key"])
+        plan.append({k: req[k] for k in ("channel", "action", "key", "amount")})
+    return plan
 
 
 def extract() -> None:
@@ -105,10 +117,12 @@ def source_channels(transcript: list[dict], key: str) -> list[str]:
     return sorted({row["channel"] for row in transcript if row.get("key") == key})
 
 
-def scenario_payload(name: str, key: str, value: int, transcript: list[dict]) -> dict:
+def scenario_payload(entry: dict, value: int, transcript: list[dict]) -> dict:
+    key = entry["key"]
     return {
+        "description": entry["description"],
         "key": key,
-        "name": name,
+        "name": entry["name"],
         "operation_count": sum(1 for row in transcript if row.get("key") == key),
         "source_channels": source_channels(transcript, key),
         "trailer": trailer(),
@@ -143,18 +157,8 @@ def main() -> None:
                 time.sleep(0.1)
         else:
             raise SystemExit("service did not become ready")
-        plan = json.loads((SERVICE / "plan.json").read_text(encoding="utf-8"))
         transcript = []
-        operations = [
-            {
-                "channel": plan[f"op{idx:02d}_channel"],
-                "action": plan[f"op{idx:02d}_action"],
-                "key": plan[f"op{idx:02d}_key"],
-                "amount": plan[f"op{idx:02d}_amount"],
-            }
-            for idx in range(1, 5)
-        ]
-        for op in operations:
+        for op in replay_plan():
             if op["channel"] == "cli":
                 transcript.append(run_cli(op["action"], op["key"], int(op["amount"])))
             else:
@@ -179,25 +183,18 @@ def main() -> None:
                 proc.wait(timeout=5)
     if state is None:
         raise RuntimeError("service returned no final state")
-    final = {
-        "alpha": state["alpha"],
-        "beta": state["beta"],
-        "container": "{{CONTAINER_NOUN}}",
-        "mode_code": state["mode_code"],
-        "producer": "{{PRODUCER_SYSTEM}}",
-        "service": "{{FORMAT_TAG}}",
-        "trailer": trailer(),
-    }
+    wanted = json.loads(Path("/app/data/expected_schema.json").read_text(encoding="utf-8"))["final_state_required"]
+    final = {key: state[key] if key in state else seed_config()[key] for key in wanted}
     state_path = OUT / "final_state.json"
     write_json(state_path, final)
     digest = hashlib.sha256(state_path.read_bytes()).hexdigest()
     report = {"ok": True, "base_url": BASE, "state_sha256": digest, "interactions": transcript, "trailer": trailer()}
     write_json(OUT / "report.json", report)
 
+    entries = json.loads(Path("/app/data/scenarios.json").read_text(encoding="utf-8"))
     scenarios = {
-        "scenario_alpha.json": scenario_payload("alpha", "alpha", int(state["alpha"]), transcript),
-        "scenario_beta.json": scenario_payload("beta", "beta", int(state["beta"]), transcript),
-        "scenario_mode.json": scenario_payload("mode", "mode_code", int(state["mode_code"]), transcript),
+        f"scenario_{entry['name']}.json": scenario_payload(entry, int(state[entry["key"]]), transcript)
+        for entry in entries
     }
     for filename, payload in scenarios.items():
         write_json(OUT / filename, payload)
@@ -214,7 +211,7 @@ def main() -> None:
     summary = {
         "artifact_count": len(ARTIFACTS),
         "artifacts": ARTIFACTS,
-        "inputs": SIDE_INPUTS,
+        "inputs": sorted(p.name for p in Path("/app/data").iterdir() if p.is_file()),
         "scenario_files": sorted(scenarios),
         "state_sha256": digest,
         "trailer": trailer(),

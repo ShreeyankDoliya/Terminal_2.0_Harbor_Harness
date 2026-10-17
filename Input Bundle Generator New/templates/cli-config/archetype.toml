@@ -3,10 +3,18 @@ summary = "Repair and configure a local stdlib-only CLI, then emit deterministic
 artifacts = ["/app/out/config.json", "/app/out/report.json", "/app/out/tool.zip", "/app/out/profile_dev.json", "/app/out/profile_prod.json", "/app/out/validation_report.json", "/app/out/summary.json"]
 min_inputs = 6
 min_outputs = 6
-allow_internet = true
 default_description = "Repair a local Python CLI, configure it offline for deterministic operation, and emit flat JSON configuration plus a truthful command report."
 default_keywords = ["python", "cli", "configuration", "debugging", "stdlib"]
 
 [[source_archives]]
 source = "environment/data/tool"
 output = "environment/data/tool.zip"
+
+# Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+[dependencies]
+"change_journal.jsonl" = ["validation_rules.json", "config_contract.md"]
+"defaults.json" = ["config_schema.json"]
+"sample_config_dev.json" = ["defaults.json", "change_journal.jsonl"]
+"sample_config_prod.json" = ["defaults.json", "change_journal.jsonl"]
+"env_overrides.json" = ["defaults.json", "change_journal.jsonl"]
+"tool.zip" = ["config_schema.json"]

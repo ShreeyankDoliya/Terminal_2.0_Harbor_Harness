@@ -166,22 +166,44 @@ def load_data(name: str) -> dict:
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
-def base_config() -> dict[str, int | str]:
-    return load_data("defaults.json")["base_config"]
+NUMERIC = {"max_records", "retry_limit", "timeout_ms"}
+
+
+class Journal:
+    def __init__(self) -> None:
+        rules = load_data("validation_rules.json")
+        self.envs = set(rules["journal_envs"])
+        self.modes = set(rules["allowed_modes"])
+        self.bounds = {k: tuple(v) for k, v in rules["bounds"].items()}
+        text = (DATA / "change_journal.jsonl").read_text(encoding="utf-8")
+        self.ops = sorted((json.loads(line) for line in text.splitlines() if line.strip()), key=lambda op: op["seq"])
+
+    def accepts(self, op: dict) -> bool:
+        key, value = op["key"], op["value"]
+        if op["env"] not in self.envs:
+            return False
+        if key == "mode":
+            return value in self.modes
+        if key in NUMERIC and isinstance(value, int) and not isinstance(value, bool):
+            low, high = self.bounds[key]
+            return low <= value <= high
+        return False
+
+    def replay(self, doc: dict, env: str) -> dict:
+        for op in self.ops:
+            if op["env"] == env and self.accepts(op):
+                doc[op["key"]] = op["value"]
+        return doc
+
+    def rejected(self) -> list[int]:
+        return [op["seq"] for op in self.ops if not self.accepts(op)]
+
+
+JOURNAL = Journal()
 
 
 def trailer() -> str:
-    return str(base_config()["trailer"])
-
-
-def hidden_policy() -> dict[str, int | str]:
-    base = base_config()
-    return {
-        "max_records": int(base["max_records"]),
-        "retry_limit": int(base["retry_limit"]),
-        "timeout_ms": int(base["timeout_ms"]),
-        "trailer": str(base["trailer"]),
-    }
+    return str(load_data("defaults.json")["base_config"]["trailer"])
 
 
 def dump_json(path: Path, data: dict) -> None:
@@ -192,33 +214,24 @@ def dump_json(path: Path, data: dict) -> None:
 def expected_main_config() -> dict[str, int | str]:
     schema = load_data("config_schema.json")
     defaults = load_data("defaults.json")
-    data: dict[str, int | str] = {
-        "checksum": defaults["checksum"],
-        "container": schema["container"],
-        "mode": defaults["mode"],
-        "producer": schema["producer"],
-        "profile": schema["profile"],
-    }
-    data.update(hidden_policy())
-    return data
+    doc: dict[str, int | str] = dict(defaults["base_config"])
+    doc.update(checksum=defaults["checksum"], mode=defaults["mode"], producer=schema["producer"],
+               container=schema["container"], profile=schema["profile"])
+    return JOURNAL.replay(doc, "base")
 
 
 def normalize_profile(name: str) -> dict[str, int | str]:
-    defaults = load_data("defaults.json")
+    doc = dict(expected_main_config())
     sample = load_data(f"sample_config_{name}.json")
-    overrides = load_data("env_overrides.json")[name]
-    policy = hidden_policy()
-    return {
-        "checksum": sample.get("checksum", defaults["checksum"]),
-        "container": defaults["container"],
-        "max_records": int(policy["max_records"]) + int(sample["max_records_delta"]),
-        "mode": overrides["mode"],
-        "producer": defaults["producer"],
-        "profile": f"{FORMAT_TAG}-{sample['profile']}",
-        "retry_limit": int(policy["retry_limit"]) + int(overrides["retry_limit_delta"]),
-        "timeout_ms": int(policy["timeout_ms"]) + int(overrides["timeout_ms_delta"]),
-        "trailer": f"{trailer()}:{sample['profile']}",
-    }
+    env = load_data("env_overrides.json")[name]
+    doc["max_records"] = int(doc["max_records"]) + int(sample["max_records_delta"])
+    doc["checksum"] = sample["checksum"]
+    doc["retry_limit"] = int(doc["retry_limit"]) + int(env["retry_limit_delta"])
+    doc["timeout_ms"] = int(doc["timeout_ms"]) + int(env["timeout_ms_delta"])
+    doc["mode"] = env["mode"]
+    doc["profile"] = f"{doc['profile']}-{name}"
+    doc["trailer"] = f"{doc['trailer']}:{name}"
+    return JOURNAL.replay(doc, name)
 
 
 def scalar_flat(data: dict) -> bool:
@@ -228,9 +241,7 @@ def scalar_flat(data: dict) -> bool:
 def write_sidecar_artifacts(commands: list[dict[str, object]]) -> None:
     profiles = load_data("validation_rules.json")["profiles"]
     artifacts = load_data("validation_rules.json")["required_artifacts"]
-    profile_docs = {name: normalize_profile(name) for name in profiles}
-    for name, doc in profile_docs.items():
-        dump_json(OUT / f"profile_{name}.json", doc)
+    profile_docs = {name: json.loads((OUT / f"profile_{name}.json").read_text(encoding="utf-8")) for name in profiles}
     main = json.loads((OUT / "config.json").read_text(encoding="utf-8"))
     checks = {
         "all_artifacts_present": all((OUT / name).exists() or name in {"validation_report.json", "summary.json"} for name in artifacts),
@@ -238,6 +249,7 @@ def write_sidecar_artifacts(commands: list[dict[str, object]]) -> None:
         "config_matches_policy": main == expected_main_config(),
         "config_scalar_flat": scalar_flat(main),
         "profiles": {name: {"scalar_flat": scalar_flat(doc), "trailer": doc["trailer"]} for name, doc in profile_docs.items()},
+        "rejected_ops": JOURNAL.rejected(),
         "required_artifacts": artifacts,
     }
     dump_json(OUT / "validation_report.json", {"ok": all([checks["all_artifacts_present"], checks["config_matches_policy"], checks["config_scalar_flat"]]), "checks": checks})
@@ -278,10 +290,18 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     config = OUT / "config.json"
     schema = TOOL / "schema.json"
-    commands = [run_cli("init", "--schema", str(schema), "--out", str(config))]
-    for key, value in hidden_policy().items():
-        commands.append(run_cli("set", "--config", str(config), "--key", key, "--value", str(value)))
-    commands.append(run_cli("validate", "--schema", str(schema), "--config", str(config)))
+    commands = []
+    targets = [(config, expected_main_config())]
+    profiles = load_data("validation_rules.json")["profiles"]
+    targets += [(OUT / f"profile_{name}.json", normalize_profile(name)) for name in profiles]
+    for path, doc in targets:
+        commands.append(run_cli("init", "--schema", str(schema), "--out", str(path)))
+        for key, value in sorted(doc.items()):
+            commands.append(run_cli("set", "--config", str(path), "--key", key, "--value", str(value)))
+        commands.append(run_cli("validate", "--schema", str(schema), "--config", str(path)))
+    for path, doc in targets:
+        if json.loads(path.read_text(encoding="utf-8")) != doc:
+            raise SystemExit(f"CLI produced a different {path.name}")
     if any(item["returncode"] != 0 for item in commands):
         raise SystemExit(commands)
     import hashlib

@@ -1,5 +1,11 @@
 # Solvable Complexity Recipe — How to Make ANY Generated Task Hard *Without* Making It Impossible
 
+> **Superseded for Harbor 0.24.** The bundle contract is now
+> `Input_Bundle_QC/Final_checklist.md`: schema 1.4 task.toml, rewardkit test channel
+> (`criteria.<name>(weight=W)` in `tests/test_output.py`, no `test_weights.json`),
+> `tests/judge.toml` instead of `rubric.json`, a generated `tests/reward.toml`, and
+> no `README.md` in the bundle. Where this document says otherwise, the checklist wins.
+
 > **Standalone companion to `HARDENING_STRATEGY.md` §13.** Use this file when the
 > goal is *"generate a NEW task that is already complex,"* not just *"harden an
 > existing one."* `HARDENING_STRATEGY.md` §0–§12 assume a finished task you are

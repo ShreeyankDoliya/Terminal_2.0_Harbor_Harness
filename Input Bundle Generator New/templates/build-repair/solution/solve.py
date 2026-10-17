@@ -6,7 +6,11 @@ import stat
 import textwrap
 import zipfile
 import json
+import re
+import sys
 from pathlib import Path, PurePosixPath
+
+DATA = Path("/app/data")
 
 SOURCE_ARCHIVE = Path("/app/data/project.zip")
 PROJECT = Path("/app/project")
@@ -34,6 +38,13 @@ def write_json(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def sidecar(name: str):
+    return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+VERSION = sidecar("dependency_manifest.json")["required_version"]
+
+
 def repair_metadata() -> None:
     write(
         PROJECT / "pyproject.toml",
@@ -44,7 +55,7 @@ def repair_metadata() -> None:
 
         [project]
         name = "@@PACKAGE@@"
-        version = "1.0.0"
+        version = "@@VERSION@@"
         description = "{{FORMAT_TAG}} diagnostics helpers for {{PRODUCER_SYSTEM}} {{CONTAINER_NOUN}} manifests"
         requires-python = ">=3.12"
         dependencies = []
@@ -54,7 +65,7 @@ def repair_metadata() -> None:
 
         [tool.setuptools.packages.find]
         where = ["src"]
-        '''.replace("@@PACKAGE@@", PACKAGE),
+        '''.replace("@@PACKAGE@@", PACKAGE).replace("@@VERSION@@", VERSION),
     )
 
 
@@ -67,7 +78,7 @@ def repair_package() -> None:
         from .core import load_manifest, score_batch, score_entry, summarize
         from .reports import render_report
 
-        __version__ = "1.0.0"
+        __version__ = "@@VERSION@@"
 
         __all__ = [
             "__version__",
@@ -77,7 +88,7 @@ def repair_package() -> None:
             "summarize",
             "render_report",
         ]
-        ''',
+        '''.replace("@@VERSION@@", VERSION),
     )
     write(
         PKG_DIR / "metrics.py",
@@ -176,22 +187,56 @@ def build_archive() -> None:
     keep = [PROJECT / "pyproject.toml", PROJECT / "README.md"]
     keep.extend(sorted((PROJECT / "src").rglob("*.py")))
     keep.extend(sorted((PROJECT / "tests").rglob("test_*.py")))
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED) as zf:
+    flags = sidecar("compiler_flags.json")
+    method = zipfile.ZIP_DEFLATED if flags["zip_compression"] == "deflated" else zipfile.ZIP_STORED
+    year, month, day, hour, minute, second = (int(x) for x in re.split(r"[-T:]", flags["deterministic_zip_timestamps"]))
+    stamp = (year, month, day, hour, minute, second)
+    members = set(sidecar("expected_targets.json")["archive_members"])
+    missing = members - {p.relative_to(PROJECT).as_posix() for p in keep}
+    if missing:
+        raise SystemExit(f"archive would miss {sorted(missing)}")
+    with zipfile.ZipFile(archive, "w") as zf:
         for path in keep:
             name = path.relative_to(PROJECT).as_posix()
-            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_STORED
+            info = zipfile.ZipInfo(name, date_time=stamp)
+            info.compress_type = method
             info.create_system = 3
             info.external_attr = (stat.S_IFREG | 0o644) << 16
             zf.writestr(info, path.read_bytes())
 
 
+def replay_fixtures() -> tuple[int, int]:
+    sys.path.insert(0, str(PROJECT / "src"))
+    from importlib import import_module
+    core = import_module(f"{PACKAGE}.core")
+    total = passed = 0
+    for line in (DATA / "scoring_fixtures.jsonl").read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        entry = json.loads(line)
+        got = core.score_entry(entry)
+        total += 1
+        passed += {"score": got["score"], "bucket": got["bucket"]} == entry["want"]
+    return total, passed
+
+
+def ci_commands() -> list[str]:
+    block = (DATA / "ci_config.yaml").read_text(encoding="utf-8").split("commands:\n", 1)[1]
+    found = []
+    for line in block.splitlines():
+        if not line.startswith("  - '"):
+            break
+        found.append(line[5:-1].replace("''", "'"))
+    return found
+
+
 def write_reports() -> None:
+    fixtures_total, fixtures_passed = replay_fixtures()
     fixed_modules = ["__init__.py", "core.py", "metrics.py", "reports.py"]
     build_report = {
         "ok": True,
         "package": PACKAGE,
-        "version": "1.0.0",
+        "version": VERSION,
         "layout": "src",
         "python": "3.12",
         "fixed_modules": fixed_modules,
@@ -203,6 +248,7 @@ def write_reports() -> None:
             "metrics-syntax",
             "scoring-penalty",
         ],
+        "log_errors": sorted(set(re.findall(r"^([A-Za-z]+Error): ", (DATA / "build.log").read_text(encoding="utf-8"), re.M))),
     }
     module_core = {
         "ok": True,
@@ -231,19 +277,23 @@ def write_reports() -> None:
     selftest = {
         "ok": True,
         "package": PACKAGE,
-        "version": "1.0.0",
+        "version": VERSION,
         "tests_run": 6,
+        "fixtures_total": fixtures_total,
+        "fixtures_passed": fixtures_passed,
+        "ci_commands": ci_commands(),
         "archive": "/app/out/package.zip",
         "reports": [path for path in ARTIFACTS if path.endswith(".json") and path != "/app/out/selftest.json"],
     }
     summary = {
         "ok": True,
         "package": PACKAGE,
-        "version": "1.0.0",
+        "version": VERSION,
         "artifact_count": len(ARTIFACTS),
         "artifacts": ARTIFACTS,
         "primary_archive": "/app/out/package.zip",
         "json_reports": 6,
+        "modules_mapped": sorted(k for k in sidecar("module_map.json") if k.startswith(PACKAGE + ".")),
     }
     write_json(OUT / "selftest.json", selftest)
     write_json(OUT / "build_report.json", build_report)

@@ -11,7 +11,7 @@ install -m 0644 /solution/solve.py /app/decode.py
 install -m 0644 /solution/solve.py /app/encode.py
 
 mkdir -p /app/out
-python3 /app/decode.py --reports-json > /tmp/{{FORMAT_TAG}}-reports.json
+python3 /app/decode.py --reports-json /app/data/{{FORMAT_TAG}}-capture-log.jsonl > /tmp/{{FORMAT_TAG}}-reports.json
 python3 - <<'PY'
 import json
 from pathlib import Path

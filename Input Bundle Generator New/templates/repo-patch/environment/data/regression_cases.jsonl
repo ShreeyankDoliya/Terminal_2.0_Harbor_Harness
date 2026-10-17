@@ -1,3 +1,0 @@
-{"name":"repeated_accounts","format":"json","payload":{"rows":[{"account":"alpha","delta":2},{"account":"alpha","delta":3},{"account":"beta","delta":-1}]},"expected":{"alpha":5,"beta":-1}}
-{"name":"count_alias","format":"json","payload":[{"account":"gamma","count":4},{"account":"gamma","delta":-2}],"expected":{"gamma":2}}
-{"name":"empty_input","format":"json","payload":[],"expected":{}}

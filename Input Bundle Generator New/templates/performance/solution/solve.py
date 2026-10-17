@@ -5,6 +5,7 @@ import csv
 import json
 import sys
 from collections import defaultdict
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -26,20 +27,21 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def _score(row: dict[str, str], rules: dict[str, Any]) -> int:
-    amount = int(row["amount"])
-    units = int(row["units"])
-    latency = int(row["latency_ms"])
-    return (
-        amount * units * int(rules["kind_weights"][row["kind"]])
-        + int(rules["region_offsets"][row["region"]])
-        - int(rules["flag_penalties"].get(row["flag"], 0))
-        - latency // 10
-    )
+def _account_regions(rules_path: Path, rules: dict[str, Any]) -> dict[str, str]:
+    with (rules_path.parent / rules["accounts_file"]).open(newline="", encoding="utf-8") as fh:
+        reader = csv.reader(fh)
+        header = next(reader)
+        a, r = header.index("account"), header.index("region")
+        return {line[a]: line[r] for line in reader}
 
 
 def aggregate(events_path: str | Path, rules_path: str | Path) -> dict[str, Any]:
-    rules = _load_json(Path(rules_path))
+    rules_file = Path(rules_path)
+    rules = _load_json(rules_file)
+    home = _account_regions(rules_file, rules)
+    weight = {k: int(v) for k, v in rules["kind_weights"].items()}
+    offset = {k: int(v) for k, v in rules["region_offsets"].items()}
+    penalty = {k: int(v) for k, v in rules["flag_penalties"].items()}
     account_totals: dict[str, int] = defaultdict(int)
     region_totals: dict[str, int] = defaultdict(int)
     kind_totals: dict[str, int] = defaultdict(int)
@@ -47,14 +49,22 @@ def aggregate(events_path: str | Path, rules_path: str | Path) -> dict[str, Any]
     checksum = 0
     event_count = 0
     with Path(events_path).open(newline="", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
+        reader = csv.reader(fh)
+        header = next(reader)
+        col = {name: header.index(name) for name in ("id", "account", "kind", "amount", "units", "latency_ms", "flag")}
+        i_id, i_acc, i_kind, i_amt, i_units, i_lat, i_flag = (col[n] for n in ("id", "account", "kind", "amount", "units", "latency_ms", "flag"))
+        for line in reader:
             event_count += 1
-            score = _score(row, rules)
-            account_totals[row["account"]] += score
-            region_totals[row["region"]] += score
-            kind_totals[row["kind"]] += score
-            flag_counts[row["flag"]] += 1
-            checksum = (checksum * 1315423911 + score * event_count + int(row["id"][1:])) & 0xFFFFFFFF
+            account = line[i_acc]
+            region = home[account]
+            kind = line[i_kind]
+            flag = line[i_flag]
+            score = int(line[i_amt]) * int(line[i_units]) * weight[kind] + offset[region] - penalty.get(flag, 0) - int(line[i_lat]) // 10
+            account_totals[account] += score
+            region_totals[region] += score
+            kind_totals[kind] += score
+            flag_counts[flag] += 1
+            checksum = (checksum * 1315423911 + score * event_count + int(line[i_id][1:])) & 0xFFFFFFFF
     top_n = int(rules.get("top_n", 5))
     top_accounts = sorted(account_totals.items(), key=lambda item: (-item[1], item[0]))[:top_n]
     return {
@@ -72,9 +82,19 @@ def aggregate(events_path: str | Path, rules_path: str | Path) -> dict[str, Any]
 def _scenario_payload(data_dir: Path, scenario: str, filename: str) -> dict[str, Any]:
     thresholds = _load_json(data_dir / "thresholds.json")
     result = aggregate(data_dir / filename, data_dir / "rules.json")
+    with (data_dir / filename).open(newline="", encoding="utf-8") as fh:
+        latency = [int(row["latency_ms"]) for row in csv.DictReader(fh)]
+    prices = json.loads((data_dir / "cost_model.json").read_text(encoding="utf-8"), parse_float=Decimal)
+    machine = _load_json(data_dir / "hardware_profile.json")
+    medians = _load_json(data_dir / "baseline_metrics.json")["median_ms_by_scenario"]
+    stages = [stage["name"] for stage in _load_json(data_dir / "query_plan.json")["optimized_stages"]]
+    keys = _load_json(data_dir / "index_config.json")["recommended_group_keys"]
+    spend = (prices["cpu_unit_cost"] * result["event_count"] + prices["latency_ms_cost"] * sum(latency)
+             + prices["memory_mb_cost"] * machine["memory_mb"])
     total_score = sum(result["account_totals"].values())
     top_account = result["top_accounts"][0] if result["top_accounts"] else [None, 0]
     avg_score = round(total_score / result["event_count"], 3) if result["event_count"] else 0.0
+    limit = int(thresholds["max_latency_warning_ms"])
     return {
         "scenario": scenario,
         "source": filename,
@@ -84,11 +104,18 @@ def _scenario_payload(data_dir: Path, scenario: str, filename: str) -> dict[str,
             "top_account": top_account[0],
             "top_account_score": top_account[1],
             "total_score": total_score,
+            "latency_warnings": sum(1 for value in latency if value > limit),
         },
         "thresholds": {
             "max_relative_median": thresholds["max_relative_median"],
             "max_latency_warning_ms": thresholds["max_latency_warning_ms"],
         },
+        "cost": {
+            "baseline_median_ms": medians[scenario],
+            "estimated_credits": str(spend.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
+            "profile": machine["profile"],
+        },
+        "plan": {"group_keys": keys, "stages": stages},
     }
 
 

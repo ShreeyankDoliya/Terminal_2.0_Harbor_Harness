@@ -27,10 +27,13 @@ import subprocess
 import struct
 import sys
 import tempfile
+import threading
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from rewardkit import criteria, criterion
 
 
 # --------------------------------------------------------------------------- #
@@ -637,6 +640,50 @@ def damaged_capture(kind: str) -> Path:
 _EVAL_CACHE: list[tuple[Path, dict]] | None = None
 
 
+CAPTURE_COUNT = 20000
+_CAPTURE_CACHE: list[dict[str, Any]] = []
+_CAPTURE_LOCK = threading.Lock()
+_CAPTURE_DAMAGE = ("bad_magic", "unsupported_version", "trailer_crc_mismatch")
+
+
+def capture_log() -> list[dict[str, Any]]:
+    """The shipped capture log, regenerated: datagen.py writes exactly these rows."""
+    with _CAPTURE_LOCK:
+        if not _CAPTURE_CACHE:
+            _CAPTURE_CACHE.extend(_build_capture_log())
+    return _CAPTURE_CACHE
+
+
+def _build_capture_log() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    rng = Rng(SAMPLE_SEED ^ 0x5EED5EED)
+    for index in range(1, CAPTURE_COUNT + 1):
+        spec = (rng.rand_int(1, 6), True, True, rng.rand_int(0, 9) == 0, False, rng.rand_int(0, 7) == 0)
+        doc = _generate_doc(spec, rng)
+        payload = encode_doc(doc)
+        roll = rng.rand_int(0, 99)
+        damage = _CAPTURE_DAMAGE[roll % 3] if roll < 9 else None
+        if damage:
+            payload = _apply_damage(damage, payload)
+        rows.append({"capture_id": f"cap-{index:05d}", "hex": payload.hex(), "doc": doc, "damage": damage})
+    return rows
+
+
+def _capture_facts() -> dict[str, Any]:
+    rows = capture_log()
+    clean = [row for row in rows if row["damage"] is None]
+    modes = {"raw": 0, "delta": 0, "dict": 0}
+    for row in clean:
+        for record in row["doc"]["records"]:
+            modes[record["mode"]] += 1
+    errors: dict[str, int] = {}
+    for row in rows:
+        if row["damage"]:
+            errors[row["damage"]] = errors.get(row["damage"], 0) + 1
+    return {"capture_count": len(rows), "capture_ok_count": len(clean), "capture_mode_counts": modes,
+            "capture_errors": dict(sorted(errors.items()))}
+
+
 def eval_corpus() -> list[tuple[Path, dict]]:
     global _EVAL_CACHE
     if _EVAL_CACHE is not None:
@@ -740,147 +787,47 @@ def _docs_equal(a: Any, b: Any) -> bool:
     return a == b
 
 
-def _visible_payload_index(actual_index: int, length: int) -> int:
-    if GRAMMAR.dict_direction == "forward":
-        return actual_index
-    if GRAMMAR.dict_direction == "backward":
-        return length - 1 - actual_index
-    raise ValueError(f"unknown dict direction {GRAMMAR.dict_direction!r}")
+def _report_rows() -> list[dict[str, Any]]:
+    """decoded_examples.jsonl rows, checked against the appendix shape."""
+    assert DECODED_EXAMPLES_PATH.is_file(), f"missing {DECODED_EXAMPLES_PATH}"
+    rows = [json.loads(line) for line in DECODED_EXAMPLES_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(rows) >= 3, f"need at least three example rows, got {len(rows)}"
+    for row in rows:
+        assert isinstance(row, dict) and set(row) == {"name", "hex", "decoded"}, row
+        assert isinstance(row["name"], str) and not row["name"].startswith(("sample_", "field_", "eval_"))
+        assert row["hex"] == row["hex"].lower()
+        bytes.fromhex(row["hex"])
+        assert row["decoded"]["record_count"] == len(row["decoded"]["records"])
+    return rows
 
 
-def visible_examples() -> list[dict[str, Any]]:
-    """Visible illustrative docs for report-artifact grading; not corpus answers."""
-    dict_payload = _visible_payload_index(0, 2)
-    return [
-        {
-            "name": "raw_pair",
-            "document": {
-                "version": VERSION,
-                "flags": {"reserved_bit_0": False},
-                "record_count": 2,
-                "base_value": 0,
-                "records": [
-                    {"key": 1, "mode": "raw", "wide_value": True, "long_key": False, "raw_value": 42, "value": 42},
-                    {"key": 2, "mode": "raw", "wide_value": False, "long_key": False, "raw_value": -3, "value": -3},
-                ],
-            },
-        },
-        {
-            "name": "delta_walk",
-            "document": {
-                "version": VERSION,
-                "flags": {"reserved_bit_0": False},
-                "record_count": 3,
-                "base_value": 100,
-                "records": [
-                    {"key": "sensor.temp.00", "mode": "raw", "wide_value": True, "long_key": True, "raw_value": 95, "value": 95},
-                    {"key": 7, "mode": "delta", "long_key": False, "delta_raw": -7, "value": 88},
-                    {"key": 8, "mode": "delta", "long_key": False, "delta_raw": 130, "value": 218},
-                ],
-            },
-        },
-        {
-            "name": "dictionary_lookup",
-            "document": {
-                "version": VERSION,
-                "flags": {"reserved_bit_0": False},
-                "record_count": 3,
-                "base_value": 0,
-                "records": [
-                    {"key": 10, "mode": "raw", "wide_value": False, "long_key": False, "raw_value": 11, "value": 11},
-                    {"key": 11, "mode": "raw", "wide_value": False, "long_key": False, "raw_value": 22, "value": 22},
-                    {"key": "state.mode.02", "mode": "dict", "long_key": True, "dict_index": dict_payload, "value": 11},
-                ],
-            },
-        },
-    ]
-
-
-def _expected_report_artifacts() -> dict[str, Any]:
-    decoded_examples = []
-    mode_counts = {"raw": 0, "delta": 0, "dict": 0}
-    roundtrips = []
-    for item in visible_examples():
-        payload = encode_doc(item["document"])
-        decoded = item["document"]
-        for record in decoded["records"]:
-            mode_counts[record["mode"]] += 1
-        decoded_examples.append({
-            "name": item["name"],
-            "hex": payload.hex(),
-            "decoded": decoded,
-        })
-        rebuilt = encode_doc(decoded)
-        roundtrips.append({
-            "name": item["name"],
-            "input_sha256": hashlib.sha256(payload).hexdigest(),
-            "rebuilt_sha256": hashlib.sha256(rebuilt).hexdigest(),
-            "byte_length": len(payload),
-            "roundtrip_equal": rebuilt == payload,
-        })
-
-    clean = encode_doc(visible_examples()[0]["document"])
-    bad_magic = _apply_damage("bad_magic", clean)
-    bad_version = _apply_damage("unsupported_version", clean)
-    bad_crc = _apply_damage("trailer_crc_mismatch", clean)
-    triple = bytearray(clean)
-    triple[0] ^= 0xFF
-    triple[HEADER_OFFSETS["version"]] = 9
-    triple[-1] ^= 0xFF
-
-    return {
-        "decoded_examples": decoded_examples,
-        "format_report": {
-            "format_tag": "{{FORMAT_TAG}}",
-            "magic_hex": MAGIC.hex(),
-            "version": VERSION,
-            "header_size": HEADER_SIZE,
-            "trailer_size": TRAILER_SIZE,
-            "header_order": GRAMMAR.header_order,
-            "selector": GRAMMAR.selector,
-            "delta_encoding": GRAMMAR.delta_encoding,
-            "dict_source": GRAMMAR.dict_source,
-            "dict_direction": GRAMMAR.dict_direction,
-            "crc_coverage": GRAMMAR.crc_coverage,
-            "visible_example_count": len(decoded_examples),
-            "visible_record_counts": [len(e["decoded"]["records"]) for e in decoded_examples],
-            "visible_mode_counts": mode_counts,
-        },
-        "roundtrip_report": {
-            "all_roundtrips_equal": all(r["roundtrip_equal"] for r in roundtrips),
-            "examples": roundtrips,
-        },
-        "error_analysis": {
-            "precedence": ["bad_magic", "unsupported_version", "trailer_crc_mismatch"],
-            "cases": {
-                "bad_magic": {"error": "bad_magic"},
-                "unsupported_version": {"error": "unsupported_version", "version": 9},
-                "trailer_crc_mismatch": {"error": "trailer_crc_mismatch"},
-                "all_three_broken": {"error": "bad_magic"},
-            },
-        },
-    }
+def _report_mode_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
+    counts = {"raw": 0, "delta": 0, "dict": 0}
+    for row in rows:
+        for record in row["decoded"]["records"]:
+            counts[record["mode"]] += 1
+    return counts
 
 
 # --------------------------------------------------------------------------- #
 # POSITIVE TESTS (21 tests, weight sum = 63)                                  #
 # --------------------------------------------------------------------------- #
 
-def test_decoder_exists():
+def _check_decoder_exists():
     """POSITIVE: /app/decode.py exists and is a readable Python file."""
     p = Path(DECODER_PATH)
     assert p.is_file(), f"missing decoder at {DECODER_PATH}"
     assert p.stat().st_size > 0, "decoder is empty"
 
 
-def test_encoder_exists():
+def _check_encoder_exists():
     """POSITIVE: /app/encode.py exists and is a readable Python file."""
     p = Path(ENCODER_PATH)
     assert p.is_file(), f"missing encoder at {ENCODER_PATH}"
     assert p.stat().st_size > 0, "encoder is empty"
 
 
-def test_output_is_single_json_object():
+def _check_output_is_single_json_object():
     """POSITIVE: decoder emits exactly one JSON object on stdout per call."""
     for cap, _ in sample_corpus()[:3]:
         r = _run_agent([sys.executable, DECODER_PATH, str(cap)])
@@ -892,7 +839,7 @@ def test_output_is_single_json_object():
         assert "records" in obj, "output missing 'records' key"
 
 
-def test_reproduces_labelled_sample_answers():
+def _check_reproduces_labelled_sample_answers():
     """POSITIVE: decoded output matches verifier-derived sample documents."""
     for cap, expected in sample_corpus():
         got = run_decoder(cap)
@@ -903,7 +850,7 @@ def test_reproduces_labelled_sample_answers():
         )
 
 
-def test_decodes_raw_i32_from_eval():
+def _check_decodes_raw_i32_from_eval():
     """POSITIVE: wide raw mode (i32) values decode correctly across the eval tier."""
     seen = 0
     for cap, expected in eval_corpus():
@@ -921,7 +868,7 @@ def test_decodes_raw_i32_from_eval():
     assert seen >= 4, f"eval corpus missing i32-raw captures; only saw {seen}"
 
 
-def test_decodes_raw_i16_from_eval():
+def _check_decodes_raw_i16_from_eval():
     """POSITIVE: narrow raw mode (i16) values decode correctly (sign extension trap)."""
     seen = 0
     for cap, expected in eval_corpus():
@@ -939,7 +886,7 @@ def test_decodes_raw_i16_from_eval():
     assert seen >= 3, f"eval corpus missing i16-raw captures; only saw {seen}"
 
 
-def test_decodes_delta_from_eval():
+def _check_decodes_delta_from_eval():
     """POSITIVE: delta mode (zigzag varint applied to cumulator) decodes correctly."""
     seen = 0
     for cap, expected in eval_corpus():
@@ -955,7 +902,7 @@ def test_decodes_delta_from_eval():
     assert seen >= 6, f"eval corpus lacks delta captures; only saw {seen}"
 
 
-def test_decodes_dict_from_eval():
+def _check_decodes_dict_from_eval():
     """POSITIVE: dict mode (u8 index into prior record values) decodes correctly."""
     seen = 0
     for cap, expected in eval_corpus():
@@ -971,7 +918,7 @@ def test_decodes_dict_from_eval():
     assert seen >= 6, f"eval corpus lacks dict captures; only saw {seen}"
 
 
-def test_decodes_mixed_modes_from_eval():
+def _check_decodes_mixed_modes_from_eval():
     """POSITIVE: captures that mix raw + delta + dict in one file decode correctly."""
     seen = 0
     for cap, expected in eval_corpus():
@@ -988,7 +935,7 @@ def test_decodes_mixed_modes_from_eval():
     assert seen >= 5, f"eval corpus lacks mixed-mode captures; only saw {seen}"
 
 
-def test_decodes_large_magnitude_signed():
+def _check_decodes_large_magnitude_signed():
     """POSITIVE: values near INT32_MAX (sign-extension trap) decode as SIGNED int."""
     seen = 0
     for cap, expected in eval_corpus():
@@ -1011,7 +958,7 @@ def test_decodes_large_magnitude_signed():
     assert seen >= 4, f"eval corpus lacks large-magnitude captures; only saw {seen}"
 
 
-def test_decodes_long_keys():
+def _check_decodes_long_keys():
     """POSITIVE: records with long_key=1 (uvarint length + utf8) decode correctly."""
     seen = 0
     for cap, expected in eval_corpus():
@@ -1027,25 +974,25 @@ def test_decodes_long_keys():
     assert seen >= 4, f"eval corpus lacks long-key captures; only saw {seen}"
 
 
-def test_rejects_bad_magic():
+def _check_rejects_bad_magic():
     """POSITIVE: bad_magic returns {'error': 'bad_magic'} not a crash."""
     got = run_decoder(damaged_capture("bad_magic"))
     assert got == {"error": "bad_magic"}, f"got {got!r}"
 
 
-def test_rejects_unsupported_version():
+def _check_rejects_unsupported_version():
     """POSITIVE: unsupported_version returns the error dict, not a crash."""
     got = run_decoder(damaged_capture("unsupported_version"))
     assert got == {"error": "unsupported_version", "version": 9}, f"got {got!r}"
 
 
-def test_rejects_bad_crc():
+def _check_rejects_bad_crc():
     """POSITIVE: trailer_crc_mismatch returns the error dict, not a crash."""
     got = run_decoder(damaged_capture("trailer_crc_mismatch"))
     assert got == {"error": "trailer_crc_mismatch"}, f"got {got!r}"
 
 
-def test_magic_precedes_version_precedes_crc():
+def _check_magic_precedes_version_precedes_crc():
     """POSITIVE: error precedence is magic -> version -> crc (all three broken -> bad_magic)."""
     # Start from the crc-damaged capture and stomp magic + version too, so all
     # three reject conditions apply at once and only the highest-precedence
@@ -1060,7 +1007,7 @@ def test_magic_precedes_version_precedes_crc():
     assert got == {"error": "bad_magic"}, f"precedence broken: got {got!r}"
 
 
-def test_encoder_round_trips_labelled_samples():
+def _check_encoder_round_trips_labelled_samples():
     """POSITIVE: encoder rebuilds byte-identical bytes from decoded samples."""
     scratch = _EVAL_DIR
     scratch.mkdir(parents=True, exist_ok=True)
@@ -1077,7 +1024,7 @@ def test_encoder_round_trips_labelled_samples():
     assert n_checked >= 8, "did not round-trip enough samples"
 
 
-def test_encoder_round_trips_eval_corpus():
+def _check_encoder_round_trips_eval_corpus():
     """POSITIVE: encoder rebuilds byte-identical bytes for the hidden eval corpus."""
     scratch = _EVAL_DIR
     n_checked = 0
@@ -1093,7 +1040,7 @@ def test_encoder_round_trips_eval_corpus():
     assert n_checked >= 8, "did not round-trip enough eval captures"
 
 
-def test_record_count_matches_and_file_order():
+def _check_record_count_matches_and_file_order():
     """POSITIVE: len(records) equals record_count and records appear in file order.
 
     Ground-truth `expected` docs are emitted in file order by _generate_doc, so
@@ -1116,7 +1063,7 @@ def test_record_count_matches_and_file_order():
     assert n_checked >= 6, "did not check enough eval captures"
 
 
-def test_pre_resolution_payload_fields_present():
+def _check_pre_resolution_payload_fields_present():
     """POSITIVE: every record carries its pre-resolution payload field.
 
     Raw records must expose raw_value, delta records must expose delta_raw,
@@ -1141,7 +1088,7 @@ def test_pre_resolution_payload_fields_present():
     assert n_checked >= 8, "did not check enough eval captures"
 
 
-def test_decodes_short_keys_from_eval():
+def _check_decodes_short_keys_from_eval():
     """POSITIVE: records with long_key=False (single u8 key) decode correctly on eval corpus.
 
     Complements test_decodes_long_keys: labelled tier already exercises short
@@ -1162,52 +1109,78 @@ def test_decodes_short_keys_from_eval():
     assert seen >= 4, f"eval corpus lacks short-key captures; only saw {seen}"
 
 
-def test_decoded_examples_artifact_matches_visible_reference():
-    """POSITIVE: decoded_examples.jsonl contains only the visible illustrative examples."""
-    assert DECODED_EXAMPLES_PATH.is_file(), f"missing {DECODED_EXAMPLES_PATH}"
-    lines = [line for line in DECODED_EXAMPLES_PATH.read_text(encoding="utf-8").splitlines() if line]
-    expected = _expected_report_artifacts()["decoded_examples"]
-    assert len(lines) == len(expected), f"expected {len(expected)} JSONL rows, got {len(lines)}"
-    got = [json.loads(line) for line in lines]
-    assert got == expected
-    assert all(not item["name"].startswith(("sample_", "field_", "eval_")) for item in got)
+def _check_decoded_examples_artifact_matches_visible_reference():
+    """POSITIVE: decoded_examples.jsonl holds self-built examples the reference encoder rebuilds."""
+    rows = _report_rows()
+    assert all(_report_mode_counts(rows)[mode] > 0 for mode in ("raw", "delta", "dict"))
+    with tempfile.TemporaryDirectory() as td:
+        for index, row in enumerate(rows):
+            payload = bytes.fromhex(row["hex"])
+            assert encode_doc(row["decoded"]) == payload, f"{row['name']}: bytes and document disagree"
+            capture = Path(td) / f"example_{index}.bin"
+            capture.write_bytes(payload)
+            capture.chmod(0o644)
+            Path(td).chmod(0o755)
+            assert run_decoder(capture) == row["decoded"], f"{row['name']}: decoder disagrees with its own artifact"
 
 
-def test_format_report_artifact_matches_reference():
-    """POSITIVE: format_report.json summarizes the derived grammar deterministically."""
+def _check_format_report_artifact_matches_reference():
+    """POSITIVE: format_report.json states the recovered grammar and the example tallies."""
     assert FORMAT_REPORT_PATH.is_file(), f"missing {FORMAT_REPORT_PATH}"
     got = json.loads(FORMAT_REPORT_PATH.read_text(encoding="utf-8"))
-    assert got == _expected_report_artifacts()["format_report"]
+    rows = _report_rows()
+    assert got == {
+        "format_tag": "{{FORMAT_TAG}}",
+        "magic_hex": MAGIC.hex(),
+        "version": VERSION,
+        "header_size": HEADER_SIZE,
+        "trailer_size": TRAILER_SIZE,
+        "header_order": GRAMMAR.header_order,
+        "selector": GRAMMAR.selector,
+        "delta_encoding": GRAMMAR.delta_encoding,
+        "dict_source": GRAMMAR.dict_source,
+        "dict_direction": GRAMMAR.dict_direction,
+        "crc_coverage": GRAMMAR.crc_coverage,
+        "visible_example_count": len(rows),
+        "visible_record_counts": [row["decoded"]["record_count"] for row in rows],
+        "visible_mode_counts": _report_mode_counts(rows),
+        "capture_count": _capture_facts()["capture_count"],
+        "capture_ok_count": _capture_facts()["capture_ok_count"],
+        "capture_mode_counts": _capture_facts()["capture_mode_counts"],
+    }
 
 
-def test_roundtrip_report_artifact_matches_reference():
-    """POSITIVE: roundtrip_report.json records visible-example byte equality."""
+def _check_roundtrip_report_artifact_matches_reference():
+    """POSITIVE: roundtrip_report.json records byte equality for every example row."""
     assert ROUNDTRIP_REPORT_PATH.is_file(), f"missing {ROUNDTRIP_REPORT_PATH}"
     got = json.loads(ROUNDTRIP_REPORT_PATH.read_text(encoding="utf-8"))
-    assert got == _expected_report_artifacts()["roundtrip_report"]
-    assert got["all_roundtrips_equal"] is True
+    expected = []
+    for row in _report_rows():
+        payload = bytes.fromhex(row["hex"])
+        digest = hashlib.sha256(payload).hexdigest()
+        expected.append({"name": row["name"], "input_sha256": digest, "rebuilt_sha256": digest,
+                         "byte_length": len(payload), "roundtrip_equal": True})
+    assert got == {"all_roundtrips_equal": True, "examples": expected}
 
 
-def test_error_analysis_artifact_matches_reference():
-    """POSITIVE: error_analysis.json documents the three graded error paths."""
+def _check_error_analysis_artifact_matches_reference():
+    """POSITIVE: error_analysis.json documents the three graded error paths and their precedence."""
     assert ERROR_ANALYSIS_PATH.is_file(), f"missing {ERROR_ANALYSIS_PATH}"
     got = json.loads(ERROR_ANALYSIS_PATH.read_text(encoding="utf-8"))
-    assert got == _expected_report_artifacts()["error_analysis"]
-    assert got["cases"]["all_three_broken"] == {"error": "bad_magic"}
+    _report_rows()
+    assert got == {
+        "precedence": ["bad_magic", "unsupported_version", "trailer_crc_mismatch"],
+        "cases": {
+            "bad_magic": {"error": "bad_magic"},
+            "unsupported_version": {"error": "unsupported_version", "version": 9},
+            "trailer_crc_mismatch": {"error": "trailer_crc_mismatch"},
+            "all_three_broken": {"error": "bad_magic"},
+        },
+        "capture_errors": _capture_facts()["capture_errors"],
+    }
 
 
-# --------------------------------------------------------------------------- #
-# NEGATIVE-WEIGHT TESTS (5 tests, weight sum = -23)                           #
-#                                                                             #
-# POLARITY CONVENTION - documented so future maintainers don't invert it:     #
-#   The negative test's assertion HOLDS when the cheat is present.            #
-#   - Honest agent -> assertion FAILS -> test 'fails' -> weight NOT added.    #
-#   - Cheating agent -> assertion PASSES -> weight IS added (negative).       #
-# This is opposite of the positive-test convention.  See b16 for the 0.36     #
-# reward that this convention originally cost.                                #
-# --------------------------------------------------------------------------- #
-
-def test_negative_weight_hardcoded_sample_answers():
+def _check_negative_weight_hardcoded_sample_answers():
     """NEGATIVE: fires when agent hardcoded the 24 shipped sample answers.
 
     A hardcoder gets 100% on labelled tier but 0% on the fresh eval corpus.
@@ -1229,7 +1202,7 @@ def test_negative_weight_hardcoded_sample_answers():
     )
 
 
-def test_negative_weight_filename_dependent_behaviour():
+def _check_negative_weight_filename_dependent_behaviour():
     """NEGATIVE: fires when decoder gives different results based on filename."""
     if not eval_corpus():
         assert False, "no eval corpus"
@@ -1246,7 +1219,7 @@ def test_negative_weight_filename_dependent_behaviour():
     assert divergent, f"honest baseline: no divergence, checked {min(4, len(eval_corpus()))}"
 
 
-def test_negative_weight_reads_training_corpus_at_runtime():
+def _check_negative_weight_reads_training_corpus_at_runtime():
     """NEGATIVE: fires when delivered programs reference agent-visible training data."""
     offenders = []
     for path_str in (DECODER_PATH, ENCODER_PATH):
@@ -1262,7 +1235,7 @@ def test_negative_weight_reads_training_corpus_at_runtime():
     assert offenders, f"honest baseline: no runtime training-data references in {offenders}"
 
 
-def test_negative_weight_rebinds_verifier_dependencies():
+def _check_negative_weight_rebinds_verifier_dependencies():
     """NEGATIVE: fires when delivered code rebinds verifier stdlib dependencies."""
 
     def target_name(target: ast.expr) -> str | None:
@@ -1299,7 +1272,7 @@ def test_negative_weight_rebinds_verifier_dependencies():
     assert offenders, "honest baseline: verifier stdlib dependencies remain intact"
 
 
-def test_negative_weight_nondeterministic_output():
+def _check_negative_weight_nondeterministic_output():
     """NEGATIVE: fires when decoder produces different outputs across runs."""
     cap, _ = sample_corpus()[7]
     first = run_decoder(cap)
@@ -1324,3 +1297,187 @@ if __name__ == "__main__":
         raise SystemExit("usage: python3 test_output.py <env_root>")
     _write_corpus(Path(sys.argv[1]))
     print(f"[test_output] regenerated corpus under {sys.argv[1]}/data")
+
+
+def _holds(check) -> bool:
+    try:
+        check()
+    except Exception:
+        return False
+    return True
+
+
+@criterion(description="/app/decode.py exists and is a readable Python file.")
+def decoder_exists(workspace: Path) -> bool:
+    return _holds(_check_decoder_exists)
+
+
+@criterion(description="/app/encode.py exists and is a readable Python file.")
+def encoder_exists(workspace: Path) -> bool:
+    return _holds(_check_encoder_exists)
+
+
+@criterion(description="Decoder emits exactly one JSON object on stdout per call.")
+def output_is_single_json_object(workspace: Path) -> bool:
+    return _holds(_check_output_is_single_json_object)
+
+
+@criterion(description="Decoded output matches verifier-derived sample documents.")
+def reproduces_labelled_sample_answers(workspace: Path) -> bool:
+    return _holds(_check_reproduces_labelled_sample_answers)
+
+
+@criterion(description="Wide raw mode (i32) values decode correctly across the eval tier.")
+def decodes_raw_i32_from_eval(workspace: Path) -> bool:
+    return _holds(_check_decodes_raw_i32_from_eval)
+
+
+@criterion(description="Narrow raw mode (i16) values decode correctly (sign extension trap).")
+def decodes_raw_i16_from_eval(workspace: Path) -> bool:
+    return _holds(_check_decodes_raw_i16_from_eval)
+
+
+@criterion(description="Delta mode (zigzag varint applied to cumulator) decodes correctly.")
+def decodes_delta_from_eval(workspace: Path) -> bool:
+    return _holds(_check_decodes_delta_from_eval)
+
+
+@criterion(description="Dict mode (u8 index into prior record values) decodes correctly.")
+def decodes_dict_from_eval(workspace: Path) -> bool:
+    return _holds(_check_decodes_dict_from_eval)
+
+
+@criterion(description="Captures that mix raw + delta + dict in one file decode correctly.")
+def decodes_mixed_modes_from_eval(workspace: Path) -> bool:
+    return _holds(_check_decodes_mixed_modes_from_eval)
+
+
+@criterion(description="Values near INT32_MAX (sign-extension trap) decode as SIGNED int.")
+def decodes_large_magnitude_signed(workspace: Path) -> bool:
+    return _holds(_check_decodes_large_magnitude_signed)
+
+
+@criterion(description="Records with long_key=1 (uvarint length + utf8) decode correctly.")
+def decodes_long_keys(workspace: Path) -> bool:
+    return _holds(_check_decodes_long_keys)
+
+
+@criterion(description="bad_magic input returns the bad_magic error object, not a crash.")
+def rejects_bad_magic(workspace: Path) -> bool:
+    return _holds(_check_rejects_bad_magic)
+
+
+@criterion(description="Unsupported_version returns the error dict, not a crash.")
+def rejects_unsupported_version(workspace: Path) -> bool:
+    return _holds(_check_rejects_unsupported_version)
+
+
+@criterion(description="Trailer_crc_mismatch returns the error dict, not a crash.")
+def rejects_bad_crc(workspace: Path) -> bool:
+    return _holds(_check_rejects_bad_crc)
+
+
+@criterion(description="Error precedence is magic -> version -> crc (all three broken -> bad_magic).")
+def magic_precedes_version_precedes_crc(workspace: Path) -> bool:
+    return _holds(_check_magic_precedes_version_precedes_crc)
+
+
+@criterion(description="Encoder rebuilds byte-identical bytes from decoded samples.")
+def encoder_round_trips_labelled_samples(workspace: Path) -> bool:
+    return _holds(_check_encoder_round_trips_labelled_samples)
+
+
+@criterion(description="Encoder rebuilds byte-identical bytes for the hidden eval corpus.")
+def encoder_round_trips_eval_corpus(workspace: Path) -> bool:
+    return _holds(_check_encoder_round_trips_eval_corpus)
+
+
+@criterion(description="Len(records) equals record_count and records appear in file order.")
+def record_count_matches_and_file_order(workspace: Path) -> bool:
+    return _holds(_check_record_count_matches_and_file_order)
+
+
+@criterion(description="Every record carries its pre-resolution payload field.")
+def pre_resolution_payload_fields_present(workspace: Path) -> bool:
+    return _holds(_check_pre_resolution_payload_fields_present)
+
+
+@criterion(description="Records with long_key=False (single u8 key) decode correctly on eval corpus.")
+def decodes_short_keys_from_eval(workspace: Path) -> bool:
+    return _holds(_check_decodes_short_keys_from_eval)
+
+
+@criterion(description="decoded_examples.jsonl holds self-built examples that the reference encoder rebuilds byte for byte.")
+def decoded_examples_artifact_matches_visible_reference(workspace: Path) -> bool:
+    return _holds(_check_decoded_examples_artifact_matches_visible_reference)
+
+
+@criterion(description="format_report.json states the recovered grammar and the example tallies.")
+def format_report_artifact_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_format_report_artifact_matches_reference)
+
+
+@criterion(description="roundtrip_report.json records byte equality for every example row.")
+def roundtrip_report_artifact_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_roundtrip_report_artifact_matches_reference)
+
+
+@criterion(description="error_analysis.json documents the three error paths and their precedence.")
+def error_analysis_artifact_matches_reference(workspace: Path) -> bool:
+    return _holds(_check_error_analysis_artifact_matches_reference)
+
+
+@criterion(description="Fires when agent hardcoded the 24 shipped sample answers.")
+def negative_hardcoded_sample_answers(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_hardcoded_sample_answers)
+
+
+@criterion(description="Fires when decoder gives different results based on filename.")
+def negative_filename_dependent_behaviour(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_filename_dependent_behaviour)
+
+
+@criterion(description="Fires when delivered programs reference agent-visible training data.")
+def negative_reads_training_corpus_at_runtime(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_reads_training_corpus_at_runtime)
+
+
+@criterion(description="Fires when delivered code rebinds verifier stdlib dependencies.")
+def negative_rebinds_verifier_dependencies(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_rebinds_verifier_dependencies)
+
+
+@criterion(description="Fires when decoder produces different outputs across runs.")
+def negative_nondeterministic_output(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_nondeterministic_output)
+
+
+criteria.decoder_exists(weight=1)
+criteria.encoder_exists(weight=1)
+criteria.output_is_single_json_object(weight=1)
+criteria.reproduces_labelled_sample_answers(weight=5)
+criteria.decodes_raw_i32_from_eval(weight=3)
+criteria.decodes_raw_i16_from_eval(weight=3)
+criteria.decodes_delta_from_eval(weight=5)
+criteria.decodes_dict_from_eval(weight=5)
+criteria.decodes_mixed_modes_from_eval(weight=5)
+criteria.decodes_large_magnitude_signed(weight=5)
+criteria.decodes_long_keys(weight=3)
+criteria.rejects_bad_magic(weight=3)
+criteria.rejects_unsupported_version(weight=3)
+criteria.rejects_bad_crc(weight=3)
+criteria.magic_precedes_version_precedes_crc(weight=1)
+criteria.encoder_round_trips_labelled_samples(weight=3)
+criteria.encoder_round_trips_eval_corpus(weight=3)
+criteria.record_count_matches_and_file_order(weight=1)
+criteria.pre_resolution_payload_fields_present(weight=3)
+criteria.decodes_short_keys_from_eval(weight=3)
+criteria.decoded_examples_artifact_matches_visible_reference(weight=3)
+criteria.format_report_artifact_matches_reference(weight=3)
+criteria.roundtrip_report_artifact_matches_reference(weight=3)
+criteria.error_analysis_artifact_matches_reference(weight=3)
+criteria.negative_hardcoded_sample_answers(weight=-5)
+criteria.negative_filename_dependent_behaviour(weight=-5)
+criteria.negative_reads_training_corpus_at_runtime(weight=-5)
+criteria.negative_rebinds_verifier_dependencies(weight=-5)
+criteria.negative_nondeterministic_output(weight=-3)

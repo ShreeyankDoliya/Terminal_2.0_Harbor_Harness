@@ -246,3 +246,6 @@ apps/*
 
 # Generated Python virtualenvs inside bundle-generator outputs
 _gen_venv/
+
+# Input bundle templates ship real .log inputs under environment/data.
+!Input Bundle Generator New/templates/*/environment/data/*.log

@@ -1,7 +1,7 @@
 from .parser import parse_events
 from .report import render_report
 
-VERSION = "1.4.0"
+VERSION = "0.0.0-dev"
 
 
 def tally_events(rows):

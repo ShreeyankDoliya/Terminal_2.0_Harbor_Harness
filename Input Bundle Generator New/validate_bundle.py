@@ -37,28 +37,7 @@ RESIDUAL_MARKER_RE = re.compile(
     r"\{\{[A-Z0-9_]+\}\}|__[A-Z][A-Z0-9_]*__|<TAG>"
     r"|\bTODO\b|\bFIXME\b|\bXXX\b|\bPLACEHOLDER\b"
 )
-RUBRIC_TYPES = {
-    "agent behavior",
-    "task completion",
-    "factuality and hallucination",
-    "tool use",
-    "instruction following",
-    "safety and boundaries",
-}
-RUBRIC_KEYS = {
-    "number",
-    "criterion",
-    "is_positive",
-    "type",
-    "evaluation_target",
-    "importance",
-    "score",
-}
 LEGAL_WEIGHTS = {1, 3, 5, -1, -3, -5}
-IMPORTANCE_SCORES = {
-    "critically_important": {3, 5},
-    "important": {1, 3},
-}
 
 CheckStatus = bool | None | str
 CheckFn = Callable[["Context"], tuple[CheckStatus, str]]
@@ -81,14 +60,13 @@ class Context:
         self._test_error: str | None = None
 
     def _detect_archetype(self) -> str:
-        # Bundles declare their archetype in the README metadata list. Bundles
-        # scaffolded before archetypes existed carry no such line and are all
-        # format-recovery, so that is the backward-compatible fallback.
+        # Generated bundles record their archetype in the TRUTH.md provenance
+        # block; format-recovery is the fallback for bundles that predate it.
         try:
-            text = (self.bundle / "README.md").read_text(encoding="utf-8")
+            text = (self.bundle / "solution" / "TRUTH.md").read_text(encoding="utf-8")
         except OSError:
             return "format-recovery"
-        match = re.search(r"\*\*Archetype:\*\*\s*`?([a-z0-9][a-z0-9-]*)`?", text)
+        match = re.search(r"^archetype:\s*([a-z0-9][a-z0-9-]*)\s*$", text, re.M)
         return match.group(1) if match else "format-recovery"
 
     def path(self, rel: str) -> Path:
@@ -106,15 +84,31 @@ class Context:
         return self._toml, self._toml_error
 
     def weights(self) -> tuple[dict[str, Any] | None, str | None]:
+        """criteria.<name>(weight=W) registrations from tests/test_output.py."""
         if self._weights is None and self._weights_error is None:
-            try:
-                data = json.loads(self.text("tests/test_weights.json"))
-                if not isinstance(data, dict):
-                    self._weights_error = "test_weights.json is not a JSON object"
-                else:
-                    self._weights = data
-            except Exception as exc:  # noqa: BLE001
-                self._weights_error = str(exc)
+            _, tree, err = self.test_ast()
+            if tree is None:
+                self._weights_error = err or "test_output.py parse failed"
+                return None, self._weights_error
+            found: dict[str, Any] = {}
+            for node in getattr(tree, "body", []):
+                call = node.value if isinstance(node, ast.Expr) else None
+                if (
+                    isinstance(call, ast.Call)
+                    and isinstance(call.func, ast.Attribute)
+                    and isinstance(call.func.value, ast.Name)
+                    and call.func.value.id == "criteria"
+                ):
+                    for kw in call.keywords:
+                        if kw.arg == "weight":
+                            try:
+                                found[call.func.attr] = ast.literal_eval(kw.value)
+                            except ValueError:
+                                found[call.func.attr] = None
+            if found:
+                self._weights = found
+            else:
+                self._weights_error = "test_output.py registers no criteria.<name>(weight=W)"
         return self._weights, self._weights_error
 
     def test_ast(self) -> tuple[str | None, ast.AST | None, str | None]:
@@ -189,7 +183,11 @@ def top_level_test_names(tree: ast.AST | None) -> set[str]:
     return {
         n.name
         for n in getattr(tree, "body", [])
-        if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")
+        if isinstance(n, ast.FunctionDef)
+        and any(
+            isinstance(d, ast.Call) and getattr(d.func, "id", None) == "criterion"
+            for d in n.decorator_list
+        )
     }
 
 
@@ -209,7 +207,7 @@ def c_1_name(ctx: Context) -> tuple[bool, str]:
 def c_1_root_files(ctx: Context) -> tuple[bool, str]:
     missing = [
         p
-        for p in ("instruction.md", "task.toml", "README.md")
+        for p in ("instruction.md", "task.toml")
         if not exists_file(ctx, p)
     ]
     return (
@@ -261,10 +259,10 @@ def c_1_tests_exact(ctx: Context) -> tuple[bool, str]:
     tests = ctx.path("tests")
     expected = [
         "Dockerfile",
-        "rubric.json",
+        "judge.toml",
+        "reward.toml",
         "test.sh",
         "test_output.py",
-        "test_weights.json",
     ]
     if not tests.is_dir():
         return fail("tests/ missing")
@@ -487,168 +485,11 @@ def c_3_root(ctx: Context) -> tuple[bool, str]:
     return fail(f"missing root keys {missing}") if missing else ok("root keys present")
 
 
-def c_3_root_types(ctx: Context) -> tuple[bool, str]:
-    data = toml_data(ctx)
-    if data is None:
-        return fail("task.toml did not parse")
-    problems = []
-    if data.get("schema_version") != "1.1":
-        problems.append("schema_version != 1.1")
-    artifacts = data.get("artifacts")
-    if not isinstance(artifacts, list) or not all(
-        isinstance(x, str) and x.startswith("/") for x in artifacts
-    ):
-        problems.append("artifacts must be list of absolute-path strings")
-    return fail("; ".join(problems)) if problems else ok("root values valid")
-
-
-def c_3_tables(ctx: Context) -> tuple[bool, str]:
-    data = toml_data(ctx)
-    if data is None:
-        return fail("task.toml did not parse")
-    problems = []
-    task = data.get("task")
-    if not isinstance(task, dict):
-        problems.append("[task] missing")
-    else:
-        if not isinstance(task.get("name"), str):
-            problems.append("task.name must be str")
-        if not isinstance(task.get("description"), str):
-            problems.append("task.description must be str")
-        if not isinstance(task.get("keywords"), list):
-            problems.append("task.keywords must be list")
-    meta = data.get("metadata")
-    if not isinstance(meta, dict):
-        problems.append("[metadata] missing")
-    else:
-        if meta.get("difficulty") not in {
-            "trivial",
-            "easy",
-            "medium",
-            "hard",
-            "expert",
-        }:
-            problems.append("metadata.difficulty invalid")
-        category = meta.get("category")
-        if not isinstance(category, str) or not category:
-            problems.append("metadata.category must be non-empty str")
-        else:
-            allowed = _allowed_categories()
-            if category not in allowed:
-                problems.append(
-                    f"metadata.category {category!r} not in the {len(allowed)}-value "
-                    f"vocabulary (e.g. {sorted(allowed)[0]!r})"
-                )
-        if not isinstance(meta.get("tags"), list):
-            problems.append("metadata.tags must be list")
-        for key in (
-            "estimated_duration_sec",
-            "expert_time_estimate_min",
-            "junior_time_estimate_min",
-        ):
-            if not isinstance(meta.get(key), (int, float)):
-                problems.append(f"metadata.{key} must be number")
-    verifier = data.get("verifier")
-    if not isinstance(verifier, dict):
-        problems.append("[verifier] missing")
-    else:
-        if not isinstance(verifier.get("timeout_sec"), (int, float)):
-            problems.append("verifier.timeout_sec must be number")
-        if verifier.get("environment_mode") != "separate":
-            problems.append('verifier.environment_mode must be "separate"')
-    agent = data.get("agent")
-    if not isinstance(agent, dict) or not isinstance(
-        agent.get("timeout_sec") if isinstance(agent, dict) else None, (int, float)
-    ):
-        problems.append("[agent].timeout_sec must be number")
-    env = data.get("environment")
-    if not isinstance(env, dict):
-        problems.append("[environment] missing")
-    else:
-        for key in ("build_timeout_sec", "allow_internet", "mcp_servers"):
-            if key not in env:
-                problems.append(f"environment.{key} missing")
-        if "build_timeout_sec" in env and not isinstance(
-            env.get("build_timeout_sec"), (int, float)
-        ):
-            problems.append("environment.build_timeout_sec must be number")
-        if "allow_internet" in env and not isinstance(env.get("allow_internet"), bool):
-            problems.append("environment.allow_internet must be bool")
-        if "mcp_servers" in env and not isinstance(env.get("mcp_servers"), list):
-            problems.append("environment.mcp_servers must be list")
-    return fail("; ".join(problems)) if problems else ok("tables valid")
-
-
 def c_3_cross(ctx: Context) -> tuple[bool, str]:
     data = toml_data(ctx)
     if data is None:
         return fail("task.toml did not parse")
     return ok("cross-checks valid (slim schema has none)")
-
-
-def c_4_exists(ctx: Context) -> tuple[bool, str]:
-    return (
-        ok("README.md exists")
-        if exists_file(ctx, "README.md")
-        else fail("README.md missing")
-    )
-
-
-def readme_sections(text: str) -> dict[str, str]:
-    matches = list(re.finditer(r"^##\s+(.+?)\s*$", text, re.M))
-    out: dict[str, str] = {}
-    for i, m in enumerate(matches):
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        out[m.group(1)] = text[m.end() : end]
-    return out
-
-
-def c_4_headings(ctx: Context) -> tuple[bool, str]:
-    # Required sections, in order. "## Measured scores" and "## Additional Notes"
-    # are the only optional sections allowed after these, and are validated
-    # separately; a generated bundle that has never been run must be allowed to
-    # omit Measured scores rather than ship an unearned measurement (QC section 8).
-    expected = [
-        "## Task Metadata",
-        "## Difficulty explanation",
-        "## Solution explanation",
-        "## Verification explanation",
-    ]
-    found = re.findall(r"^##\s+.+$", ctx.text("README.md"), re.M)
-    pos = -1
-    for heading in expected:
-        try:
-            idx = found.index(heading, pos + 1)
-        except ValueError:
-            return fail(f"missing or out-of-order heading {heading}")
-        pos = idx
-    return ok("README headings in order")
-
-
-def c_4_scores(ctx: Context) -> tuple[CheckStatus, str]:
-    # QC section 8: "## Measured scores" is legitimate only when its numbers come
-    # from real runs of the shipped bundle. A generator that emits oracle 1.000 /
-    # nop 0.000 before anything has run is making an unearned measured claim, which
-    # itself fails QC. So the section is optional here, and a numeric-free
-    # placeholder is accepted; only when the section states actual numbers do we
-    # hold them to the oracle 1.000 / nop 0.000 contract that a real run must meet.
-    sections = readme_sections(ctx.text("README.md"))
-    if "Measured scores" not in sections:
-        return info("no Measured scores section (added after a real run)")
-    section = sections["Measured scores"]
-    oracle = re.search(r"oracle[^\d-]*(-?\d+\.\d+)", section, re.I)
-    nop = re.search(r"nop[^\d-]*(-?\d+\.\d+)", section, re.I)
-    if not oracle and not nop:
-        return info("Measured scores present as a non-numeric placeholder")
-    if not oracle or not nop:
-        return fail("Measured scores gives one of oracle/nop as a number but not the other")
-    oval = float(oracle.group(1))
-    nval = float(nop.group(1))
-    if abs(oval - 1.0) > 0.0005:
-        return fail(f"oracle score is {oval}, expected 1.000")
-    if abs(nval) > 0.0005:
-        return fail(f"nop score is {nval}, expected 0.000")
-    return ok(f"oracle={oval:.3f}, nop={nval:.3f}")
 
 
 def c_5_exists(ctx: Context) -> tuple[bool, str]:
@@ -704,8 +545,11 @@ def c_5_workdir(ctx: Context) -> tuple[bool, str]:
         problems.append("agent-specific Claude Code install must not be baked in")
     if not re.search(r"^WORKDIR\s+/app\s*$", text, re.M):
         problems.append("missing WORKDIR /app")
-    if not re.search(r"^RUN\s+mkdir\s+-p\s+/app\s*$", text, re.M):
-        problems.append("missing RUN mkdir -p /app")
+    if not re.search(r"^RUN\s+mkdir\s+-p\s+/app\s*&&\s*chown\s+1000:1000\s+/app\s*$", text, re.M):
+        problems.append(
+            "missing RUN mkdir -p /app && chown 1000:1000 /app "
+            "([agent] user 1000:1000 must be able to write its artifacts)"
+        )
     return (
         fail("; ".join(problems))
         if problems
@@ -792,24 +636,9 @@ def c_7_structure(ctx: Context) -> tuple[bool, str]:
     if not re.search(r"if\s+__name__\s*==\s*[\"']__main__[\"']\s*:", source):
         problems.append("missing if __name__ == '__main__' block")
     if not top_level_test_names(tree):
-        problems.append("missing test_* functions")
+        problems.append("missing @criterion checks")
     return (
         fail("; ".join(problems)) if problems else ok("test_output.py structure valid")
-    )
-
-
-def c_7_docstrings(ctx: Context) -> tuple[bool, str]:
-    _, tree, err = ctx.test_ast()
-    if tree is None:
-        return fail(err or "test_output.py parse failed")
-    bad = []
-    for node in getattr(tree, "body", []):
-        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
-            doc = ast.get_docstring(node) or ""
-            if not doc.lstrip().startswith(("POSITIVE:", "NEGATIVE:")):
-                bad.append(node.name)
-    return (
-        fail(f"bad/missing docstrings: {bad}") if bad else ok("test docstrings valid")
     )
 
 
@@ -818,7 +647,7 @@ def c_7_weights(ctx: Context) -> tuple[bool, str]:
     if weights is None:
         return fail(err or "weights parse failed")
     if not all(isinstance(k, str) and isinstance(v, int) for k, v in weights.items()):
-        return fail("test_weights.json must be dict[str, int]")
+        return fail("criteria registrations must carry integer weights")
     illegal = sorted(
         f"{k}={v!r}"
         for k, v in weights.items()
@@ -839,127 +668,11 @@ def c_7_weights(ctx: Context) -> tuple[bool, str]:
         problems.append(f"bijection mismatch missing={missing} unweighted={unweighted}")
     if not any(v < 0 for v in weights.values()):
         problems.append("no negative weight")
-    if weights.get("test_negative_weight_hardcoded_sample_answers", 0) >= 0:
+    if weights.get("negative_hardcoded_sample_answers", 0) >= 0:
         problems.append(
-            "test_negative_weight_hardcoded_sample_answers missing or non-negative"
+            "negative_hardcoded_sample_answers missing or non-negative"
         )
-    return fail("; ".join(problems)) if problems else ok("test_weights.json valid")
-
-
-def c_7_rubric(ctx: Context) -> tuple[bool, str]:
-    data, err = json_load_file(ctx.path("tests/rubric.json"))
-    if err:
-        return fail(err)
-    if not isinstance(data, list) or not all(isinstance(x, dict) for x in data):
-        return fail("rubric.json must be list[dict]")
-    problems = []
-    for i, entry in enumerate(data):
-        if set(entry) != RUBRIC_KEYS:
-            problems.append(f"entry {i} keys invalid")
-        if not isinstance(entry.get("number"), str) or not re.fullmatch(
-            r"R\d+", entry.get("number", "")
-        ):
-            problems.append(f"entry {i} number invalid")
-        entry_type = entry.get("type")
-        if entry_type not in RUBRIC_TYPES:
-            if (
-                isinstance(entry_type, str)
-                and entry_type.replace(" & ", " and ") in RUBRIC_TYPES
-            ):
-                problems.append(
-                    f"entry {i} type {entry_type!r} uses '&'; "
-                    f"write it as {entry_type.replace(' & ', ' and ')!r}"
-                )
-            else:
-                problems.append(f"entry {i} type invalid")
-        if entry.get("evaluation_target") not in {
-            "final_answer",
-            "user_facing_message",
-            "trajectory",
-            "state_change",
-        }:
-            problems.append(f"entry {i} evaluation_target invalid")
-        if entry.get("importance") not in {"critically_important", "important"}:
-            problems.append(f"entry {i} importance invalid")
-        if not isinstance(entry.get("score"), int):
-            problems.append(f"entry {i} score invalid")
-        if not isinstance(entry.get("is_positive"), bool):
-            problems.append(f"entry {i} is_positive invalid")
-        importance = entry.get("importance")
-        score = entry.get("score")
-        if (
-            importance in IMPORTANCE_SCORES
-            and isinstance(score, int)
-            and not isinstance(score, bool)
-            and abs(score) not in IMPORTANCE_SCORES[importance]
-        ):
-            allowed = sorted(IMPORTANCE_SCORES[importance])
-            problems.append(
-                f"entry {i} score {score} invalid for importance "
-                f"{importance!r} (|score| must be in {allowed})"
-            )
-    return fail("; ".join(problems)) if problems else ok("rubric.json valid")
-
-
-def c_7_tests_dockerfile(ctx: Context) -> tuple[bool, str]:
-    if not exists_file(ctx, "tests/Dockerfile"):
-        return fail("tests/Dockerfile missing")
-    text = ctx.text("tests/Dockerfile")
-    lines = text.splitlines()
-    froms = [ln for ln in lines if ln.strip().startswith("FROM ")]
-    problems = []
-    if len(froms) != 1 or not FROM_RE.fullmatch(froms[0]):
-        problems.append("bad FROM line")
-    runs = logical_run_commands(text)
-    pip_ok = any(
-        "pip install --no-cache-dir" in cmd
-        and "pytest==" in cmd
-        and "pytest-json-ctrf==" in cmd
-        for cmd in runs
-    )
-    if not pip_ok:
-        problems.append(
-            "missing pip install --no-cache-dir pytest== and pytest-json-ctrf=="
-        )
-    for needle in ("COPY . /tests/", "RUN mkdir -p /app"):
-        if needle not in text:
-            problems.append(f"missing {needle}")
-    return fail("; ".join(problems)) if problems else ok("tests/Dockerfile valid")
-
-
-def c_8_test_sh(ctx: Context) -> tuple[bool, str]:
-    p = ctx.path("tests/test.sh")
-    if not p.is_file():
-        return fail("test.sh missing")
-    text = p.read_text(encoding="utf-8")
-    problems = []
-    for needle in (
-        "raw += weight",
-        "positive_total += weight",
-        "/logs/verifier",
-        "reward.json",
-        "reward.txt",
-        "ctrf.json",
-    ):
-        if needle not in text:
-            problems.append(f"missing {needle}")
-    if not re.search(r"reward\s*=\s*raw\s*/\s*positive_total", text):
-        problems.append("missing reward = raw / positive_total")
-    if (
-        "max(-1.0, min(1.0, reward))" not in text
-        and "min(1.0, max(-1.0, reward))" not in text
-    ):
-        problems.append("missing reward clamp")
-    if not (
-        ("missing" in text and "unweighted" in text)
-        or ("test_weights" in text and "SystemExit" in text)
-    ):
-        problems.append("missing bijection check")
-    return (
-        fail("; ".join(problems))
-        if problems
-        else ok("test.sh reward computation valid")
-    )
+    return fail("; ".join(problems)) if problems else ok("criteria registrations valid")
 
 
 def c_9_corpus(ctx: Context) -> tuple[bool, str]:
@@ -999,12 +712,12 @@ def c_11_required(ctx: Context) -> tuple[bool, str]:
     weights, err = ctx.weights()
     if weights is None:
         return fail(err or "weights parse failed")
-    value = weights.get("test_negative_weight_hardcoded_sample_answers")
+    value = weights.get("negative_hardcoded_sample_answers")
     return (
         ok("hardcoded sample cheat test present")
         if isinstance(value, int) and value < 0
         else fail(
-            "test_negative_weight_hardcoded_sample_answers missing or non-negative"
+            "negative_hardcoded_sample_answers missing or non-negative"
         )
     )
 
@@ -1014,8 +727,8 @@ def recommended_weight(name: str) -> CheckFn:
         weights, err = ctx.weights()
         if weights is None:
             return fail(err or "weights parse failed")
-        if name == "test_negative_weight_filename_dependent_behaviour":
-            names = [name, "test_negative_weight_filename_dependent_behavior"]
+        if name == "negative_filename_dependent_behaviour":
+            names = [name, "negative_filename_dependent_behavior"]
         else:
             names = [name]
         if any(isinstance((value := weights.get(n)), int) and value < 0 for n in names):
@@ -1053,7 +766,7 @@ def c_1_archetype_contract(ctx: Context) -> tuple[bool, str]:
     except (OSError, tomllib.TOMLDecodeError) as exc:
         return fail(f"unknown or invalid archetype {ctx.archetype!r}: {exc}")
     if manifest.get("name") != ctx.archetype:
-        return fail("archetype manifest name does not match README declaration")
+        return fail("archetype manifest name does not match the TRUTH.md provenance archetype")
     artifacts = manifest.get("artifacts")
     data = toml_data(ctx)
     if data is None or data.get("artifacts") != artifacts:
@@ -1490,12 +1203,12 @@ def c_15_grading_facts(ctx: Context) -> tuple[CheckStatus, str]:
         return fail(err)
     weights, weights_err = ctx.weights()
     if weights is None:
-        return fail(f"tests/test_weights.json unreadable: {weights_err}")
+        return fail(f"tests/test_output.py registrations unreadable: {weights_err}")
     positive_total = sum(w for w in weights.values() if isinstance(w, int) and w > 0)
     if f"{positive_total}" not in text:
         return fail(
             f"TRUTH.md never states the Channel A positive weight total "
-            f"({positive_total}) declared by tests/test_weights.json"
+            f"({positive_total}) registered in tests/test_output.py"
         )
     unnamed = [
         name
@@ -1507,6 +1220,48 @@ def c_15_grading_facts(ctx: Context) -> tuple[CheckStatus, str]:
     return ok(
         f"positive weight total {positive_total} stated and every negative test named"
     )
+
+
+QC_DIR = Path(__file__).resolve().parent.parent / "Input_Bundle_QC"
+
+
+def _only_binary_archives_skipped(line: str) -> bool:
+    """structure_qc X1 notes every binary file it skips; zip archives are expected."""
+    match = re.search(r"skipped as binary, re-check any that are text: (.+)$", line)
+    return bool(match) and all(
+        name.strip().endswith(".zip") for name in match.group(1).split(",")
+    )
+
+
+def qc_script(script: str) -> CheckFn:
+    """Delegate a section to the authoritative Input_Bundle_QC script."""
+
+    def check(ctx: Context) -> tuple[CheckStatus, str]:
+        path = QC_DIR / script
+        if not path.is_file():
+            return fail(f"{path} not found; the QC folder is the contract authority")
+        proc = subprocess.run(
+            [sys.executable, str(path), str(ctx.bundle)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        lines = proc.stdout.splitlines()
+        fails = [ln for ln in lines if ln.startswith("FAIL")]
+        warns = [
+            ln
+            for ln in lines
+            if ln.startswith("WARN") and not _only_binary_archives_skipped(ln)
+        ]
+        if proc.returncode != 0 or fails:
+            return fail("; ".join(fails) or proc.stderr.strip() or f"exit {proc.returncode}")
+        if warns:
+            # QC WARN means push-ready once the tasker approves; surface it
+            # without blocking, since only the tasker can give that approval.
+            return info(f"{script} passes; tasker approval needed for: " + "; ".join(warns))
+        return ok(f"{script} passes")
+
+    return check
 
 
 def only_for(
@@ -1539,7 +1294,7 @@ RULES: list[Rule] = [
     ("§1.9", "solve.sh and test.sh exec bit (retired: set at packaging)", c_1_exec),
     ("§1.10", "No CRLF line endings in text files", c_1_no_crlf),
     ("§1.11", "No unresolved template markers in text files", c_1_no_residual_markers),
-    ("§1.12", "README archetype matches its trusted manifest", c_1_archetype_contract),
+    ("§1.12", "declared archetype matches its trusted manifest", c_1_archetype_contract),
     (
         "§1.13",
         "environment/data and task.toml artifacts meet the archetype minimum counts",
@@ -1552,12 +1307,9 @@ RULES: list[Rule] = [
     ("§2.5", "instruction.md forbids online lookup", c_2_online),
     ("§3.1", "task.toml parses as TOML", c_3_parses),
     ("§3.2", "task.toml root keys present", c_3_root),
-    ("§3.3", "task.toml root values have required types and values", c_3_root_types),
-    ("§3.4", "task.toml required tables and keys are valid", c_3_tables),
+    ("§3.3", "bundle tree and task.toml pass Input_Bundle_QC/structure_qc.py", qc_script("structure_qc.py")),
+    ("§3.4", "instruction.md passes Input_Bundle_QC/instruction_qc.py", qc_script("instruction_qc.py")),
     ("§3.5", "task.toml cross-checks are valid", c_3_cross),
-    ("§4.1", "README.md exists", c_4_exists),
-    ("§4.2", "README.md H2 headings appear in required order", c_4_headings),
-    ("§4.3", "README.md measured oracle/nop scores are valid", c_4_scores),
     ("§5.1", "environment/Dockerfile exists", c_5_exists),
     ("§5.2", "environment/Dockerfile FROM is digest-pinned public.ecr.aws", c_5_from),
     ("§5.3", "environment/Dockerfile has one complete apt install layer", c_5_apt),
@@ -1585,15 +1337,13 @@ RULES: list[Rule] = [
         "test_output.py declares seeds, _write_corpus, main, and tests",
         only_for(_CORPUS_ARCHETYPES, c_7_structure),
     ),
-    ("§7.3", "Every top-level test_* has POSITIVE/NEGATIVE docstring", c_7_docstrings),
     (
         "§7.4",
-        "test_weights.json is valid and bijective with test_output.py",
+        "criteria registrations are valid and bijective with the @criterion checks",
         c_7_weights,
     ),
-    ("§7.5", "rubric.json entries are valid", c_7_rubric),
-    ("§7.6", "tests/Dockerfile is valid", c_7_tests_dockerfile),
-    ("§8.1", "test.sh implements standardized reward computation", c_8_test_sh),
+    ("§7.5", "tests/judge.toml passes Input_Bundle_QC/judge_qc.py", qc_script("judge_qc.py")),
+    ("§7.6", "test channel passes Input_Bundle_QC/tests_qc.py", qc_script("tests_qc.py")),
     ("§10", "Local harbor test contract", c_10_info),
     (
         "§11.1",
@@ -1605,7 +1355,7 @@ RULES: list[Rule] = [
         "Filename-dependent behaviour cheat test is recommended",
         only_for(
             _CORPUS_ARCHETYPES,
-            recommended_weight("test_negative_weight_filename_dependent_behaviour"),
+            recommended_weight("negative_filename_dependent_behaviour"),
         ),
     ),
     (
@@ -1613,7 +1363,7 @@ RULES: list[Rule] = [
         "Runtime training-data access cheat test is recommended",
         only_for(
             _CORPUS_ARCHETYPES,
-            recommended_weight("test_negative_weight_reads_training_corpus_at_runtime"),
+            recommended_weight("negative_reads_training_corpus_at_runtime"),
         ),
     ),
     (
@@ -1621,7 +1371,7 @@ RULES: list[Rule] = [
         "Nondeterministic output cheat test is recommended",
         only_for(
             _CORPUS_ARCHETYPES,
-            recommended_weight("test_negative_weight_nondeterministic_output"),
+            recommended_weight("negative_nondeterministic_output"),
         ),
     ),
     (
@@ -1629,7 +1379,7 @@ RULES: list[Rule] = [
         "Verifier-dependency rebinding cheat test is recommended",
         only_for(
             _CORPUS_ARCHETYPES,
-            recommended_weight("test_negative_weight_rebinds_verifier_dependencies"),
+            recommended_weight("negative_rebinds_verifier_dependencies"),
         ),
     ),
     ("§15.1", "TRUTH.md exists and is a real derivation", c_15_exists),
@@ -1909,7 +1659,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--archetype",
         default=None,
-        help="Override archetype detection (default: read from README.md, fallback format-recovery)",
+        help="Override archetype detection (default: read from solution/TRUTH.md provenance, fallback format-recovery)",
     )
     parser.add_argument(
         "--semantic",

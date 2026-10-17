@@ -1,187 +1,241 @@
 #!/usr/bin/env python3
+"""Reference oracle, written from /app/data/schema.md alone.
+
+Installs /app/out/transform.py (the reusable pipeline the instruction asks for)
+and runs it once over the shipped inputs.
+"""
 from __future__ import annotations
 
 import os
-import subprocess
+import runpy
 import sys
 from pathlib import Path
 
 TRANSFORM = r'''#!/usr/bin/env python3
-from __future__ import annotations
+"""Normalize local commerce transactions and aggregate them (see schema.md).
 
+Usage: transform.py [INPUT_DIR] [OUTPUT_DIR]; the INPUT_DIR / OUTPUT_DIR
+environment variables, then /app/data and /app/out, are the fallbacks.
+"""
 import csv
 import json
 import os
 import sys
-from collections import defaultdict
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-REGIONS = ["central", "east", "north", "south", "west"]
-SEGMENTS = ["consumer", "corporate", "enterprise", "smb"]
+CANON_REGIONS = ("central", "east", "north", "south", "west")
+CANON_SEGMENTS = ("consumer", "corporate", "enterprise", "smb")
+UNIT_SIGN = {"sale": 1, "refund": -1}
+LEGACY_SIGN = {"sale": 1, "fee": 1, "refund": -1, "credit": -1}
+LEGACY_FIELDS = ("event_id", "date", "customer_id", "sku", "warehouse", "kind", "quantity",
+                 "amount", "currency", "terminal", "note")
+FEEDS = ("sales.csv", "refunds.csv", "adjustments.jsonl", "legacy.txt")
 
 
-def clean(value: object) -> str:
-    return str(value or "").strip().lower()
+def norm(text):
+    return ("" if text is None else str(text)).strip().lower()
 
 
-def cents_decimal(value: object) -> int:
-    return int((Decimal(str(value).strip()) * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+def bare(text):
+    return ("" if text is None else str(text)).strip()
 
 
-def usd_cents(amount: Decimal, currency: str, fx: dict[str, Decimal]) -> int:
-    rate = fx[clean(currency).upper()]
-    return int((amount * rate * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+def table(folder, filename):
+    with open(folder / filename, encoding="utf-8", newline="") as handle:
+        return [dict(row) for row in csv.DictReader(handle)]
 
 
-def read_csv(path: Path) -> list[dict[str, str]]:
-    with path.open(encoding="utf-8", newline="") as fh:
-        return list(csv.DictReader(fh))
+def whole(text):
+    text = bare(text)
+    if not text.isdigit():
+        raise ValueError("quantity must be digits: " + text)
+    return int(text)
 
 
-def load_maps(data_dir: Path):
-    customers = {r["customer_id"].strip(): {"segment": clean(r["segment"]), "region": clean(r["region"])} for r in read_csv(data_dir / "customers.csv")}
-    products = {r["sku"].strip(): {"category": clean(r["category"]), "unit_cost_usd": Decimal(r["unit_cost_usd"]), "active": clean(r["active"]) == "true"} for r in read_csv(data_dir / "product_catalog.csv")}
-    fx = {r["currency"].strip().upper(): Decimal(r["usd_rate"]) for r in read_csv(data_dir / "fx_rates.csv")}
-    calendar = {r["date"].strip(): {"fiscal_week": r["fiscal_week"].strip(), "is_holiday": clean(r["is_holiday"]) == "true"} for r in read_csv(data_dir / "calendar.csv")}
-    inventory: dict[str, dict[str, int]] = defaultdict(lambda: {"on_hand": 0, "reorder_point": 0})
-    for row in read_csv(data_dir / "inventory.csv"):
-        sku = row["sku"].strip()
-        inventory[sku]["on_hand"] += int(row["on_hand"])
-        inventory[sku]["reorder_point"] += int(row["reorder_point"])
-    return customers, products, fx, calendar, dict(inventory)
+class Lookups:
+    def __init__(self, folder):
+        self.customer = {bare(r["customer_id"]): (norm(r["segment"]), bare(r["postal_code"]))
+                         for r in table(folder, "customers.csv")}
+        self.prefix = {bare(r["postal_prefix"]): (norm(r["region"]), bare(r["default_currency"]).upper())
+                       for r in table(folder, "regions.csv")}
+        self.category = {bare(r["sku"]): norm(r["category"]) for r in table(folder, "product_catalog.csv")}
+        self.group = {bare(r["terminal"]): norm(r["channel_group"]) for r in table(folder, "channels.csv")}
+        self.week = {bare(r["date"]): bare(r["fiscal_week"]) for r in table(folder, "calendar.csv")}
+        self.rate = {(bare(r["date"]), bare(r["currency"]).upper()): Decimal(bare(r["usd_rate"]))
+                     for r in table(folder, "fx_rates.csv")}
+        self.depot = {}
+        self.stock = {}
+        for r in table(folder, "inventory.csv"):
+            self.depot[bare(r["warehouse"])] = bare(r["postal_code"])
+            held, floor = self.stock.get(bare(r["sku"]), (0, 0))
+            self.stock[bare(r["sku"])] = (held + int(r["on_hand"]), floor + int(r["reorder_point"]))
+
+    def place(self, postal):
+        return self.prefix[postal.partition("-")[0].strip()]
 
 
-def build_record(base: dict, customers: dict, products: dict, calendar: dict) -> dict:
-    customer_id = str(base["customer_id"]).strip()
-    sku = str(base["sku"]).strip()
-    if customer_id not in customers or sku not in products:
-        raise ValueError("unknown customer or sku")
-    date = str(base["date"]).strip()
+def sale(row):
+    units = whole(row["quantity"])
+    return "sale", units, Decimal(bare(row["unit_price"])) * units
+
+
+def refund(row):
+    return "refund", whole(row["quantity"]), -abs(Decimal(bare(row["refund_amount"])))
+
+
+def adjustment(row):
+    raw = row["amount_cents"]
+    if type(raw) is not int:
+        raise ValueError("amount_cents must be an integer")
+    return norm(row["kind"]), 0, Decimal(raw) / 100
+
+
+def legacy(row):
+    kind = norm(row["kind"])
+    return kind, whole(row["quantity"]), abs(Decimal(row["amount"])) * LEGACY_SIGN[kind]
+
+
+def raw_rows(folder):
+    """Yield (source, fields-or-None, reader); parsing happens later, per row."""
+    present = [feed for feed in FEEDS if (folder / feed).is_file()]
+    if "sales.csv" in present:
+        for row in table(folder, "sales.csv"):
+            yield "sales.csv", row, sale
+    if "refunds.csv" in present:
+        for row in table(folder, "refunds.csv"):
+            yield "refunds.csv", row, refund
+    if "adjustments.jsonl" in present:
+        for text in (folder / "adjustments.jsonl").read_text(encoding="utf-8").splitlines():
+            if text.strip():
+                try:
+                    yield "adjustments.jsonl", json.loads(text), adjustment
+                except ValueError:
+                    yield "adjustments.jsonl", None, adjustment
+    if "legacy.txt" in present:
+        for text in (folder / "legacy.txt").read_text(encoding="utf-8").splitlines():
+            if text.strip() and not text.lstrip().startswith("#"):
+                parts = [piece.strip() for piece in text.split("|")]
+                yield "legacy.txt", dict(zip(LEGACY_FIELDS, parts)) if len(parts) == 11 else None, legacy
+
+
+def resolve(source, row, reader, refs):
+    kind, units, amount = reader(row)
+    cust = bare(row["customer_id"])
+    sku = bare(row["sku"])
+    segment, home = refs.customer[cust]
+    category = refs.category[sku]
+    if source == "adjustments.jsonl":
+        depot, group = None, "adjustment"
+        region, fallback = refs.place(home)
+    else:
+        depot = bare(row["warehouse"])
+        region, fallback = refs.place(refs.depot[depot])
+        group = refs.group[bare(row["terminal"])]
+    money = bare(row.get("currency")).upper() or fallback
+    day = bare(row["date"])
+    usd = amount * refs.rate[(day, money)] * 100
     return {
-        "event_id": str(base["event_id"]).strip(),
-        "date": date,
-        "fiscal_week": calendar.get(date, {}).get("fiscal_week", "unknown"),
-        "customer_id": customer_id,
-        "segment": customers[customer_id]["segment"],
-        "region": customers[customer_id]["region"],
-        "sku": sku,
-        "category": products[sku]["category"],
-        "kind": clean(base["kind"]),
-        "quantity": int(base.get("quantity", 0)),
-        "amount_usd_cents": int(base["amount_usd_cents"]),
-        "currency": str(base["currency"]).strip().upper(),
-        "source": str(base["source"]).strip(),
+        "event_id": bare(row["event_id"]), "date": day, "fiscal_week": refs.week.get(day, "unknown"),
+        "customer_id": cust, "segment": segment, "region": region, "sku": sku, "category": category,
+        "kind": kind, "quantity": units, "amount_usd_cents": int(usd.quantize(Decimal(1), rounding=ROUND_HALF_UP)),
+        "currency": money, "source": source, "channel_group": group, "warehouse": depot,
     }
 
 
-def iter_transaction_bases(data_dir: Path, fx: dict[str, Decimal]):
-    sales = data_dir / "sales.csv"
-    if sales.exists():
-        for row in read_csv(sales):
-            qty = int(row["quantity"])
-            amount = Decimal(row["unit_price"]) * Decimal(qty)
-            yield {**row, "kind": "sale", "quantity": qty, "amount_usd_cents": usd_cents(amount, row["currency"], fx), "source": sales.name}
-    refunds = data_dir / "refunds.csv"
-    if refunds.exists():
-        for row in read_csv(refunds):
-            qty = int(row["quantity"])
-            amount = -abs(Decimal(row["refund_amount"]))
-            yield {**row, "kind": "refund", "quantity": qty, "amount_usd_cents": usd_cents(amount, row["currency"], fx), "source": refunds.name}
-    adjustments = data_dir / "adjustments.jsonl"
-    if adjustments.exists():
-        for line in adjustments.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            cents = Decimal(int(row["amount_cents"])) / Decimal("100")
-            yield {**row, "quantity": int(row.get("quantity", 0)), "amount_usd_cents": usd_cents(cents, row["currency"], fx), "source": adjustments.name}
-    legacy = data_dir / "legacy.txt"
-    if legacy.exists():
-        for line in legacy.read_text(encoding="utf-8").splitlines():
-            if not line.strip() or line.lstrip().startswith("#"):
-                continue
-            event_id, date, customer_id, sku, kind, quantity, amount, currency, *_ = [p.strip() for p in line.split("|")]
-            signed = Decimal(amount)
-            if clean(kind) in {"refund", "credit"}:
-                signed = -abs(signed)
-            elif clean(kind) in {"sale", "fee"}:
-                signed = abs(signed)
-            yield {"event_id": event_id, "date": date, "customer_id": customer_id, "sku": sku, "kind": clean(kind), "quantity": int(quantity), "currency": currency, "amount_usd_cents": usd_cents(signed, currency, fx), "source": legacy.name}
-
-
-def group_payload(name: str, records: list[dict], key: str) -> dict:
-    selected = [r for r in records if r[key] == name]
-    by_kind: dict[str, int] = defaultdict(int)
-    by_category: dict[str, int] = defaultdict(int)
-    customers = set()
-    units = 0
-    for rec in selected:
-        by_kind[rec["kind"]] += rec["amount_usd_cents"]
-        by_category[rec["category"]] += rec["amount_usd_cents"]
-        customers.add(rec["customer_id"])
-        units += rec["quantity"] if rec["kind"] == "sale" else -rec["quantity"] if rec["kind"] == "refund" else 0
-    total = sum(r["amount_usd_cents"] for r in selected)
-    return {key: name, "record_count": len(selected), "total_usd_cents": total, "net_units": units, "customers": sorted(customers), "by_kind": {k: by_kind[k] for k in sorted(by_kind)}, "by_category": {k: by_category[k] for k in sorted(by_category)}}
-
-
-def write_json(path: Path, payload: object) -> None:
-    path.write_text(json.dumps(payload, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-
-
-def run(input_dir: Path, output_dir: Path) -> None:
-    customers, products, fx, calendar, inventory = load_maps(input_dir)
-    records = []
-    skipped = 0
-    records_by_source: dict[str, int] = defaultdict(int)
-    for base in iter_transaction_bases(input_dir, fx):
+def normalize(folder, refs):
+    accepted = []
+    dropped = {feed: 0 for feed in FEEDS if (folder / feed).is_file()}
+    for source, row, reader in raw_rows(folder):
         try:
-            rec = build_record(base, customers, products, calendar)
-        except Exception:
-            skipped += 1
-            continue
-        records.append(rec)
-        records_by_source[rec["source"]] += 1
-    records.sort(key=lambda r: r["event_id"])
-    output_dir.mkdir(parents=True, exist_ok=True)
-    with (output_dir / "normalized.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
-        for rec in records:
-            fh.write(json.dumps(rec, sort_keys=True, separators=(",", ":")) + "\n")
-    summary = {"record_count": len(records), "skipped_count": skipped, "total_usd_cents": sum(r["amount_usd_cents"] for r in records)}
-    for key in ["region", "segment", "kind", "category"]:
-        bucket: dict[str, int] = defaultdict(int)
-        for rec in records:
-            bucket[rec[key]] += rec["amount_usd_cents"]
-        summary[f"by_{key}"] = {k: bucket[k] for k in sorted(bucket)}
-    write_json(output_dir / "summary.json", summary)
-    write_json(output_dir / "data_quality.json", {"input_files": sorted(p.name for p in input_dir.iterdir() if p.is_file()), "records_by_source": {k: records_by_source[k] for k in sorted(records_by_source)}, "skipped_count": skipped, "missing_customer_ids": [], "missing_skus": []})
-    product_rows = []
-    for sku in sorted(products):
-        selected = [r for r in records if r["sku"] == sku]
-        product_rows.append({"sku": sku, "category": products[sku]["category"], "record_count": len(selected), "total_usd_cents": sum(r["amount_usd_cents"] for r in selected), "net_units": sum(r["quantity"] if r["kind"] == "sale" else -r["quantity"] if r["kind"] == "refund" else 0 for r in selected), "on_hand": inventory.get(sku, {}).get("on_hand", 0), "reorder_point": inventory.get(sku, {}).get("reorder_point", 0)})
-    write_json(output_dir / "product_summary.json", {"products": product_rows})
-    for region in REGIONS:
-        write_json(output_dir / f"region_{region}.json", group_payload(region, records, "region"))
-    for segment in SEGMENTS:
-        write_json(output_dir / f"segment_{segment}.json", group_payload(segment, records, "segment"))
+            accepted.append(resolve(source, row, reader, refs))
+        except (KeyError, TypeError, ValueError, ArithmeticError, AttributeError):
+            dropped[source] += 1
+    return sorted(accepted, key=lambda rec: rec["event_id"]), dropped
+
+
+def signed_units(rec):
+    return UNIT_SIGN.get(rec["kind"], 0) * rec["quantity"]
+
+
+def tally(recs, field):
+    out = {}
+    for rec in recs:
+        out[rec[field]] = out.get(rec[field], 0) + rec["amount_usd_cents"]
+    return dict(sorted(out.items()))
+
+
+def bucket_file(field, label, recs):
+    mine = [rec for rec in recs if rec[field] == label]
+    return {
+        field: label,
+        "record_count": len(mine),
+        "total_usd_cents": sum(rec["amount_usd_cents"] for rec in mine),
+        "net_units": sum(signed_units(rec) for rec in mine),
+        "customers": sorted({rec["customer_id"] for rec in mine}),
+        "by_kind": tally(mine, "kind"),
+        "by_category": tally(mine, "category"),
+    }
+
+
+def emit(target, document):
+    target.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def run(folder, dest):
+    refs = Lookups(folder)
+    recs, dropped = normalize(folder, refs)
+    skipped = sum(dropped.values())
+    dest.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps(rec, separators=(",", ":"), sort_keys=True) for rec in recs]
+    (dest / "normalized.jsonl").write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    overview = {"record_count": len(recs), "skipped_count": skipped,
+                "total_usd_cents": sum(rec["amount_usd_cents"] for rec in recs)}
+    for field in ("region", "segment", "kind", "category", "channel_group"):
+        overview["by_" + field] = tally(recs, field)
+    emit(dest / "summary.json", overview)
+    per_source = {}
+    for rec in recs:
+        per_source[rec["source"]] = per_source.get(rec["source"], 0) + 1
+    emit(dest / "data_quality.json", {
+        "input_files": sorted(entry.name for entry in folder.iterdir() if entry.is_file()),
+        "records_by_source": dict(sorted(per_source.items())),
+        "skipped_by_source": dict(sorted(dropped.items())), "skipped_count": skipped,
+    })
+    catalogue = []
+    by_sku = {}
+    for rec in recs:
+        by_sku.setdefault(rec["sku"], []).append(rec)
+    for sku in sorted(refs.category):
+        mine = by_sku.get(sku, [])
+        held, floor = refs.stock.get(sku, (0, 0))
+        catalogue.append({"sku": sku, "category": refs.category[sku], "record_count": len(mine),
+                          "total_usd_cents": sum(rec["amount_usd_cents"] for rec in mine),
+                          "net_units": sum(signed_units(rec) for rec in mine),
+                          "on_hand": held, "reorder_point": floor})
+    emit(dest / "product_summary.json", {"products": catalogue})
+    for label in CANON_REGIONS:
+        emit(dest / ("region_" + label + ".json"), bucket_file("region", label, recs))
+    for label in CANON_SEGMENTS:
+        emit(dest / ("segment_" + label + ".json"), bucket_file("segment", label, recs))
 
 
 if __name__ == "__main__":
-    args = sys.argv[1:]
-    in_dir = Path(args[0]) if args else Path(os.environ.get("INPUT_DIR", "/app/data"))
-    out_dir = Path(args[1]) if len(args) > 1 else Path(os.environ.get("OUTPUT_DIR", "/app/out"))
-    run(in_dir, out_dir)
+    argv = sys.argv[1:]
+    source_dir = Path(argv[0] if argv else os.environ.get("INPUT_DIR", "/app/data"))
+    target_dir = Path(argv[1] if len(argv) > 1 else os.environ.get("OUTPUT_DIR", "/app/out"))
+    run(source_dir, target_dir)
 '''
 
 
 def main() -> None:
-    app_root = Path(os.environ.get("APP_ROOT", "/app"))
-    out = app_root / "out"
-    out.mkdir(parents=True, exist_ok=True)
-    script = out / "transform.py"
-    script.write_text(TRANSFORM, encoding="utf-8", newline="\n")
+    root = Path(os.environ.get("APP_ROOT", "/app"))
+    script = root / "out" / "transform.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(TRANSFORM, encoding="utf-8")
     script.chmod(0o755)
-    subprocess.run([sys.executable, str(script), str(app_root / "data"), str(app_root / "out")], check=True)
+    sys.argv = [str(script), str(root / "data"), str(root / "out")]
+    runpy.run_path(str(script), run_name="__main__")
 
 
 if __name__ == "__main__":

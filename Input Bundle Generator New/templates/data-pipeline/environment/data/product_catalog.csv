@@ -1,5 +1,0 @@
-sku,name,category,unit_cost_usd,active
-SKU-RED,Red Widget,widgets,6.00,true
-SKU-BLUE,Blue Widget,widgets,9.50,true
-SKU-GREEN,Green Gadget,gadgets,3.25,true
-SKU-YELLOW,Yellow Kit,kits,2.10,true
