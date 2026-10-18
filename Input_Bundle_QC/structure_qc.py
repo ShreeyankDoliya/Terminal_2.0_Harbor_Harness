@@ -3,12 +3,13 @@
 
 What this script enforces (each check ID maps to a rule in the MD gates):
 
-  S1-S8  bundle tree: naming, required files (solution/TRUTH.md and
+  S1-S9  bundle tree: naming, required files (solution/TRUTH.md and
          tests/reward.toml included; solve.py optional; nothing else),
          cheat/ and tests/test_weights.json forbidden, input kept in
          environment/data/, forbidden files, CRLF line endings, and the agent image
          copying nothing from outside environment/, and every artifact
-         directory writable by uid 1000 in the agent image.
+         directory writable by uid 1000 in the agent image, and the
+         openhands-sdk agent runtime pre-baked into it.
   T1-T15 task.toml: parses, exact key ORDER per the authoritative template
          (extra sections fail), schema_version "1.4", absolute artifact
          paths, description/keywords/tags limits, a non-empty category,
@@ -35,6 +36,11 @@ Every ID:
       the image environment/Dockerfile builds (replayed: mkdir, chown, chmod,
       COPY --chown, WORKDIR, USER, useradd -u); root-owned or another uid
       fails, a user with no stated uid warns, /tmp is always writable.
+  S9  environment/Dockerfile pre-bakes the openhands-sdk runtime: a venv at
+      /opt/openhands-sdk-venv, openhands-sdk openhands-tools fastapi
+      pip-installed into it (uv or pip, versions not checked), a build-time
+      "import openhands.sdk", chmod -R a+rX on the venv, and apt packages
+      curl ca-certificates tmux.
   T1  task.toml parses.
   T2  root keys, required table order, required table keys and order,
       no extra sections, no docker_image, environment_mode = "separate".
@@ -792,8 +798,7 @@ def artifact_write_problems(df: Path, artifacts: list[str]) -> tuple[list[str], 
     oracle can then create the rest). /tmp is writable in every image.
     """
     owner = image_ownership(df)
-    fails: list[str] = []
-    warns: list[str] = []
+    groups: dict[tuple[str, str], list[str]] = {}
     for art in artifacts:
         if not isinstance(art, str) or not art.startswith("/"):
             continue
@@ -802,16 +807,77 @@ def artifact_write_problems(df: Path, artifacts: list[str]) -> tuple[list[str], 
         if known is None or known == "/":
             if parent == "/tmp" or parent.startswith("/tmp/"):
                 continue
-            fails.append(f"artifact {art}: environment/Dockerfile never creates or chowns {parent} "
+            groups.setdefault(("missing", parent), []).append(art)
+        elif owner[known] == "root" or owner[known].startswith("user:"):
+            groups.setdefault((owner[known], known), []).append(art)
+    fails: list[str] = []
+    warns: list[str] = []
+    for (state, path), arts in groups.items():
+        which = arts[0] if len(arts) == 1 else f"{len(arts)} artifacts ({arts[0]}, ...)"
+        if state == "missing":
+            fails.append(f"{which}: environment/Dockerfile never creates or chowns {path} "
                          f"(or a parent), so it is root-owned and uid {AGENT_UID} cannot write it")
-        elif owner[known] == "root":
-            fails.append(f"artifact {art}: {known} is not owned by uid {AGENT_UID} in the image "
+        elif state == "root":
+            fails.append(f"{which}: {path} is not owned by uid {AGENT_UID} in the image "
                          f"(root or another uid), so the agent and the oracle cannot write it; "
                          f"chown it to {AGENT_UID}:{AGENT_UID} after the last COPY into it")
-        elif owner[known].startswith("user:"):
-            warns.append(f"artifact {art}: {known} is owned by {owner[known][5:]!r}, a user created "
+        else:
+            warns.append(f"{which}: {path} is owned by {state[5:]!r}, a user created "
                          f"without an explicit uid; confirm it is uid {AGENT_UID}")
     return fails, warns
+
+
+OH_VENV = "/opt/openhands-sdk-venv"
+OH_PACKAGES = ("openhands-sdk", "openhands-tools", "fastapi")
+OH_APT = ("curl", "ca-certificates", "tmux")
+
+
+def openhands_problems(df: Path) -> list[str]:
+    """Missing pieces of the pre-baked openhands-sdk runtime in the final stage.
+
+    The harness runs the openhands-sdk agent from /opt/openhands-sdk-venv and
+    only installs it (over the network) when that venv cannot import
+    openhands.sdk; under [environment] network_mode = "no-network" that install
+    cannot run, so the image must carry it. Any install style passes (uv or
+    python -m venv + pip) as long as every piece is there; versions are not
+    checked.
+    """
+    runs: list[str] = []
+    for _, op, arg in dockerfile_instructions(df):
+        if op == "FROM":
+            runs = []
+        elif op == "RUN":
+            runs.append(arg)
+    text = "\n".join(runs)
+    venv = re.escape(OH_VENV)
+    problems: list[str] = []
+    if not re.search(rf"(-m\s+venv|\buv\s+venv|\bvirtualenv)\b[^\n&;|]*{venv}/?(\s|$|&|;)", text):
+        problems.append(f"no virtualenv created at {OH_VENV} (python3.12 -m venv {OH_VENV} or uv venv {OH_VENV})")
+    install_runs = [r for r in runs if re.search(r"\bpip3?\s+install\b", r) and OH_VENV in r]
+    for pkg in OH_PACKAGES:
+        if not any(re.search(rf"(?<![\w-]){re.escape(pkg)}(?![\w-])", r) for r in install_runs):
+            problems.append(f"{pkg} is not pip-installed into {OH_VENV}")
+    if not re.search(rf"{venv}/bin/python3?(\.\d+)?\s+-c\s+['\"]\s*import\s+openhands\.sdk", text):
+        problems.append(f'no build-time import check ({OH_VENV}/bin/python -c "import openhands.sdk")')
+    if not re.search(rf"chmod\s+(-\S*R\S*|--recursive)\s+(\S*[ao]\S*\+\S*r\S*|0?7[0-7][5-7])\s+{venv}/?(\s|$|&|;)", text):
+        problems.append(f"{OH_VENV} is not made readable for uid 1000 (chmod -R a+rX {OH_VENV})")
+    apt_runs = [r for r in runs if re.search(r"\b(apt-get|apt)\s+install\b|\bapk\s+add\b", r)]
+    for pkg in OH_APT:
+        if not any(re.search(rf"(?<![\w.-]){re.escape(pkg)}(?![\w.-])", r) for r in apt_runs):
+            problems.append(f"system package {pkg} is not installed (apt-get install -y --no-install-recommends curl ca-certificates tmux)")
+    return problems
+
+
+def check_openhands_runtime(b: Path) -> None:
+    """S9: environment/Dockerfile pre-bakes the openhands-sdk agent runtime."""
+    df = b / "environment" / "Dockerfile"
+    if not df.is_file():
+        return
+    problems = openhands_problems(df)
+    for m in problems:
+        fail("S9", f"environment/Dockerfile: {m}; the harness's openhands-sdk agent cannot install itself with no network")
+    if not problems:
+        ok("S9", f"openhands-sdk runtime pre-baked at {OH_VENV}")
 
 
 def check_artifact_dirs(bundle: Path, cfg: dict | None) -> None:
@@ -896,6 +962,7 @@ def main() -> int:
     check_agent_image_scope(bundle)
     cfg = check_toml(bundle)
     check_artifact_dirs(bundle, cfg)
+    check_openhands_runtime(bundle)
     check_bundle_text(bundle)
 
     print(f"structure_qc: {bundle.name}")

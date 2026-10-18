@@ -542,6 +542,13 @@ Tree and files:
   uid the Dockerfile does not state warns, and /tmp is always writable. COPY and
   ADD write root-owned files unless they carry `--chown`. Ownership set outside
   those lines (a script the Dockerfile runs, an `ENTRYPOINT`) is yours (DS-28).
+- FC-S23 environment/Dockerfile pre-bakes the openhands-sdk agent runtime the
+  harness runs: apt packages `curl ca-certificates tmux`, a venv at exactly
+  `/opt/openhands-sdk-venv`, `openhands-sdk openhands-tools fastapi` installed into
+  it (no version pins), a build-time `import openhands.sdk` check, and
+  `chmod -R a+rX` on the venv. The `uv` block in DS-29 is the recommended form;
+  `python3.12 -m venv` plus `pip install` is equally correct. Only a missing piece
+  fails (DS-29).
 
 task.toml:
 
@@ -1167,7 +1174,7 @@ client found it and the existing check did not.
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
-- [ ] FC-S1..FC-S22 script-covered checks independently verified
+- [ ] FC-S1..FC-S23 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
 - [ ] judge_qc.py exits 0

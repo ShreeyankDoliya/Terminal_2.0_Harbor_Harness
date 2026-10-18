@@ -117,6 +117,39 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   mechanics; you confirm anything it cannot see, such as ownership set by a script
   the Dockerfile runs, a base image's own users, or an `ENTRYPOINT` that changes
   permissions at start.
+- DS-29 The openhands-sdk agent runtime is pre-baked. The harness runs the agent
+  through the openhands-sdk wrapper from `/opt/openhands-sdk-venv`, and it only
+  installs that runtime itself, over the network, when the venv is missing. With
+  `[environment] network_mode = "no-network"` that install cannot run, so the agent
+  never starts. Every `environment/Dockerfile` must therefore carry, in its final
+  stage: the system packages `curl`, `ca-certificates` and `tmux`; a venv at exactly
+  `/opt/openhands-sdk-venv`; `openhands-sdk openhands-tools fastapi` installed into
+  it, with no version pins; a build-time `/opt/openhands-sdk-venv/bin/python -c
+  "import openhands.sdk"` so a broken install fails the build; and
+  `chmod -R a+rX /opt/openhands-sdk-venv` so uid 1000 can run it. The recommended
+  block, matching the harness's own installer:
+
+  ```dockerfile
+  # anubis: pre-baked agent so a sealed (no-network) run can start the agent.
+  RUN apt-get update && apt-get install -y --no-install-recommends \
+          curl ca-certificates tmux \
+      && rm -rf /var/lib/apt/lists/*
+  RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
+      && . "$HOME/.local/bin/env" \
+      && uv venv /opt/openhands-sdk-venv --python /usr/local/bin/python3.12 --clear \
+      && . /opt/openhands-sdk-venv/bin/activate \
+      && uv pip install openhands-sdk openhands-tools fastapi \
+      && /opt/openhands-sdk-venv/bin/python -c "import openhands.sdk" \
+      && chmod -R a+rX /opt/openhands-sdk-venv
+  ```
+
+  Any other install style that delivers every piece is equally correct and is not a
+  finding, for example `python3.12 -m venv /opt/openhands-sdk-venv` followed by
+  `/opt/openhands-sdk-venv/bin/pip install --no-cache-dir openhands-sdk
+  openhands-tools fastapi`, or the apt packages folded into the image's main
+  `apt-get install` line. Fail only when a piece is missing. structure_qc S9 checks
+  each piece; you confirm the block sits in the final build stage and is not undone
+  later (a later `rm`, a `chmod` that removes read access).
 
 ## solution/ rules
 
@@ -300,6 +333,7 @@ this gate.
 - [ ] DS-11 offline contract respected (every layer, oracle included, runs with no network)
 - [ ] DS-12 no secrets, host paths, or machine-specific assumptions
 - [ ] DS-28 every artifact directory writable by uid 1000 in the agent image
+- [ ] DS-29 openhands-sdk runtime pre-baked at /opt/openhands-sdk-venv (any correct install style)
 - [ ] DS-13 solve.sh present, entrypoint; solve.py optional
 - [ ] DS-14 oracle computes the answer, does not paste it
 - [ ] DS-15 oracle would plausibly score 1.0 against the tests
