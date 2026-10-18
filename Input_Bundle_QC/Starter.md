@@ -137,8 +137,10 @@ provisioning the machine is not part of reviewing a bundle. Then build the
 tests-only copies with `python3 <QC_FOLDER>/exe_copy.py "<BUNDLE_PATH>" /tmp/step10run`
 and the same with `/tmp/stubrun --stub`, and paste their output. The copy drops
 `tests/judge.toml` (after validating it against the rewardkit 0.2.1 schema), sets
-`reward.toml` to the test channel alone at `1 / positive total`, and opens the
-three task-side network roles that Docker Desktop cannot enforce. Oracle, nop and
+`reward.toml` to the test channel alone at `1 / positive total`, opens the four
+task-side network roles that Docker Desktop cannot enforce, and drops the
+pre-baked OpenHands SDK install from `environment/Dockerfile` so the image builds
+in seconds. Oracle, nop and
 stub make no model calls and leave no trajectory, so the judged channel is
 validated here and never executed; the scores are TESTS-ONLY and the sign-off
 says so. Run the harbor commands against those copies, passing `-y` so the

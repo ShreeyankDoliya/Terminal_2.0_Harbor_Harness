@@ -721,6 +721,12 @@ things in the copy, printing each one; paste that output into the sign-off:
 - sets `network_mode = "public"` in `[environment]`, `[verifier]`,
   `[verifier.environment]` and `[agent]` and drops their `allowed_hosts` lines
   (the host limit below);
+- drops the pre-baked OpenHands SDK install (S9 / DS-29) from
+  `environment/Dockerfile`, which turns a multi-minute image build into seconds.
+  It changes no score: the oracle uploads `solution/` and execs `solve.sh`, nop
+  does nothing, and the stub is the oracle over a stub `solution/`, so none of
+  the three ever starts an installed agent or reads `/opt/openhands-sdk-venv`. A
+  real `openhands-sdk` run must use the bundle itself, never this copy;
 - with `--stub`, replaces `solution/` with the stub described below.
 
 Then the runs, from the copies. The oracle runs five times, not once, because one

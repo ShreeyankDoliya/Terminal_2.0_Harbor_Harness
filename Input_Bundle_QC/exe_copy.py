@@ -24,7 +24,12 @@ What the copy changes, and nothing else:
      cannot enforce them (Docker Desktop). [agent] must move too: Harbor checks
      the agent-phase policy before the run starts, whatever the agent is, so an
      [agent] allowlist over a public [environment] still refuses to start.
-  5. With --stub, replaces solution/ with a solve.sh that only creates each
+  5. Drops the pre-baked OpenHands SDK install from environment/Dockerfile, so
+     the image builds in seconds instead of minutes. Step 10 runs the oracle
+     (uploads solution/ and execs solve.sh), nop (does nothing) and stub agents,
+     and none of them start an installed agent, so the venv is dead weight here.
+     A real openhands-sdk run must use the bundle itself, never this copy.
+  6. With --stub, replaces solution/ with a solve.sh that only creates each
      declared artifact empty ({} for .json), for the stub run.
 
 Every change is printed. Exit codes: 0 copy built, 1 refused, 2 usage error.
@@ -60,6 +65,10 @@ CRITERION_KEYS = {
 }
 SCORING_KEYS = {"aggregation", "threshold"}
 NETWORK_TABLES = {"environment", "verifier", "verifier.environment", "agent"}
+# The pre-baked agent runtime (S9 / DS-29) is the slowest layer in the image and
+# no Step 10 agent uses it: harbor 0.24.0 oracle.py execs solution/solve.sh and
+# nop.py does nothing, so neither reads /opt/openhands-sdk-venv.
+OPENHANDS_RE = re.compile(r"openhands[-_.](?:sdk|tools)|/opt/openhands-sdk-venv")
 GATING_IDS = re.compile(r"^FAIL \[(A[1-4]|W[1-7])\]")
 
 
@@ -166,6 +175,40 @@ def open_network(task_toml: Path) -> list[str]:
     return changes
 
 
+def dockerfile_instructions(text: str) -> list[str]:
+    """Split a Dockerfile into instructions, keeping backslash continuations whole."""
+    out: list[str] = []
+    buf: list[str] = []
+    for line in text.splitlines(keepends=True):
+        buf.append(line)
+        if not line.rstrip("\r\n").rstrip().endswith("\\"):
+            out.append("".join(buf))
+            buf = []
+    if buf:
+        out.append("".join(buf))
+    return out
+
+
+def strip_openhands(dockerfile: Path) -> list[str]:
+    if not dockerfile.is_file():
+        return []
+    groups = dockerfile_instructions(dockerfile.read_text(encoding="utf-8"))
+    kept = [g for g in groups if not OPENHANDS_RE.search(g)]
+    if len(kept) == len(groups):
+        return []
+    dockerfile.write_text("".join(kept), encoding="utf-8")
+    changes = [
+        f"environment/Dockerfile dropped: {' '.join(g.split())[:70]}..."
+        for g in groups
+        if OPENHANDS_RE.search(g)
+    ]
+    changes.append(
+        "environment/Dockerfile: the pre-baked OpenHands SDK venv is gone from the copy "
+        "(build speed only; oracle, nop and stub never start an installed agent)"
+    )
+    return changes
+
+
 def write_stub(dest: Path) -> list[str]:
     artifacts = tomllib.loads((dest / "task.toml").read_text(encoding="utf-8")).get("artifacts") or []
     lines = ["#!/bin/bash", "set -euo pipefail"]
@@ -214,6 +257,8 @@ def main(argv: list[str]) -> int:
     log(f"tests/reward.toml -> weights = {{ test_output = {1 / pos!r} }} (1 / positive total {pos})")
     for change in open_network(dest / "task.toml"):
         log(f"task.toml {change}")
+    for change in strip_openhands(dest / "environment" / "Dockerfile"):
+        log(change)
     if stub:
         for change in write_stub(dest):
             log(change)
