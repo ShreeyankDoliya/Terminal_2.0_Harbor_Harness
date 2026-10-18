@@ -18,10 +18,12 @@ What the copy changes, and nothing else:
   2. Deletes tests/judge.toml.
   3. Rewrites tests/reward.toml to weights = { test_output = 1 / positive total },
      so a full pass reads exactly 1.0 and doing nothing reads exactly 0.0.
-  4. Sets network_mode = "public" in [environment], [verifier] and
-     [verifier.environment] and drops their allowed_hosts lines, because Harbor
-     refuses no-network/allowlist on hosts whose Docker kernel cannot enforce
-     them (Docker Desktop). [agent] is left alone.
+  4. Sets network_mode = "public" in [environment], [verifier],
+     [verifier.environment] and [agent] and drops their allowed_hosts lines,
+     because Harbor refuses no-network/allowlist on hosts whose Docker kernel
+     cannot enforce them (Docker Desktop). [agent] must move too: Harbor checks
+     the agent-phase policy before the run starts, whatever the agent is, so an
+     [agent] allowlist over a public [environment] still refuses to start.
   5. With --stub, replaces solution/ with a solve.sh that only creates each
      declared artifact empty ({} for .json), for the stub run.
 
@@ -57,7 +59,7 @@ CRITERION_KEYS = {
     "files", "negate", "optional", "annotations",
 }
 SCORING_KEYS = {"aggregation", "threshold"}
-NETWORK_TABLES = {"environment", "verifier", "verifier.environment"}
+NETWORK_TABLES = {"environment", "verifier", "verifier.environment", "agent"}
 GATING_IDS = re.compile(r"^FAIL \[(A[1-4]|W[1-7])\]")
 
 

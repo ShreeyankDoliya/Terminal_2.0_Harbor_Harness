@@ -104,6 +104,19 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   contract.
 - DS-12 No secrets, no host paths, no `--privileged` assumptions, nothing that only
   works on the author's machine.
+- DS-28 Every artifact directory is writable by the agent user. `[agent] user =
+  "1000:1000"` runs the agent, and the oracle's `solve.sh`, as uid 1000, not root.
+  The directory each declared artifact is written into must be owned by uid 1000
+  (or world-writable) in the image this Dockerfile builds, for example
+  `RUN mkdir -p /app && chown 1000:1000 /app` before `COPY data /app/data`. COPY and
+  ADD write root-owned files unless they carry `--chown`, so a `chown` placed before
+  a COPY into the same directory does not cover it. A root-owned output directory
+  makes the oracle die with `PermissionError` before it writes anything, and Step 10
+  reads 0.000. Fail. structure_qc S8 replays the Dockerfile's `mkdir`, `chown`,
+  `chmod`, `COPY --chown`, `WORKDIR`, `USER` and `useradd -u` lines and checks the
+  mechanics; you confirm anything it cannot see, such as ownership set by a script
+  the Dockerfile runs, a base image's own users, or an `ENTRYPOINT` that changes
+  permissions at start.
 
 ## solution/ rules
 
@@ -286,6 +299,7 @@ this gate.
 - [ ] DS-10 every needed tool/library installed in the image
 - [ ] DS-11 offline contract respected (every layer, oracle included, runs with no network)
 - [ ] DS-12 no secrets, host paths, or machine-specific assumptions
+- [ ] DS-28 every artifact directory writable by uid 1000 in the agent image
 - [ ] DS-13 solve.sh present, entrypoint; solve.py optional
 - [ ] DS-14 oracle computes the answer, does not paste it
 - [ ] DS-15 oracle would plausibly score 1.0 against the tests

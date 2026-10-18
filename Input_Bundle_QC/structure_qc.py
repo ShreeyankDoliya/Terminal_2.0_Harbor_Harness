@@ -3,11 +3,12 @@
 
 What this script enforces (each check ID maps to a rule in the MD gates):
 
-  S1-S7  bundle tree: naming, required files (solution/TRUTH.md and
+  S1-S8  bundle tree: naming, required files (solution/TRUTH.md and
          tests/reward.toml included; solve.py optional; nothing else),
          cheat/ and tests/test_weights.json forbidden, input kept in
          environment/data/, forbidden files, CRLF line endings, and the agent image
-         copying nothing from outside environment/.
+         copying nothing from outside environment/, and every artifact
+         directory writable by uid 1000 in the agent image.
   T1-T15 task.toml: parses, exact key ORDER per the authoritative template
          (extra sections fail), schema_version "1.4", absolute artifact
          paths, description/keywords/tags limits, a non-empty category,
@@ -30,6 +31,10 @@ Every ID:
   S6  CRLF: fail in .sh files, warn elsewhere.
   S7  environment/Dockerfile copies nothing from outside environment/;
       wildcard sources warn.
+  S8  every artifact's directory is writable by uid 1000 ([agent] user) in
+      the image environment/Dockerfile builds (replayed: mkdir, chown, chmod,
+      COPY --chown, WORKDIR, USER, useradd -u); root-owned or another uid
+      fails, a user with no stated uid warns, /tmp is always writable.
   T1  task.toml parses.
   T2  root keys, required table order, required table keys and order,
       no extra sections, no docker_image, environment_mode = "separate".
@@ -61,6 +66,7 @@ Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
 from __future__ import annotations
 
 import re
+import shlex
 import sys
 import tomllib
 from itertools import permutations
@@ -633,6 +639,204 @@ def check_toml(bundle: Path) -> dict | None:
 DASH_RE = re.compile("[\u2013\u2014]")
 PLACEHOLDER_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}|__[A-Z][A-Z0-9_]*__|<TAG>")
 WORK_MARKER_RE = re.compile(r"\b(TODO|FIXME|XXX|PLACEHOLDER)\b")
+AGENT_UID = "1000"
+WORLD_WRITABLE_MODES = re.compile(r"^(0*[0-7]{0,2}[0-7][0-7][2367]|[ugo]*[ao][ugoa]*\+[rwxXst]*w[rwxXst]*)$")
+
+
+def dockerfile_instructions(df: Path) -> list[tuple[int, str, str]]:
+    """(first line number, OPCODE, argument text) per instruction, with backslash
+    continuations joined and comment lines inside a continuation dropped."""
+    out: list[tuple[int, str, str]] = []
+    buf: list[str] = []
+    start = 0
+    for i, raw in enumerate(df.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        line = raw.strip()
+        if line.startswith("#") or (not line and not buf):
+            continue
+        if not buf:
+            start = i
+        if line.endswith("\\"):
+            buf.append(line[:-1])
+            continue
+        buf.append(line)
+        text = " ".join(buf).strip()
+        buf = []
+        head = text.split(None, 1)
+        if head:
+            out.append((start, head[0].upper(), head[1] if len(head) > 1 else ""))
+    return out
+
+
+def _abs(path: str, workdir: str) -> str:
+    path = path.strip().strip('"').strip("'")
+    if not path.startswith("/"):
+        path = f"{workdir.rstrip('/')}/{path.removeprefix('./')}"
+    parts: list[str] = []
+    for part in path.split("/"):
+        if part in {"", "."}:
+            continue
+        if part == "..":
+            if parts:
+                parts.pop()
+        else:
+            parts.append(part)
+    return "/" + "/".join(parts)
+
+
+def _ancestors(path: str) -> list[str]:
+    """path itself first, then each parent up to /."""
+    out = [path]
+    while path != "/":
+        path = path.rsplit("/", 1)[0] or "/"
+        out.append(path)
+    return out
+
+
+def image_ownership(df: Path) -> dict[str, str]:
+    """Replay the final stage of a Dockerfile and return the owner of every path
+    it creates, copies to or changes.
+
+    owner is "agent" (uid 1000 owns it), "world" (world-writable), "root" (root
+    or a user created with another uid), or "user:<name>" for a user whose uid
+    the Dockerfile does not state (a base-image user, a variable, a useradd
+    without -u).
+    Only paths the Dockerfile creates, copies to or changes are known; the base
+    image's own directories are not.
+    """
+    owner: dict[str, str] = {}
+    agent_names = {AGENT_UID}
+    other_names = {"root", "0"}
+    workdir, user = "/", "root"
+
+    def who(name: str) -> str:
+        name = name.split(":", 1)[0]
+        if name in agent_names:
+            return "agent"
+        return "root" if name in other_names else f"user:{name}"
+
+    def create(path: str, as_user: str) -> None:
+        for p in _ancestors(path):
+            if p in owner:
+                break
+            owner[p] = who(as_user)
+
+    def set_owner(path: str, value: str, recursive: bool) -> None:
+        create(path, "root")
+        owner[path] = value
+        if recursive:
+            for p in owner:
+                if p.startswith(path.rstrip("/") + "/"):
+                    owner[p] = value
+
+    for _, op, arg in dockerfile_instructions(df):
+        if op == "FROM":
+            owner, workdir, user = {}, "/", "root"
+        elif op == "USER":
+            user = arg.strip()
+        elif op == "WORKDIR":
+            workdir = _abs(arg, workdir)
+            create(workdir, user)
+        elif op in {"COPY", "ADD"} and "--from" not in arg:
+            flags = [a for a in arg.split() if a.startswith("--")]
+            args = [a for a in arg.split() if not a.startswith("--")]
+            if len(args) < 2:
+                continue
+            chown = next((f.split("=", 1)[1] for f in flags if f.startswith("--chown=")), None)
+            dest = _abs(args[-1], workdir)
+            create(dest, user)
+            # COPY/ADD write root-owned files whatever USER says; only --chown changes that
+            owner[dest] = who(chown) if chown else "root"
+        elif op == "RUN" and not arg.lstrip().startswith("["):
+            for cmd in re.split(r"&&|\|\||;|\|", arg):
+                try:
+                    words = shlex.split(cmd, comments=True)
+                except ValueError:
+                    words = cmd.split()
+                if not words:
+                    continue
+                tool, rest = words[0].rsplit("/", 1)[-1], words[1:]
+                opts = [w for w in rest if w.startswith("-")]
+                plain = [w for w in rest if not w.startswith("-")]
+                recursive = any(o in {"-R", "--recursive"} or (o.startswith("-") and not o.startswith("--") and "R" in o) for o in opts)
+                if tool in {"useradd", "adduser"} and plain:
+                    uid = None
+                    for j, w in enumerate(rest):
+                        if w in {"-u", "--uid"} and j + 1 < len(rest):
+                            uid = rest[j + 1]
+                        elif w.startswith("--uid="):
+                            uid = w.split("=", 1)[1]
+                    name = plain[-1]
+                    if uid == AGENT_UID:
+                        agent_names.add(name)
+                    elif uid is not None:
+                        other_names.add(name)
+                elif tool == "mkdir":
+                    for p in plain:
+                        create(_abs(p, workdir), user)
+                elif tool == "chown" and len(plain) >= 2:
+                    value = who(plain[0])
+                    for p in plain[1:]:
+                        set_owner(_abs(p, workdir), value, recursive)
+                elif tool == "chmod" and len(plain) >= 2 and WORLD_WRITABLE_MODES.match(plain[0]):
+                    for p in plain[1:]:
+                        set_owner(_abs(p, workdir), "world", recursive)
+    return owner
+
+
+def artifact_write_problems(df: Path, artifacts: list[str]) -> tuple[list[str], list[str]]:
+    """(fail messages, warn messages) for artifacts uid 1000 cannot write.
+
+    The artifact's directory is judged by the deepest path the Dockerfile
+    knows on its chain: the directory itself must be agent-owned or
+    world-writable, or, when only a parent is known, that parent must be (the
+    oracle can then create the rest). /tmp is writable in every image.
+    """
+    owner = image_ownership(df)
+    fails: list[str] = []
+    warns: list[str] = []
+    for art in artifacts:
+        if not isinstance(art, str) or not art.startswith("/"):
+            continue
+        parent = _abs(art, "/").rsplit("/", 1)[0] or "/"
+        known = next((p for p in _ancestors(parent) if p in owner), None)
+        if known is None or known == "/":
+            if parent == "/tmp" or parent.startswith("/tmp/"):
+                continue
+            fails.append(f"artifact {art}: environment/Dockerfile never creates or chowns {parent} "
+                         f"(or a parent), so it is root-owned and uid {AGENT_UID} cannot write it")
+        elif owner[known] == "root":
+            fails.append(f"artifact {art}: {known} is not owned by uid {AGENT_UID} in the image "
+                         f"(root or another uid), so the agent and the oracle cannot write it; "
+                         f"chown it to {AGENT_UID}:{AGENT_UID} after the last COPY into it")
+        elif owner[known].startswith("user:"):
+            warns.append(f"artifact {art}: {known} is owned by {owner[known][5:]!r}, a user created "
+                         f"without an explicit uid; confirm it is uid {AGENT_UID}")
+    return fails, warns
+
+
+def check_artifact_dirs(bundle: Path, cfg: dict | None) -> None:
+    """S8: every declared artifact lands in a directory uid 1000 can write.
+
+    [agent] user = "1000:1000" runs the agent and the oracle's solve.sh as uid
+    1000. The script replays environment/Dockerfile (mkdir, chown, chmod,
+    COPY/ADD --chown, WORKDIR, USER, useradd -u) and fails an artifact whose
+    directory ends up root-owned or owned by another uid. A user whose uid the
+    Dockerfile does not state warns. Paths the Dockerfile never touches are
+    root-owned in every base image, except /tmp.
+    """
+    df = bundle / "environment" / "Dockerfile"
+    arts = (cfg or {}).get("artifacts")
+    if not df.is_file() or not isinstance(arts, list):
+        return
+    fails, warns = artifact_write_problems(df, arts)
+    for m in fails:
+        fail("S8", m)
+    for m in warns:
+        warn("S8", m)
+    if not fails and not warns:
+        ok("S8", f"every artifact directory is writable by uid {AGENT_UID}")
+
+
 MAX_FILE_BYTES = 100 * 1024 * 1024  # Harbor build-context ceiling per file
 
 
@@ -690,7 +894,8 @@ def main() -> int:
 
     check_tree(bundle)
     check_agent_image_scope(bundle)
-    check_toml(bundle)
+    cfg = check_toml(bundle)
+    check_artifact_dirs(bundle, cfg)
     check_bundle_text(bundle)
 
     print(f"structure_qc: {bundle.name}")

@@ -99,7 +99,7 @@ only, and a rubric.json gives it a second source of truth. `tests/judge.toml` or
    writable by that uid in the image `environment/Dockerfile` builds (for example
    `RUN mkdir -p /app && chown 1000:1000 /app` before `COPY data /app/data`), or
    the oracle dies with `PermissionError` before writing anything and Step 10
-   reads 0.000. A root-owned output directory is a fail (gate 02).
+   reads 0.000. A root-owned output directory is a fail (FC-S22, DS-28).
 
 ## Authoritative task.toml template
 
@@ -535,6 +535,13 @@ Tree and files:
   solution or tests, all fail. This is the guard that keeps solution/TRUTH.md
   out of the agent's filesystem, and TRUTH.md is the complete worked answer, so
   a widened build context turns a hard task into a free one.
+- FC-S22 Every artifact directory is writable by uid 1000, the `[agent] user`, in
+  the image environment/Dockerfile builds. The script replays the Dockerfile's
+  `mkdir`, `chown`, `chmod`, `COPY --chown`, `WORKDIR`, `USER` and `useradd -u`
+  lines: a directory left root-owned or owned by another uid fails, a user whose
+  uid the Dockerfile does not state warns, and /tmp is always writable. COPY and
+  ADD write root-owned files unless they carry `--chown`. Ownership set outside
+  those lines (a script the Dockerfile runs, an `ENTRYPOINT`) is yours (DS-28).
 
 task.toml:
 
@@ -703,9 +710,9 @@ things in the copy, printing each one; paste that output into the sign-off:
   (full float), so every positive passing and no negative firing reads exactly
   1.0 and doing nothing reads exactly 0.0 - the same channel the shipped bundle
   scores at half weight;
-- sets `network_mode = "public"` in `[environment]`, `[verifier]` and
-  `[verifier.environment]` and drops their `allowed_hosts` lines (the host limit
-  below); `[agent]` is left alone;
+- sets `network_mode = "public"` in `[environment]`, `[verifier]`,
+  `[verifier.environment]` and `[agent]` and drops their `allowed_hosts` lines
+  (the host limit below);
 - with `--stub`, replaces `solution/` with the stub described below.
 
 Then the runs, from the copies. The oracle runs five times, not once, because one
@@ -747,14 +754,16 @@ EnvironmentType.DOCKER environment.
 That is the host, not the bundle. Harbor checks whether the Docker daemon's kernel
 can enforce the policy (it probes for `CONFIG_NFT_FIB_INET`); Docker Desktop's VM
 kernel does not have it, so Harbor declines any policy it cannot enforce, and
-`allowlist` is rejected for exactly the same reason `no-network` is. Opening the
+`allowlist` is rejected for exactly the same reason `no-network` is. `[agent]`
+must move with the others: Harbor checks the agent-phase policy before the run
+starts, whatever the agent is, so an `[agent]` allowlist over a public
+`[environment]` still refuses to start, even for oracle and nop. Opening the
 network changes no score: the oracle does the work offline from the shipped data,
 nop does nothing, the stub only touches the declared paths, and the copy has no
 judge to reach. Keep the two claims separate in the sign-off: the scores are
 evidence about grading, not evidence that the declared offline policy is
 enforceable. The policy itself stays a read-only check (FC-S12, IN-11, DS-11,
-AL-15). If a run trips on `[agent]`, flip it the same way in the copy and record
-that too.
+AL-15).
 
 Real agent runs are not Step 10. They grade both channels on the shipped bundle
 and must pass the judge key, e.g. `--ve OPENAI_API_KEY=$OPENAI_API_KEY`; without
@@ -1158,7 +1167,7 @@ client found it and the existing check did not.
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
-- [ ] FC-S1..FC-S21 script-covered checks independently verified
+- [ ] FC-S1..FC-S22 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
 - [ ] judge_qc.py exits 0
