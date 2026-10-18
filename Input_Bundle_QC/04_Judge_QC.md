@@ -26,9 +26,8 @@ The file is TOML. It opens with a pinned `[judge]` header and a `[scoring]` tabl
 then one `[[criterion]]` table per criterion, each followed by its own mandatory
 `[criterion.annotations]` table. The authoritative template, which this gate does not
 restate in full, is in `Final_checklist.md`. The header is fixed and identical in every
-task except `reasoning_effort`, which the generator picks from the values rewardkit
-accepts (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); extra keys
-anywhere in the file are a fail. rewardkit reads both tables at run time: `judge` is the
+task, and carries no `reasoning_effort` key; extra keys anywhere in the file, that one
+included, are a fail. rewardkit reads both tables at run time: `judge` is the
 model it calls (unless the runner sets `REWARDKIT_JUDGE`), and `[scoring]` is how it
 adds up this file's criteria.
 
@@ -389,10 +388,9 @@ the script's disagree, investigate until you know which one is wrong.
   file as the judged channel, so a `[[criterion]]` list under a missing `[judge]`
   header is silently not graded.
 - JD-S2 The `[judge]` and `[scoring]` header tables match the authoritative
-  template in `Final_checklist.md` exactly - the same seven keys (including
+  template in `Final_checklist.md` exactly - the same five keys (including
   `atif-trajectory = "/logs/agent/trajectory.json"`), in the same order,
-  with the same values (`reasoning_effort` may be any value rewardkit accepts), and
-  nothing extra; no top-level table other than `judge`, `scoring`, `criterion`
+  with the same values, and nothing extra (a `reasoning_effort` key fails); no top-level table other than `judge`, `scoring`, `criterion`
   (script G2).
 - JD-S3 Every criterion table carries exactly `id, name, description, type,
   weight` in that order, then its annotations, and no other key (`negate`, `points`

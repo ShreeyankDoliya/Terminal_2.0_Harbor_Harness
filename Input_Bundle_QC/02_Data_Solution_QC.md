@@ -123,9 +123,11 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
   `[environment] network_mode = "no-network"` that install cannot run, so the agent
   never starts. Every `environment/Dockerfile` must therefore carry, in its final
   stage: the system packages `curl`, `ca-certificates` and `tmux`; a venv at exactly
-  `/opt/openhands-sdk-venv`; `openhands-sdk openhands-tools fastapi` installed into
-  it, with no version pins; a build-time `/opt/openhands-sdk-venv/bin/python -c
-  "import openhands.sdk"` so a broken install fails the build; and
+  `/opt/openhands-sdk-venv`; `openhands-sdk==1.55.1 openhands-tools==1.55.1
+  litellm==1.105.0 fastapi` installed into it (those exact pins; fastapi unpinned;
+  litellm 1.106.0 fails to import alongside the mcp package openhands pulls in); a
+  build-time `/opt/openhands-sdk-venv/bin/python -c "import openhands.sdk"` so a
+  broken install fails the build; and
   `chmod -R a+rX /opt/openhands-sdk-venv` so uid 1000 can run it. The recommended
   block, matching the harness's own installer:
 
@@ -138,18 +140,34 @@ The solution is the proof the task is solvable; treat it as evidence, not decora
       && . "$HOME/.local/bin/env" \
       && uv venv /opt/openhands-sdk-venv --python /usr/local/bin/python3.12 --clear \
       && . /opt/openhands-sdk-venv/bin/activate \
-      && uv pip install openhands-sdk openhands-tools fastapi \
-      && /opt/openhands-sdk-venv/bin/python -c "import openhands.sdk" \
+      && uv pip install openhands-sdk==1.55.1 openhands-tools==1.55.1 litellm==1.105.0 fastapi \
+      && /opt/openhands-sdk-venv/bin/python -c "import openhands.sdk, openhands.tools" \
       && chmod -R a+rX /opt/openhands-sdk-venv
   ```
 
   Any other install style that delivers every piece is equally correct and is not a
   finding, for example `python3.12 -m venv /opt/openhands-sdk-venv` followed by
-  `/opt/openhands-sdk-venv/bin/pip install --no-cache-dir openhands-sdk
-  openhands-tools fastapi`, or the apt packages folded into the image's main
-  `apt-get install` line. Fail only when a piece is missing. structure_qc S9 checks
-  each piece; you confirm the block sits in the final build stage and is not undone
-  later (a later `rm`, a `chmod` that removes read access).
+  `/opt/openhands-sdk-venv/bin/pip install --no-cache-dir openhands-sdk==1.55.1
+  openhands-tools==1.55.1 litellm==1.105.0 fastapi`, or the apt packages folded into
+  the image's main `apt-get install` line. Fail when a piece is missing or a pinned
+  package carries another version or no version. structure_qc S9 checks each piece;
+  you confirm the block sits in the final build stage and is not undone later (a
+  later `rm`, a `chmod` that removes read access).
+- DS-30 The uid 1000 agent account exists. `[agent] user = "1000:1000"` runs the
+  agent and the oracle as uid 1000, so the final stage of `environment/Dockerfile`
+  must create that account with a home directory and point `HOME` at it; without
+  them, tools that write under `$HOME` (uv, pip, the agent itself) fail. Put these
+  right after `FROM`:
+
+  ```dockerfile
+  RUN groupadd -g 1000 agent && useradd -u 1000 -g 1000 -m -d /home/agent -s /bin/bash agent
+  ENV HOME=/home/agent
+  ```
+
+  structure_qc S10 fails when no `useradd`/`adduser` with uid 1000 exists, when that
+  account has no home (`-m` / `--create-home`), or when no `ENV HOME=` is set. You
+  confirm the account is not removed later and that a base image does not already
+  own uid 1000 under another name.
 
 ## solution/ rules
 
@@ -333,7 +351,8 @@ this gate.
 - [ ] DS-11 offline contract respected (every layer, oracle included, runs with no network)
 - [ ] DS-12 no secrets, host paths, or machine-specific assumptions
 - [ ] DS-28 every artifact directory writable by uid 1000 in the agent image
-- [ ] DS-29 openhands-sdk runtime pre-baked at /opt/openhands-sdk-venv (any correct install style)
+- [ ] DS-29 openhands-sdk runtime pre-baked at /opt/openhands-sdk-venv with openhands-sdk/tools 1.55.1 and litellm 1.105.0 (any correct install style)
+- [ ] DS-30 uid 1000 agent account created with a home directory, and ENV HOME set
 - [ ] DS-13 solve.sh present, entrypoint; solve.py optional
 - [ ] DS-14 oracle computes the answer, does not paste it
 - [ ] DS-15 oracle would plausibly score 1.0 against the tests

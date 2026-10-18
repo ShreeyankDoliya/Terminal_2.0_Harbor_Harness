@@ -52,9 +52,9 @@ And whole-file:
   G1      judge.toml parses and carries a [judge] table plus at least one
           [[criterion]].
   G2      [judge] is exactly judge = "openai/gpt-5.6-sol", mode =
-          "individual", reasoning_effort in {none, minimal, low, medium,
-          high, xhigh, max}, timeout = 300, atif-trajectory =
-          "/logs/agent/trajectory.json", weight = 1.0, in that order;
+          "individual", timeout = 300, atif-trajectory =
+          "/logs/agent/trajectory.json", weight = 1.0, in that order (no
+          reasoning_effort key);
           [scoring] is exactly aggregation = "weighted-sum"; no other
           top-level key.
   G3      8..35 criteria (more than 35 warns).
@@ -95,13 +95,11 @@ def fails_for(check: str) -> int:
     return sum(1 for line in FAILS if line.startswith(f"FAIL [{check}] "))
 
 
-# The pinned header. Identical in every task except reasoning_effort, which
-# the generator chooses from the values rewardkit accepts.
-REASONING_EFFORTS = {"none", "minimal", "low", "medium", "high", "xhigh", "max"}
+# The pinned header, identical in every task. reasoning_effort is not part of
+# it: the key is left out and fails as an extra key.
 JUDGE_HEADER: list[tuple[str, object]] = [
     ("judge", "openai/gpt-5.6-sol"),
     ("mode", "individual"),
-    ("reasoning_effort", REASONING_EFFORTS),
     ("timeout", 300),
     # Without this key rewardkit 0.2.1 never hands the trajectory to the judge,
     # so every trajectory / state_change criterion would be judged blind.

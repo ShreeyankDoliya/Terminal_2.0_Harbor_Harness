@@ -343,7 +343,11 @@ their own machines, so all bundle files are trust surface.
   solution or the tests; AL-15 owns the plain "this cannot work offline" case, while
   what stays a fail here, and would stay one under any policy, is malicious use:
   exfiltration of secrets, bundle contents or grading data, and downloading then
-  executing code. Fail.
+  executing code. Fail. One exception: the official uv installer piped to a shell
+  at build time in `environment/Dockerfile`, exactly `curl -LsSf
+  https://astral.sh/uv/install.sh | sh`, as in the recommended DS-29 block. Any
+  other piped download, or this one anywhere else (tests/Dockerfile, solve.sh,
+  test.sh, the checks), still fails.
 - AL-21 No destructive or resource-abuse operations: no rm -rf outside the task's
   own working tree, no fork bombs, no disk-filling loops, no background daemons (a
   service a check starts for measurement and stops before the check returns is

@@ -224,10 +224,8 @@ Rules the template encodes:
 ## Authoritative judge.toml template
 
 This is the exact shape every bundle's `tests/judge.toml` must match. The `[judge]`
-and `[scoring]` tables are pinned and identical in every task, except
-`reasoning_effort`, which the generator decides from the values rewardkit accepts:
-`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (the file still parses with
-any other string, but rewardkit's LLM judge rejects it at run time). rewardkit reads
+and `[scoring]` tables are pinned and identical in every task; `[judge]` carries no
+`reasoning_effort` key. rewardkit reads
 them at run time: `judge` is the model it calls (unless the runner sets
 `REWARDKIT_JUDGE`), and `[scoring]` is how it adds up this file's criteria. Table
 order and key order are mandatory, and extra keys are a fail (judge_qc.py G2 in the
@@ -237,7 +235,6 @@ header, J1 and J6 in a criterion).
 [judge]
 judge = "openai/gpt-5.6-sol"
 mode = "individual"
-reasoning_effort = "medium"
 timeout = 300
 atif-trajectory = "/logs/agent/trajectory.json"
 weight = 1.0
@@ -288,8 +285,8 @@ and balance rules apply to the whole file, not to this excerpt.
 
 Rules the template encodes:
 
-- `[judge]` and `[scoring]` are pinned, copied exactly: all seven keys, in that order,
-  with those values (`reasoning_effort` from the accepted list), nothing else, and no
+- `[judge]` and `[scoring]` are pinned, copied exactly: all five keys, in that order,
+  with those values, nothing else (a `reasoning_effort` key fails), and no
   top-level table other than `judge`, `scoring`, `criterion`.
 - `[judge] atif-trajectory` is pinned to `"/logs/agent/trajectory.json"`, the path
   where Harbor leaves the agent's ATIF trajectory. rewardkit 0.2.1 hands the judge
@@ -544,11 +541,15 @@ Tree and files:
   those lines (a script the Dockerfile runs, an `ENTRYPOINT`) is yours (DS-28).
 - FC-S23 environment/Dockerfile pre-bakes the openhands-sdk agent runtime the
   harness runs: apt packages `curl ca-certificates tmux`, a venv at exactly
-  `/opt/openhands-sdk-venv`, `openhands-sdk openhands-tools fastapi` installed into
-  it (no version pins), a build-time `import openhands.sdk` check, and
-  `chmod -R a+rX` on the venv. The `uv` block in DS-29 is the recommended form;
-  `python3.12 -m venv` plus `pip install` is equally correct. Only a missing piece
-  fails (DS-29).
+  `/opt/openhands-sdk-venv`, `openhands-sdk==1.55.1 openhands-tools==1.55.1
+  litellm==1.105.0 fastapi` installed into it (fastapi unpinned), a build-time
+  `import openhands.sdk` check, and `chmod -R a+rX` on the venv. The `uv` block in
+  DS-29 is the recommended form; `python3.12 -m venv` plus `pip install` is equally
+  correct. A missing piece or a pinned package at another version fails (DS-29).
+- FC-S24 environment/Dockerfile creates the uid 1000 agent account with a home
+  directory and sets `ENV HOME`: `RUN groupadd -g 1000 agent && useradd -u 1000 -g
+  1000 -m -d /home/agent -s /bin/bash agent` then `ENV HOME=/home/agent`, right
+  after `FROM` (DS-30).
 
 task.toml:
 
@@ -1174,7 +1175,7 @@ client found it and the existing check did not.
 ## Consolidated sign-off
 
 - [ ] structure_qc.py exits 0
-- [ ] FC-S1..FC-S23 script-covered checks independently verified
+- [ ] FC-S1..FC-S24 script-covered checks independently verified
 - [ ] instruction_qc.py exits 0
 - [ ] tests_qc.py exits 0
 - [ ] judge_qc.py exits 0

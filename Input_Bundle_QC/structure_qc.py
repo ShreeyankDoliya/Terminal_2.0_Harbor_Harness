@@ -3,13 +3,14 @@
 
 What this script enforces (each check ID maps to a rule in the MD gates):
 
-  S1-S9  bundle tree: naming, required files (solution/TRUTH.md and
+  S1-S10 bundle tree: naming, required files (solution/TRUTH.md and
          tests/reward.toml included; solve.py optional; nothing else),
          cheat/ and tests/test_weights.json forbidden, input kept in
          environment/data/, forbidden files, CRLF line endings, and the agent image
          copying nothing from outside environment/, and every artifact
          directory writable by uid 1000 in the agent image, and the
-         openhands-sdk agent runtime pre-baked into it.
+         openhands-sdk agent runtime pre-baked into it, and the uid 1000
+         agent account (with HOME) created in it.
   T1-T15 task.toml: parses, exact key ORDER per the authoritative template
          (extra sections fail), schema_version "1.4", absolute artifact
          paths, description/keywords/tags limits, a non-empty category,
@@ -37,10 +38,12 @@ Every ID:
       COPY --chown, WORKDIR, USER, useradd -u); root-owned or another uid
       fails, a user with no stated uid warns, /tmp is always writable.
   S9  environment/Dockerfile pre-bakes the openhands-sdk runtime: a venv at
-      /opt/openhands-sdk-venv, openhands-sdk openhands-tools fastapi
-      pip-installed into it (uv or pip, versions not checked), a build-time
+      /opt/openhands-sdk-venv, openhands-sdk==1.55.1 openhands-tools==1.55.1
+      litellm==1.105.0 fastapi pip-installed into it (uv or pip), a build-time
       "import openhands.sdk", chmod -R a+rX on the venv, and apt packages
       curl ca-certificates tmux.
+  S10 environment/Dockerfile creates the uid 1000 agent account with a home
+      (useradd -u 1000 ... -m) and sets ENV HOME.
   T1  task.toml parses.
   T2  root keys, required table order, required table keys and order,
       no extra sections, no docker_image, environment_mode = "separate".
@@ -828,7 +831,7 @@ def artifact_write_problems(df: Path, artifacts: list[str]) -> tuple[list[str], 
 
 
 OH_VENV = "/opt/openhands-sdk-venv"
-OH_PACKAGES = ("openhands-sdk", "openhands-tools", "fastapi")
+OH_PACKAGES = {"openhands-sdk": "1.55.1", "openhands-tools": "1.55.1", "litellm": "1.105.0", "fastapi": None}
 OH_APT = ("curl", "ca-certificates", "tmux")
 
 
@@ -839,8 +842,10 @@ def openhands_problems(df: Path) -> list[str]:
     only installs it (over the network) when that venv cannot import
     openhands.sdk; under [environment] network_mode = "no-network" that install
     cannot run, so the image must carry it. Any install style passes (uv or
-    python -m venv + pip) as long as every piece is there; versions are not
-    checked.
+    python -m venv + pip) as long as every piece is there. openhands-sdk and
+    openhands-tools are pinned to 1.55.1 and litellm to 1.105.0 (litellm
+    1.106.0 fails to import with the mcp package openhands pulls in); fastapi
+    is unpinned.
     """
     runs: list[str] = []
     for _, op, arg in dockerfile_instructions(df):
@@ -854,9 +859,14 @@ def openhands_problems(df: Path) -> list[str]:
     if not re.search(rf"(-m\s+venv|\buv\s+venv|\bvirtualenv)\b[^\n&;|]*{venv}/?(\s|$|&|;)", text):
         problems.append(f"no virtualenv created at {OH_VENV} (python3.12 -m venv {OH_VENV} or uv venv {OH_VENV})")
     install_runs = [r for r in runs if re.search(r"\bpip3?\s+install\b", r) and OH_VENV in r]
-    for pkg in OH_PACKAGES:
-        if not any(re.search(rf"(?<![\w-]){re.escape(pkg)}(?![\w-])", r) for r in install_runs):
-            problems.append(f"{pkg} is not pip-installed into {OH_VENV}")
+    for pkg, pin in OH_PACKAGES.items():
+        specs = [m.group(1) for r in install_runs
+                 for m in re.finditer(rf"(?<![\w.-])({re.escape(pkg)}(?:[=<>!~]=?[^\s'\"&;|]*)?)(?=[\s'\"&;|]|$)", r)]
+        if not specs:
+            want = f"{pkg}=={pin}" if pin else pkg
+            problems.append(f"{pkg} is not pip-installed into {OH_VENV} (install {want})")
+        elif pin and f"{pkg}=={pin}" not in specs:
+            problems.append(f"{pkg} installed as {specs[0]!r}; pin exactly {pkg}=={pin}")
     if not re.search(rf"{venv}/bin/python3?(\.\d+)?\s+-c\s+['\"]\s*import\s+openhands\.sdk", text):
         problems.append(f'no build-time import check ({OH_VENV}/bin/python -c "import openhands.sdk")')
     if not re.search(rf"chmod\s+(-\S*R\S*|--recursive)\s+(\S*[ao]\S*\+\S*r\S*|0?7[0-7][5-7])\s+{venv}/?(\s|$|&|;)", text):
@@ -865,6 +875,38 @@ def openhands_problems(df: Path) -> list[str]:
     for pkg in OH_APT:
         if not any(re.search(rf"(?<![\w.-]){re.escape(pkg)}(?![\w.-])", r) for r in apt_runs):
             problems.append(f"system package {pkg} is not installed (apt-get install -y --no-install-recommends curl ca-certificates tmux)")
+    return problems
+
+
+AGENT_USER_RE = re.compile(r"\b(useradd|adduser)\b(?=[^\n&;|]*(?:-u|--uid)[\s=]+1000\b)")
+CREATE_HOME_RE = re.compile(r"(?:^|\s)(?:-m|--create-home|-\w*m\w*)(?=\s|$)")
+
+
+def agent_user_problems(df: Path) -> list[str]:
+    """Missing pieces of the uid 1000 agent account in the final stage.
+
+    [agent] user = "1000:1000" runs the agent and the oracle as uid 1000. The
+    image must create that account with a home directory and point HOME at it,
+    or tools that write under $HOME (uv, pip, the agent itself) fail.
+    """
+    runs: list[str] = []
+    envs: list[str] = []
+    for _, op, arg in dockerfile_instructions(df):
+        if op == "FROM":
+            runs, envs = [], []
+        elif op == "RUN":
+            runs.append(arg)
+        elif op == "ENV":
+            envs.append(arg)
+    problems: list[str] = []
+    adds = [seg for r in runs for seg in re.split(r"&&|;|\|\|", r) if AGENT_USER_RE.search(seg)]
+    if not adds:
+        problems.append("no uid 1000 account is created (RUN groupadd -g 1000 agent && "
+                        "useradd -u 1000 -g 1000 -m -d /home/agent -s /bin/bash agent)")
+    elif not any(CREATE_HOME_RE.search(seg) for seg in adds):
+        problems.append("the uid 1000 account is created without a home directory (add -m -d /home/agent)")
+    if not any(re.match(r"HOME(=|\s+)[\"']?/\S+", e) for e in envs):
+        problems.append("HOME is not set (ENV HOME=/home/agent)")
     return problems
 
 
@@ -878,6 +920,18 @@ def check_openhands_runtime(b: Path) -> None:
         fail("S9", f"environment/Dockerfile: {m}; the harness's openhands-sdk agent cannot install itself with no network")
     if not problems:
         ok("S9", f"openhands-sdk runtime pre-baked at {OH_VENV}")
+
+
+def check_agent_user(b: Path) -> None:
+    """S10: environment/Dockerfile creates the uid 1000 agent account with a home."""
+    df = b / "environment" / "Dockerfile"
+    if not df.is_file():
+        return
+    problems = agent_user_problems(df)
+    for m in problems:
+        fail("S10", f"environment/Dockerfile: {m}; [agent] user = \"1000:1000\" needs that account")
+    if not problems:
+        ok("S10", "uid 1000 agent account with HOME created")
 
 
 def check_artifact_dirs(bundle: Path, cfg: dict | None) -> None:
@@ -963,6 +1017,7 @@ def main() -> int:
     cfg = check_toml(bundle)
     check_artifact_dirs(bundle, cfg)
     check_openhands_runtime(bundle)
+    check_agent_user(bundle)
     check_bundle_text(bundle)
 
     print(f"structure_qc: {bundle.name}")
