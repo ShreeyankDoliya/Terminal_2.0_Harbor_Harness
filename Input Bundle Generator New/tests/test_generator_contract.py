@@ -156,10 +156,22 @@ class GeneratorContractTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     list(data["judge"]),
-                    ["judge", "mode", "reasoning_effort", "timeout", "atif-trajectory", "weight"],
+                    ["judge", "mode", "timeout", "atif-trajectory", "weight"],
                 )
                 self.assertEqual(data["judge"]["atif-trajectory"], "/logs/agent/trajectory.json")
                 self.assertGreaterEqual(len(data["criterion"]), 8)
+
+    def test_generator_rejects_an_extra_judge_header_key(self) -> None:
+        path = TEMPLATES / "format-recovery" / "tests" / "judge.toml"
+        original = path.read_text(encoding="utf-8")
+        try:
+            path.write_text(original.replace('timeout = 300\n', 'timeout = 300\nreasoning_effort = "medium"\n', 1), encoding="utf-8")
+            with tempfile.TemporaryDirectory() as tmp:
+                result = self.generate(Path(tmp), "judge-extra-key")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("reasoning_effort", result.stderr)
+        finally:
+            path.write_text(original, encoding="utf-8")
 
     def test_generator_rejects_a_judge_toml_without_the_trajectory_key(self) -> None:
         path = TEMPLATES / "format-recovery" / "tests" / "judge.toml"

@@ -1930,6 +1930,9 @@ def _judge_criteria(target: Path) -> list[dict[str, Any]]:
         _die(f"tests/judge.toml could not be read: {exc}")
     header = raw.get("judge") or {}
     drift = {k: header.get(k) for k, v in _JUDGE_HEADER.items() if header.get(k) != v}
+    drift.update({k: header[k] for k in header if k not in _JUDGE_HEADER})
+    if list(header) != list(_JUDGE_HEADER):
+        drift["key order"] = list(header)
     if drift:
         _die(f"tests/judge.toml [judge] drifts from the pinned header: {drift}")
     criteria = raw.get("criterion") or []

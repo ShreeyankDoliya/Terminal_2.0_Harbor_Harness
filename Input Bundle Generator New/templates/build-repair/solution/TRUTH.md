@@ -18,7 +18,7 @@ nothing below can be recalled from training.
 The sidecars are large and each one feeds a graded value: `dependency_manifest.json`
 fixes the seeded package version (`__version__`, `pyproject.toml`, every report),
 `compiler_flags.json` fixes the archive's compression and member timestamp,
-`expected_targets.json` lists the archive members, `scoring_fixtures.jsonl` holds 4,500
+`expected_targets.json` lists the archive members, `scoring_fixtures.jsonl` holds 5,500
 entries the repaired `score_entry` must reproduce (`fixtures_total`/`fixtures_passed`),
 `ci_config.yaml` lists the CI commands `selftest.json` echoes, `module_map.json` names the
 mapped package modules for `summary.json`, and the roughly 18,000-line `build.log` carries

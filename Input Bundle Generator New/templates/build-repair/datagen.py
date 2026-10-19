@@ -91,7 +91,7 @@ def generate(data_dir: Path, seed: int, subs: dict[str, str]) -> None:
     (data_dir / "ci_config.yaml").write_text("\n".join(yaml) + "\n", encoding="utf-8")
 
     fixtures = []
-    for index in range(4500):
+    for index in range(5500):
         expected = rng.randint(0, 900)
         drift = rng.randint(-max(1, expected // 2), max(1, expected // 2))
         entry = {"name": f"fixture-{index:04d}", "expected": expected, "observed": max(0, expected + drift),

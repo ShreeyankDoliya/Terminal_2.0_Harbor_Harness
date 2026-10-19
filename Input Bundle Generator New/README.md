@@ -130,6 +130,13 @@ runs read exactly `1.000`, and nop reads exactly `0.000`.
   verifier container never has `/app/data`.
 - `environment/Dockerfile` gives uid 1000 ownership of `/app`, because
   `[agent] user = "1000:1000"` runs the agent and the oracle as that uid.
+  It also creates that uid 1000 `agent` account with `HOME=/home/agent` (QC S10) and
+  pre-bakes the openhands-sdk runtime at `/opt/openhands-sdk-venv`
+  (`openhands-sdk`/`openhands-tools` 1.55.1, `litellm` 1.105.0, `fastapi`, plus `tmux`;
+  QC S9), so a no-network run can start the agent. The image build takes a few
+  minutes longer because of it.
+- `tests/judge.toml`'s `[judge]` header is exactly `judge`, `mode`, `timeout`,
+  `atif-trajectory`, `weight`; the generator refuses any extra key (QC G2).
 
 - Each archetype's `datagen.py` (never copied into a bundle) writes the seeded input
   files after the templates are copied: tens of thousands of lines across files that
