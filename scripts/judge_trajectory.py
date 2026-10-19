@@ -26,6 +26,10 @@ from typing import Any
 
 import httpx
 
+try:
+    import tomllib
+except ImportError:
+    import tomli as tomllib  # type: ignore
 
 JUDGE_SYSTEM_PROMPT = (
     "You are a thorough language model serving as a grader of another language model. "
@@ -629,7 +633,10 @@ def build_pytest_section(ctrf: dict, test_weights: dict) -> dict:
             positive_total += weight
         if passed:
             raw += weight
-    reward = round(raw / positive_total, 4) if positive_total > 0 else 0.0
+    if "overall_score" in summary:
+        reward = round(float(summary["overall_score"]), 4)
+    else:
+        reward = round(raw / positive_total, 4) if positive_total > 0 else 0.0
     return {
         "passed": summary.get("passed", 0),
         "failed": summary.get("failed", 0),
@@ -661,7 +668,9 @@ def build_rubric_section(rubrics: list[dict], verdicts: list[dict]) -> list[dict
     return out
 
 
-def compute_test_percentage(pytest_section: dict, test_weights: dict) -> float:
+def compute_test_percentage(pytest_section: dict, test_weights: dict, ctrf_summary: dict | None = None) -> float:
+    if ctrf_summary and "weighted_percentage" in ctrf_summary:
+        return round(float(ctrf_summary["weighted_percentage"]), 2)
     positive_total = sum(w for w in (float(v) for v in test_weights.values()) if w > 0)
     if positive_total <= 0:
         return 0.0
@@ -682,6 +691,67 @@ def compute_rubric_percentage(rubric_section: list[dict]) -> float:
     return round(numer / positive_total * 100.0, 2)
 
 
+def _load_judge_toml_rubric(task_dir: Path) -> list[dict]:
+    """Load judge.toml and convert criteria to rubric dict format.
+    
+    Maps judge.toml [[criterion]] entries to rubric dicts with fields:
+    number, criterion, type, evaluation_target, importance, score, is_positive.
+    """
+    judge_toml_path = task_dir / "tests" / "judge.toml"
+    if not judge_toml_path.is_file():
+        return []
+    
+    try:
+        with open(judge_toml_path, "rb") as f:
+            data = tomllib.load(f)
+    except Exception as e:
+        raise RuntimeError(f"Failed to load {judge_toml_path}: {e}") from e
+    
+    criteria = data.get("criterion", [])
+    if not criteria:
+        return []
+    
+    rubrics: list[dict] = []
+    for crit in criteria:
+        crit_id = crit.get("id", "")
+        number = int(crit_id.lstrip("R")) if crit_id else 0
+        
+        annotations = crit.get("annotations", {})
+        weight = float(crit.get("weight", 1))
+        
+        rubric_item = {
+            "number": number,
+            "criterion": crit.get("description", crit.get("name", "")),
+            "type": crit.get("type", "binary"),
+            "evaluation_target": annotations.get("evaluation_target", "trajectory"),
+            "importance": annotations.get("importance", "important"),
+            "score": weight,
+            "is_positive": weight >= 0,
+        }
+        rubrics.append(rubric_item)
+    
+    return rubrics
+
+
+def _load_test_weights(task_dir: Path, ctrf: dict) -> dict:
+    """Load test_weights.json or derive from CTRF test names."""
+    test_weights_path = task_dir / "tests" / "test_weights.json"
+    if test_weights_path.is_file():
+        try:
+            return json.loads(test_weights_path.read_text())
+        except Exception:
+            pass
+    
+    test_weights = {}
+    for test in ctrf.get("results", {}).get("tests", []):
+        test_name = test.get("name", "")
+        if test_name:
+            test_weights[test_name] = 1.0
+    
+    return test_weights if test_weights else {"default": 1.0}
+
+
+
 def judge_one_trial(
     trial_dir: Path,
     task_dir: Path,
@@ -696,8 +766,15 @@ def judge_one_trial(
 ) -> Path:
     trajectory = json.loads((trial_dir / "agent/trajectory.json").read_text())
     ctrf = json.loads((trial_dir / "verifier/ctrf.json").read_text())
-    rubrics = json.loads((task_dir / "tests/rubric.json").read_text())
-    test_weights = json.loads((task_dir / "tests/test_weights.json").read_text())
+    rubrics_path = task_dir / "tests" / "rubric.json"
+    if rubrics_path.is_file():
+        rubrics = json.loads(rubrics_path.read_text())
+    else:
+        rubrics = _load_judge_toml_rubric(task_dir)
+        if not rubrics:
+            raise RuntimeError(f"task {task_dir.name}: no tests/rubric.json or tests/judge.toml found")
+    
+    test_weights = _load_test_weights(task_dir, ctrf)
     instruction = (task_dir / "instruction.md").read_text()
 
     transcript = build_transcript(trajectory)
@@ -729,7 +806,7 @@ def judge_one_trial(
     pytest_section = build_pytest_section(ctrf, test_weights)
     rubric_section = build_rubric_section(rubrics, verdicts)
 
-    test_pct = compute_test_percentage(pytest_section, test_weights)
+    test_pct = compute_test_percentage(pytest_section, test_weights, ctrf.get("results", {}).get("summary", {}))
     rubric_pct = compute_rubric_percentage(rubric_section)
     final = round((test_pct + rubric_pct) / 2.0, 2)
 
@@ -760,7 +837,7 @@ def judge_one_trial(
 
 
 def _is_task_dir(path: Path) -> bool:
-    return (path / "tests" / "rubric.json").is_file()
+    return (path / "tests" / "rubric.json").is_file() or (path / "tests" / "judge.toml").is_file()
 
 
 def _relocated_task_dir(recorded: Path) -> Path | None:
@@ -800,7 +877,7 @@ def _find_task_dir(trial_dir: Path) -> Path:
     relocated = _relocated_task_dir(recorded)
     if relocated is None:
         raise RuntimeError(
-            f"trial {trial_dir.name}: task dir {recorded} has no tests/rubric.json "
+            f"trial {trial_dir.name}: task dir {recorded} has no tests/rubric.json or tests/judge.toml "
             f"and no relocated bundle named {recorded.name}* was found nearby"
         )
     print(f"[judge_trajectory] {trial_dir.name}: task dir relocated -> {relocated}")
