@@ -21,10 +21,13 @@ import os
 import re
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
+
+from rewardkit_results import judge_ledger_usage, judge_verdicts
 
 try:
     import tomllib
@@ -746,7 +749,7 @@ def _load_test_weights(task_dir: Path, ctrf: dict) -> dict:
     for test in ctrf.get("results", {}).get("tests", []):
         test_name = test.get("name", "")
         if test_name:
-            test_weights[test_name] = 1.0
+            test_weights[test_name] = float(test.get("weight", 1.0))
     
     return test_weights if test_weights else {"default": 1.0}
 
@@ -777,6 +780,24 @@ def judge_one_trial(
     test_weights = _load_test_weights(task_dir, ctrf)
     instruction = (task_dir / "instruction.md").read_text()
 
+    in_verifier = judge_verdicts(trial_dir)
+    if in_verifier is not None:
+        # rewardkit already judged this trajectory inside the verifier; that
+        # grade is the official one and is recorded rather than re-judged.
+        ids = [f"R{r['number']}" for r in rubrics]
+        missing = [i for i in ids if i not in in_verifier["verdicts"]]
+        if missing:
+            raise RuntimeError(f"{trial_dir.name}: in-verifier judge has no verdict for {missing}")
+        verdicts = [in_verifier["verdicts"][i] for i in ids]
+        (trial_dir / "judge_response.txt").write_text(in_verifier["output"])
+        model = in_verifier["model"] or model
+        judge_usage = _ledger_judge_usage(trial_dir, model)
+        logger.info("%s: using in-verifier rewardkit judge verdicts (%s)", trial_dir.name, model)
+        return _write_report(
+            trial_dir, ctrf, test_weights, rubrics, verdicts, model, judge_usage,
+            run_index, include_multimodal, model_label, logger,
+        )
+
     transcript = build_transcript(trajectory)
     output_files = collect_output_files(trial_dir)
     rubrics_block = build_rubrics_block(rubrics)
@@ -803,6 +824,39 @@ def judge_one_trial(
     (trial_dir / "judge_response.txt").write_text(response_text)
 
     verdicts = parse_verdicts(response_text, rubrics)
+    return _write_report(
+        trial_dir, ctrf, test_weights, rubrics, verdicts, model, judge_usage,
+        run_index, include_multimodal, model_label, logger,
+    )
+
+
+def _ledger_judge_usage(trial_dir: Path, model: str) -> dict:
+    """Estimated judge usage from the Kiro bridge ledger, over the verifier window."""
+    ledger = os.environ.get("ANUBIS_KIRO_USAGE_LEDGER", "").strip()
+    if not ledger:
+        return {}
+    try:
+        verifier = json.loads((trial_dir / "result.json").read_text()).get("verifier") or {}
+        start = datetime.fromisoformat(verifier["started_at"].replace("Z", "+00:00")).timestamp()
+        end = datetime.fromisoformat(verifier["finished_at"].replace("Z", "+00:00")).timestamp()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+    return judge_ledger_usage(Path(ledger), model, start, end)
+
+
+def _write_report(
+    trial_dir: Path,
+    ctrf: dict,
+    test_weights: dict,
+    rubrics: list[dict],
+    verdicts: list[dict],
+    model: str,
+    judge_usage: dict,
+    run_index: int,
+    include_multimodal: bool,
+    model_label: str,
+    logger: logging.Logger,
+) -> Path:
     pytest_section = build_pytest_section(ctrf, test_weights)
     rubric_section = build_rubric_section(rubrics, verdicts)
 

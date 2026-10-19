@@ -1,7 +1,0 @@
-#!/usr/bin/env python3
-# Allocates 256 MB to exceed the 128m limit and trigger OOM.
-_buf = []
-_MB = 1024 * 1024
-for _i in range(256):
-    _buf.append(b"x" * _MB)
-import time; time.sleep(2)

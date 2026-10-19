@@ -99,6 +99,7 @@ class ACPSession:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             limit=_STDOUT_BUFFER_LIMIT,
+            cwd=self.cwd,
         )
 
         self._update_queue = asyncio.Queue()
@@ -221,6 +222,8 @@ class ACPSession:
 
                 if done_task in done:
                     result = done_task.result()
+                    if isinstance(result, dict) and "error" in result and len(result) == 1:
+                        raise RuntimeError(str(result["error"]))
                     stop_reason = (
                         result.get("stopReason") if isinstance(result, dict) else None
                     )
@@ -316,10 +319,22 @@ class ACPSession:
         if method.startswith("_kiro.dev/"):
             return
 
-        # Request FROM agent (e.g. permission). We'd need to answer, but with
-        # --trust-all-tools we shouldn't see these. Log for visibility.
+        # Request FROM agent. Tool permission requests are always refused so
+        # kiro-cli's built-in tools never execute on the host.
         if "method" in msg and "id" in msg:
-            logger.debug("agent -> client request ignored: %s", method)
+            if method == "session/request_permission":
+                logger.warning("refusing kiro-cli tool permission request")
+                await self._write({
+                    "jsonrpc": "2.0",
+                    "id": msg["id"],
+                    "result": {"outcome": {"outcome": "cancelled"}},
+                })
+            else:
+                await self._write({
+                    "jsonrpc": "2.0",
+                    "id": msg["id"],
+                    "error": {"code": -32601, "message": f"method not supported: {method}"},
+                })
 
 
 def _parse_session_update(params: dict) -> Optional[PromptChunk]:

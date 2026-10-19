@@ -119,6 +119,11 @@ HARBOR_ARGS+=("--ae" "LLM_MODEL=$_oh_llm_model")
 # (task.toml may run the agent as user=1000:1000 where / is not writable)
 HARBOR_ARGS+=("--ae" "HOME=/tmp")
 
+# litellm fetches its model cost map from GitHub at import time; under a task
+# network allowlist that fetch fails and the warning it logs crashes litellm's
+# import (circular import in litellm/_logging). Use the bundled map instead.
+HARBOR_ARGS+=("--ae" "LITELLM_LOCAL_MODEL_COST_MAP=True")
+
 # Optional: forward thinking budget if set
 [ -n "${LLM_EXTENDED_THINKING_BUDGET:-}" ] && HARBOR_ARGS+=("--ae" "LLM_EXTENDED_THINKING_BUDGET=$LLM_EXTENDED_THINKING_BUDGET")
 
@@ -132,6 +137,49 @@ if [ -n "$JUDGE_MODEL" ]; then
     _ok "verifier judge: $JUDGE_MODEL via Kiro bridge"
 fi
 
+# --- Agent reachability + resilience --------------------------------------
+# The agent reaches the bridge at $CONTAINER_HOST; tasks with an agent
+# allowlist block it unless it is added for the agent phase.
+_has_agent_host=0
+for _a in "${HARBOR_ARGS[@]}"; do
+    [ "$_a" = "$CONTAINER_HOST" ] && _has_agent_host=1
+done
+[ "$_has_agent_host" = 1 ] || HARBOR_ARGS+=("--allow-agent-host" "$CONTAINER_HOST")
+# Transient Kiro throttles surface as retryable 429/5xx from the bridge;
+# give the agent more retries than the SDK default of 5.
+HARBOR_ARGS+=("--ae" "LLM_NUM_RETRIES=${LLM_NUM_RETRIES:-10}")
+
+# --- Separate-verifier support --------------------------------------------
+# A separate verifier container only receives declared artifacts, so a
+# judge that reads /logs/agent/trajectory.json (rewardkit atif-trajectory)
+# finds nothing unless the trajectory is declared as one.
+HARBOR_ARGS+=("--artifact" "/logs/agent/trajectory.json")
+
+# Tasks whose verifier has its own network allowlist (e.g. only
+# api.openai.com) block the judge's route to the bridge, and harbor has no
+# CLI flag to extend a [verifier.environment] allowlist. Run a staged copy
+# of the task whose verifier allowlists also contain $CONTAINER_HOST. The
+# copy keeps the task's directory name, so task ids and reporting match.
+if [ -n "$JUDGE_MODEL" ]; then
+    _p_idx=-1
+    _i=0
+    while [ "$_i" -lt "${#HARBOR_ARGS[@]}" ]; do
+        case "${HARBOR_ARGS[$_i]}" in -p|--path) _p_idx=$((_i + 1)); break ;; esac
+        _i=$((_i + 1))
+    done
+    if [ "$_p_idx" -ge 0 ] && [ "$_p_idx" -lt "${#HARBOR_ARGS[@]}" ]; then
+        _task_src="$(cd "${HARBOR_ARGS[$_p_idx]}" 2>/dev/null && pwd -P)" || _task_src=""
+        if [ -n "$_task_src" ] && [ -f "$_task_src/task.toml" ]; then
+            _staged="$("$PYTHON" "$_script_dir/kiro_oauth/stage_task.py" \
+                "$_task_src" "$_script_dir/../.kiro-staged-tasks" "$CONTAINER_HOST")"
+            if [ "$_staged" != "$_task_src" ]; then
+                HARBOR_ARGS[$_p_idx]="$_staged"
+                _ok "verifier allowlist extended with $CONTAINER_HOST (staged task: $_staged)"
+            fi
+        fi
+    fi
+fi
+
 # --- Setup timeout multiplier (install downloads can exceed default 6min) --
 HARBOR_ARGS+=("--agent-setup-timeout-multiplier" "3")
 
@@ -140,21 +188,41 @@ HARBOR_ARGS+=("--agent-setup-timeout-multiplier" "3")
 # and snapshot its current contents so the finalize script can pick out the
 # new timestamped jobs_dir deterministically.
 KIRO_OUTPUT_DIR=""
+_out_idx=-1
 _i=0
 while [ "$_i" -lt "${#HARBOR_ARGS[@]}" ]; do
     case "${HARBOR_ARGS[$_i]}" in
-        -o|--output-dir)
+        -o|--output-dir|--jobs-dir)
             _j=$((_i + 1))
-            [ "$_j" -lt "${#HARBOR_ARGS[@]}" ] && KIRO_OUTPUT_DIR="${HARBOR_ARGS[$_j]}"
+            [ "$_j" -lt "${#HARBOR_ARGS[@]}" ] && KIRO_OUTPUT_DIR="${HARBOR_ARGS[$_j]}" && _out_idx="$_j"
             break
             ;;
-        -o=*|--output-dir=*)
+        -o=*|--output-dir=*|--jobs-dir=*)
             KIRO_OUTPUT_DIR="${HARBOR_ARGS[$_i]#*=}"
+            _out_idx="$_i"
             break
             ;;
     esac
     _i=$((_i + 1))
 done
+# Harbor must get an ABSOLUTE jobs dir: the separate verifier container is
+# created with --project-directory <task>/tests, so a relative `jobs/...` path
+# makes `docker compose cp` of /logs/agent fail and the judge never sees the
+# trajectory (RewardFileNotFoundError).
+if [ -z "$KIRO_OUTPUT_DIR" ]; then
+    KIRO_OUTPUT_DIR="$_script_dir/../jobs"
+    mkdir -p "$KIRO_OUTPUT_DIR"
+    KIRO_OUTPUT_DIR="$(cd "$KIRO_OUTPUT_DIR" && pwd -P)"
+    HARBOR_ARGS+=("--jobs-dir" "$KIRO_OUTPUT_DIR")
+else
+    case "$KIRO_OUTPUT_DIR" in /*) ;; *) KIRO_OUTPUT_DIR="$_script_dir/../$KIRO_OUTPUT_DIR" ;; esac
+    mkdir -p "$KIRO_OUTPUT_DIR"
+    KIRO_OUTPUT_DIR="$(cd "$KIRO_OUTPUT_DIR" && pwd -P)"
+    case "${HARBOR_ARGS[$_out_idx]}" in
+        *=*) HARBOR_ARGS[$_out_idx]="--jobs-dir=$KIRO_OUTPUT_DIR" ;;
+        *)   HARBOR_ARGS[$_out_idx]="$KIRO_OUTPUT_DIR" ;;
+    esac
+fi
 # Candidate output directories. If the user passed -o/--output-dir, use only
 # that path. Otherwise snapshot BOTH `jobs/` (harbor >=0.16 default) and
 # `Output/` (legacy default) so finalize can locate the new timestamped
@@ -239,6 +307,11 @@ LAUNCHER_ARGS=("--port" "$BRIDGE_PORT")
 CMD=("$PYTHON" -m kiro_oauth.launcher "${LAUNCHER_ARGS[@]}" -- bash "$_script_dir/_kiro_run_and_finalize.sh" "${HARBOR_ARGS[@]}")
 
 _ok "launching: ${CMD[*]}"
+
+# Per-run usage ledger: the bridge appends one estimated-usage row per
+# completion; finalize attributes the verifier judge's rows to report.json.
+mkdir -p "$_script_dir/../jobs/.kiro-usage"
+export ANUBIS_KIRO_USAGE_LEDGER="$(cd "$_script_dir/../jobs/.kiro-usage" && pwd -P)/$(date +%Y%m%d-%H%M%S)-$$.jsonl"
 
 # --- Execute ---------------------------------------------------------------
 cd "$_script_dir/.."

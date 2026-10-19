@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import os
+import shutil
+import tempfile
+import time
 import uuid
 from typing import Optional
 
@@ -12,16 +17,28 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from .acp_session import ACPSession
 from .credentials import CredentialProvider, CredentialsError
-from .errors import ErrorKind, classify_kiro_error
+from .errors import classify_kiro_error
 from .translate import (
     acp_chunks_to_openai_stream,
     build_chat_completion,
     chat_messages_to_acp_text,
     collect_acp_chunks,
+    completion_to_sse,
+    needs_tool_repair,
     new_request_id,
+    parse_tool_calls,
+    tool_repair_prompt,
 )
 
 logger = logging.getLogger(__name__)
+
+_MAX_TOOL_REPAIRS = 2
+_MAX_ATTEMPTS = 2
+_RETRY_DELAY_SECS = 3
+_NON_RETRYABLE_STATUSES = {400, 401, 403, 404}
+_KEEPALIVE_SECS = 10
+_SSE_KEEPALIVE = ": keepalive\n\n"
+_JSON_KEEPALIVE = " "
 
 
 _MODEL_MAP = {
@@ -40,6 +57,30 @@ def _normalize_model(model: str) -> str:
     if "/" in m:
         m = m.split("/", 1)[1]
     return _MODEL_MAP.get(m, m)
+
+
+_NO_TOOLS_AGENT = "anubis-bridge"
+
+
+def _scratch_workspace() -> str:
+    """Empty temp dir holding a kiro-cli agent config with no built-in tools."""
+    workdir = tempfile.mkdtemp(prefix="kiro-acp-")
+    agents_dir = os.path.join(workdir, ".kiro", "agents")
+    os.makedirs(agents_dir)
+    with open(os.path.join(agents_dir, f"{_NO_TOOLS_AGENT}.json"), "w") as f:
+        json.dump({
+            "name": _NO_TOOLS_AGENT,
+            "description": "Text-only model endpoint for the anubis Kiro bridge",
+            "tools": [],
+            "allowedTools": [],
+            "includeMcpJson": False,
+            "mcpServers": {},
+            "prompt": (
+                "You have no built-in tools. When the request lists functions, "
+                "call them only with the <tool_call> protocol it describes."
+            ),
+        }, f)
+    return workdir
 
 
 def build_app() -> FastAPI:
@@ -80,26 +121,53 @@ def build_app() -> FastAPI:
         model = _normalize_model(raw_model)
         stream = bool(body.get("stream", False))
 
+        tools = body.get("tools") or None
+        tool_choice = body.get("tool_choice")
+        with_tools = bool(tools) and tool_choice != "none"
+
         request_id = new_request_id()
-        prompt_text = chat_messages_to_acp_text(messages)
+        prompt_text = chat_messages_to_acp_text(
+            messages,
+            tools=tools,
+            tool_choice=tool_choice,
+            response_format=body.get("response_format"),
+        )
 
-        session = ACPSession(model=model, cwd=os.getcwd())
-        try:
-            await session.start()
-        except Exception as e:
+        # kiro-cli runs with a no-tools agent, without --trust-all-tools, in an
+        # empty scratch dir: its own tools must never act on the host
+        # (see TOOL_CALLING_ISSUE.md). Client tools are emulated in the prompt.
+        def new_session() -> tuple[ACPSession, str]:
+            workdir = _scratch_workspace()
+            return ACPSession(
+                model=model,
+                kiro_cli_path=app.state.credential_provider.kiro_cli_path,
+                cwd=workdir,
+                trust_all_tools=False,
+                agent=_NO_TOOLS_AGENT,
+            ), workdir
+
+        async def close(session: ACPSession, workdir: str) -> None:
             await session.close()
-            kind = classify_kiro_error(str(e))
-            logger.error("session start failed: kind=%s err=%s", kind, e)
-            raise _http_from_kind(kind, str(e))
+            shutil.rmtree(workdir, ignore_errors=True)
 
-        if stream:
+        if stream and not with_tools:
+            session, workdir = new_session()
+            try:
+                await session.start()
+            except Exception as e:
+                await close(session, workdir)
+                logger.error("session start failed: %s", e)
+                raise _http_error(e)
+
             async def stream_and_cleanup():
                 try:
                     chunks = session.prompt(prompt_text)
-                    async for sse_line in acp_chunks_to_openai_stream(chunks, model, request_id):
+                    async for sse_line in acp_chunks_to_openai_stream(
+                        chunks, model, request_id, with_tools=False
+                    ):
                         yield sse_line
                 finally:
-                    await session.close()
+                    await close(session, workdir)
 
             return StreamingResponse(
                 stream_and_cleanup(),
@@ -107,23 +175,103 @@ def build_app() -> FastAPI:
                 headers={"Cache-Control": "no-cache", "X-Request-Id": request_id},
             )
 
-        try:
-            content, stop_reason = await collect_acp_chunks(session.prompt(prompt_text))
-            return build_chat_completion(
+        async def run_once() -> tuple[str, Optional[str]]:
+            session, workdir = new_session()
+            try:
+                await session.start()
+                content, stop_reason = await collect_acp_chunks(session.prompt(prompt_text))
+                if with_tools:
+                    for attempt in range(_MAX_TOOL_REPAIRS):
+                        if parse_tool_calls(content, tools)[1] or not needs_tool_repair(content, tools):
+                            break
+                        logger.warning(
+                            "reply had no parseable tool call; re-prompting (%d/%d)",
+                            attempt + 1, _MAX_TOOL_REPAIRS,
+                        )
+                        content, stop_reason = await collect_acp_chunks(
+                            session.prompt(tool_repair_prompt(tools))
+                        )
+                return content, stop_reason
+            finally:
+                await close(session, workdir)
+
+        async def compute() -> tuple[str, Optional[str]]:
+            for attempt in range(1, _MAX_ATTEMPTS + 1):
+                try:
+                    return await run_once()
+                except Exception as e:
+                    status = classify_kiro_error(str(e)).status_code or 500
+                    if attempt == _MAX_ATTEMPTS or status in _NON_RETRYABLE_STATUSES:
+                        raise
+                    logger.warning("turn failed (%s); retrying with a fresh session (%d/%d)",
+                                   e, attempt, _MAX_ATTEMPTS)
+                    await asyncio.sleep(_RETRY_DELAY_SECS)
+            raise RuntimeError("unreachable")
+
+        def render(result: tuple[str, Optional[str]]) -> list[str]:
+            content, stop_reason = result
+            _record_usage(model, prompt_text, content)
+            if stream:
+                return completion_to_sse(content, stop_reason, model, request_id, tools)
+            return [json.dumps(build_chat_completion(
                 content=content,
                 model=model,
                 request_id=request_id,
                 stop_reason=stop_reason,
                 prompt_text=prompt_text,
-            )
-        except Exception as e:
-            kind = classify_kiro_error(str(e))
-            logger.error("prompt failed: kind=%s err=%s", kind, e)
-            raise _http_from_kind(kind, str(e))
-        finally:
-            await session.close()
+                with_tools=with_tools,
+                tools=tools,
+            ))]
+
+        # Responses start immediately and carry keepalive bytes while the
+        # model works: connections to the bridge that receive no bytes for
+        # a while are dropped (egress proxy / client read timeouts). A failure
+        # that survives the retry aborts the connection, which OpenAI clients
+        # treat as a retryable connection error - never a 200 whose text-only
+        # content would end the agent's run.
+        async def body_with_keepalive():
+            task = asyncio.create_task(compute())
+            try:
+                while not task.done():
+                    done, _ = await asyncio.wait({task}, timeout=_KEEPALIVE_SECS)
+                    if not done:
+                        yield _SSE_KEEPALIVE if stream else _JSON_KEEPALIVE
+                try:
+                    result = task.result()
+                except Exception as e:
+                    logger.error("prompt failed, aborting response: %s", e)
+                    raise
+                for chunk in render(result):
+                    yield chunk
+            finally:
+                if not task.done():
+                    task.cancel()
+
+        return StreamingResponse(
+            body_with_keepalive(),
+            media_type="text/event-stream" if stream else "application/json",
+            headers={"Cache-Control": "no-cache", "X-Request-Id": request_id},
+        )
 
     return app
+
+
+def _record_usage(model: str, prompt_text: str, content: str) -> None:
+    """Append estimated usage to $ANUBIS_KIRO_USAGE_LEDGER (finalize attributes judge spend from it)."""
+    ledger = os.getenv("ANUBIS_KIRO_USAGE_LEDGER")
+    if not ledger:
+        return
+    row = {
+        "ts": time.time(),
+        "model": model,
+        "prompt_tokens": len(prompt_text) // 4,
+        "completion_tokens": len(content) // 4,
+    }
+    try:
+        with open(ledger, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+    except OSError as e:
+        logger.warning("could not write usage ledger %s: %s", ledger, e)
 
 
 def _check_bearer(authorization: Optional[str]) -> None:
@@ -139,17 +287,10 @@ def _check_bearer(authorization: Optional[str]) -> None:
         raise HTTPException(status_code=401, detail="Invalid bearer token")
 
 
-def _http_from_kind(kind: ErrorKind, detail: str) -> HTTPException:
-    if kind in (ErrorKind.TRANSIENT_THROTTLE, ErrorKind.SUBSCRIPTION_CAP, ErrorKind.OVERLOADED):
-        return HTTPException(status_code=429, detail=detail)
-    if kind in (ErrorKind.OAUTH_TOKEN_INVALID, ErrorKind.ACCOUNT_RESTRICTED):
-        return HTTPException(status_code=401, detail=detail)
-    if kind == ErrorKind.MODEL_NOT_FOUND:
-        return HTTPException(status_code=404, detail=detail)
-    if kind == ErrorKind.INVALID_REQUEST:
-        return HTTPException(status_code=400, detail=detail)
-    if kind in (ErrorKind.SUBPROCESS_CRASHED, ErrorKind.SUBPROCESS_NOT_FOUND):
-        return HTTPException(status_code=502, detail=detail)
-    if kind == ErrorKind.NETWORK_ERROR:
-        return HTTPException(status_code=503, detail=detail)
-    return HTTPException(status_code=500, detail=detail)
+def _http_error(exc: Exception) -> HTTPException:
+    """Map a Kiro/ACP failure to the HTTP status its classification assigns.
+
+    Unclassified failures (timeouts, crashes) stay 5xx so OpenAI clients retry.
+    """
+    classified = classify_kiro_error(str(exc) or type(exc).__name__)
+    return HTTPException(status_code=classified.status_code or 500, detail=classified.message or str(exc))

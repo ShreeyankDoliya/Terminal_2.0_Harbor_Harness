@@ -75,7 +75,9 @@ def _rescale_trial(verifier_dir: Path) -> str:
     backup_txt = verifier_dir / "reward_raw.txt"
     backup_json = verifier_dir / "reward_raw.json"
 
-    if backup_txt.exists():
+    # Either backup marks a rescaled trial: verifiers that write only
+    # reward.json (rewardkit) never get a reward_raw.txt.
+    if backup_txt.exists() or backup_json.exists():
         return "skipped (already rescaled)"
     if not reward_txt.exists() and not reward_json.exists():
         return "skipped (no reward files)"

@@ -213,6 +213,7 @@ __marimo__/
 
 
 /jobs/
+/.kiro-staged-tasks/
 trials/
 *.ipynb
 /tasks/

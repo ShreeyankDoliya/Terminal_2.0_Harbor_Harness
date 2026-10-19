@@ -157,7 +157,9 @@ fi
 
 # ------- Step 5: build & submit trajectory_usage --------------------------
 _ok "step 5/5: build_trajectory_usage.py"
-USAGE_ARGS=("$JOBS_DIR" -o "$JOBS_DIR/trajectory_usage.json")
+# --no-account-subscription: the Claude-account fallback for subscription_id
+# describes the Claude route, not Kiro (and refreshes an unrelated token).
+USAGE_ARGS=("$JOBS_DIR" -o "$JOBS_DIR/trajectory_usage.json" --no-account-subscription)
 if [ -n "${ANUBIS_USAGE_API_URL:-}" ]; then
     USAGE_ARGS+=(--post)
     _ok "will POST trajectory_usage to $ANUBIS_USAGE_API_URL"
@@ -176,6 +178,46 @@ for _cand in "$SCRIPT_DIR/../.venv/bin/python3" "$PYTHON"; do
 done
 "$USAGE_PYTHON" "$SCRIPT_DIR/build_trajectory_usage.py" "${USAGE_ARGS[@]}" \
     || _warn "build_trajectory_usage.py exited non-zero (non-fatal; grading unaffected)"
+
+# ------- Step 6: bundle layout + deliverables (as run-with-subscription.sh) -
+# Order matters: logs are aggregated and trials reshaped into
+# trajectory/<model>/Run <N>/ before the job is renamed after its task, and
+# deliverables are built last from the finished bundle.
+JOBS_ROOT="$(dirname "$JOBS_DIR")"
+_ok "step 6/6: aggregate_logs / reshape_trajectories / name_job_by_task / build_deliverables / package_rfp_bundles"
+"$PYTHON" "$SCRIPT_DIR/aggregate_logs.py" "$JOBS_DIR" \
+    || _warn "aggregate_logs.py exited non-zero (non-fatal)"
+
+_n_err=$(find "$JOBS_DIR" -maxdepth 2 -name exception.txt 2>/dev/null | wc -l | tr -d ' ')
+_n_ok=$(find "$JOBS_DIR" -maxdepth 3 -path '*/verifier/reward.json' 2>/dev/null | wc -l | tr -d ' ')
+if [ "$_n_err" -gt 0 ]; then
+    _warn "INTEGRITY: $_n_err trial(s) errored; their 0.0 is an infrastructure failure, not a score."
+else
+    _ok "INTEGRITY: all $_n_ok trial(s) completed cleanly"
+fi
+if [ -f "$JOBS_DIR/pass_summary.json" ]; then
+    _ok "summary: $JOBS_DIR/pass_summary.json"
+else
+    _warn "no pass_summary.json was produced for $JOBS_DIR"
+fi
+
+"$PYTHON" "$SCRIPT_DIR/reshape_trajectories.py" "$JOBS_DIR" --quiet \
+    || _warn "reshape_trajectories.py exited non-zero (non-fatal)"
+
+_named="$("$PYTHON" "$SCRIPT_DIR/name_job_by_task.py" "$JOBS_DIR" --apply 2>&1)" \
+    || _warn "name_job_by_task.py exited non-zero (job left under its original name)"
+if [ -n "$_named" ]; then
+    printf '%s\n' "$_named"
+fi
+_slug="$(printf '%s\n' "$_named" | sed -n 's/^\[name_job\] .* -> \(.*\)$/\1/p' | head -1)"
+if [ -n "$_slug" ] && [ -d "$JOBS_ROOT/$_slug" ] && [ ! -d "$JOBS_DIR" ]; then
+    JOBS_DIR="$JOBS_ROOT/$_slug"
+fi
+
+"$PYTHON" "$SCRIPT_DIR/build_deliverables.py" "$JOBS_ROOT" \
+    || _warn "build_deliverables.py exited non-zero (the bundle itself is unaffected)"
+"$PYTHON" "$SCRIPT_DIR/package_rfp_bundles.py" --jobs "$JOBS_ROOT" \
+    || _warn "package_rfp_bundles.py exited non-zero (the bundle itself is unaffected)"
 
 _ok "finalize complete. jobs_dir=$JOBS_DIR  harbor_exit=$HARBOR_EXIT"
 exit "$HARBOR_EXIT"

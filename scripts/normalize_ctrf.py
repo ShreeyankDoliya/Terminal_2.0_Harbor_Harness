@@ -19,6 +19,8 @@ import re
 import sys
 from pathlib import Path
 
+from rewardkit_results import has_rewardkit_details, synthesize_ctrf
+
 TARGET_TOOL_NAME = "pytest"
 PYTEST_VER_RE = re.compile(r"pytest==([0-9]+(?:\.[0-9]+)*)")
 
@@ -166,6 +168,18 @@ def main(argv: list[str]) -> int:
     if not root.is_dir():
         print(f"[normalize_ctrf] not a directory: {root}", file=sys.stderr)
         return 2
+
+    # rewardkit-graded trials have no ctrf.json; derive one from
+    # reward-details.json so every downstream step sees the same input.
+    for trial in _discover_trials(
+        root,
+        lambda p: not (p / "verifier" / "ctrf.json").is_file() and has_rewardkit_details(p),
+    ):
+        ctrf = synthesize_ctrf(trial)
+        if ctrf is not None:
+            (trial / "verifier" / "ctrf.json").write_text(json.dumps(ctrf, indent=2) + "\n", encoding="utf-8")
+            if not args.quiet:
+                print(f"[normalize_ctrf] {trial.name}: ctrf.json synthesized from rewardkit reward-details.json")
 
     trial_dirs = _discover_trials(root, lambda p: (p / "verifier" / "ctrf.json").is_file())
     if not trial_dirs:

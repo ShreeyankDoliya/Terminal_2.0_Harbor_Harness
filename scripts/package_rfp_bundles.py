@@ -129,6 +129,11 @@ def _task_source(bundle: Path) -> Path | None:
             continue
         path = (data.get("task") or {}).get("path")
         if path:
+            # Kiro runs use a staged copy with a widened verifier allowlist;
+            # package the original task it was staged from instead.
+            marker = Path(path) / ".kiro-staged-from"
+            if marker.is_file():
+                return Path(marker.read_text().strip())
             return Path(path)
     return None
 
