@@ -275,7 +275,15 @@ def check_tree(bundle: Path) -> None:
         fail("S4", "environment/ holds no input directory: the input the agent works on "
                    "lives in one or more directories next to the Dockerfile (e.g. data/)")
     df = env / "Dockerfile"
-    copied = {src.strip("./").split("/")[0] for _, _, srcs in copy_sources(df) for src in srcs} if df.is_file() else set()
+    copied: set[str] = set()
+    for _, _, srcs in (copy_sources(df) if df.is_file() else []):
+        for src in srcs:
+            name = src.strip("./").split("/")[0]
+            if name in {"", "*"}:
+                # COPY . /app/ takes the whole context, carrying every input directory.
+                copied |= {d.name for d in dirs}
+            else:
+                copied.add(name)
     for d in dirs:
         files = [p for p in d.rglob("*") if p.is_file()]
         if not files:

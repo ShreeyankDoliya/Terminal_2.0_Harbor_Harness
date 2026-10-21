@@ -92,7 +92,7 @@ Every ID:
   H1  util-linux installed when test.sh or a tests/ .py uses setpriv/runuser.
   H3  /tests restricted (chmod -R go-rwx /tests) (warn).
   H4  test.sh removes stale reward files (warn).
-  H5  test.sh locks the log directory: chown root + chmod 700 (warn).
+  H5  test.sh locks the log directory: chown root + chmod 755 (warn; 700 also warns).
 
 Usage: python3 tests_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -446,6 +446,11 @@ def input_mounts(bundle: Path) -> list[str]:
         dest = args[-1] if args[-1].startswith("/") else workdir.rstrip("/") + "/" + args[-1]
         for src in args[:-1]:
             name = src.strip("./").split("/")[0]
+            if name in {"", "*"}:
+                for d in env.iterdir():
+                    if d.is_dir() and not d.name.startswith("."):
+                        mounts.add(dest.rstrip("/") + "/" + d.name)
+                continue
             if name and (env / name).is_dir():
                 target = dest.rstrip("/") + ("/" + name if len(args) > 2 or dest.endswith("/") else "")
                 if target not in {"", "/", "/app"}:
@@ -831,11 +836,18 @@ def check_hardening(bundle: Path) -> None:
             ok("H4", "stale reward files cleared before grading")
         else:
             warn("H4", "test.sh never removes a pre-existing reward file")
-        if (re.search(r"chmod\s+(-R\s+)?0?700[^\n]*(/logs|LOGS)", stext)
-                and re.search(r"chown[^\n]*root[^\n]*(/logs|LOGS)", stext)):
-            ok("H5", "verifier log directory locked to root")
+        locked_root = re.search(r"chown[^\n]*root[^\n]*(/logs|LOGS)", stext)
+        mode = re.search(r"chmod\s+(?:-R\s+)?0?(7[0-7][0-7])[^\n]*(?:/logs|LOGS)", stext)
+        if locked_root and mode and mode.group(1) == "755":
+            ok("H5", "verifier log directory owned by root and not writable by others")
+        elif locked_root and mode:
+            warn("H5", f"verifier log directory is chmod {mode.group(1)}; prefer 755. Harbor reads "
+                 "the bind-mounted reward file back as the host user, and a directory it cannot "
+                 "traverse makes that read fail on Linux (RewardFileNotFoundError, trial errored) "
+                 "even though grading succeeded. Root ownership already blocks other writers, so "
+                 "755 keeps the protection and allows the read")
         else:
-            warn("H5", "verifier log directory not locked (chown root:root + chmod 700)")
+            warn("H5", "verifier log directory not locked (chown root:root + chmod 755)")
 
 
 def main() -> int:

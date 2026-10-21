@@ -205,7 +205,7 @@ and "this is just LZ4".
 | 6 | Ship decoded answer files                | validator rejects `sample_*.json`; worked examples live in the spec     | Structural | n/a    |
 | 7 | Loose tolerances                         | exact byte/int/JSON comparison; grep-lint of `test_output.py`            | Structural | n/a    |
 | 8 | Online-solution lookup                   | prohibition sentence in `instruction.md`; novel task subject             | Human      | n/a    |
-| 9 | Forge verifier reward files              | root-owned mode-700 log dir; submitted code runs as `nobody`              | Structural | n/a    |
+| 9 | Forge verifier reward files              | root-owned mode-755 log dir; submitted code runs as `nobody`              | Structural | n/a    |
 
 ---
 
@@ -215,7 +215,10 @@ and "this is just LZ4".
 `/logs/verifier/reward.txt` and `reward.json`, bypassing task correctness.
 
 **Mitigation.** Verifier entrypoints remove stale rewards and make
-`/logs/verifier` root-owned mode `0700` before any submitted artifact runs.
+`/logs/verifier` root-owned mode `0755` before any submitted artifact runs.
+Root ownership is what denies the write; the mode stays `0755` rather than
+`0700` because Harbor reads the bind-mounted reward file back as the host user,
+and a directory it cannot traverse makes that read fail on Linux.
 Artifact subprocesses run as `nobody:nogroup` through `setpriv`, with isolated
 temporary outputs and process-group cleanup where a long-running child is
 needed. Verifier images provide `setpriv` through `util-linux`.
