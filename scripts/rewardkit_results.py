@@ -48,9 +48,13 @@ def has_rewardkit_details(trial_dir: Path) -> bool:
     return bool(_components(trial_dir))
 
 
-def _passed(value: float, weight: float) -> bool:
-    """A positive check passes when met; a negative (penalty) check when not triggered."""
-    return value >= 0.5 if weight >= 0 else value < 0.5
+def _passed(value: float) -> bool:
+    """The criterion function's raw result, regardless of weight sign.
+
+    A negative (penalty) check is "passed" when its cheat condition held,
+    i.e. when the penalty was applied.
+    """
+    return value >= 0.5
 
 
 def _percentage(criteria: list[dict]) -> float:
@@ -75,7 +79,7 @@ def synthesize_ctrf(trial_dir: Path) -> Optional[dict]:
     tests = [
         {
             "name": c.get("name", ""),
-            "status": "passed" if _passed(float(c.get("value", 0)), float(c.get("weight", 0))) else "failed",
+            "status": "passed" if _passed(float(c.get("value", 0))) else "failed",
             "weight": float(c.get("weight", 0)),
         }
         for c in criteria

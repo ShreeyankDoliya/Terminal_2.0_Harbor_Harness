@@ -97,7 +97,9 @@ def test_finalize_chain_produces_report_and_pass_summary(tmp_path):
     run("normalize_ctrf.py", str(job), env=env)
     ctrf = json.loads((trial / "verifier" / "ctrf.json").read_text())
     summary = ctrf["results"]["summary"]
-    assert (summary["passed"], summary["failed"]) == (3, 0)
+    # Raw criterion results: the untriggered negative check reports "failed".
+    assert (summary["passed"], summary["failed"]) == (2, 1)
+    assert [t["status"] for t in ctrf["results"]["tests"]] == ["passed", "passed", "failed"]
     assert summary["weighted_percentage"] == 100.0  # test-only, not the combined reward
 
     # Judge endpoint is unreachable (port 9): passing proves no second judging call.
