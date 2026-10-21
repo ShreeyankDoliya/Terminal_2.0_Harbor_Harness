@@ -229,8 +229,6 @@ set -euo pipefail
 rm -f /logs/verifier/reward.txt /logs/verifier/reward.json /logs/verifier/reward-details.json
 mkdir -p /logs/verifier
 chown root:root /logs/verifier
-# 755 rather than 700: Harbor reads the bind-mounted reward file back as the
-# host user, and a root-only directory makes that read fail on Linux.
 chmod 755 /logs/verifier
 chmod -R go-rwx /tests
 
