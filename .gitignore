@@ -252,3 +252,6 @@ _gen_venv/
 Output/
 Output_Deliverables/
 Output_RFP/
+
+# kiro-cli local state (generated agent/session configs, not project data)
+/.kiro/
