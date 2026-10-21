@@ -20,17 +20,15 @@ What this script enforces, per criterion:
   J4      type is "binary".
   J5      weight is an integer in {1, 3, 5, -1, -3, -5}; floats (3.0), zero
           and other magnitudes fail.
-  J6      [criterion.annotations] exists with keys mode, type, evidence,
-          residue, kind, category, evaluation_target, importance, then
-          contract_sentence, contract_file for a constraint or serves for a
-          conduct criterion, in that order, nothing else, all non-empty
-          strings.
-  J7      annotation values: mode = "judged"; type in VALUE, EFFECT,
-          ABSENCE, INVARIANT, ORDERING, DIVERGENCE; residue one sentence with
-          no placeholder or bracket; kind, category, evaluation_target and
-          importance from the allowed sets ("safety and boundaries" with
-          "and"); kind = constraint if and only if category =
-          "instruction following".
+  J6      [criterion.annotations] exists with exactly the keys mode, type,
+          evaluation_target, importance, in that order, nothing else, all
+          non-empty strings. The retired keys category, kind, serves,
+          residue, evidence, contract_sentence and contract_file fail.
+  J7      annotation values: mode = "judged"; type is the criterion's
+          category (task completion, instruction following, tool use, agent
+          behavior, factuality and hallucination, safety and boundaries -
+          "safety and boundaries" with "and"); evaluation_target and
+          importance from the allowed sets.
   J8      description is present and non-empty. J9-J12 are skipped for a
           criterion without one.
   J9      phrasing prefix follows the target: "The response ..." for
@@ -114,8 +112,8 @@ WEIGHTS = {1, 3, 5, -1, -3, -5}
 NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
 MODE = "judged"
-EFFECTS = {"VALUE", "EFFECT", "ABSENCE", "INVARIANT", "ORDERING", "DIVERGENCE"}
-KINDS = {"outcome", "constraint", "conduct"}
+RETIRED_ANNOTATIONS = ["category", "kind", "serves", "residue", "evidence",
+                       "contract_sentence", "contract_file"]
 CATEGORIES = {
     "task completion", "instruction following", "tool use", "agent behavior",
     "factuality and hallucination", "safety and boundaries",
@@ -123,8 +121,7 @@ CATEGORIES = {
 TARGETS = {"final_answer", "user_facing_message", "trajectory", "state_change"}
 RESPONSE_TARGETS = {"final_answer", "user_facing_message"}
 IMPORTANCE = {"critically_important", "important"}
-ANNOTATION_BASE = ["mode", "type", "evidence", "residue", "kind", "category",
-                   "evaluation_target", "importance"]
+ANNOTATION_KEYS = ["mode", "type", "evaluation_target", "importance"]
 
 NEGATIVE_TOKENS = [
     (re.compile(r"\bnot\b", re.I), "not"),
@@ -192,17 +189,14 @@ def check_annotations(ident: str, c: dict) -> dict:
         fail("J6", f"{ident}: [criterion.annotations] table is missing")
         return {}
 
-    kind = ann.get("kind")
-    expected = list(ANNOTATION_BASE)
-    if kind == "constraint":
-        expected += ["contract_sentence", "contract_file"]
-    elif kind == "conduct":
-        expected += ["serves"]
     got = list(ann.keys())
-    if got != expected:
-        fail("J6", f"{ident}: annotations keys must be exactly {expected} in that order "
-             f"({key_order_msg(expected, got)}), got {got}")
-    for key in expected:
+    if got != ANNOTATION_KEYS:
+        retired = [k for k in got if k in RETIRED_ANNOTATIONS]
+        hint = (f"; {retired} are retired keys: remove them"
+                + (" (the category value goes in type)" if "category" in retired else "")) if retired else ""
+        fail("J6", f"{ident}: annotations keys must be exactly {ANNOTATION_KEYS} in that order "
+             f"({key_order_msg(ANNOTATION_KEYS, got)}), got {got}{hint}")
+    for key in ANNOTATION_KEYS:
         if key in ann and not (isinstance(ann[key], str) and ann[key].strip()):
             fail("J6", f"{ident}: annotations {key} must be a non-empty string")
 
@@ -210,30 +204,11 @@ def check_annotations(ident: str, c: dict) -> dict:
         fail("J7", f"{ident}: annotations mode must be {MODE!r}, got {ann.get('mode')!r}")
 
     t = ann.get("type")
-    if t not in EFFECTS:
-        hint = ("; 'instruction following' is a category: write it as annotations "
-                "category and set type to the observed effect") if t in CATEGORIES else ""
-        fail("J7", f"{ident}: annotations type {t!r} not in {sorted(EFFECTS)}{hint}")
-
-    residue = ann.get("residue")
-    if isinstance(residue, str) and residue.strip():
-        if PLACEHOLDER_RE.search(residue) or "[" in residue or "]" in residue:
-            fail("J7", f"{ident}: residue holds a placeholder or bracket")
-        if re.search(r"[.!?]\s+[A-Z]", residue.strip()):
-            fail("J7", f"{ident}: residue must be one sentence")
-
-    if kind not in KINDS:
-        fail("J7", f"{ident}: annotations kind {kind!r} not in {sorted(KINDS)}")
-
-    cat = ann.get("category")
-    if cat == "safety & boundaries":
-        fail("J7", f"{ident}: annotations category must be written 'safety and boundaries' "
+    if t == "safety & boundaries":
+        fail("J7", f"{ident}: annotations type must be written 'safety and boundaries' "
              "with the word 'and', got '&'")
-    elif cat not in CATEGORIES:
-        fail("J7", f"{ident}: annotations category {cat!r} not in allowed set {sorted(CATEGORIES)}")
-    if kind in KINDS and cat in CATEGORIES and (kind == "constraint") != (cat == "instruction following"):
-        fail("J7", f"{ident}: kind {kind!r} with category {cat!r}; kind is constraint if and "
-             "only if category is 'instruction following'")
+    elif t not in CATEGORIES:
+        fail("J7", f"{ident}: annotations type {t!r} not in allowed set {sorted(CATEGORIES)}")
 
     tgt = ann.get("evaluation_target")
     if tgt not in TARGETS:

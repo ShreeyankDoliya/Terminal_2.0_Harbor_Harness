@@ -5,8 +5,8 @@ What this script enforces (each check ID maps to a rule in the MD gates):
 
   S1-S10 bundle tree: naming, required files (solution/TRUTH.md and
          tests/reward.toml included; solve.py optional; nothing else),
-         cheat/ and tests/test_weights.json forbidden, input kept in
-         environment/data/, forbidden files, CRLF line endings, and the agent image
+         cheat/ and tests/test_weights.json forbidden, input kept in one or
+         more named directories under environment/, forbidden files, CRLF line endings, and the agent image
          copying nothing from outside environment/, and every artifact
          directory writable by uid 1000 in the agent image, and the
          openhands-sdk agent runtime pre-baked into it, and the uid 1000
@@ -27,7 +27,9 @@ Every ID:
   S2  every required file exists (solve.py is optional).
   S3  cheat/ (fail), tests/test_weights.json (fail), tests/rubric.json (fail);
       any other entry outside the tree fails.
-  S4  environment/data/ exists and holds at least one input file.
+  S4  environment/ holds at least one input directory besides the Dockerfile
+      (any name: data/, repo/, fixtures/...); every one holds at least one file
+      and is copied into the image by a COPY/ADD in environment/Dockerfile.
   S5  no reward.txt, reward.json, reward-details.json, ctrf.json, .DS_Store,
       __pycache__/, .git/, .pytest_cache/ anywhere.
   S6  CRLF: fail in .sh files, warn elsewhere.
@@ -133,7 +135,7 @@ REQUIRED = ["instruction.md", "task.toml",
 # Exact contents of each directory the tree fixes; anything else fails S3.
 ALLOWED_ENTRIES = {
     "": {"instruction.md", "task.toml", "environment", "solution", "tests"},
-    "environment": {"Dockerfile", "data"},
+    "environment": {"Dockerfile"},  # plus any input directories (S4)
     "solution": {"solve.sh", "solve.py", "TRUTH.md"},
     "tests": {"Dockerfile", "test.sh", "test_output.py", "judge.toml", "reward.toml"},
 }
@@ -213,9 +215,15 @@ def check_tree(bundle: Path) -> None:
         tests/rubric.json fails, since the judged channel is tests/judge.toml
         only and a second file is a second source of truth. Any other entry
         at the bundle root, in environment/, solution/ or tests/ fails: each
-        holds exactly the entries the tree names.
-    S4  environment/data/ holds the input the agent works on, at least one
-        file.
+        holds exactly the entries the tree names. environment/ is the one
+        open folder: besides the Dockerfile it holds the task's input
+        directories, under whatever names the task needs, and nothing else
+        (a loose file there fails).
+    S4  environment/ holds at least one input directory. Each one carries at
+        least one file and is a COPY/ADD source in environment/Dockerfile, so
+        it reaches the agent at the path that COPY names (conventionally
+        /app/<dir>); a directory nothing copies is dead weight the agent never
+        sees, and fails.
     S5  forbidden anywhere: reward.txt / reward.json / reward-details.json /
         ctrf.json (runtime outputs of grading: shipping one means a pre-baked
         score), .DS_Store, __pycache__/, .git/, .pytest_cache/.
@@ -253,18 +261,32 @@ def check_tree(bundle: Path) -> None:
             rel = p.relative_to(bundle).as_posix()
             if p.name in allowed or rel in named or p.name in FORBIDDEN_NAMES | FORBIDDEN_DIRS:
                 continue
+            if folder == "environment" and p.is_dir() and not p.name.startswith("."):
+                continue
+            only = (f"only {sorted(allowed)} and input directories" if folder == "environment"
+                    else f"only {sorted(allowed)}")
             fail("S3", f"unexpected entry {rel}: {folder + '/' if folder else 'the bundle root'} holds "
-                       f"only {sorted(allowed)}. Delete it.")
+                       f"{only}. Delete it.")
 
-    data = bundle / "environment" / "data"
-    if not data.is_dir():
-        fail("S4", "environment/data/ is missing: the input the agent works on lives there")
-    else:
-        inputs = [p for p in data.rglob("*") if p.is_file()]
-        if inputs:
-            ok("S4", f"environment/data/ holds the input ({len(inputs)} files)")
-        else:
-            fail("S4", "environment/data/ carries no input files")
+    env = bundle / "environment"
+    dirs = sorted(p for p in env.iterdir() if p.is_dir() and not p.name.startswith(".")
+                  and p.name not in FORBIDDEN_DIRS) if env.is_dir() else []
+    if not dirs:
+        fail("S4", "environment/ holds no input directory: the input the agent works on "
+                   "lives in one or more directories next to the Dockerfile (e.g. data/)")
+    df = env / "Dockerfile"
+    copied = {src.strip("./").split("/")[0] for _, _, srcs in copy_sources(df) for src in srcs} if df.is_file() else set()
+    for d in dirs:
+        files = [p for p in d.rglob("*") if p.is_file()]
+        if not files:
+            fail("S4", f"environment/{d.name}/ carries no input files")
+        if d.name not in copied:
+            fail("S4", f"environment/{d.name}/ is never copied by environment/Dockerfile "
+                       f"(add COPY {d.name} /app/{d.name}); the agent would never see it")
+    if dirs and not fails_for("S4"):
+        ok("S4", "input directories " + ", ".join(
+            f"{d.name}/ ({sum(1 for p in d.rglob('*') if p.is_file())} files)" for d in dirs)
+           + " all copied into the image")
 
     for p in sorted(bundle.rglob("*")):
         rel = p.relative_to(bundle)
@@ -304,7 +326,7 @@ def check_agent_image_scope(bundle: Path) -> None:
     """S7: the agent image must not copy anything from outside environment/.
 
     The Docker build context for environment/Dockerfile is environment/, so a
-    correct bundle can only reach data/. Authors sometimes
+    correct bundle can only reach its input directories. Authors sometimes
     widen this by hand, and a widened context is how solution/TRUTH.md, the
     oracle or the tests would land in the agent's filesystem. TRUTH.md is the
     whole worked answer, so this is the difference between a hard task and a

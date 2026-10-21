@@ -21,7 +21,8 @@ What this script enforces:
          weights not all identical, at least one positive and one negative,
          negative_ prefix iff negative weight, negatives never outweigh
          positives.
-  D1     no unconditional grade-time read of /app/data.
+  D1     no unconditional grade-time read of an agent input path (/app/data
+         or wherever environment/Dockerfile COPYs an input directory).
   B1-B5  test.sh: ends with the exact rewardkit line run once, no skip
          switches, no sourcing or PATH shadowing, writes no reward itself,
          no exit/return/|| path that skips rewardkit.
@@ -56,7 +57,8 @@ Every ID:
   W5  at least one positive and at least one negative weight.
   W6  a name starts with negative_ if and only if its weight is negative.
   W7  sum of |negative weights| <= sum of positive weights.
-  D1  no unconditional /app/data read under tests/.
+  D1  no unconditional read of an agent input path under tests/: /app/data and
+      every destination environment/Dockerfile COPYs an input directory to.
   B1  the last code line of test.sh is exactly
       `exec rewardkit /tests --workspace /app --output /logs/verifier/reward.json`,
       and rewardkit is invoked once.
@@ -418,6 +420,39 @@ def _docstring_nodes(tree: ast.Module) -> set[int]:
     return found
 
 
+def input_mounts(bundle: Path) -> list[str]:
+    """Image paths the agent's input lands at: /app/data (the convention) plus the
+    destination of every environment/Dockerfile COPY/ADD that reads an
+    environment/ input directory. The verifier container has none of them."""
+    mounts = {"/app/data"}
+    env = bundle / "environment"
+    df = env / "Dockerfile"
+    if not df.is_file():
+        return sorted(mounts)
+    workdir = "/"
+    for raw in read(df).splitlines():
+        line = raw.strip()
+        head = line.split(None, 1)
+        if len(head) < 2:
+            continue
+        if head[0].upper() == "WORKDIR":
+            workdir = head[1].strip()
+            continue
+        if head[0].upper() not in {"COPY", "ADD"} or "--from" in head[1]:
+            continue
+        args = [a for a in head[1].split() if not a.startswith("--")]
+        if len(args) < 2:
+            continue
+        dest = args[-1] if args[-1].startswith("/") else workdir.rstrip("/") + "/" + args[-1]
+        for src in args[:-1]:
+            name = src.strip("./").split("/")[0]
+            if name and (env / name).is_dir():
+                target = dest.rstrip("/") + ("/" + name if len(args) > 2 or dest.endswith("/") else "")
+                if target not in {"", "/", "/app"}:
+                    mounts.add(target)
+    return sorted(mounts)
+
+
 def check_app_data_reads(bundle: Path, tree: ast.Module | None, src: str) -> None:
     """D1: nothing under tests/ may read /app/data at grade time. The verifier
     container is built from tests/ only; /app/data exists in the AGENT image
@@ -429,12 +464,18 @@ def check_app_data_reads(bundle: Path, tree: ast.Module | None, src: str) -> Non
     function is safe and is not flagged. .sh files and the Dockerfile keep
     the line scan (comments skipped)."""
     hits: list[str] = []
+    mounts = input_mounts(bundle)
+
+    def names_input(value: str) -> bool:
+        return any(value == m or value.startswith(m + "/") or (m + "/") in value or value.endswith(m)
+                   for m in mounts)
+
     if tree is not None:
         skip = _docstring_nodes(tree)
         funcs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
         for node in ast.walk(tree):
             if (not isinstance(node, ast.Constant) or id(node) in skip
-                    or not isinstance(node.value, str) or "/app/data" not in node.value):
+                    or not isinstance(node.value, str) or not names_input(node.value)):
                 continue
             enclosing = None
             for fn in funcs:
@@ -447,13 +488,13 @@ def check_app_data_reads(bundle: Path, tree: ast.Module | None, src: str) -> Non
     for p in sorted((bundle / "tests").glob("*")):
         if p.suffix == ".sh" or p.name == "Dockerfile":
             for i, line in enumerate(read(p).splitlines(), 1):
-                if "/app/data" in line and not line.strip().startswith("#"):
+                if any(m in line for m in mounts) and not line.strip().startswith("#"):
                     hits.append(f"{p.name}:{i}")
     if hits:
-        fail("D1", "unconditional grade-time read of /app/data (does NOT exist in "
-             f"the verifier container, guaranteed crash): {', '.join(hits)}")
+        fail("D1", f"unconditional grade-time read of an agent input path {mounts} (does "
+             f"NOT exist in the verifier container, guaranteed crash): {', '.join(hits)}")
     else:
-        ok("D1", "no unconditional /app/data reads under tests/")
+        ok("D1", f"no unconditional reads of the agent input paths {mounts} under tests/")
 
 
 def read_tests_py(bundle: Path) -> str:

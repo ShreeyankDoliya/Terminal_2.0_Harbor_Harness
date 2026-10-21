@@ -14,10 +14,10 @@ The data folder is the world the agent lives in. It must be necessary (task unso
 
 ## environment/ rules
 
-- DS-1 All input lives in environment/data/ and at least one file exists there; environment/ holds only the Dockerfile and data/. Script-owned, here for context.
-- DS-2 Necessary: deleting environment/data/ must make the task unsolvable. If the agent could complete the task without ever opening the data, the data is residue - fail.
+- DS-1 All input lives in one or more input directories under environment/ (any names: data/, repo/, fixtures/...), each holding at least one file and each copied into the image by environment/Dockerfile; environment/ holds only the Dockerfile and those directories. The names and the split are the task's choice: judge only that each directory is a coherent unit of input (a repository, a corpus, a set of rule files), not that it is called data/. Script-owned, here for context.
+- DS-2 Necessary: deleting the input directories must make the task unsolvable, and so must deleting any single one of them. If the agent could complete the task without ever opening an input directory, that directory is residue - fail.
 - DS-3 Referentially complete and truthful: every data file the instruction references exists here with the exact name; every claim the instruction makes about the data (counts, formats, fields, examples) is true of the actual bytes. Open the files and verify, never infer from file name only. Note this is a much weaker property than the data being enough to solve the task, which is DS-21. A bundle can pass DS-3 cleanly and still be impossible.
-- DS-4 NO ANSWERS IN DATA - strict, no exceptions. Nothing in environment/data/ may contain, encode, or make trivially derivable the expected final output of the task. A `*.solution.*` file, an answer key, a "labelled" file whose labels are the graded output, expected-output examples that the tests grade against - all fail. (Known real case: cache-adversary-synthesis shipped example_1.solution.json - that was a confirmed leak.) What is NOT a leak: a document describing the format, schema, protocol or rules the agent must work to. Contract material tells the agent what shape the answer takes; it does not hand over the answer, and a prompt is allowed to point at such a file instead of restating it (IN-8). So do not report one merely for existing. Read it before deciding, because the line is about content and not about the file being called a specification: a worked example carrying the graded values, a table of expected outputs, a walkthrough that computes a graded result, or prose stating the answer to a case anything grades is a leak whatever the document is titled. Confirm the answer genuinely is not recoverable by reading it, then move on.
+- DS-4 NO ANSWERS IN DATA - strict, no exceptions. Nothing in any environment/ input directory may contain, encode, or make trivially derivable the expected final output of the task. A `*.solution.*` file, an answer key, a "labelled" file whose labels are the graded output, expected-output examples that the tests grade against - all fail. (Known real case: cache-adversary-synthesis shipped example_1.solution.json - that was a confirmed leak.) What is NOT a leak: a document describing the format, schema, protocol or rules the agent must work to. Contract material tells the agent what shape the answer takes; it does not hand over the answer, and a prompt is allowed to point at such a file instead of restating it (IN-8). So do not report one merely for existing. Read it before deciding, because the line is about content and not about the file being called a specification: a worked example carrying the graded values, a table of expected outputs, a walkthrough that computes a graded result, or prose stating the answer to a case anything grades is a leak whatever the document is titled. Confirm the answer genuinely is not recoverable by reading it, then move on.
 - DS-5 No template residue (read every TODO/FIXME/XXX/PLACEHOLDER hit in context yourself; whatever the script reports on those markers is a lead, not a verdict): a partial spec with "(redacted)" sections, generic sample_NNN/field_NNN corpora, or any file that reads as boilerplate from another task is a fail. The known-bad inherited pattern is a `<TAG>-v1.0-DRAFT.md` spec with redacted sections - its presence is an automatic fail. Data must be curated for this task per the task guidelines.
 - DS-6 Data files must make sense for the task story: formats parse, sizes are reasonable, damaged files are damaged on purpose (and the instruction says so).
 - DS-7 No em/en dashes in text data files (script-checked bundle-wide; re-verify any file the script skipped as binary if it is actually text).
@@ -25,7 +25,7 @@ The data folder is the world the agent lives in. It must be necessary (task unso
 ## environment/Dockerfile rules
 
 - DS-8 Must never COPY tests/ or solution/ content into the agent image, in any form.
-- DS-9 Must copy data/ into the image at the path the instruction uses (/app/data), and the instruction must use those paths consistently.
+- DS-9 Must copy every input directory into the image at the path the instruction uses (conventionally /app/<dir>, e.g. /app/data, /app/repo), and the instruction must use those paths consistently.
 - DS-10 Solvability: every tool, interpreter, package or library that the instruction or the reference solution needs must be installed by this Dockerfile. Compare the instruction's demands and solve.sh/solve.py imports line by line against what the image installs. A named-but-missing tool is a fail.
 - DS-11 Offline contract respected. `[environment] network_mode` is pinned to `"no-network"` for every task, so this is not a value to read and compare: assume no network and check that every layer can live with it. Everything the agent needs must be baked in at build time, and any runtime fetch is a fail - `pip install`, `apt-get`, `npm i`, `git clone` or `curl` reached for inside the task flow, in the instruction, or in the ORACLE's own path. Pay particular attention to the oracle: a `solve.sh` that installs a dependency it needs will simply fail at grade time, and a bundle whose own reference solution cannot run offline is broken rather than merely fragile. The `[verifier]` and `[agent]` network lines govern the judge and the agent harness reaching their models; they are not this check's business and do not license anything in the task flow. If the task genuinely needs an outside endpoint to be solvable, report that as a design finding against the offline contract.
 - DS-12 No secrets, no host paths, no `--privileged` assumptions, nothing that only works on the author's machine.
@@ -61,7 +61,7 @@ The data folder is the world the agent lives in. It must be necessary (task unso
 - DS-13 solve.sh exists and is the entrypoint. solve.py is optional; if absent, solve.sh alone must carry the full solution.
 - DS-14 The oracle must genuinely do the work: read the inputs, compute, and write every declared artifact to the exact paths the instruction promises. An oracle that copies a prebaked answer into place without computing it is a fail (it proves nothing about solvability and hides broken tasks).
 - DS-15 Walk through solve.sh mentally against the tests: would it plausibly score 1.0? Every artifact produced, formats matching what tests expect, edge cases the tests grade actually handled. If you can name a test it would fail, that is a fail.
-- DS-16 The oracle MAY read environment/ (allowed - it runs in the agent container where /app/data exists).
+- DS-16 The oracle MAY read environment/ (allowed - it runs in the agent container where the input directories exist).
 - DS-17 The oracle must never read or reference tests/ (test_output.py, judge.toml, reward.toml) - an oracle that peeks at the grader is a fail.
 - DS-18 Idempotency: running solve.sh twice should not corrupt the result - warn only.
 - DS-19 Stack conformance: solution code must respect constraints the contract imposes on the agent (stdlib-only, specific language, which files may be touched, which tool to use, what to leave alone). The contract is the instruction plus any specification or rules file it points the agent to, so open that file too: a rule of engagement may live there rather than in the prompt. If the contract binds the agent to constraints the oracle itself violates, flag it.
@@ -81,15 +81,15 @@ The data folder is the world the agent lives in. It must be necessary (task unso
 
 ## Checklist (copy verbatim into your report)
 
-- [ ] DS-1 input in environment/data/, non-empty; environment/ holds only Dockerfile and data/
+- [ ] DS-1 input in one or more named directories under environment/, each non-empty and COPYed; environment/ holds only the Dockerfile and those directories
 - [ ] DS-2 data necessary: task unsolvable without it
 - [ ] DS-3 every referenced file present, every claim about the data true
-- [ ] DS-4 no answers or answer-derivable content in environment/data/
+- [ ] DS-4 no answers or answer-derivable content in any environment/ input directory
 - [ ] DS-5 no template residue, no redacted-spec pattern
 - [ ] DS-6 data internally consistent with the task story
 - [ ] DS-7 no em/en dashes in text data
 - [ ] DS-8 Dockerfile copies nothing from tests/ or solution/
-- [ ] DS-9 input lands where the instruction says (conventionally /app/data)
+- [ ] DS-9 every input directory lands where the instruction says (conventionally /app/<dir>)
 - [ ] DS-10 every needed tool/library installed in the image
 - [ ] DS-11 offline contract respected (every layer, oracle included, runs with no network)
 - [ ] DS-12 no secrets, host paths, or machine-specific assumptions

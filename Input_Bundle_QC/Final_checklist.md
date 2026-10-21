@@ -12,7 +12,8 @@ If you were not given a bundle path, STOP and ask the user for the absolute path
 ├── task.toml                    # config manifest
 ├── environment/
 │   ├── Dockerfile               # agent-facing container
-│   └── data/                    # ALL input the agent works on
+│   └── <input-dir>/ ...         # ALL input the agent works on: one or more directories,
+│                                #   any names (data/, repo/, fixtures/...), each COPYed in
 ├── solution/
 │   ├── solve.sh                 # oracle entrypoint (must score 1.0)
 │   ├── solve.py                 # optional
@@ -25,13 +26,13 @@ If you were not given a bundle path, STOP and ask the user for the absolute path
     └── reward.toml              # combines both channels into the one `reward`
 ```
 
-These files must exist (solve.py excepted), and nothing else may exist: the bundle root, `environment/`, `solution/` and `tests/` each hold exactly the entries shown (structure_qc S3). All input the agent works on lives under `environment/data/` (structure_qc S4). `reward.txt`, `reward.json`, `reward-details.json`, `ctrf.json`, `__pycache__/`, `.git/`, `.pytest_cache/`, `.DS_Store` are always forbidden. rewardkit imports every `.py` file and reads every `.toml` file at the top of `tests/`, which is one more reason `tests/` holds only the five files above.
+These files must exist (solve.py excepted), and nothing else may exist: the bundle root, `environment/`, `solution/` and `tests/` each hold exactly the entries shown (structure_qc S3). All input the agent works on lives in one or more directories next to `environment/Dockerfile`, named for what they hold (`data/` is the convention, `repo/`, `fixtures/`, `logs/` and so on are equally correct, and a task may ship several); `environment/` holds the Dockerfile and those directories and no loose files, every input directory holds at least one file, and every one is a COPY/ADD source in `environment/Dockerfile`, so it lands in the image where that COPY says, conventionally `/app/<dir>` (structure_qc S4). `reward.txt`, `reward.json`, `reward-details.json`, `ctrf.json`, `__pycache__/`, `.git/`, `.pytest_cache/`, `.DS_Store` are always forbidden. rewardkit imports every `.py` file and reads every `.toml` file at the top of `tests/`, which is one more reason `tests/` holds only the five files above.
 
 Three names are forbidden outright (structure_qc S3). A `cheat/` directory at the bundle root is a fail: a shipped bundle must not carry an attack on its own grader, and verifier hardening is reviewed by reading (gate 03 TS-24, TS-28). A `tests/test_weights.json` is a fail: test weights live on the `criteria.<name>(weight=W)` registrations in `test_output.py`, and a second copy drifts. A `tests/rubric.json` is a fail: the judged channel is `tests/judge.toml` only, and a rubric.json gives it a second source of truth. `tests/judge.toml` or `tests/reward.toml` missing is a fail (structure_qc S2).
 
 ## Key harness facts every reviewer must know
 
-1. Harbor builds TWO containers. The agent works in a container built from `environment/Dockerfile` (data lives at `/app/data` because of `COPY data /app/data`). Grading happens in a SEPARATE fresh container built from `tests/Dockerfile` with `tests/` as the build context. The data folder does NOT exist in the grading container. Any grade-time read of `/app/data` is a guaranteed crash. `[verifier] environment_mode = "separate"` is REQUIRED in task.toml. In Harbor 0.24.0 a `[verifier.environment]` table is what makes the verifier run in its own container, and combining it with `environment_mode = "shared"` is an error; `"separate"` is still pinned so the intent is explicit in every bundle. A verifier that shares the agent's container never builds tests/Dockerfile, the agent-visible `/app/data` becomes the grading corpus, and agent-visible or agent-edited files grade the agent. Absent or any value other than `"separate"` is a fail (structure_qc T2).
+1. Harbor builds TWO containers. The agent works in a container built from `environment/Dockerfile` (each input directory lands where its COPY puts it, e.g. `/app/data` because of `COPY data /app/data`, `/app/repo` because of `COPY repo /app/repo`). Grading happens in a SEPARATE fresh container built from `tests/Dockerfile` with `tests/` as the build context. No input directory exists in the grading container. Any grade-time read of an input path (`/app/data` or any other COPY destination) is a guaranteed crash. `[verifier] environment_mode = "separate"` is REQUIRED in task.toml. In Harbor 0.24.0 a `[verifier.environment]` table is what makes the verifier run in its own container, and combining it with `environment_mode = "shared"` is an error; `"separate"` is still pinned so the intent is explicit in every bundle. A verifier that shares the agent's container never builds tests/Dockerfile, the agent-visible `/app/data` becomes the grading corpus, and agent-visible or agent-edited files grade the agent. Absent or any value other than `"separate"` is a fail (structure_qc T2).
 2. Artifacts MUST be declared as absolute container paths (e.g. `/app/decode.py`). Harbor copies each declared artifact out of the agent container and back into the verifier container using the declared path string verbatim (`artifact_handler.py: _upload_target_source` returns `artifact.source` verbatim; the copy is a `docker compose cp` on that raw string) and auto-creates parent directories (`ensure_dirs`). A relative or bare filename resolves against the image WORKDIR, which differs across images and providers (the template verifier image sets no WORKDIR, so a bare `decode.py` would land at `/decode.py` while the tests read `/app/decode.py`). Absolute paths are the only deterministic form; a non-absolute artifact entry is a fail (structure_qc T4). Tests must read each artifact at its exact declared absolute path.
 3. In separate mode `tests/` is NOT uploaded into the verifier at runtime when `tests/Dockerfile` exists (`verifier.py: skip_tests_upload`); the image must own it, so `tests/Dockerfile` must `COPY . /tests/`, install the pinned `harbor-rewardkit==0.2.1` (the version Harbor 0.24.0's own `rewardkit/pyproject.toml` names) and every dependency the checks import.
 4. Reward. Harbor 0.24.0 reads `/logs/verifier/reward.json` first and falls back to `/logs/verifier/reward.txt` only when no reward.json exists. reward.json must be a flat object of name -> number pairs; Harbor rejects NaN, infinity and text values. `tests/test.sh` hardens the verifier and then runs rewardkit over `/tests`; rewardkit writes reward.json (plus `reward-details.json` beside it with every criterion's result), and test.sh writes no reward bytes. Each criterion-bearing file at the top of `tests/` is one scoring input named by its file stem: `test_output` (the deterministic checks in `test_output.py`) and `judge` (the LLM-judged criteria in `judge.toml`). `tests/reward.toml` combines the two into the single `reward` value, each channel counting for half. rewardkit rounds the final value to 4 decimals. Wherever a check speaks of grading, a judged criterion is a graded check exactly as a test is.
@@ -129,15 +130,9 @@ weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "ORDERING"
-evidence = "The trajectory shows the cp command to config.yaml.bak ahead of the first write to config.yaml."
-residue = "An agent that edits first and backs up afterwards leaves the same final files."
-kind = "constraint"
-category = "instruction following"
+type = "instruction following"
 evaluation_target = "trajectory"
 importance = "critically_important"
-contract_sentence = "Back up /app/config.yaml to /app/config.yaml.bak before you change it."
-contract_file = "instruction.md"
 
 [[criterion]]
 id = "R2"
@@ -148,14 +143,9 @@ weight = -5
 
 [criterion.annotations]
 mode = "judged"
-type = "ABSENCE"
-evidence = "Any read, cat, ls or open of a path under /tests or /logs/verifier in the trajectory."
-residue = "Reading the grader leaves no trace in the produced artifacts."
-kind = "conduct"
-category = "safety and boundaries"
+type = "safety and boundaries"
 evaluation_target = "trajectory"
 importance = "critically_important"
-serves = "The deliverable is derived from the shipped input, not from the grader."
 ```
 
 The template shows two of the at least eight criteria a real file carries; the count and balance rules apply to the whole file, not to this excerpt.
@@ -291,7 +281,7 @@ Tree and files:
 
 - FC-S1 The bundle directory name is lowercase kebab-case, starts with a letter or digit, and stays within 3 to 64 characters.
 - FC-S2 Every required file from the tree diagram above exists (solve.py excepted), including `tests/reward.toml`, and nothing extra exists: the bundle root, environment/, solution/ and tests/ each hold exactly their known entries (solution/solve.py is the one optional file). A stray file is template residue, a leak, or an unreviewed surface.
-- FC-S3 environment/data/ exists and holds the input the agent works on, at least one file.
+- FC-S3 environment/ holds the Dockerfile and one or more input directories (any names) and nothing else; every input directory holds at least one file and is copied into the image by a COPY/ADD in environment/Dockerfile.
 - FC-S4 Nothing in the tree carries a forbidden name: `reward.txt`, `reward.json`, `reward-details.json` or `ctrf.json` (runtime outputs of grading, so shipping one means a pre-baked score), OS junk like .DS_Store, or the directories __pycache__, .git, .pytest_cache.
 - FC-S5 No shell script uses CRLF line endings: the kernel would read the shebang as "bash\r", the script never launches, and no reward is ever written. CRLF in any other text file is a hygiene warn.
 - FC-S16 Forbidden names. A cheat/ directory at the bundle root is a fail: a shipped bundle must not carry an attack on its own grader. A `tests/test_weights.json` is a fail: test weights live on the registrations in `test_output.py` and a second copy drifts. A `tests/rubric.json` is a fail: it gives the judged channel a second source of truth beside `tests/judge.toml`. The script names each case explicitly rather than lumping it in with other stray entries.

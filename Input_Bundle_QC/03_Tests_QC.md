@@ -20,9 +20,9 @@ The tests ARE the task. An agent that satisfies the contract but fails the tests
 
 ## The two-container rule (memorize this)
 
-Grading runs in a fresh container built FROM `tests/Dockerfile` with `tests/` as the build context. `/app/data` DOES NOT EXIST there. Declared artifacts are uploaded to their exact declared absolute paths (e.g. `/app/decode.py`); the harness copies the declared path string verbatim, which is why task.toml artifacts must be absolute. Therefore:
+Grading runs in a fresh container built FROM `tests/Dockerfile` with `tests/` as the build context. No agent input path (`/app/data`, or wherever environment/Dockerfile COPYs an input directory) EXISTS there. Declared artifacts are uploaded to their exact declared absolute paths (e.g. `/app/decode.py`); the harness copies the declared path string verbatim, which is why task.toml artifacts must be absolute. Therefore:
 
-- TS-1 Nothing under tests/ may unconditionally read `/app/data` at grade time. Guaranteed crash. Fail. Comments and docstrings that merely mention the path are fine (the script skips them), and a read behind an existence check or env override is safe (the guard falls through to a fallback when the path is absent) - not flagged.
+- TS-1 Nothing under tests/ may unconditionally read an agent input path (`/app/data` or any other input COPY destination) at grade time. Guaranteed crash. Fail. Comments and docstrings that merely mention the path are fine (the script skips them), and a read behind an existence check or env override is safe (the guard falls through to a fallback when the path is absent) - not flagged.
 - TS-2 `tests/Dockerfile` must `COPY . /tests/` (the image must own the test files: in separate mode Harbor 0.24.0 does not upload tests/ when tests/Dockerfile exists) and install exactly `harbor-rewardkit==0.2.1`, the version Harbor 0.24.0 pins. An unpinned, ranged or different version is a fail.
 - TS-3 `tests/Dockerfile` should `RUN mkdir -p /app` (reference-task convention). The harness auto-creates artifact parent dirs at upload time, so absence is a warn, not a crash.
 - TS-4 `tests/Dockerfile` must install every third-party package test_output.py imports other than rewardkit (mind pip aliases: yaml/pyyaml, PIL/pillow, sklearn/scikit-learn) and every tool the scripts invoke (`util-linux` for `setpriv` or `runuser`), on Python 3.12 or newer, which rewardkit requires. pytest is not required. The agent image's packages are NOT available here.
@@ -81,7 +81,7 @@ tests_qc.py decides these mechanically and owns the verdict on them. They are wr
 - TS-S4 Check functions and registrations map one-to-one in both directions. An unregistered check scores at rewardkit's default weight 1; a registration naming no check of this file pulls in a built-in or crashes the run; a double registration scores the check twice.
 - TS-S5 The weights differentiate: all weights being identical means the author never decided what matters most.
 - TS-S6 At least one positive and one negative check exist, naming matches sign in both directions (every `negative_*` check carries a negative weight and every negative weight belongs to a `negative_*` check), and the sum of absolute negative weights is at most the sum of positive weights. A naming mismatch silently inverts what the score means; negatives outweighing positives push the floor below -1.
-- TS-S7 Nothing under tests/ reads /app/data unconditionally. That directory does not exist in the verifier image in separate mode, so an unconditional read is a guaranteed crash at grade time. Reads behind an existence check or an environment switch are safe by design and are not findings.
+- TS-S7 Nothing under tests/ reads an agent input path (/app/data or any COPY destination of an input directory) unconditionally. Those directories do not exist in the verifier image in separate mode, so an unconditional read is a guaranteed crash at grade time. Reads behind an existence check or an environment switch are safe by design and are not findings.
 - TS-S8 test.sh ends with `exec rewardkit /tests --workspace /app --output /logs/verifier/reward.json` and writes no reward bytes itself. The script matches the rewardkit call and reward writes by pattern; read the whole script for any other path that writes or skips (TS-6).
 - TS-S9 test.sh contains no skip switches, never sources or executes anything from an agent-writable location, never lets an agent-writable directory shadow PATH, and never consults a pre-existing reward file. Each of these is a direct route for the agent into the grading shell or the score.
 - TS-S10 `tests/reward.toml` has the exact shape TS-10 states, and its two weights equal 0.5 divided by the registered positive total of test_output.py and 0.5 divided by the positive criterion total of judge.toml. The script recomputes the weights from the registrations; whether each registration is the weight the check deserves is yours (TS-20).
@@ -97,7 +97,7 @@ Everything else in this gate (semantic determinism, one property per test, negat
 
 - [ ] TS-0 tests_qc.py run, exit code and findings reported
 - [ ] TS-S1..TS-S15 tests_qc.py output read, and every failure it reports confirmed in the file and carried into the report
-- [ ] TS-1 no unconditional /app/data reads under tests/ (guarded reads are fine)
+- [ ] TS-1 no unconditional reads of agent input paths under tests/ (guarded reads are fine)
 - [ ] TS-2 tests/Dockerfile has COPY . /tests/, pins harbor-rewardkit==0.2.1 and sets LITELLM_LOCAL_MODEL_COST_MAP=True
 - [ ] TS-3 tests/Dockerfile has RUN mkdir -p /app (warn if absent)
 - [ ] TS-4 all check dependencies and invoked tools installed in the verifier image, Python >= 3.12
