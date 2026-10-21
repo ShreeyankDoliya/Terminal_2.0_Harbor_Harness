@@ -54,8 +54,6 @@ REQUIRED_PROVENANCE_KEYS = (
     "fix_patch_sha256",
     "solve_py_sha256",
     "language",
-    "authored_by",
-    "status",
 )
 
 
@@ -425,7 +423,17 @@ class TruthValidatorRejectionTests(unittest.TestCase):
 
     def test_missing_provenance_key_is_rejected(self) -> None:
         text = self.truth.read_text(encoding="utf-8")
-        self.truth.write_text(text.replace("\nauthored_by:", "\nauthor:", 1))
+        self.truth.write_text(text.replace("\nlanguage:", "\nlang:", 1))
+        self.assert_rejected("FAIL[§15.5]")
+
+    def test_authoring_attribution_is_rejected(self) -> None:
+        text = self.truth.read_text(encoding="utf-8")
+        self.truth.write_text(text.replace("\nlanguage:", "\nauthored_by: harbor-generator\nlanguage:", 1))
+        self.assert_rejected("FAIL[§15.5]")
+
+    def test_generation_narration_is_rejected(self) -> None:
+        text = self.truth.read_text(encoding="utf-8")
+        self.truth.write_text(text.replace("## Defect\n", "## Defect\n\nThis bundle was scaffolded by generate_bundle.py.\n", 1))
         self.assert_rejected("FAIL[§15.5]")
 
     def test_mismatched_instance_id_is_rejected(self) -> None:

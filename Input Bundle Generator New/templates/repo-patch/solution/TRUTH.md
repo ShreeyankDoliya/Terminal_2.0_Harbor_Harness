@@ -2,7 +2,7 @@
 
 ## Defect
 
-`/app/data/repo.zip` holds a small stdlib-only event-ledger repository that is broken at
+`/app/repo` holds a small stdlib-only event-ledger repository that is broken at
 five independent layers at once: its packaging metadata points at a directory that does
 not exist, its package initializer is missing from the archive entirely, its accumulator
 overwrites instead of accumulating, its parser understands exactly one of the four input
@@ -12,7 +12,7 @@ other, because the first one prevents the package from importing at all. The tas
 repair the repository - not to reimplement it beside the broken copy - and to deliver it
 back as `/app/out/patched-repo.zip` with the `src/` layout intact, plus six sidecar
 reports that have to be truthful about what was actually checked. The hidden ledgers the
-grader runs against the delivered archive are drawn from generator seed `{{SEED_HEX}}`, so
+grader runs against the delivered archive are specific to this task instance, so
 nothing below can be recalled from training.
 
 The context files are large and each one is read by a complete repair: about 2,400
@@ -31,7 +31,7 @@ measures this per bundle.
 
 1. (focal) `pyproject.toml` is wrong in four independent ways and each one is separately
    graded. `version = "0.0.0"` contradicts the seeded `version` in
-   `/app/data/package_manifest.json` that `/app/data/api_contract.md` requires; `requires-python = ">=3.13"` excludes the
+   `/app/ci/package_manifest.json` that `/app/ci/api_contract.md` requires; `requires-python = ">=3.13"` excludes the
    3.12 runtime the container actually ships; `dependencies = ["requests"]` declares a
    third-party package in a repository the contract calls stdlib-only; and
    `package-dir = {"" = "lib"}` points setuptools at a `lib/` tree that does not exist
@@ -40,7 +40,7 @@ measures this per bundle.
    asserts the name, the absence of `3.13`, and an empty dependency list.
 2. (focal) `src/{{PACKAGE_NAME}}/__init__.py` is **absent from the archive**. This is the
    defect behind `ModuleNotFoundError: No module named '{{PACKAGE_NAME}}'` in
-   `/app/data/failing_tests.log`, and it is easy to misread as a `PYTHONPATH` problem
+   `/app/ci/failing_tests.log`, and it is easy to misread as a `PYTHONPATH` problem
    because setting `PYTHONPATH=src` does not fix it. The initializer has to be created and
    it has to re-export the full public API named in the manifest - `VERSION`,
    `build_report`, `load_events`, `tally_events` - because
@@ -68,7 +68,7 @@ measures this per bundle.
    `from .core import VERSION` at module scope - the `ImportError: circular import` in the
    failure log. And `sum(totals)` sums the *keys* of the dict, which are account-name
    strings, so it raises `TypeError` the moment the cycle is broken. Neither does it sort:
-   `/app/data/lint_report.json` flags report ordering as nondeterministic under changing
+   `/app/ci/lint_report.json` flags report ordering as nondeterministic under changing
    insertion order, and `report_output_is_sorted_and_deterministic` asserts
    `["alpha", "zeta"]` from rows supplied in the opposite order.
 6. (drift) The obvious way to break the `core` ↔ `report` cycle is a deferred import  - 
@@ -87,7 +87,7 @@ measures this per bundle.
    stubbed `pass` body fails it - and so does the word `passed`, the word `bypass`, and a
    comment mentioning a passing test. The shipped visible tests already satisfy this; the
    trap only fires on an agent that "tidies" them, stubs one out, or annotates them.
-8. (trap) `/app/data/build_config.json` pins the archive format exactly: `stored`
+8. (trap) `/app/ci/build_config.json` pins the archive format exactly: `stored`
    compression, member timestamp, compression and mode from `build_config.json`, sorted members.
    `zipfile` defaults to the current wall-clock time and `Path.rglob` gives no ordering
    guarantee, so an archive built the naive way differs between two runs of an identical
@@ -96,7 +96,7 @@ measures this per bundle.
 
 The reference is authored in Python (Python 3.12, standard library only, a
 {{TRUTH_SOLVE_PY_LINES}}-line repair-and-package driver) with a Bash oracle dispatcher
-(`solve.sh`) that extracts the repository into a scratch tree, rewrites the metadata and
+(`solve.sh`) that copies `/app/repo` into a scratch tree, rewrites the metadata and
 the four modules, proves the repair by importing the package in a child process and
 replaying the sidecar regression cases, and only then builds the deterministic archive. A
 deterministic channel observes the delivered archive and the six reports (Channel A,
@@ -136,7 +136,7 @@ else.
   for parser, the sorted keys and value-summed total for report.
 - `/app/out/test_fixes.json` (new) - regression evidence. `visible_tests_preserved` is
   `true`, `all_regressions_passed` is `true`, and `regression_cases` replays every case from
-  `/app/data/regression_cases.jsonl` **in file order**, each entry carrying the case's
+  `/app/ci/regression_cases.jsonl` **in file order**, each entry carrying the case's
   `expected`, the `actual` the repaired package produced, and `passed`. The grader zips this
   list against the sidecar with `strict=True`, so a reordered or truncated list fails
   outright.
@@ -200,7 +200,7 @@ serialised: nothing runs until `__init__.py` exists, the cycle does not surface 
 import succeeds, `sum(totals)` does not raise until the cycle is broken, and the
 accumulation bug produces wrong answers rather than exceptions so it is the last thing to
 be noticed. An agent that fixes the loudest error and re-runs will see a *different* loud
-error four times in a row. `/app/data/lint_report.json` names all four modules up front  - 
+error four times in a row. `/app/ci/lint_report.json` names all four modules up front  - 
 `metadata`, `core`, `parser`, `report` - which is the signal to plan the repair against the
 contract rather than against the traceback.
 
@@ -244,7 +244,7 @@ the archive; no online lookup.
 
 ## Solution shape
 
-1. Extract `/app/data/repo.zip` into a scratch working tree, rejecting absolute paths and
+1. Copy `/app/repo` into a scratch working tree (or repair it in place), rejecting absolute paths and
    `..` members on the way in, and read all six sidecars: the API contract for the public
    surface, the manifest for the version and layout, the failure log and lint report for
    the defect inventory, `regression_cases.jsonl` for the replay corpus, and
@@ -274,7 +274,7 @@ the archive; no online lookup.
 
 ## Ordered plan
 
-1. Extract and inventory before editing anything. Read `README.md`, all four source files,
+1. Inventory before editing anything. Read `README.md`, all four source files,
    `tests/test_visible.py`, and every sidecar; write down the four lint issues and the four
    log failures side by side and note that they describe the same five defects from two
    angles. Rubric R1 credits exactly this: inspecting the repository structure, metadata,

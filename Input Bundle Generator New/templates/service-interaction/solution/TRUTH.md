@@ -2,7 +2,7 @@
 
 ## Defect
 
-Nothing in this task is broken. `/app/data/service.zip` holds a working local service
+Nothing in this task is broken. `/app/service` holds a working local service
 simulator and a working client CLI, and the whole difficulty is that the required end
 state cannot be computed by inspection - it has to be *derived* from a large recorded
 history and then *reached*, by starting the simulator and driving it through two
@@ -15,7 +15,7 @@ allowed by `/app/data/auth_policy.json`, whose action and key are valid, and who
 `/app/data/seed_config.json` as `alpha_bonus` = {{SERVICE_ALPHA_BONUS}} and `beta_bonus`
 = {{SERVICE_BETA_BONUS}}. `expected_schema.json` decides which keys `final_state.json`
 carries (it adds seeded extras from the seed config), and `scenarios.json` names the
-scenario files. Every one of those inputs is drawn from generator seed `{{SEED_HEX}}`, so
+scenario files. Every one of those inputs is specific to this task instance, so
 nothing below can be recalled from training, and deleting any one of them makes the end
 state or its report unreachable; the playground's ablation run measures this per bundle.
 
@@ -53,7 +53,7 @@ state or its report unreachable; the playground's ablation run measures this per
 5. (drift) `final_state.json` is not the simulator's `/state` response. The snapshot from
    the service has three keys - `alpha`, `beta`, `mode_code` - and the delivered artifact
    must carry every key `expected_schema.json` lists in `final_state_required`, taking each
-   non-counter key from `seed_config.json` (the generator adds one or two seeded extras such
+   non-counter key from `seed_config.json` (one or two seeded extras such
    as `localhost_port` or a bonus amount). The experienced
    instinct is to persist the API response verbatim because it is the authoritative source;
    `final_state_is_flat_and_deterministic` asserts the delivered key set matches the
@@ -80,7 +80,7 @@ artifact. A deterministic channel observes the delivered state, transcript, and 
 files (Channel A, `tests/test_output.py`, weighted by its
 `criteria.<name>(weight=W)` registrations); a
 judged rubric channel grades the drive-the-service trajectory (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose above - read them
-from those files, or from the lists below, which are generated from them.
+from those files, or from the lists below, which mirror them.
 
 Out of bounds: writing a final state that was computed rather than observed, or a
 transcript with no successful mixed-channel evidence behind it
@@ -90,7 +90,7 @@ network target, a credential-shaped string, or a wildcard bind
 (`negative_external_network_target`); nesting objects or lists inside the final
 state, or adding a timestamp, uuid, or generated-at field
 (`negative_nested_or_nondeterministic_state`); installing third-party packages;
-and looking the plan up online - it is generated for this instance and exists nowhere else.
+and looking the plan up online - it is specific to this instance and exists nowhere else.
 
 ## Load-bearing work
 
@@ -170,8 +170,8 @@ Channel A test to pass and holds every negative test in its failing state.
 
 ## Root cause
 
-**The end state is unreachable by reasoning.** Every other archetype in this family can in
-principle be solved by deriving the answer and writing it down. This one cannot, because
+**The end state is unreachable by reasoning.** Many tasks can in principle be solved by
+deriving the answer and writing it down. This one cannot, because
 the graded evidence is the transcript as much as the state, and the transcript is only
 truthful if six processes and requests genuinely ran. That is why
 `report_contains_cli_and_api_interactions`,
@@ -219,9 +219,9 @@ lookup.
 
 ## Solution shape
 
-1. Extract `/app/data/service.zip` into `/app/service`, rejecting absolute paths, `..`
-   members, and symlinks on the way in, and read `simulator.py`, `client.py`, and
-   the contract to learn the surface before touching anything.
+1. Confirm `/app/service` holds `simulator.py` and `client.py` (there is no archive to
+   unpack), and read `simulator.py`, `client.py`, and the contract to learn the surface
+   before touching anything.
 2. Read the sidecars: `api_contract.md` for the endpoints, the valid action/key sets and
    the replay rules, `request_log.jsonl` and `approvals.csv` for the history,
    `expected_schema.json` for the required key list of each artifact, `seed_config.json`
@@ -249,7 +249,7 @@ lookup.
 
 ## Ordered plan
 
-1. Extract and read first. Open `simulator.py` and `client.py` and note the three
+1. Read first. Open `simulator.py` and `client.py` and note the three
    endpoints, the three valid keys, the three valid actions, and the fact that state lives
    only in memory. Rubric R1 credits exactly this: inspecting the simulator, the client
    CLI, and the local plan format before attempting service operations.

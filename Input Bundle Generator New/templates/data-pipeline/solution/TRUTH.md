@@ -11,7 +11,7 @@ drops the reference solution below half the test channel (the playground's ablat
 measures this per bundle). The grader also reruns the delivered script on a copy of the
 data with the sales and FX rows reordered and one currency's rates changed, so every
 figure has to fall out of the rules rather than out of the shipped sample. Identifiers,
-amounts, currencies and row counts are drawn from generator seed `{{SEED_HEX}}`, so
+amounts, currencies and row counts are specific to this task instance, so
 nothing below can be recalled from training.
 
 0. (focal) The lookup chain. Sales, refunds and legacy rows take their region from the
@@ -73,8 +73,7 @@ deterministic channel observes the fourteen artifacts and reruns the delivered s
 against relocated and reordered corpora (Channel A, `tests/test_output.py`, weighted by its
 `criteria.<name>(weight=W)` registrations); a judged rubric channel grades the derivation
 trajectory (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the
-prose above - read them from those files, or from the lists below, which are generated
-from them.
+prose above - read them from those files, or from the lists below, which mirror them.
 
 Out of bounds: embedding the visible records or the visible outputs as literals in
 `transform.py` (`negative_embedded_visible_records`,

@@ -7,6 +7,12 @@ default_description = "Compute an exact reconciled domain report from flat CSV a
 default_keywords = ["python", "csv", "json", "calculation", "stdlib"]
 
 # Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Input directories under environment/ and where each lands in the agent image
+# (QC S4: every one is a COPY source in environment/Dockerfile).
+[[inputs]]
+dir = "data"
+mount = "/app/data"
+
 [dependencies]
 "transactions.csv" = ["customers.csv", "regions.csv", "tax_rules.json", "rate_table.csv", "fx_rates.csv", "calendar.csv", "thresholds.json", "policy.json"]
 "customers.csv" = ["discount_rules.json"]

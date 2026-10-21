@@ -21,4 +21,5 @@ RUN python3.12 -m venv /opt/openhands-sdk-venv \
     && /opt/openhands-sdk-venv/bin/python -c "import openhands.sdk, openhands.tools" \
     && chmod -R a+rX /opt/openhands-sdk-venv
 RUN mkdir -p /app && chown 1000:1000 /app
+COPY service /app/service
 COPY data /app/data

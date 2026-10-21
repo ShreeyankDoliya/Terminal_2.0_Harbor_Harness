@@ -11,6 +11,12 @@ ablation_max = 0.85
 default_keywords = ["python", "performance", "optimization", "stdlib", "benchmarking"]
 
 # Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Input directories under environment/ and where each lands in the agent image
+# (QC S4: every one is a COPY source in environment/Dockerfile).
+[[inputs]]
+dir = "data"
+mount = "/app/data"
+
 [dependencies]
 "events.csv" = ["accounts.csv", "rules.json", "thresholds.json", "baseline_metrics.json", "cost_model.json", "hardware_profile.json", "query_plan.json", "index_config.json"]
 "workload_peak.csv" = ["accounts.csv", "rules.json", "thresholds.json", "baseline_metrics.json", "cost_model.json", "hardware_profile.json", "query_plan.json", "index_config.json"]

@@ -1,12 +1,13 @@
 # Local Service API Contract
 
-The {{FORMAT_TAG}} simulator binds to localhost only. Use `GET /health` to wait
+The {{FORMAT_TAG}} simulator (`/app/service/simulator.py`, started with
+`--host 127.0.0.1 --port <localhost_port from seed_config.json>`) binds to localhost only. Use `GET /health` to wait
 for readiness, `POST /apply` with JSON fields `action`, `key`, and `amount` for
 state transitions, and `GET /state` for the final snapshot.
 
 Valid actions are `add`, `multiply`, and `set`. Valid keys are `alpha`, `beta`,
 and `mode_code`. The simulator starts with all three at `0`. The client CLI
-(`client.py <action> <key> <amount>`) sends the same `POST /apply` call.
+(`/app/service/client.py <action> <key> <amount>`) sends the same `POST /apply` call.
 
 ## Operation plan
 

@@ -8,15 +8,22 @@ default_description = "Repair the shipped stdlib-only Python repository, preserv
 # repaired package on verifier-generated ledgers, which no context file can
 # affect, so deleting one context file costs only the checks that read it.
 ablation_max = 0.9
+datagen_input = "ci"
 default_keywords = ["python", "repo-patch", "debugging", "source-repair", "stdlib"]
 
-[[source_archives]]
-source = "environment/data/repo"
-output = "environment/data/repo.zip"
+# Input directories under environment/ and where each lands in the agent image
+# (QC S4: every one is a COPY source in environment/Dockerfile).
+[[inputs]]
+dir = "repo"
+mount = "/app/repo"
+
+[[inputs]]
+dir = "ci"
+mount = "/app/ci"
 
 # Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
 [dependencies]
-"repo.zip" = ["package_manifest.json", "build_config.json", "api_contract.md"]
+"repo" = ["package_manifest.json", "build_config.json", "api_contract.md"]
 "failing_tests.log" = ["regression_cases.jsonl"]
-"lint_report.json" = ["repo.zip"]
-"regression_cases.jsonl" = ["repo.zip"]
+"lint_report.json" = ["repo"]
+"regression_cases.jsonl" = ["repo"]

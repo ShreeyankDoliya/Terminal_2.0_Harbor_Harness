@@ -9,4 +9,5 @@ RUN python3.12 -m venv /opt/openhands-sdk-venv \
     && chmod -R a+rX /opt/openhands-sdk-venv
 RUN mkdir -p /app && chown 1000:1000 /app
 WORKDIR /app
-COPY data /app/data
+COPY --chown=1000:1000 repo /app/repo
+COPY ci /app/ci

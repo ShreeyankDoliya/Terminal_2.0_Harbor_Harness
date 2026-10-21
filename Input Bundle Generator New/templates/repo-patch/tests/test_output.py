@@ -41,7 +41,7 @@ _DATA_CACHE: list[Path] = []
 
 
 def _data_dir() -> Path:
-    """The agent's /app/data, rebuilt here: the verifier container never has it."""
+    """The agent's /app/ci, rebuilt here: the verifier container never has it."""
     if not _DATA_CACHE:
         root = Path(tempfile.mkdtemp(prefix="shipped-data-"))
         for rel, blob in _SHIPPED_DATA.items():

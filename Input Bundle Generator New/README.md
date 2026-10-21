@@ -119,15 +119,38 @@ runs read exactly `1.000`, and nop reads exactly `0.000`.
   `reward.toml`. `test_output.py` registers rewardkit `@criterion` checks with
   `criteria.<name>(weight=W)`; `judge.toml` carries the pinned `[judge]` header,
   including `atif-trajectory = "/logs/agent/trajectory.json"`, and at least 8
-  `[[criterion]]` tables.
+  `[[criterion]]` tables, each with a `[criterion.annotations]` table of
+  exactly `mode`, `type` (the criterion's category), `evaluation_target` and
+  `importance` (QC J6/J7).
 - `tests/reward.toml` is computed at scaffold time: each channel weighs
   `0.5 / its positive total`. The generator refuses to write a bundle whose
   `judge.toml` header drifts or whose weights in either channel leave the locked
   `{5,3,1,-1,-3,-5}` scale, lack a positive or a negative, or let negatives
   outweigh positives.
+- The agent's input lives in one or more input directories next to
+  `environment/Dockerfile`, named for what they hold. Each archetype declares them in
+  `archetype.toml`, and each must be copied by the Dockerfile to its mount (QC S3/S4):
+
+  ```toml
+  datagen_input = "ci"          # where datagen.py writes; default: the first input
+
+  [[inputs]]
+  dir = "repo"                  # environment/repo/  -> COPY --chown=1000:1000 repo /app/repo
+  mount = "/app/repo"
+
+  [[inputs]]
+  dir = "ci"                    # environment/ci/    -> COPY ci /app/ci
+  mount = "/app/ci"
+  ```
+
+  Without `[[inputs]]` the archetype gets the single `data` -> `/app/data`. The
+  generator refuses a bundle whose `environment/` holds anything else, an empty input
+  directory, or a missing/mismatched COPY. repo-patch ships `repo/` + `ci/`,
+  service-interaction `service/` + `data/`; the others use `data/`.
 - Checks that recompute expectations from the shipped input read an embedded copy of
-  `environment/data` (the `{{SHIPPED_DATA}}` token in `test_output.py`), because the
-  verifier container never has `/app/data`.
+  it, because the verifier container has no input directory: `{{SHIPPED_DATA}}` in
+  `test_output.py` becomes the `datagen_input` directory and `{{SHIPPED:<dir>}}` any
+  other declared input.
 - `environment/Dockerfile` gives uid 1000 ownership of `/app`, because
   `[agent] user = "1000:1000"` runs the agent and the oracle as that uid.
   It also creates that uid 1000 `agent` account with `HOME=/home/agent` (QC S10) and
@@ -155,16 +178,22 @@ OPENAI_API_KEY=... python3 playground.py ../Tasks_INPUT/my-new-task/ --model
 Never edits the bundle. Exit 0 when nothing FAILs.
 
 - Static: every output path in `instruction.md` is graded (A1); keys the tests read
-  appear in agent-visible files (A2, warn); judge `contract_sentence`s are verbatim in
-  the instruction (A3); every data file is named by the instruction or a spec (A4);
+  appear in agent-visible files (A2, warn); every input file is named by the instruction or a spec (A4);
   inputs total at least 20,000 lines and every record file (csv/tsv/jsonl/txt/log) at
   least 2,000 (A5); the four QC scripts report no FAIL.
 - Docker, on `exe_copy.py` tests-only copies: oracle exactly 1.0, nop exactly 0.0,
-  stub near zero, and ablation: the oracle is rerun once per data file with that file
-  deleted from `/app/data` and must score at most the archetype's `ablation_max`
+  stub near zero, and ablation: the oracle is rerun once per input unit (each file of a
+  flat input directory, or a whole directory that holds a tree, such as `repo/`) with
+  that unit deleted from the image, and must score at most the archetype's `ablation_max`
   (`archetype.toml`, default 0.5). Archetypes whose tests grade mostly on
   verifier-generated data declare a higher ceiling, because no shipped file can affect
   that weight. This is a local check; it does not replace Harbor Step 10.
+  `--ablation sample` (default) reruns one unit per input directory plus up to 8 more
+  picked from the data hash, so a bundle costs about 12 container runs instead of one
+  per file; `--ablation full` reruns every unit (use it once, for final sign-off) and
+  `off` skips it. A full pass recorded in memory for identical input data is reused.
+  `--jobs N` runs ablation containers in parallel. The report always says which mode
+  ran (`D4-ablation`).
 - `--model` (advisory) sends the agent-visible files, the grader and the QC gate 01/05
   alignment checks to the judge model and prints its findings. It uploads bundle
   content to api.openai.com.
@@ -321,7 +350,7 @@ describe.
 | `{{TRUTH_SOLVE_SH_SHA256}}` / `{{TRUTH_SOLVE_PY_SHA256}}` | sha256 of the generated `solution/solve.sh` / `solve.py` |
 | `{{TRUTH_SOLVE_PY_LINES}}` | line count of the generated `solution/solve.py` |
 | `{{TRUTH_ARTIFACT_COUNT}}` / `{{TRUTH_ARTIFACT_LIST}}` | `[task] artifacts` in the generated `task.toml` |
-| `{{TRUTH_DATA_FILE_COUNT}}` / `{{TRUTH_DATA_FILE_LIST}}` | the generated `environment/data/` tree |
+| `{{TRUTH_DATA_FILE_COUNT}}` / `{{TRUTH_DATA_FILE_LIST}}` | every file of every input directory, at its image path |
 | `{{TRUTH_TEST_COUNT}}`, `{{TRUTH_POSITIVE_COUNT}}`, `{{TRUTH_NEGATIVE_COUNT}}` | `criteria.<name>(weight=W)` in `tests/test_output.py` |
 | `{{TRUTH_POSITIVE_TOTAL}}`, `{{TRUTH_NEGATIVE_TOTAL}}` | signed weight sums from the `tests/test_output.py` registrations |
 | `{{TRUTH_REWARD_FLOOR}}`, `{{TRUTH_REWARD_RANGE}}` | derived from those two totals |

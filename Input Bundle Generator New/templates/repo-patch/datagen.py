@@ -1,7 +1,8 @@
 """Seeded repair context for the repo-patch archetype.
 
-The repository itself (environment/data/repo -> repo.zip) is a template. This
-writes the five context files around it, each of which a complete repair reads:
+The repository itself (environment/repo -> /app/repo) is a template. This
+writes the five CI/context files into environment/ci (-> /app/ci) next to the
+contract, each of which a complete repair reads:
 
   package_manifest.json  the version the package and pyproject must carry
   build_config.json      archive timestamp, compression and member mode

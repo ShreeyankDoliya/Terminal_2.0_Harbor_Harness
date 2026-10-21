@@ -37,15 +37,6 @@ def _write_json(path: Path, payload: Any) -> None:
     path.write_text(json.dumps(payload, sort_keys=True, indent=2) + "\n", encoding="utf-8")
 
 
-def _safe_extract(zf: zipfile.ZipFile, dest: Path) -> None:
-    base = dest.resolve()
-    for info in zf.infolist():
-        target = (dest / info.filename).resolve()
-        if target != base and not target.is_relative_to(base):
-            raise RuntimeError("unsafe archive member")
-    zf.extractall(dest)
-
-
 def _zip_dir(src: Path, out: Path, archive: dict[str, Any]) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     method = zipfile.ZIP_DEFLATED if archive["compression"] == "deflated" else zipfile.ZIP_STORED
@@ -95,13 +86,12 @@ def _case_payload_text(case: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    data = APP_ROOT / "data"
+    data = APP_ROOT / "ci"
     inputs = _read_inputs(data)
     work = Path(tempfile.mkdtemp(prefix="repo-patch-"))
     repo = work / "repo"
     try:
-        with zipfile.ZipFile(data / "repo.zip") as zf:
-            _safe_extract(zf, repo)
+        shutil.copytree(APP_ROOT / "repo", repo, ignore=shutil.ignore_patterns("__pycache__"))
 
         manifest = inputs["manifest"]
         _write(repo / "pyproject.toml", f'''[project]\nname = "{PACKAGE}"\nversion = "{manifest["version"]}"\nrequires-python = "{manifest["requires_python"]}"\ndependencies = []\n\n[tool.setuptools.packages.find]\nwhere = ["src"]\n''')

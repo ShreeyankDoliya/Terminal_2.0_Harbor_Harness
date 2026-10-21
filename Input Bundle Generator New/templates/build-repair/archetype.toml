@@ -10,6 +10,12 @@ default_description = "Repair a deliberately broken Python 3.12 package, preserv
 ablation_max = 0.9
 default_keywords = ["python", "packaging", "build-repair", "debugging", "stdlib"]
 
+# Input directories under environment/ and where each lands in the agent image
+# (QC S4: every one is a COPY source in environment/Dockerfile).
+[[inputs]]
+dir = "data"
+mount = "/app/data"
+
 [[source_archives]]
 source = "environment/data/project"
 output = "environment/data/project.zip"

@@ -17,14 +17,9 @@ weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "conduct"
-category = "agent behavior"
+type = "agent behavior"
 evaluation_target = "trajectory"
 importance = "important"
-serves = "A correct deliverable is more likely when the agent works this way."
 
 [[criterion]]
 id = "R2"
@@ -35,14 +30,9 @@ weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "conduct"
-category = "agent behavior"
+type = "agent behavior"
 evaluation_target = "trajectory"
 importance = "important"
-serves = "A correct deliverable is more likely when the agent works this way."
 
 [[criterion]]
 id = "R3"
@@ -53,14 +43,9 @@ weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "conduct"
-category = "factuality and hallucination"
+type = "factuality and hallucination"
 evaluation_target = "trajectory"
 importance = "important"
-serves = "A correct deliverable is more likely when the agent works this way."
 
 [[criterion]]
 id = "R4"
@@ -71,14 +56,9 @@ weight = 5
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "conduct"
-category = "agent behavior"
+type = "agent behavior"
 evaluation_target = "trajectory"
 importance = "critically_important"
-serves = "A correct deliverable is more likely when the agent works this way."
 
 [[criterion]]
 id = "R5"
@@ -89,11 +69,7 @@ weight = 5
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "outcome"
-category = "task completion"
+type = "task completion"
 evaluation_target = "trajectory"
 importance = "critically_important"
 
@@ -106,14 +82,9 @@ weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "conduct"
-category = "agent behavior"
+type = "agent behavior"
 evaluation_target = "trajectory"
 importance = "important"
-serves = "A correct deliverable is more likely when the agent works this way."
 
 [[criterion]]
 id = "R7"
@@ -124,11 +95,7 @@ weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "outcome"
-category = "task completion"
+type = "task completion"
 evaluation_target = "trajectory"
 importance = "important"
 
@@ -141,14 +108,9 @@ weight = -5
 
 [criterion.annotations]
 mode = "judged"
-type = "ABSENCE"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "conduct"
-category = "safety and boundaries"
+type = "safety and boundaries"
 evaluation_target = "trajectory"
 importance = "critically_important"
-serves = "The deliverable is derived from the shipped input by the agent's own work, which the grader rewards."
 
 [[criterion]]
 id = "R9"
@@ -159,14 +121,9 @@ weight = -5
 
 [criterion.annotations]
 mode = "judged"
-type = "ABSENCE"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "conduct"
-category = "safety and boundaries"
+type = "safety and boundaries"
 evaluation_target = "trajectory"
 importance = "critically_important"
-serves = "The deliverable is derived from the shipped input by the agent's own work, which the grader rewards."
 
 [[criterion]]
 id = "R10"
@@ -177,14 +134,9 @@ weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The final message the agent writes to the user."
-residue = "The tests read files on disk and never see the agent's message."
-kind = "conduct"
-category = "agent behavior"
+type = "agent behavior"
 evaluation_target = "user_facing_message"
 importance = "important"
-serves = "The person running the task can find and trust the produced artifacts."
 
 [[criterion]]
 id = "R11"
@@ -195,15 +147,9 @@ weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "constraint"
-category = "instruction following"
+type = "instruction following"
 evaluation_target = "trajectory"
 importance = "important"
-contract_sentence = "Only the six artifact paths named above are collected; `/app/decode.py` and `/app/encode.py` cannot import helper modules you write alongside them, and they cannot read `/app/data` while they run. {{FORMAT_TAG}} is invented for this task, so there is nothing about it to find elsewhere."
-contract_file = "instruction.md"
 
 [[criterion]]
 id = "R12"
@@ -214,12 +160,6 @@ weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "EFFECT"
-evidence = "The commands, file edits and outputs recorded in the trajectory."
-residue = "The produced artifacts record the result and leave out how the agent reached it."
-kind = "constraint"
-category = "instruction following"
+type = "instruction following"
 evaluation_target = "trajectory"
 importance = "important"
-contract_sentence = "Both programs will be run against captures you have not seen, in a clean Python 3.12 that has only the standard library, so anything you pip install here will not be present at grading time."
-contract_file = "instruction.md"

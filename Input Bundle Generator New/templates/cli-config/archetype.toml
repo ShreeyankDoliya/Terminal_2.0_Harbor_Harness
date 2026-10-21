@@ -6,6 +6,12 @@ min_outputs = 6
 default_description = "Repair a local Python CLI, configure it offline for deterministic operation, and emit flat JSON configuration plus a truthful command report."
 default_keywords = ["python", "cli", "configuration", "debugging", "stdlib"]
 
+# Input directories under environment/ and where each lands in the agent image
+# (QC S4: every one is a COPY source in environment/Dockerfile).
+[[inputs]]
+dir = "data"
+mount = "/app/data"
+
 [[source_archives]]
 source = "environment/data/tool"
 output = "environment/data/tool.zip"

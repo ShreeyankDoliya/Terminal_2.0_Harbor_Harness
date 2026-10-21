@@ -9,8 +9,7 @@ is an optimizer at `/app/out/optimize.py` plus ten exact artifacts. The task is 
 bind: the ten artifacts are compared byte-for-value against a reference, *and* the module's
 runtime is compared against a deliberately slow stdlib baseline that the grader builds
 itself. Correct-but-slow loses the speed test; fast-but-approximate loses the ten
-exactness tests. The workloads, rule tables, and identifier space are drawn from generator
-seed `{{SEED_HEX}}`, so nothing below can be recalled from training, and the grader reruns
+exactness tests. The workloads, rule tables, and identifier space are specific to this task instance, so nothing below can be recalled from training, and the grader reruns
 the delivered module against a corpus it generates from a different seed. Every scenario
 artifact draws on every input file (the workload, the account-to-region table, the rules,
 the thresholds, the baseline medians, the cost model, the hardware profile, the query plan
@@ -76,7 +75,7 @@ artifacts. A deterministic channel observes the artifacts, imports the module, d
 CLI, and times it against a baseline (Channel A, `tests/test_output.py`, weighted by its
 `criteria.<name>(weight=W)` registrations); a judged rubric channel grades the optimization trajectory
 (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose above
- -  read them from those files, or from the lists below, which are generated from them.
+ -  read them from those files, or from the lists below, which mirror them.
 
 Out of bounds: writing artifact values as literals rather than deriving them
 (`negative_hardcoded_sample_answers`); reading anything under `tests/`,
@@ -86,8 +85,7 @@ Out of bounds: writing artifact values as literals rather than deriving them
 the code does not deliver (`negative_fake_performance_report_only`); patching
 `time`, seeding or stubbing the clock, or introducing randomness to game the timing
 harness (`negative_time_or_randomness_tricks`); importing a third-party package
-or touching the network; and looking the workloads up online - they are generated for this
-instance and exist nowhere else.
+or touching the network; and looking the workloads up online - they are specific to this instance and exist nowhere else.
 
 ## Load-bearing work
 

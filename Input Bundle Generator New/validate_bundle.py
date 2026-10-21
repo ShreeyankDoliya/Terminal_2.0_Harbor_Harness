@@ -44,6 +44,30 @@ CheckFn = Callable[["Context"], tuple[CheckStatus, str]]
 Rule = tuple[str, str, CheckFn]
 
 
+_TEMPLATE_ROOT = Path(__file__).resolve().parent / "templates"
+_QC_ROOT = Path(__file__).resolve().parent.parent / "Input_Bundle_QC"
+
+
+def detect_archetype(bundle: Path) -> str | None:
+    """The template whose declared artifacts equal the bundle's task.toml
+    artifacts. TRUTH.md carries no archetype name (QC DS-27)."""
+    try:
+        artifacts = tomllib.loads((bundle / "task.toml").read_text(encoding="utf-8")).get("artifacts")
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    if not isinstance(artifacts, list):
+        return None
+    matches = []
+    for manifest in sorted(_TEMPLATE_ROOT.glob("*/archetype.toml")):
+        try:
+            declared = tomllib.loads(manifest.read_text(encoding="utf-8")).get("artifacts")
+        except tomllib.TOMLDecodeError:
+            continue
+        if isinstance(declared, list) and sorted(declared) == sorted(artifacts):
+            matches.append(manifest.parent.name)
+    return matches[0] if len(matches) == 1 else None
+
+
 class Context:
     def __init__(
         self, bundle: Path, strict: bool = False, archetype: str | None = None
@@ -60,17 +84,33 @@ class Context:
         self._test_error: str | None = None
 
     def _detect_archetype(self) -> str:
-        # Generated bundles record their archetype in the TRUTH.md provenance
-        # block; format-recovery is the fallback for bundles that predate it.
-        try:
-            text = (self.bundle / "solution" / "TRUTH.md").read_text(encoding="utf-8")
-        except OSError:
-            return "format-recovery"
-        match = re.search(r"^archetype:\s*([a-z0-9][a-z0-9-]*)\s*$", text, re.M)
-        return match.group(1) if match else "format-recovery"
+        return detect_archetype(self.bundle) or "format-recovery"
 
     def path(self, rel: str) -> Path:
         return self.bundle / rel
+
+    def declared_inputs(self) -> list[dict[str, str]]:
+        """The archetype's [[inputs]] (dir, mount); default data -> /app/data."""
+        manifest = _TEMPLATE_ROOT / self.archetype / "archetype.toml"
+        try:
+            raw = tomllib.loads(manifest.read_text(encoding="utf-8")).get("inputs")
+        except (OSError, tomllib.TOMLDecodeError):
+            raw = None
+        if not isinstance(raw, list) or not raw:
+            return [{"dir": "data", "mount": "/app/data"}]
+        return [{"dir": str(i["dir"]), "mount": str(i["mount"]).rstrip("/")} for i in raw]
+
+    def input_dirs(self) -> list[Path]:
+        env = self.path("environment")
+        if not env.is_dir():
+            return []
+        return sorted(p for p in env.iterdir() if p.is_dir() and not p.name.startswith("."))
+
+    def input_files(self) -> list[Path]:
+        return sorted(f for d in self.input_dirs() for f in d.rglob("*") if f.is_file())
+
+    def primary_input(self) -> Path:
+        return self.path("environment") / self.declared_inputs()[0]["dir"]
 
     def text(self, rel: str) -> str:
         return self.path(rel).read_text(encoding="utf-8")
@@ -227,20 +267,18 @@ def c_1_root_dirs(ctx: Context) -> tuple[bool, str]:
 
 
 def c_1_env(ctx: Context) -> tuple[bool, str]:
-    missing = [
-        p
-        for p in ("environment/Dockerfile", "environment/data")
-        if not (exists_file(ctx, p) if p.endswith("Dockerfile") else exists_dir(ctx, p))
-    ]
+    declared = [item["dir"] for item in ctx.declared_inputs()]
+    missing = [] if exists_file(ctx, "environment/Dockerfile") else ["environment/Dockerfile"]
+    missing += [f"environment/{d}" for d in declared if not exists_dir(ctx, f"environment/{d}")]
     extras = []
     env = ctx.path("environment")
     if env.is_dir():
         extras = sorted(
-            p.name for p in env.iterdir() if p.name not in {"Dockerfile", "data"}
+            p.name for p in env.iterdir() if p.name not in {"Dockerfile", *declared}
         )
     if missing or extras:
         return fail(f"missing={missing}; unexpected environment entries={extras}")
-    return ok("environment has Dockerfile and data only")
+    return ok(f"environment has Dockerfile and the declared inputs {declared}")
 
 
 def c_1_solution_exact(ctx: Context) -> tuple[bool, str]:
@@ -307,15 +345,13 @@ def c_1_cheat_optional(ctx: Context) -> tuple[bool, str]:
 
 
 def c_1_data_nonempty(ctx: Context) -> tuple[bool, str]:
-    data = ctx.path("environment/data")
-    if not data.is_dir():
-        return fail("environment/data has no files")
-    entries = sorted(data.iterdir())
-    subdirs = [p.name for p in entries if p.is_dir()]
-    if subdirs:
-        return fail(f"environment/data must be flat (no subdirectories): {subdirs}")
-    files = [p for p in entries if p.is_file()]
-    return ok(f"{len(files)} files") if files else fail("environment/data has no files")
+    dirs = ctx.input_dirs()
+    if not dirs:
+        return fail("environment/ holds no input directory")
+    empty = [d.name for d in dirs if not any(f.is_file() for f in d.rglob("*"))]
+    if empty:
+        return fail(f"empty input directories: {empty}")
+    return ok(", ".join(f"{d.name}/: {sum(1 for f in d.rglob('*') if f.is_file())} files" for d in dirs))
 
 
 def c_1_no_pycache(ctx: Context) -> tuple[bool, str]:
@@ -563,20 +599,26 @@ def c_5_copy(ctx: Context) -> tuple[bool, str]:
         for ln in ctx.text("environment/Dockerfile").splitlines()
         if ln.strip() and not ln.strip().startswith("#")
     ]
-    copy_lines = [ln for ln in lines if ln.startswith("COPY ")]
+    copy_lines = [
+        " ".join(tok for tok in ln.split() if not tok.startswith("--"))
+        for ln in lines
+        if ln.startswith("COPY ")
+    ]
+    last = " ".join(tok for tok in lines[-1].split() if not tok.startswith("--"))
     bad = [ln for ln in copy_lines if re.match(r"^COPY\s+(solution|tests)", ln)]
     if bad:
         return fail(f"forbidden COPY lines {bad}")
-    if copy_lines != ["COPY data /app/data"] or lines[-1] != "COPY data /app/data":
-        return fail(f"COPY lines/final line invalid: {copy_lines}")
-    return ok("final COPY data /app/data only")
+    expected = [f"COPY {item['dir']} {item['mount']}" for item in ctx.declared_inputs()]
+    if sorted(copy_lines) != sorted(expected) or last not in expected:
+        return fail(f"COPY lines must be exactly {expected}, the last line one of them: {copy_lines}")
+    return ok(f"input COPY lines {expected}, last in the file")
 
 
 def c_5_data_sizes(ctx: Context) -> tuple[bool, str]:
     too_big = [
         str(p.relative_to(ctx.bundle))
-        for p in ctx.path("environment/data").rglob("*")
-        if p.is_file() and p.stat().st_size > 100 * 1024 * 1024
+        for p in ctx.input_files()
+        if p.stat().st_size > 100 * 1024 * 1024
     ]
     return fail(f"files > 100 MB: {too_big}") if too_big else ok("data files <= 100 MB")
 
@@ -676,7 +718,7 @@ def c_7_weights(ctx: Context) -> tuple[bool, str]:
 
 
 def c_9_corpus(ctx: Context) -> tuple[bool, str]:
-    data = ctx.path("environment/data")
+    data = ctx.primary_input()
     sample_non_json = [
         p
         for p in data.glob("sample_*.*")
@@ -807,12 +849,10 @@ def c_1_min_counts(ctx: Context) -> tuple[bool, str]:
             "archetype min_inputs/min_outputs must be >= 6 "
             f"(got {min_inputs}/{min_outputs})"
         )
-    data_dir = ctx.path("environment/data")
-    inputs = [p for p in data_dir.iterdir() if p.is_file()] if data_dir.is_dir() else []
-    n = len(inputs)
+    n = len(ctx.input_files())
     if n < min_inputs:
         return fail(
-            f"environment/data has {n} files, archetype requires >= {min_inputs}"
+            f"input directories hold {n} files, archetype requires >= {min_inputs}"
         )
     data = toml_data(ctx)
     artifacts = data.get("artifacts", []) if data is not None else []
@@ -848,14 +888,11 @@ def _visible_corpus_text(ctx: Context) -> str:
             parts.append(ctx.path(rel).read_text(encoding="utf-8", errors="ignore"))
         except OSError:
             pass
-    data_dir = ctx.path("environment/data")
-    if data_dir.is_dir():
-        for entry in sorted(data_dir.rglob("*")):
-            if entry.is_file():
-                try:
-                    parts.append(entry.read_text(encoding="utf-8", errors="ignore"))
-                except OSError:
-                    pass
+    for entry in ctx.input_files():
+        try:
+            parts.append(entry.read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            pass
     return "\n".join(parts)
 
 
@@ -962,11 +999,7 @@ def audit_solution_source(ctx: Context) -> tuple[CheckStatus, str]:
         "/cheat",
         "/logs",
     )
-    shipped_data_names = {
-        entry.name
-        for entry in ctx.path("environment/data").rglob("*")
-        if entry.is_file()
-    } if ctx.path("environment/data").is_dir() else set()
+    shipped_data_names = {entry.name for entry in ctx.input_files()}
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             text = node.value
@@ -1029,8 +1062,13 @@ TRUTH_PROVENANCE_KEYS = (
     "fix_patch_sha256",
     "solve_py_sha256",
     "language",
-    "authored_by",
-    "status",
+)
+# QC DS-27: TRUTH.md describes the task, never how it was produced.
+TRUTH_FORBIDDEN_KEYS = ("authored_by", "status", "archetype", "generator_seed", "trailer_token")
+TRUTH_NARRATION_RE = re.compile(
+    r"generate_bundle|harbor-generator|\barchetypes?\b|scaffold|generator\s+seed|\bdatagen\b|"
+    r"this (?:bundle|task) was (?:built|generated|made|produced|authored|scaffolded)",
+    re.I,
 )
 TRUTH_DEFECT_LABELS = ("focal", "drift", "trap")
 TRUTH_MIN_CHARS = 4000
@@ -1152,6 +1190,13 @@ def c_15_provenance_keys(ctx: Context) -> tuple[CheckStatus, str]:
     empty = [key for key in TRUTH_PROVENANCE_KEYS if not values[key]]
     if empty:
         return fail(f"provenance keys have empty values: {', '.join(empty)}")
+    attribution = [key for key in TRUTH_FORBIDDEN_KEYS if key in values]
+    if attribution:
+        return fail(f"provenance carries authoring/process keys (QC DS-27): {', '.join(attribution)}")
+    text, _ = truth_text(ctx)
+    narration = sorted({m.group(0) for m in TRUTH_NARRATION_RE.finditer(text or "")})
+    if narration:
+        return fail(f"TRUTH.md narrates how the bundle was produced (QC DS-27): {narration}")
     return ok(f"{len(values)} provenance keys parsed")
 
 
@@ -1289,7 +1334,7 @@ RULES: list[Rule] = [
     ),
     ("§1.6", "tests/ has exactly required verifier files", c_1_tests_exact),
     ("§1.6a", "Optional cheat/ overlay is valid when present", c_1_cheat_optional),
-    ("§1.7", "environment/data/ is non-empty", c_1_data_nonempty),
+    ("§1.7", "every environment/ input directory is non-empty", c_1_data_nonempty),
     ("§1.8", "No __pycache__ dirs anywhere", c_1_no_pycache),
     ("§1.9", "solve.sh and test.sh exec bit (retired: set at packaging)", c_1_exec),
     ("§1.10", "No CRLF line endings in text files", c_1_no_crlf),
@@ -1297,7 +1342,7 @@ RULES: list[Rule] = [
     ("§1.12", "declared archetype matches its trusted manifest", c_1_archetype_contract),
     (
         "§1.13",
-        "environment/data and task.toml artifacts meet the archetype minimum counts",
+        "input directories and task.toml artifacts meet the archetype minimum counts",
         c_1_min_counts,
     ),
     ("§2.1", "instruction.md exists", c_2_exists),
@@ -1319,7 +1364,7 @@ RULES: list[Rule] = [
         c_5_workdir,
     ),
     ("§5.5", "environment/Dockerfile final COPY is data only", c_5_copy),
-    ("§5.6", "environment/data files are <= 100 MB", c_5_data_sizes),
+    ("§5.6", "input files are <= 100 MB", c_5_data_sizes),
     (
         "§6.1",
         "solve.sh exists, strict, copies solve.py to artifacts",
@@ -1502,6 +1547,18 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
 
     with tempfile.TemporaryDirectory(prefix="ibg-semantic-") as temp_name:
         temp = Path(temp_name)
+        # Grade a tests-only copy (QC Step 10): judge.toml removed and reward.toml
+        # rewritten to the test channel, so no judge model or API key is needed.
+        copy = temp / "tests-only"
+        exe = subprocess.run(
+            [sys.executable, str(_QC_ROOT / "exe_copy.py"), str(bundle), str(copy)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if exe.returncode != 0:
+            print(f"SEMANTIC: FAIL - exe_copy.py refused: {exe.stdout[-600:]}{exe.stderr[-300:]}", file=sys.stderr)
+            return False
         token = re.sub(r"[^a-z0-9]", "", temp.name.lower())[-20:]
         env_image = f"ibg-semantic-{token}-env"
         tests_image = f"ibg-semantic-{token}-tests"
@@ -1518,8 +1575,8 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
                     "-t",
                     env_image,
                     "-f",
-                    str(bundle / "environment" / "Dockerfile"),
-                    str(bundle / "environment"),
+                    str(copy / "environment" / "Dockerfile"),
+                    str(copy / "environment"),
                 ]
             )
             _docker_run(
@@ -1529,8 +1586,8 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
                     "-t",
                     tests_image,
                     "-f",
-                    str(bundle / "tests" / "Dockerfile"),
-                    str(bundle / "tests"),
+                    str(copy / "tests" / "Dockerfile"),
+                    str(copy / "tests"),
                 ]
             )
             # Solvability sandbox (load-bearing): build from the agent-visible
@@ -1552,16 +1609,16 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
                 ]
             )
             _docker_run(["start", agent])
-            _docker_run(["cp", f"{bundle / 'solution'}/.", f"{agent}:/solution"])
+            _docker_run(["cp", f"{copy / 'solution'}/.", f"{agent}:/solution"])
 
             _docker_run(["create", "--name", pre, tests_image, "sleep", "infinity"])
             _docker_run(["start", pre])
             _docker_run(["exec", pre, "bash", "/tests/test.sh"])
-            pre_reward = float(
+            pre_reward = json.loads(
                 _docker_run(
-                    ["exec", pre, "cat", "/logs/verifier/reward.txt"], capture=True
+                    ["exec", pre, "cat", "/logs/verifier/reward.json"], capture=True
                 )
-            )
+            )["reward"]
 
             _docker_run(["exec", agent, "bash", "/solution/solve.sh"])
             transfer = temp / "artifacts"
@@ -1579,12 +1636,12 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
                 _docker_run(["exec", post, "mkdir", "-p", parent])
                 _docker_run(["cp", str(transfer / relative), f"{post}:{artifact}"])
             _docker_run(["exec", post, "bash", "/tests/test.sh"])
-            post_reward = float(
+            post_reward = json.loads(
                 _docker_run(
-                    ["exec", post, "cat", "/logs/verifier/reward.txt"], capture=True
+                    ["exec", post, "cat", "/logs/verifier/reward.json"], capture=True
                 )
-            )
-        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            )["reward"]
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
             print(f"SEMANTIC: FAIL - {exc}", file=sys.stderr)
             return False
         finally:

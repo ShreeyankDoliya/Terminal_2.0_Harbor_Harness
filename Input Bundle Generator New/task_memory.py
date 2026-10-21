@@ -102,11 +102,12 @@ def _count_lines(path: Path) -> int | None:
 
 
 def input_files(bundle: Path) -> dict[str, dict[str, Any]]:
-    data_dir = bundle / "environment" / "data"
+    """Every file of every environment/ input directory, keyed '<dir>/<path>'."""
+    env = bundle / "environment"
     files: dict[str, dict[str, Any]] = {}
-    for path in sorted(data_dir.rglob("*")):
+    for path in sorted(p for d in env.iterdir() if d.is_dir() for p in d.rglob("*")):
         if path.is_file():
-            files[path.relative_to(data_dir).as_posix()] = {
+            files[path.relative_to(env).as_posix()] = {
                 "bytes": path.stat().st_size,
                 "lines": _count_lines(path),
                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),

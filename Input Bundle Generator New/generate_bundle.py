@@ -103,6 +103,15 @@ class SourceArchive(TypedDict):
     output: str
 
 
+class InputDir(TypedDict):
+    dir: str
+    mount: str
+
+
+_DEFAULT_INPUTS: list[InputDir] = [{"dir": "data", "mount": "/app/data"}]
+_INPUT_DIR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
 class ArchetypeManifest(TypedDict):
     name: str
     summary: str
@@ -110,6 +119,8 @@ class ArchetypeManifest(TypedDict):
     default_description: str
     default_keywords: list[str]
     dependencies: dict[str, list[str]]
+    inputs: list[InputDir]
+    datagen_input: str
     source_archives: NotRequired[list[SourceArchive]]
     post_generate: NotRequired[list[str]]
 
@@ -1328,7 +1339,9 @@ def _build_substitutions(args: argparse.Namespace) -> dict[str, str]:
     grammar = _derive_grammar(args.seed)
     magic_hex = _magic_hex_bytes(args.magic)
     eval_seed = _derive_seed(args.seed, "eval")
-    shared_trailer = f"harbor:{args.archetype}:{args.format_tag}:{args.seed:016x}"
+    shared_trailer = f"{args.format_tag.lower()}:" + hashlib.sha256(
+        f"{args.archetype}:{args.format_tag}:{args.seed}".encode()
+    ).hexdigest()[:16]
     return {
         # v1 placeholders (preserved for backward compatibility with instruction.md,
         # solve.py, and the environment/data/ template files).
@@ -1600,6 +1613,24 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         for k, v in dependencies.items()
     ):
         _die(f"{manifest}: [dependencies] must map an input file to a list of input files")
+    raw_inputs = data.get("inputs", _DEFAULT_INPUTS)
+    if not isinstance(raw_inputs, list) or not raw_inputs:
+        _die(f"{manifest}: [[inputs]] must list at least one input directory")
+    inputs: list[InputDir] = []
+    for item in raw_inputs:
+        if not isinstance(item, dict) or set(item) != {"dir", "mount"}:
+            _die(f"{manifest}: every [[inputs]] entry has exactly the keys dir and mount: {item!r}")
+        name, mount = item["dir"], item["mount"]
+        if not isinstance(name, str) or not _INPUT_DIR_RE.match(name) or name == "Dockerfile":
+            _die(f"{manifest}: input dir {name!r} must be a plain directory name under environment/")
+        if not isinstance(mount, str) or not mount.startswith("/") or mount.rstrip("/") in {"", "/app"}:
+            _die(f"{manifest}: input {name!r} mount {mount!r} must be an absolute path below /")
+        if name in {i["dir"] for i in inputs} or mount in {i["mount"] for i in inputs}:
+            _die(f"{manifest}: input {name!r} or mount {mount!r} declared twice")
+        inputs.append({"dir": name, "mount": mount.rstrip("/")})
+    datagen_input = data.get("datagen_input", inputs[0]["dir"])
+    if datagen_input not in {i["dir"] for i in inputs}:
+        _die(f"{manifest}: datagen_input {datagen_input!r} is not a declared [[inputs]] dir")
     post_generate = data.get("post_generate")
     if post_generate is not None and (
         not isinstance(post_generate, list)
@@ -1618,6 +1649,8 @@ def _load_archetype_manifest(archetype: str) -> ArchetypeManifest:
         "default_description": default_description,
         "default_keywords": default_keywords,
         "dependencies": dependencies,
+        "inputs": inputs,
+        "datagen_input": datagen_input,
     }
     if source_archives is not None:
         result["source_archives"] = source_archives
@@ -1900,6 +1933,7 @@ _TRUTH_FILENAME = "TRUTH.md"
 _TRUTH_TOKEN_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}")
 
 _LOCKED_WEIGHTS = frozenset({5, 3, 1, -1, -3, -5})
+_ANNOTATION_KEYS = ["mode", "type", "evaluation_target", "importance"]
 _JUDGE_HEADER = {
     "judge": "openai/gpt-5.6-sol",
     "mode": "individual",
@@ -1938,6 +1972,13 @@ def _judge_criteria(target: Path) -> list[dict[str, Any]]:
     criteria = raw.get("criterion") or []
     if len(criteria) < 8:
         _die(f"tests/judge.toml carries {len(criteria)} criteria; QC requires at least 8")
+    for c in criteria:
+        keys = list((c.get("annotations") or {}).keys())
+        if keys != _ANNOTATION_KEYS:
+            _die(
+                f"tests/judge.toml {c.get('id')} [criterion.annotations] keys must be exactly "
+                f"{_ANNOTATION_KEYS} (type holds the category; QC J6), got {keys}"
+            )
     _check_channel_weights(
         "tests/judge.toml", {str(c.get("id")): c.get("weight") for c in criteria}
     )
@@ -1980,30 +2021,79 @@ def _test_registrations(target: Path) -> dict[str, int]:
 _SHIPPED_DATA_TOKEN = "{{SHIPPED_DATA}}"
 
 
-def _embed_shipped_data(target: Path) -> None:
-    """Inline environment/data into test_output.py for grade-time reference values.
+_SHIPPED_DIR_TOKEN = re.compile(r"\{\{SHIPPED:([A-Za-z0-9._-]+)\}\}")
 
-    The verifier is a separate container built from tests/ alone, so /app/data
-    never exists at grade time. Checks that recompute expectations from the
-    shipped input read this embedded copy instead.
+
+def _shipped_blobs(directory: Path) -> str:
+    blobs = {
+        path.relative_to(directory).as_posix(): base64.b64encode(
+            zlib.compress(path.read_bytes(), 9)
+        ).decode("ascii")
+        for path in sorted(directory.rglob("*"))
+        if path.is_file()
+    }
+    return json.dumps(blobs, indent=4)
+
+
+def _embed_shipped_data(target: Path, manifest: ArchetypeManifest) -> None:
+    """Inline the agent's input directories into test_output.py.
+
+    The verifier is a separate container built from tests/ alone, so no input
+    directory exists at grade time. ``{{SHIPPED_DATA}}`` becomes the archetype's
+    primary input (its ``datagen_input``) and ``{{SHIPPED:<dir>}}`` becomes the
+    named input directory, each a {relative path: base64(zlib(bytes))} map.
     """
     tests_py = target / "tests" / "test_output.py"
     text = tests_py.read_text(encoding="utf-8")
-    if _SHIPPED_DATA_TOKEN not in text:
-        return
-    data_dir = target / "environment" / "data"
-    blobs = {
-        path.relative_to(data_dir).as_posix(): base64.b64encode(
-            zlib.compress(path.read_bytes(), 9)
-        ).decode("ascii")
-        for path in sorted(data_dir.rglob("*"))
-        if path.is_file()
-    }
-    tests_py.write_text(
-        text.replace(_SHIPPED_DATA_TOKEN, json.dumps(blobs, indent=4)),
-        encoding="utf-8",
-        newline="\n",
-    )
+    env = target / "environment"
+    declared = {item["dir"] for item in manifest["inputs"]}
+    if _SHIPPED_DATA_TOKEN in text:
+        text = text.replace(_SHIPPED_DATA_TOKEN, _shipped_blobs(env / manifest["datagen_input"]))
+    for name in sorted(set(_SHIPPED_DIR_TOKEN.findall(text))):
+        if name not in declared:
+            _die(f"tests/test_output.py embeds {{{{SHIPPED:{name}}}}} but {name!r} is not a declared input")
+        text = text.replace(f"{{{{SHIPPED:{name}}}}}", _shipped_blobs(env / name))
+    tests_py.write_text(text, encoding="utf-8", newline="\n")
+
+
+def _dockerfile_copies(dockerfile: Path) -> dict[str, str]:
+    """Input directory -> image path, for every COPY/ADD of a build-context dir."""
+    found: dict[str, str] = {}
+    workdir = "/"
+    for raw in dockerfile.read_text(encoding="utf-8").splitlines():
+        head = raw.strip().split(None, 1)
+        if len(head) < 2:
+            continue
+        if head[0].upper() == "WORKDIR":
+            workdir = head[1].strip()
+        if head[0].upper() not in {"COPY", "ADD"} or "--from" in head[1]:
+            continue
+        args = [a for a in head[1].split() if not a.startswith("--")]
+        if len(args) != 2:
+            continue
+        src, dest = args[0].strip("./"), args[1]
+        if not dest.startswith("/"):
+            dest = workdir.rstrip("/") + "/" + dest
+        found[src] = dest.rstrip("/")
+    return found
+
+
+def _check_input_layout(target: Path, manifest: ArchetypeManifest) -> None:
+    """environment/ holds the Dockerfile and exactly the declared input dirs (QC S3/S4)."""
+    env = target / "environment"
+    declared = {item["dir"]: item["mount"] for item in manifest["inputs"]}
+    present = {p.name for p in env.iterdir()}
+    extra = sorted(present - set(declared) - {"Dockerfile"})
+    missing = sorted(set(declared) - present)
+    if extra or missing:
+        _die(f"environment/ must hold Dockerfile + declared inputs {sorted(declared)}; "
+             f"extra {extra}, missing {missing}")
+    copies = _dockerfile_copies(env / "Dockerfile")
+    for name, mount in declared.items():
+        if not any(p.is_file() for p in (env / name).rglob("*")):
+            _die(f"input directory environment/{name}/ is empty")
+        if copies.get(name) != mount:
+            _die(f"environment/Dockerfile must `COPY {name} {mount}` (found {copies.get(name)!r})")
 
 
 def _write_reward_toml(target: Path) -> None:
@@ -2100,7 +2190,7 @@ def _truth_rubric_facts(target: Path) -> dict[str, str]:
     }
 
 
-def _truth_bundle_facts(target: Path) -> dict[str, str]:
+def _truth_bundle_facts(target: Path, manifest: ArchetypeManifest) -> dict[str, str]:
     solve_sh = target / "solution" / "solve.sh"
     solve_py = target / "solution" / "solve.py"
     if not solve_sh.is_file() or not solve_py.is_file():
@@ -2116,15 +2206,16 @@ def _truth_bundle_facts(target: Path) -> dict[str, str]:
         _die("task.toml declares no artifacts for TRUTH.md to describe")
     artifact_lines = [f"- `{item}`" for item in artifacts]
 
-    data_dir = target / "environment" / "data"
     data_files: list[str] = []
-    if data_dir.is_dir():
-        data_files = sorted(
-            path.relative_to(data_dir).as_posix()
-            for path in data_dir.rglob("*")
-            if path.is_file()
-        )
-    data_lines = [f"- `/app/data/{item}`" for item in data_files]
+    for item in manifest["inputs"]:
+        input_dir = target / "environment" / item["dir"]
+        if input_dir.is_dir():
+            data_files += sorted(
+                f"{item['mount']}/{path.relative_to(input_dir).as_posix()}"
+                for path in input_dir.rglob("*")
+                if path.is_file()
+            )
+    data_lines = [f"- `{item}`" for item in data_files]
 
     return {
         "{{TRUTH_SOLVE_SH_SHA256}}": _sha256_file(solve_sh),
@@ -2155,17 +2246,10 @@ def _truth_folded(prose: str) -> str:
 def _truth_provenance_block(
     args: argparse.Namespace, facts: dict[str, str]
 ) -> dict[str, str]:
-    trailer = f"harbor:{args.archetype}:{args.format_tag}:{args.seed:016x}"
     verified_by = (
-        "Not yet measured. This instance was scaffolded by generate_bundle.py "
-        f"from the {args.archetype} archetype and has not been through an "
-        "oracle / nop / agent calibration sweep. Build the tests-only copy with "
-        "Input_Bundle_QC/exe_copy.py, then run the oracle agent five times "
-        "(expected reward exactly 1.000 each) and the nop agent (expected "
-        "exactly 0.000) on it before recording any figure here. Those figures "
-        "cover the test channel in tests/test_output.py only; the judged channel "
-        "has no oracle score. Never present a target or an estimate as a "
-        "measurement."
+        "Not yet measured. The expected figures are exactly 1.000 on each of "
+        "five oracle runs and exactly 0.000 on a no-op run, on the test channel "
+        "in tests/test_output.py only; the judged channel has no oracle score."
     )
     caveat = (
         f"The test channel carries {facts['{{TRUTH_POSITIVE_COUNT}}']} positive "
@@ -2189,12 +2273,7 @@ def _truth_provenance_block(
         f"solve_py_sha256: {facts['{{TRUTH_SOLVE_PY_SHA256}}']}"
         f"  # informational; solve.py is {facts['{{TRUTH_SOLVE_PY_LINES}}']} lines",
         "language: python",
-        "authored_by: harbor-generator",
-        "status: generated_reference",
-        f"archetype: {args.archetype}",
-        f"generator_seed: '0x{args.seed:016x}'",
-        f"trailer_token: {trailer}",
-        "golden_score_measured: null  # not measured for this generated instance",
+        "golden_score_measured: null  # not measured for this instance",
         "golden_score_channel_a_pct: null",
         "golden_score_channel_b_pct: null",
         "golden_score_runs: 0",
@@ -2221,7 +2300,7 @@ def _write_truth_md(target: Path, args: argparse.Namespace) -> None:
     facts: dict[str, str] = {}
     facts.update(_truth_weight_facts(target))
     facts.update(_truth_rubric_facts(target))
-    facts.update(_truth_bundle_facts(target))
+    facts.update(_truth_bundle_facts(target, args.archetype_manifest))
     facts.update(_truth_provenance_block(args, facts))
 
     text = _apply_substitutions(truth.read_text(encoding="utf-8"), facts)
@@ -2342,7 +2421,8 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
     _ensure_exec(target / "solution" / "solve.sh")
     _ensure_exec(target / "tests" / "test.sh")
 
-    _embed_shipped_data(target)
+    _check_input_layout(target, args.archetype_manifest)
+    _embed_shipped_data(target, args.archetype_manifest)
     _write_reward_toml(target)
     _write_truth_md(target, args)
     _remember(target, args)
@@ -2366,7 +2446,9 @@ def _run_datagen(
     generate = namespace.get("generate")
     if not callable(generate):
         _die(f"{script} must define generate(data_dir, seed, subs)")
-    generate(target / "environment" / "data", _derive_seed(args.seed, "data"), subs)
+    data_dir = target / "environment" / args.archetype_manifest["datagen_input"]
+    data_dir.mkdir(parents=True, exist_ok=True)
+    generate(data_dir, _derive_seed(args.seed, "data"), subs)
 
 
 def _remember(target: Path, args: argparse.Namespace) -> None:

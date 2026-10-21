@@ -7,6 +7,12 @@ default_description = "Build a stdlib-only data normalization pipeline for heter
 default_keywords = ["python", "data-pipeline", "etl", "jsonl", "stdlib"]
 
 # Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Input directories under environment/ and where each lands in the agent image
+# (QC S4: every one is a COPY source in environment/Dockerfile).
+[[inputs]]
+dir = "data"
+mount = "/app/data"
+
 [dependencies]
 "sales.csv" = ["customers.csv", "product_catalog.csv", "inventory.csv", "regions.csv", "channels.csv", "fx_rates.csv", "calendar.csv"]
 "refunds.csv" = ["customers.csv", "product_catalog.csv", "inventory.csv", "regions.csv", "channels.csv", "fx_rates.csv", "calendar.csv"]

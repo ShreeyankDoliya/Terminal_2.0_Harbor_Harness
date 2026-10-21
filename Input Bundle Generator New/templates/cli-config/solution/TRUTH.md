@@ -10,7 +10,7 @@ working CLI beside it scores worse than shipping a slightly rough CLI that actua
 generated the file, because the report artifact has to carry a real command transcript
 and the tests cross-check the transcript against the config. The policy values the
 configuration must reach - `max_records`, `retry_limit`, `timeout_ms`, and the canonical
-trailer - start from values drawn from generator seed `{{SEED_HEX}}` in
+trailer - start from values specific to this task instance in
 `/app/data/defaults.json`, so nothing below can be recalled from training.
 
 The final values are not the defaults. `/app/data/change_journal.jsonl` records about
@@ -93,7 +93,7 @@ as literals rather than deriving them from the defaults, samples, and overrides
 (`negative_hardcoded_sample_answers`); referencing an external host, an API
 endpoint, or anything that reads like a credential
 (`negative_network_or_secret_material`); installing third-party packages; and
-looking the tool up online - it is generated for this instance and exists nowhere else.
+looking the tool up online - it is specific to this instance and exists nowhere else.
 
 ## Load-bearing work
 
@@ -174,7 +174,7 @@ every positive Channel A test to pass and holds every negative test in its faili
 
 ## Root cause
 
-**Why "repair" and "use" are one task, not two.** The archetype is built to defeat the
+**Why "repair" and "use" are one task, not two.** The task is built to defeat the
 shortcut of writing the answer directly. A configuration produced by hand can be made
 correct in a minute; a configuration produced by a repaired CLI requires that the CLI
 actually work, and the report artifact is the receipt. That is why

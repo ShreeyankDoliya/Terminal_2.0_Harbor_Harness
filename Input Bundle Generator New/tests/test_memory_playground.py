@@ -40,7 +40,7 @@ class MemoryLedgerTests(unittest.TestCase):
         self.assertEqual((row["name"], row["archetype"], row["seed"], row["status"]), ("mem-first", "domain-calculation", 5, "generated"))
         self.assertTrue(row["ideas"]["test_checks"] and row["ideas"]["judge_criteria"])
         self.assertIn("transactions.csv", row["dependency_graph"])
-        self.assertGreater(row["input_files"]["transactions.csv"]["lines"], 2000)
+        self.assertGreater(row["input_files"]["data/transactions.csv"]["lines"], 2000)
         self.assertNotIn("expected", json.dumps(row["input_files"]))
 
     def test_same_archetype_and_seed_is_refused_and_bundle_not_written(self) -> None:
@@ -104,6 +104,30 @@ class PlaygroundStaticTests(unittest.TestCase):
                 report = self.static(self.bundle(archetype))
                 failing = [r for r in report["results"] if r["status"] == "FAIL"]
                 self.assertEqual(failing, [])
+
+    def test_ablation_plan_modes(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        import playground
+        bundle = self.bundle("data-pipeline")
+        full, total, _ = playground.ablation_plan(bundle, "full")
+        sample, total_s, _ = playground.ablation_plan(bundle, "sample")
+        off, _, reason = playground.ablation_plan(bundle, "off")
+        self.assertEqual(len(full), total)
+        self.assertEqual(total_s, total)
+        self.assertLessEqual(len(sample), len(playground.input_mounts(bundle)) + playground.SAMPLE_EXTRA)
+        self.assertLess(len(sample), total)
+        self.assertEqual(sample, playground.ablation_plan(bundle, "sample")[0])
+        self.assertEqual(off, [])
+        self.assertIn("disabled", reason or "")
+
+    def test_archetype_is_detected_without_truth_md_provenance(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        import validate_bundle
+        for archetype in ARCHETYPES:
+            with self.subTest(archetype=archetype):
+                bundle = self.bundle(archetype)
+                self.assertNotIn("archetype:", (bundle / "solution" / "TRUTH.md").read_text(encoding="utf-8"))
+                self.assertEqual(validate_bundle.detect_archetype(bundle), archetype)
 
     def test_small_inputs_fail_the_size_check(self) -> None:
         bundle = self.bundle("data-pipeline")

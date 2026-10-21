@@ -6,10 +6,14 @@ Runs outside the bundle and never edits it. Three layers:
 static     instruction / spec / tests / judge alignment, input size, and the
            four Input_Bundle_QC scripts.
 docker     builds the bundle's two images and runs, on an exe_copy.py
-           tests-only copy: oracle, nop, stub, and one oracle run per input
-           file with that file deleted from /app/data (ablation). Every
-           ablated run must score at most --ablation-max, which proves no
-           input file can be skipped.
+           tests-only copy: oracle, nop, stub, then the ablation: the oracle
+           rerun with one input unit deleted from the image (a flat input
+           directory file by file, a tree directory as a whole), each run
+           scoring at most --ablation-max. --ablation sample (default) runs one
+           unit per input directory plus up to 8 more chosen from the data
+           hash; full runs every unit (final sign-off); off runs none. A full
+           pass already in memory for identical data is reused. --jobs sets how
+           many ablation containers run at once.
 model      (--model, needs OPENAI_API_KEY) sends the agent-visible files,
            the grader and the QC gate 01/05 alignment checks to the judge
            model and prints its findings. Advisory: it never edits files.
@@ -21,7 +25,8 @@ bundle's row in memory/ideas.jsonl when the bundle was recorded there.
 Usage:
   python3 playground.py <BUNDLE> [--skip-docker] [--model] [--json OUT]
                         [--min-lines 2000] [--min-total-lines 20000]
-                        [--ablation-max 0.5]
+                        [--ablation-max 0.5] [--ablation sample|full|off]
+                        [--jobs 2]
 Exit code 0 when nothing FAILs, 1 otherwise, 2 on usage errors.
 """
 
@@ -30,6 +35,8 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import concurrent.futures
+import random
 import os
 import re
 import shutil
@@ -55,13 +62,13 @@ QC_SCRIPTS = ("structure_qc.py", "instruction_qc.py", "tests_qc.py", "judge_qc.p
 AGENT_TIMEOUT = 900
 _APP_PATH = re.compile(r"/app/[A-Za-z0-9_./{}\-]+")
 _KEY_READ = re.compile(r"""(?:(?<=[\w)\]])\[|\.get\()\s*["']([A-Za-z_][A-Za-z0-9_]{2,})["']\s*[\],]""")
-_CONTRACT = re.compile(r"contract_sentence\s*=\s*\"((?:[^\"\\]|\\.)*)\"")
 
 
 @dataclass
 class Report:
     bundle: Path
     results: list[dict[str, Any]] = field(default_factory=list)
+    ablation: str = "not run"
 
     def add(self, check: str, status: str, detail: str, **extra: Any) -> None:
         self.results.append({"check": check, "status": status, "detail": detail, **extra})
@@ -82,13 +89,33 @@ def _text(path: Path) -> str | None:
         return None
 
 
+def input_mounts(bundle: Path) -> dict[str, str]:
+    """Input directory name -> image path, from environment/Dockerfile COPY lines."""
+    env = bundle / "environment"
+    mounts: dict[str, str] = {}
+    workdir = "/"
+    for raw in (env / "Dockerfile").read_text(encoding="utf-8").splitlines():
+        head = raw.strip().split(None, 1)
+        if len(head) < 2:
+            continue
+        if head[0].upper() == "WORKDIR":
+            workdir = head[1].strip()
+        if head[0].upper() not in {"COPY", "ADD"} or "--from" in head[1]:
+            continue
+        args = [a for a in head[1].split() if not a.startswith("--")]
+        if len(args) == 2 and (env / args[0].strip("./")).is_dir():
+            dest = args[1] if args[1].startswith("/") else workdir.rstrip("/") + "/" + args[1]
+            mounts[args[0].strip("./")] = dest.rstrip("/")
+    return mounts
+
+
 def agent_visible_text(bundle: Path) -> dict[str, str]:
     texts = {"instruction.md": (bundle / "instruction.md").read_text(encoding="utf-8")}
-    data_dir = bundle / "environment" / "data"
-    for path in sorted(data_dir.rglob("*")):
+    env = bundle / "environment"
+    for path in sorted(p for d in input_mounts(bundle) for p in (env / d).rglob("*")):
         if not path.is_file():
             continue
-        rel = path.relative_to(data_dir).as_posix()
+        rel = path.relative_to(env).as_posix()
         if path.suffix == ".zip":
             with zipfile.ZipFile(path) as zf:
                 for member in zf.namelist():
@@ -104,20 +131,34 @@ def agent_visible_text(bundle: Path) -> dict[str, str]:
 
 
 def archetype_ablation_max(bundle: Path) -> tuple[str | None, float | None]:
-    truth = bundle / "solution" / "TRUTH.md"
-    match = re.search(r"^archetype:\s*([a-z0-9-]+)\s*$", truth.read_text(encoding="utf-8"), re.M) if truth.is_file() else None
-    if not match:
+    archetype = importlib.import_module("validate_bundle").detect_archetype(bundle)
+    if archetype is None:
         return None, None
-    manifest = HERE / "templates" / match.group(1) / "archetype.toml"
-    if not manifest.is_file():
-        return match.group(1), None
+    manifest = HERE / "templates" / archetype / "archetype.toml"
     value = tomllib.loads(manifest.read_text(encoding="utf-8")).get("ablation_max")
-    return match.group(1), float(value) if value is not None else None
+    return archetype, float(value) if value is not None else None
 
 
 def input_files(bundle: Path) -> list[Path]:
-    data_dir = bundle / "environment" / "data"
-    return sorted(p for p in data_dir.iterdir() if p.is_file() or p.is_dir())
+    """The ablation units: an input directory holding a tree (a repository, a
+    service) is one unit; a flat input directory contributes each file."""
+    env = bundle / "environment"
+    units: list[Path] = []
+    for name in input_mounts(bundle):
+        entries = sorted((env / name).iterdir())
+        units += [env / name] if any(e.is_dir() for e in entries) else entries
+    return units
+
+
+def unit_files(unit: Path) -> list[Path]:
+    return [unit] if unit.is_file() else sorted(p for p in unit.rglob("*") if p.is_file())
+
+
+def image_path(bundle: Path, entry: Path) -> str:
+    """Where an input entry lands in the agent image."""
+    env = bundle / "environment"
+    top, *rest = entry.relative_to(env).parts
+    return "/".join([input_mounts(bundle)[top], *rest])
 
 
 def is_spec(path: Path) -> bool:
@@ -133,7 +174,8 @@ def static_checks(bundle: Path, report: Report, min_lines: int, min_total: int) 
     named = {
         p.rstrip(".,;:`)")
         for p in _APP_PATH.findall(instruction)
-        if not p.startswith("/app/data") and "<" not in p and not p.rstrip("/").endswith("/app/out")
+        if not any(p.startswith(m) for m in input_mounts(bundle).values())
+        and "<" not in p and not p.rstrip("/").endswith("/app/out")
     }
     ungraded = sorted(
         p for p in named if p not in tests_py and Path(p).name not in tests_py
@@ -153,22 +195,12 @@ def static_checks(bundle: Path, report: Report, min_lines: int, min_total: int) 
         + (" (confirm each is test-internal, else it is a hidden convention, CL-5)" if hidden else ""),
     )
 
-    judge = bundle / "tests" / "judge.toml"
-    sentences = _CONTRACT.findall(judge.read_text(encoding="utf-8")) if judge.is_file() else []
-    folded_instruction = " ".join(instruction.split())
-    missing = [s for s in sentences if " ".join(json.loads(f'"{s}"').split()) not in folded_instruction]
-    report.add(
-        "A3-judge-contract",
-        "FAIL" if missing else "PASS",
-        f"{len(sentences)} judge contract_sentence annotation(s); not verbatim in instruction.md: "
-        f"{[m[:60] for m in missing] or 'none'}",
-    )
-
     unreferenced = []
     for path in input_files(bundle):
         if is_spec(path):
             continue
-        others = "\n".join(t for k, t in visible.items() if not k.startswith(path.name))
+        own = path.relative_to(bundle / "environment").as_posix()
+        others = "\n".join(t for k, t in visible.items() if not k.startswith(own))
         if path.name not in others:
             unreferenced.append(path.name)
     report.add(
@@ -180,8 +212,8 @@ def static_checks(bundle: Path, report: Report, min_lines: int, min_total: int) 
     sizes: dict[str, int | None] = {}
     small = []
     total = 0
-    for path in input_files(bundle):
-        if is_spec(path) or not path.is_file():
+    for path in (f for unit in input_files(bundle) for f in unit_files(unit)):
+        if is_spec(path):
             continue
         if path.suffix == ".zip":
             with zipfile.ZipFile(path) as zf:
@@ -191,7 +223,7 @@ def static_checks(bundle: Path, report: Report, min_lines: int, min_total: int) 
         else:
             content = _text(path)
             lines = content.count("\n") if content is not None else None
-        sizes[path.name] = lines
+        sizes[path.relative_to(bundle / "environment").as_posix()] = lines
         total += lines or 0
         if path.suffix in RECORD_SUFFIXES and lines is not None and lines < min_lines:
             small.append(f"{path.name}={lines}")
@@ -228,6 +260,7 @@ class Sandbox:
     def __init__(self, bundle: Path, work: Path) -> None:
         tag = re.sub(r"[^a-z0-9-]", "-", bundle.name.lower())
         self.work = work
+        self.mounts = list(input_mounts(bundle).values())
         self.copy = work / "tests-only"
         self.stub = work / "stub"
         for dest, flags in ((self.copy, []), (self.stub, ["--stub"])):
@@ -249,7 +282,7 @@ class Sandbox:
         logs = self.work / f"logs-{label}"
         try:
             if ablate:
-                _docker("exec", "-u", "0", container, "rm", "-rf", f"/app/data/{ablate}")
+                _docker("exec", "-u", "0", container, "rm", "-rf", ablate)
             agent_rc = None
             if solution is not None:
                 _docker("cp", f"{solution}/.", f"{container}:/solution")
@@ -262,7 +295,9 @@ class Sandbox:
             _docker("cp", f"{container}:/app", str(app))
         finally:
             _docker("rm", "-f", container, check=False)
-        shutil.rmtree(app / "data", ignore_errors=True)
+        for mount in self.mounts:
+            if mount.startswith("/app/"):
+                shutil.rmtree(app / mount.removeprefix("/app/"), ignore_errors=True)
         logs.mkdir()
         grade = _docker(
             "run", "--rm", "--network", "none", "-v", f"{app}:/app", "-v", f"{logs}:/logs",
@@ -300,7 +335,38 @@ def _failed_checks(details: Any) -> set[str]:
     return found
 
 
-def docker_checks(bundle: Path, report: Report, ablation_max: float) -> None:
+SAMPLE_EXTRA = 8
+
+
+def ablation_plan(bundle: Path, mode: str) -> tuple[list[Path], int, str | None]:
+    """(units to ablate, total units, reason ablation is skipped or None).
+
+    full ablates every unit; sample ablates one unit per input directory plus up to
+    SAMPLE_EXTRA more picked deterministically from the data hash; off ablates
+    none. A full pass already recorded in memory for identical input data is
+    reused instead of rerun."""
+    units = [u for u in input_files(bundle) if not is_spec(u)]
+    if mode == "off":
+        return [], len(units), "disabled (--ablation off)"
+    digest = memory.data_hash(memory.input_files(bundle))
+    for row in memory.load() if memory.enabled() else []:
+        done = row.get("playground") or {}
+        if row.get("data_hash") == digest and done.get("ablation") == "full" and done.get("passed"):
+            return [], len(units), f"full pass already recorded for identical data ({row['name']})"
+    if mode == "full" or len(units) <= SAMPLE_EXTRA + 1:
+        return units, len(units), None
+    env = bundle / "environment"
+    picked: list[Path] = []
+    for name in input_mounts(bundle):
+        own = [u for u in units if u.relative_to(env).parts[0] == name]
+        if own:
+            picked.append(own[0])
+    rest = [u for u in units if u not in picked]
+    random.Random(digest).shuffle(rest)
+    return picked + rest[:SAMPLE_EXTRA], len(units), None
+
+
+def docker_checks(bundle: Path, report: Report, ablation_max: float, mode: str = "sample", jobs: int = 1) -> None:
     work = Path(tempfile.mkdtemp(prefix="ibg-playground-"))
     sandbox = None
     try:
@@ -326,10 +392,22 @@ def docker_checks(bundle: Path, report: Report, ablation_max: float) -> None:
             f"reward {stub['reward']} (empty artifacts should earn close to zero)",
             **stub,
         )
-        for index, path in enumerate(input_files(bundle)):
-            if is_spec(path):
-                continue
-            result = sandbox.run(f"ablate-{index}", sandbox.copy / "solution", ablate=path.name)
+        units, total, skipped = ablation_plan(bundle, mode)
+        report.ablation = "skipped" if skipped else ("full" if len(units) == total else "sampled")
+        report.add(
+            "D4-ablation",
+            "PASS" if skipped or units or not total else "WARN",
+            f"ablation {skipped}" if skipped else f"ablation {report.ablation}: {len(units)}/{total} units",
+        )
+        active = sandbox
+
+        def ablate(item: tuple[int, Path]) -> tuple[Path, dict[str, Any]]:
+            index, path = item
+            return path, active.run(f"ablate-{index}", active.copy / "solution", ablate=image_path(bundle, path))
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+            outcomes = list(pool.map(ablate, enumerate(units)))
+        for path, result in outcomes:
             reward = result["reward"]
             ok = reward is not None and reward <= ablation_max
             report.add(
@@ -348,7 +426,7 @@ def docker_checks(bundle: Path, report: Report, ablation_max: float) -> None:
 
 
 MODEL_PROMPT = """You are the alignment reviewer for a Terminal-Bench style task bundle.
-The agent sees ONLY instruction.md and the files under environment/data. The grader is
+The agent sees ONLY instruction.md and the files in the environment/ input directories. The grader is
 tests/test_output.py (deterministic checks) and tests/judge.toml (LLM-judged criteria).
 
 Apply the QC alignment checks quoted below. For every requirement in instruction.md,
@@ -431,6 +509,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-total-lines", type=int, default=20000)
     parser.add_argument("--ablation-max", type=float, default=None,
                         help="default: the archetype's ablation_max in archetype.toml, else 0.5")
+    parser.add_argument("--ablation", choices=["off", "sample", "full"], default="sample",
+                        help="docker ablation depth: sample (default; one unit per input directory "
+                        f"plus up to {SAMPLE_EXTRA} more), full (every unit, for final sign-off), off")
+    parser.add_argument("--jobs", type=int, default=2, help="ablation containers run in parallel")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args(argv)
     bundle = args.bundle.expanduser().resolve()
@@ -444,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
         archetype, declared = archetype_ablation_max(bundle)
         ablation_max = args.ablation_max if args.ablation_max is not None else declared if declared is not None else 0.5
         print(f"[playground] archetype {archetype or 'unknown'}: ablation must score <= {ablation_max}")
-        docker_checks(bundle, report, ablation_max)
+        docker_checks(bundle, report, ablation_max, args.ablation, args.jobs)
     if args.model:
         model_checks(bundle, report)
 
@@ -454,6 +536,7 @@ def main(argv: list[str] | None = None) -> int:
         "fail": sum(r["status"] == "FAIL" for r in report.results),
         "warn": sum(r["status"] == "WARN" for r in report.results),
         "docker": not args.skip_docker,
+        "ablation": report.ablation,
         "model": args.model,
         "results": report.results,
     }

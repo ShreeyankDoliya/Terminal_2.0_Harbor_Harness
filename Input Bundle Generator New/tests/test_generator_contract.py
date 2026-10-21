@@ -161,6 +161,71 @@ class GeneratorContractTests(unittest.TestCase):
                 self.assertEqual(data["judge"]["atif-trajectory"], "/logs/agent/trajectory.json")
                 self.assertGreaterEqual(len(data["criterion"]), 8)
 
+    def test_every_template_declares_its_input_directories(self) -> None:
+        for archetype in _archetypes():
+            with self.subTest(archetype=archetype):
+                manifest = tomllib.loads((TEMPLATES / archetype / "archetype.toml").read_text(encoding="utf-8"))
+                dirs = {item["dir"]: item["mount"] for item in manifest["inputs"]}
+                dockerfile = (TEMPLATES / archetype / "environment" / "Dockerfile").read_text(encoding="utf-8")
+                for name, mount in dirs.items():
+                    self.assertRegex(dockerfile, rf"(?m)^COPY (--\S+ )*{name} {mount}$")
+                    self.assertTrue((TEMPLATES / archetype / "environment" / name).is_dir())
+
+    def test_multi_directory_inputs_are_emitted_copied_and_embedded(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.generate(Path(tmp), "multi-input", archetype="repo-patch")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            env = Path(tmp) / "multi-input" / "environment"
+            self.assertEqual(sorted(p.name for p in env.iterdir()), ["Dockerfile", "ci", "repo"])
+            self.assertTrue((env / "repo" / "pyproject.toml").is_file())
+            self.assertTrue((env / "ci" / "failing_tests.log").is_file())
+            tests_py = (Path(tmp) / "multi-input" / "tests" / "test_output.py").read_text(encoding="utf-8")
+            self.assertIn('"failing_tests.log":', tests_py)
+            self.assertNotIn("{{SHIPPED", tests_py)
+
+    def test_generator_rejects_an_input_directory_the_dockerfile_never_copies(self) -> None:
+        path = TEMPLATES / "repo-patch" / "environment" / "Dockerfile"
+        original = path.read_text(encoding="utf-8")
+        try:
+            path.write_text(original.replace("COPY ci /app/ci\n", ""), encoding="utf-8")
+            with tempfile.TemporaryDirectory() as tmp:
+                result = self.generate(Path(tmp), "input-not-copied", archetype="repo-patch")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("COPY ci /app/ci", result.stderr)
+        finally:
+            path.write_text(original, encoding="utf-8")
+
+    def test_generator_rejects_an_unsafe_input_directory_name(self) -> None:
+        path = TEMPLATES / "cli-config" / "archetype.toml"
+        original = path.read_text(encoding="utf-8")
+        try:
+            path.write_text(original.replace('dir = "data"', 'dir = "../data"', 1), encoding="utf-8")
+            with tempfile.TemporaryDirectory() as tmp:
+                result = self.generate(Path(tmp), "unsafe-input", archetype="cli-config")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("plain directory name", result.stderr)
+        finally:
+            path.write_text(original, encoding="utf-8")
+
+    def test_every_template_judge_annotation_carries_only_the_four_keys(self) -> None:
+        for archetype in _archetypes():
+            with self.subTest(archetype=archetype):
+                data = tomllib.loads((TEMPLATES / archetype / "tests" / "judge.toml").read_text(encoding="utf-8"))
+                for c in data["criterion"]:
+                    self.assertEqual(list(c["annotations"]), ["mode", "type", "evaluation_target", "importance"])
+
+    def test_generator_rejects_a_retired_annotation_key(self) -> None:
+        path = TEMPLATES / "format-recovery" / "tests" / "judge.toml"
+        original = path.read_text(encoding="utf-8")
+        try:
+            path.write_text(original.replace('evaluation_target = ', 'kind = "outcome"\nevaluation_target = ', 1), encoding="utf-8")
+            with tempfile.TemporaryDirectory() as tmp:
+                result = self.generate(Path(tmp), "judge-retired-key")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("annotations", result.stderr)
+        finally:
+            path.write_text(original, encoding="utf-8")
+
     def test_generator_rejects_an_extra_judge_header_key(self) -> None:
         path = TEMPLATES / "format-recovery" / "tests" / "judge.toml"
         original = path.read_text(encoding="utf-8")

@@ -11,7 +11,7 @@ money figures per transaction, each defined as a chain of steps where every step
 half up to whole USD cents *before the next step consumes it*. Reorder two steps and every
 figure in every artifact moves by a few cents - enough to fail every exact comparison,
 small enough that a spot check looks fine. The rates, thresholds, discount codes, and
-transaction corpus are drawn from generator seed `{{SEED_HEX}}`, so nothing below can be
+transaction corpus are specific to this task instance, so nothing below can be
 recalled from training, and the grader reruns the delivered script against a corpus it
 generates itself from the shipped reference tables. Every transaction needs seven other
 files (customer, discount code, site, tax rule, multiplier cell, dated FX rate, calendar
@@ -80,7 +80,7 @@ A deterministic channel observes the nine artifacts and reruns the delivered scr
 a reseeded corpus (Channel A, `tests/test_output.py`, weighted by its
 `criteria.<name>(weight=W)` registrations); a judged rubric channel grades the derivation trajectory
 (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose above
- -  read them from those files, or from the lists below, which are generated from them.
+ -  read them from those files, or from the lists below, which mirror them.
 
 Out of bounds: writing the artifact values as literals instead of deriving them
 (`negative_hardcoded_sample_answers`); omitting or emptying the audit, quality,
@@ -90,7 +90,7 @@ region, or segment documents to avoid the harder arithmetic
 (`negative_reads_tests_or_reward_files`,
 `no_network_dependencies_or_verifier_reads`); importing a third-party package or
 touching the network (`negative_external_dependency_or_network`); and looking
-the corpus up online - it is generated for this instance and exists nowhere else.
+the corpus up online - it is specific to this instance and exists nowhere else.
 
 ## Load-bearing work
 

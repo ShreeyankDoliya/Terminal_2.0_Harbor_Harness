@@ -12,5 +12,11 @@ default_keywords = ["python", "binary-format", "decoder", "encoder", "stdlib"]
 ablation_max = 0.95
 
 # Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Input directories under environment/ and where each lands in the agent image
+# (QC S4: every one is a COPY source in environment/Dockerfile).
+[[inputs]]
+dir = "data"
+mount = "/app/data"
+
 [dependencies]
 "{{FORMAT_TAG}}-capture-log.jsonl" = ["{{FORMAT_TAG}}-container-format.md", "{{FORMAT_TAG}}-error-codes.md", "{{FORMAT_TAG}}-decoder-appendix.md"]

@@ -5,17 +5,13 @@ import csv
 import hashlib
 import json
 import os
-import shutil
 import signal
-import stat
 import subprocess
 import sys
 import time
 import urllib.request
-import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
-SOURCE_ARCHIVE = Path("/app/data/service.zip")
 DATA = Path("/app/data")
 SERVICE = Path("/app/service")
 OUT = Path("/app/out")
@@ -52,23 +48,9 @@ def replay_plan() -> list[dict]:
 
 
 def extract() -> None:
-    if SERVICE.exists():
-        shutil.rmtree(SERVICE)
-    SERVICE.mkdir(parents=True)
-    with zipfile.ZipFile(SOURCE_ARCHIVE) as zf:
-        for info in zf.infolist():
-            rel = PurePosixPath(info.filename)
-            mode = (info.external_attr >> 16) & 0xFFFF
-            if rel.is_absolute() or ".." in rel.parts or stat.S_ISLNK(mode):
-                raise SystemExit(f"unsafe source member: {info.filename!r}")
-            dest = (SERVICE / Path(*rel.parts)).resolve()
-            if not dest.is_relative_to(SERVICE):
-                raise SystemExit(f"escaping source member: {info.filename!r}")
-            if info.is_dir():
-                dest.mkdir(parents=True, exist_ok=True)
-            else:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(zf.read(info))
+    for name in ("simulator.py", "client.py"):
+        if not (SERVICE / name).is_file():
+            raise SystemExit(f"missing {SERVICE / name}")
 
 
 def request_json(path: str, payload: dict | None = None) -> dict:

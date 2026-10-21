@@ -12,7 +12,7 @@ return the wrong answer for every manifest. The agent must extract the archive t
 `/app/project`, discover all of these independently, repair them at the source level, and
 re-deliver the result as an installable archive at `/app/out/package.zip` plus
 {{TRUTH_ARTIFACT_COUNT}} graded report artifacts. The package name, the shipped data, and
-the hidden evaluation manifests are all drawn from generator seed `{{SEED_HEX}}`, so
+the hidden evaluation manifests are all specific to this task instance, so
 nothing below can be recalled from training.
 
 The sidecars are large and each one feeds a graded value: `dependency_manifest.json`
@@ -87,7 +87,7 @@ that extracts the archive, rewrites the metadata and the four modules, rebuilds
 observes the delivered archive and artifacts (Channel A, `tests/test_output.py`, weighted by its
 `criteria.<name>(weight=W)` registrations); a judged rubric channel grades the repair trajectory
 (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose above
- -  read them from those files, or from the lists below, which are generated from them.
+ -  read them from those files, or from the lists below, which mirror them.
 
 Out of bounds: installing anything with pip, since the grading container has no network
 and no site-packages beyond the standard library
@@ -100,7 +100,7 @@ expected values as literals so the API returns them without computing them
 (`negative_hardcoded_sample_answers`); monkeypatching import machinery,
 `sys.modules`, or `builtins` at runtime to paper over an unrepaired module
 (`negative_nondeterministic_or_monkeypatched_solution`); and looking the
-project up online - it is generated for this instance and exists nowhere else.
+project up online - it is specific to this instance and exists nowhere else.
 
 ## Load-bearing work
 
@@ -187,7 +187,7 @@ between `core.py` and `reports.py`; the circular import hides the missing `tomli
 missing `tomli` hides the inverted score. An agent that fixes the first traceback it sees
 and re-runs will get a *different* traceback, five times in a row, and only reaches the
 arithmetic defect - which produces no traceback at all - if it keeps going. This is the
-whole design of the archetype, and it is why rubric R2 and R5 credit *isolating
+whole design of the task, and it is why rubric R2 and R5 credit *isolating
 independent root causes* rather than the number of edits made.
 
 **Packaging metadata is executable, not documentation.** `package-dir`, `packages`, and

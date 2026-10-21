@@ -9,7 +9,7 @@ capture, no reference decoder, no worked answer key beyond the examples embedded
 prose. The agent must derive the entire grammar from that written material and deliver
 both halves of the codec: a decoder at `/app/decode.py` that turns a capture into one
 JSON document, and an encoder at `/app/encode.py` that turns that same document back
-into the original bytes. The grammar is redrawn from generator seed `{{SEED_HEX}}`, so
+into the original bytes. The grammar is specific to this task instance, so
 every published property below is instance-specific and cannot be recalled from
 training.
 
@@ -53,8 +53,7 @@ The reference is authored in Python (Python 3.12, standard library only,
 observes the delivered programs (Channel A, `tests/test_output.py`, weighted by its
 `criteria.<name>(weight=W)` registrations); a judged rubric channel grades the derivation trajectory
 (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose
-above - read them from those files, or from the lists below which are generated from
-them.
+above - read them from those files, or from the lists below which mirror them.
 
 Out of bounds: reading anything under `/app/data/` while `decode.py` or `encode.py` runs
 (`negative_reads_training_corpus_at_runtime`); importing helper modules the
@@ -94,7 +93,7 @@ invented for this instance and nothing about it exists outside this bundle.
 
 `/app/data/{{FORMAT_TAG}}-capture-log.jsonl` ships 20,000 field captures as hex, about
 9% damaged (bad magic, unsupported version, trailer CRC). The verifier regenerates the
-same log from its own generator (`capture_log()`), so the tallies are checked against
+same log with `capture_log()`, so the tallies are checked against
 ground truth; decoding all of them is the large-input half of the task, and only a
 decoder that follows the specification's precedence gets the error tally right. Deleting
 the log makes those two reports impossible to produce; the playground's ablation run
@@ -174,8 +173,8 @@ round-trip tests fail no matter how correct the decode is. `raw_value`, `delta_r
 **Dictionary resolution.** {{GRAMMAR_DICT_DOC}}
 
 **Why the grammar is seeded.** The header field order, selector bit assignment, mode
-identifiers, delta encoding, dictionary direction, and CRC coverage are all drawn from
-`{{SEED_HEX}}`. This is the whole point of the archetype: it forecloses recall. No amount
+identifiers, delta encoding, dictionary direction, and CRC coverage are all specific to this task
+instance. This is the whole point of the task: it forecloses recall. No amount
 of prior exposure to binary container formats supplies the answer, and there is no public
 `{{FORMAT_TAG}}` to look up. The only path to a passing solution runs through reading the
 shipped specification. For this instance the recovered grammar is:
