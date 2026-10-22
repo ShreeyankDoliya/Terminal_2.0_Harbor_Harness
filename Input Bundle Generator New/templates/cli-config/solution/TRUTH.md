@@ -22,7 +22,7 @@ integers only; `allowed_modes` for `mode`). Valid `base` operations finish the m
 configuration; each profile adds its sample and environment deltas and then replays its
 own valid operations. `validation_report.json` lists every rejected `seq`. Every input
 therefore feeds the graded values, and deleting any one of them makes them
-unreachable; the playground's ablation run measures this per bundle.
+unreachable.
 
 1. (focal) `cmd_init` reads `args.config`, but the `init` subparser declares only
    `--schema` and `--out`. Every `init` invocation therefore dies with `AttributeError`

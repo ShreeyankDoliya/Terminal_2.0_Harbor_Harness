@@ -33,7 +33,6 @@ outside ``<out>/<name>/``.  It preserves executable bits on
 from __future__ import annotations
 
 import argparse
-import importlib
 import ast
 import base64
 import hashlib
@@ -54,9 +53,6 @@ import zipfile
 import zlib
 from pathlib import Path
 from typing import Any, Iterable, NoReturn, NotRequired, TypedDict, cast
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-memory = importlib.import_module("task_memory")
 
 _REPO_ROOT = Path(__file__).resolve().parent
 _TEMPLATE_ROOT = _REPO_ROOT / "templates"
@@ -1827,7 +1823,6 @@ def _resolve_args(args: argparse.Namespace) -> argparse.Namespace:
     if args.title is None:
         args.title = _auto_title(args.name)
     description_from_cli = args.description is not None
-    args.description_is_default = not description_from_cli
     keywords_from_cli = args.keywords is not None
     if args.description is None:
         args.description = manifest["default_description"]
@@ -2329,22 +2324,6 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
 
     subs = _build_substitutions(args)
 
-    if memory.enabled() and not args.allow_duplicate:
-        reasons = memory.duplicate_reasons(
-            memory.load(),
-            name=args.name,
-            archetype=args.archetype,
-            seed=args.seed,
-            premise=args.description,
-            premise_is_default=args.description_is_default,
-        )
-        if reasons:
-            _die(
-                "task memory refuses a repeat idea: " + "; ".join(reasons)
-                + f" (ledger {memory.ledger_path()}; pass --allow-duplicate to override)",
-                code=1,
-            )
-
     out_root = Path(args.out).expanduser().resolve()
     if not out_root.is_dir():
         _die(f"--out '{out_root}' is not an existing directory")
@@ -2425,7 +2404,6 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
     _embed_shipped_data(target, args.archetype_manifest)
     _write_reward_toml(target)
     _write_truth_md(target, args)
-    _remember(target, args)
 
     return target
 
@@ -2449,40 +2427,6 @@ def _run_datagen(
     data_dir = target / "environment" / args.archetype_manifest["datagen_input"]
     data_dir.mkdir(parents=True, exist_ok=True)
     generate(data_dir, _derive_seed(args.seed, "data"), subs)
-
-
-def _remember(target: Path, args: argparse.Namespace) -> None:
-    if not memory.enabled():
-        return
-    subs = _build_substitutions(args)
-    row = memory.build_row(
-        target,
-        archetype=args.archetype,
-        category=args.category,
-        seed=args.seed,
-        title=args.title,
-        premise=args.description,
-        premise_is_default=args.description_is_default,
-        dependencies={
-            _apply_substitutions(name, subs): [_apply_substitutions(n, subs) for n in needs]
-            for name, needs in args.archetype_manifest.get("dependencies", {}).items()
-        },
-    )
-    if not args.allow_duplicate:
-        reasons = memory.duplicate_reasons(
-            memory.load(),
-            name=args.name,
-            archetype=args.archetype,
-            seed=args.seed,
-            premise=args.description,
-            premise_is_default=args.description_is_default,
-            data_digest=row["data_hash"],
-        )
-        if reasons:
-            shutil.rmtree(target)
-            _die("task memory refuses a repeat idea: " + "; ".join(reasons), code=1)
-    memory.upsert(row)
-    print(f"[generate_bundle] memory:   recorded in {memory.ledger_path()}")
 
 
 def _positive_int(raw: str) -> int:
@@ -2660,12 +2604,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="Overwrite an existing <out>/<name>/ tree.",
-    )
-    p.add_argument(
-        "--allow-duplicate",
-        action="store_true",
-        help="Generate even when memory/ideas.jsonl already holds the same idea "
-        "(same archetype+seed, identical input data, or near-duplicate premise).",
     )
     return p
 

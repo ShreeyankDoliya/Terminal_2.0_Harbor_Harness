@@ -4,10 +4,8 @@ artifacts = ["/app/out/patched-repo.zip", "/app/out/repair-report.json", "/app/o
 min_inputs = 6
 min_outputs = 6
 default_description = "Repair the shipped stdlib-only Python repository, preserve its visible tests, and deliver a patched source archive with a truthful repair report."
-# Playground ablation ceiling. Most of this archetype's test weight grades the
 # repaired package on verifier-generated ledgers, which no context file can
 # affect, so deleting one context file costs only the checks that read it.
-ablation_max = 0.9
 datagen_input = "ci"
 default_keywords = ["python", "repo-patch", "debugging", "source-repair", "stdlib"]
 
@@ -21,7 +19,7 @@ mount = "/app/repo"
 dir = "ci"
 mount = "/app/ci"
 
-# Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Which input files each file needs to be interpreted (documentation of the interlock).
 [dependencies]
 "repo" = ["package_manifest.json", "build_config.json", "api_contract.md"]
 "failing_tests.log" = ["regression_cases.jsonl"]

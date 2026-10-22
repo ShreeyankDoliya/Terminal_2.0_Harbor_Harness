@@ -167,55 +167,6 @@ runs read exactly `1.000`, and nop reads exactly `0.000`.
 - `tests/Dockerfile` sets `ENV LITELLM_LOCAL_MODEL_COST_MAP=True` (QC K7); without it
   rewardkit can deadlock at shutdown when the verifier cannot reach GitHub.
 
-### Playground: test one bundle before QC
-
-```bash
-python3 playground.py ../Tasks_INPUT/my-new-task/            # static + docker layers
-python3 playground.py ../Tasks_INPUT/my-new-task/ --skip-docker
-OPENAI_API_KEY=... python3 playground.py ../Tasks_INPUT/my-new-task/ --model
-```
-
-Never edits the bundle. Exit 0 when nothing FAILs.
-
-- Static: every output path in `instruction.md` is graded (A1); keys the tests read
-  appear in agent-visible files (A2, warn); every input file is named by the instruction or a spec (A4);
-  inputs total at least 20,000 lines and every record file (csv/tsv/jsonl/txt/log) at
-  least 2,000 (A5); the four QC scripts report no FAIL.
-- Docker, on `exe_copy.py` tests-only copies: oracle exactly 1.0, nop exactly 0.0,
-  stub near zero, and ablation: the oracle is rerun once per input unit (each file of a
-  flat input directory, or a whole directory that holds a tree, such as `repo/`) with
-  that unit deleted from the image, and must score at most the archetype's `ablation_max`
-  (`archetype.toml`, default 0.5). Archetypes whose tests grade mostly on
-  verifier-generated data declare a higher ceiling, because no shipped file can affect
-  that weight. This is a local check; it does not replace Harbor Step 10.
-  `--ablation sample` (default) reruns one unit per input directory plus up to 8 more
-  picked from the data hash, so a bundle costs about 12 container runs instead of one
-  per file; `--ablation full` reruns every unit (use it once, for final sign-off) and
-  `off` skips it. A full pass recorded in memory for identical input data is reused.
-  `--jobs N` runs ablation containers in parallel. The report always says which mode
-  ran (`D4-ablation`).
-- `--model` (advisory) sends the agent-visible files, the grader and the QC gate 01/05
-  alignment checks to the judge model and prints its findings. It uploads bundle
-  content to api.openai.com.
-
-### Memory: one ledger of task ideas
-
-`memory/ideas.jsonl` gets one row per generated bundle: archetype, seed, premise, the
-graded ideas (check descriptions and judge criteria), input files with line counts and
-hashes, the `[dependencies]` graph from `archetype.toml`, and later the playground
-result, Step 10 scores and delivery status. Nothing from it is written into a bundle.
-The generator refuses a repeat idea (same archetype and seed, byte-identical inputs,
-or a near-duplicate premise) unless `--allow-duplicate` is passed.
-
-```bash
-python3 task_memory.py list
-python3 task_memory.py show my-new-task
-python3 task_memory.py set-status my-new-task delivered --note "batch 4"
-python3 task_memory.py record-step10 my-new-task --oracle 1,1,1,1,1 --nop 0 --stub 0.02
-```
-
-`IBG_MEMORY=off` disables it (the unit tests do); `IBG_MEMORY_PATH` points elsewhere.
-
 ### Lint an existing bundle
 
 ```bash

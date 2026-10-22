@@ -16,7 +16,7 @@ mount = "/app/data"
 source = "environment/data/tool"
 output = "environment/data/tool.zip"
 
-# Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Which input files each file needs to be interpreted (documentation of the interlock).
 [dependencies]
 "change_journal.jsonl" = ["validation_rules.json", "config_contract.md"]
 "defaults.json" = ["config_schema.json"]

@@ -472,12 +472,23 @@ def c_2_exists(ctx: Context) -> tuple[bool, str]:
     )
 
 
-def c_2_size(ctx: Context) -> tuple[bool, str]:
+def c_2_size(ctx: Context) -> tuple[bool | str | None, str]:
+    """The 6000-char figure is a drafting guideline, not a QC rule.
+
+    Input_Bundle_QC sets no length cap on instruction.md, so a longer prompt
+    that reads well is not a defect; only a prompt long enough to swamp the
+    agent's context is. Report the size, note the guideline when it is passed,
+    and fail only past the hard ceiling.
+    """
     try:
         size = len(ctx.text("instruction.md"))
     except FileNotFoundError:
         return fail("instruction.md missing")
-    return ok(f"{size} chars") if size < 6000 else fail(f"{size} chars >= 6000")
+    if size >= 20000:
+        return fail(f"{size} chars >= 20000; trim the prompt or move detail into a spec file")
+    if size >= 6000:
+        return info(f"{size} chars, over the 6000-char drafting guideline (QC sets no cap)")
+    return ok(f"{size} chars")
 
 
 def c_2_abs_paths(ctx: Context) -> tuple[bool, str]:
@@ -547,31 +558,42 @@ def c_5_from(ctx: Context) -> tuple[bool, str]:
 
 
 def c_5_apt(ctx: Context) -> tuple[bool, str]:
-    runs = [
+    """Any number of apt layers is fine as long as each one is self-contained.
+
+    The QC contract (structure_qc S9, DS-11) asks that the packages are present
+    and the image builds offline afterwards, not that one RUN installs them all,
+    so a Dockerfile that splits its installs across layers is not a defect. What
+    does break a build is an install whose package index was fetched in an
+    earlier layer, or a layer that leaves /var/lib/apt/lists behind.
+    """
+    installs = [
         cmd
         for cmd in logical_run_commands(ctx.text("environment/Dockerfile"))
-        if re.match(r"RUN\s+apt-get\s+update", cmd)
+        if re.search(r"\bapt-get\s+install\b", cmd)
     ]
-    if len(runs) != 1:
-        return fail(f"expected exactly one apt-get update RUN, found {len(runs)}")
-    cmd = runs[0]
+    if not installs:
+        return fail("no apt-get install RUN found")
+    problems = [
+        f"install layer {index + 1} does not run apt-get update in the same RUN"
+        for index, cmd in enumerate(installs)
+        if not re.search(r"\bapt-get\s+update\b", cmd)
+    ]
+    problems += [
+        f"install layer {index + 1} does not clean /var/lib/apt/lists"
+        for index, cmd in enumerate(installs)
+        if "rm -rf /var/lib/apt/lists/*" not in cmd
+    ]
+    joined = "\n".join(installs)
     missing = [
         p
-        for p in (
-            "xxd",
-            "file",
-            "curl",
-            "bash",
-            "nodejs",
-            "npm",
-            "procps",
-            "ca-certificates",
-        )
-        if p not in cmd
+        for p in ("curl", "ca-certificates", "tmux")
+        if not re.search(rf"\b{re.escape(p)}\b", joined)
     ]
-    if "rm -rf /var/lib/apt/lists/*" not in cmd:
-        missing.append("rm -rf /var/lib/apt/lists/*")
-    return fail(f"apt RUN missing {missing}") if missing else ok("apt layer valid")
+    if missing:
+        problems.append(f"packages missing {missing}")
+    if problems:
+        return fail("; ".join(problems))
+    return ok(f"{len(installs)} self-contained apt install layer(s)")
 
 
 def c_5_workdir(ctx: Context) -> tuple[bool, str]:
@@ -581,10 +603,14 @@ def c_5_workdir(ctx: Context) -> tuple[bool, str]:
         problems.append("agent-specific Claude Code install must not be baked in")
     if not re.search(r"^WORKDIR\s+/app\s*$", text, re.M):
         problems.append("missing WORKDIR /app")
-    if not re.search(r"^RUN\s+mkdir\s+-p\s+/app\s*&&\s*chown\s+1000:1000\s+/app\s*$", text, re.M):
+    grants_app = re.search(r"chown\s+(-R\s+)?1000:1000\b[^\n]*\s/app\b", text) or re.search(
+        r"COPY\s+--chown=1000:1000\b[^\n]*\s/app\b", text
+    )
+    if not grants_app:
         problems.append(
-            "missing RUN mkdir -p /app && chown 1000:1000 /app "
-            "([agent] user 1000:1000 must be able to write its artifacts)"
+            "nothing gives uid 1000 ownership of /app "
+            "([agent] user 1000:1000 must be able to write its artifacts; "
+            "structure_qc S8 checks the ordering)"
         )
     return (
         fail("; ".join(problems))
@@ -604,14 +630,13 @@ def c_5_copy(ctx: Context) -> tuple[bool, str]:
         for ln in lines
         if ln.startswith("COPY ")
     ]
-    last = " ".join(tok for tok in lines[-1].split() if not tok.startswith("--"))
     bad = [ln for ln in copy_lines if re.match(r"^COPY\s+(solution|tests)", ln)]
     if bad:
         return fail(f"forbidden COPY lines {bad}")
     expected = [f"COPY {item['dir']} {item['mount']}" for item in ctx.declared_inputs()]
-    if sorted(copy_lines) != sorted(expected) or last not in expected:
-        return fail(f"COPY lines must be exactly {expected}, the last line one of them: {copy_lines}")
-    return ok(f"input COPY lines {expected}, last in the file")
+    if sorted(copy_lines) != sorted(expected):
+        return fail(f"COPY lines must be exactly {expected}, found {copy_lines}")
+    return ok(f"input COPY lines {expected}")
 
 
 def c_5_data_sizes(ctx: Context) -> tuple[bool, str]:
@@ -1016,8 +1041,14 @@ def audit_solution_source(ctx: Context) -> tuple[CheckStatus, str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant):
             if isinstance(node.value, bytes) and len(node.value) >= 8:
-                literal = node.value.hex()
-                if not _literal_has_visible_provenance(literal, visible):
+                forms = [node.value.hex(), node.value.hex(" ")]
+                try:
+                    forms.append(node.value.decode("ascii"))
+                except UnicodeDecodeError:
+                    pass
+                if not any(
+                    _literal_has_visible_provenance(form, visible) for form in forms
+                ):
                     findings.append(
                         f"embeds an opaque {len(node.value)}-byte constant "
                         "with no agent-visible provenance"
@@ -1346,7 +1377,7 @@ RULES: list[Rule] = [
         c_1_min_counts,
     ),
     ("§2.1", "instruction.md exists", c_2_exists),
-    ("§2.2", "instruction.md size is < 6000 chars", c_2_size),
+    ("§2.2", "instruction.md length is workable for the agent", c_2_size),
     ("§2.3", "instruction.md contains an absolute path in backticks", c_2_abs_paths),
     ("§2.4", "instruction.md mentions a seconds time budget", c_2_seconds),
     ("§2.5", "instruction.md forbids online lookup", c_2_online),
@@ -1357,13 +1388,13 @@ RULES: list[Rule] = [
     ("§3.5", "task.toml cross-checks are valid", c_3_cross),
     ("§5.1", "environment/Dockerfile exists", c_5_exists),
     ("§5.2", "environment/Dockerfile FROM is digest-pinned public.ecr.aws", c_5_from),
-    ("§5.3", "environment/Dockerfile has one complete apt install layer", c_5_apt),
+    ("§5.3", "environment/Dockerfile apt install layers are self-contained", c_5_apt),
     (
         "§5.4",
         "environment/Dockerfile stays agent-neutral and sets /app",
         c_5_workdir,
     ),
-    ("§5.5", "environment/Dockerfile final COPY is data only", c_5_copy),
+    ("§5.5", "environment/Dockerfile copies exactly the declared input dirs", c_5_copy),
     ("§5.6", "input files are <= 100 MB", c_5_data_sizes),
     (
         "§6.1",

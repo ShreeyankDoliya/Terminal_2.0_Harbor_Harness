@@ -17,7 +17,7 @@ allowed by `/app/data/auth_policy.json`, whose action and key are valid, and who
 carries (it adds seeded extras from the seed config), and `scenarios.json` names the
 scenario files. Every one of those inputs is specific to this task instance, so
 nothing below can be recalled from training, and deleting any one of them makes the end
-state or its report unreachable; the playground's ablation run measures this per bundle.
+state or its report unreachable.
 
 1. (focal) The simulator is a real HTTP server that must actually be running. It binds
    `127.0.0.1` on the port named in `seed_config.json`, serves `GET /health`,

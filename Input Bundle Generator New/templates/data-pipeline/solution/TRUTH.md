@@ -7,8 +7,7 @@ Nothing is broken here - everything is absent. `/app/data` holds eleven data fil
 deliverable is a reusable transform that turns them into fourteen exact artifacts. No
 file can be skipped: a transaction reaches its region, currency, rate and channel only
 through a chain of lookups that crosses every reference file, and deleting any one input
-drops the reference solution below half the test channel (the playground's ablation run
-measures this per bundle). The grader also reruns the delivered script on a copy of the
+drops the reference solution below half the test channel. The grader also reruns the delivered script on a copy of the
 data with the sales and FX rows reordered and one currency's rates changed, so every
 figure has to fall out of the rules rather than out of the shipped sample. Identifiers,
 amounts, currencies and row counts are specific to this task instance, so

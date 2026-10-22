@@ -16,7 +16,7 @@ recalled from training, and the grader reruns the delivered script against a cor
 generates itself from the shipped reference tables. Every transaction needs seven other
 files (customer, discount code, site, tax rule, multiplier cell, dated FX rate, calendar
 period), so deleting any single input drops the reference solution below a third of the
-test channel; the playground's ablation run measures this per bundle.
+test channel.
 
 0. (focal) Three lookups are keyed more narrowly than they look. The FX rate is chosen
    by `(posted_date, currency)`, not by currency alone. The multiplier is chosen by

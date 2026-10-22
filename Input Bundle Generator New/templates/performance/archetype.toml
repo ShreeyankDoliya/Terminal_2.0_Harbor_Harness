@@ -4,13 +4,11 @@ artifacts = ["/app/out/optimize.py", "/app/out/scenario_visible.json", "/app/out
 min_inputs = 10
 min_outputs = 10
 default_description = "Optimize deterministic Python event aggregation workloads, preserve exact outputs across benchmark scenarios, and document stable relative speedup plus analysis artifacts."
-# Playground ablation ceiling. Half of this archetype's test weight grades the
 # optimizer on verifier-generated workloads, which no shipped file can affect, so
 # deleting one input can cost at most the scenario and summary checks (~0.2-0.3).
-ablation_max = 0.85
 default_keywords = ["python", "performance", "optimization", "stdlib", "benchmarking"]
 
-# Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Which input files each file needs to be interpreted (documentation of the interlock).
 # Input directories under environment/ and where each lands in the agent image
 # (QC S4: every one is a COPY source in environment/Dockerfile).
 [[inputs]]

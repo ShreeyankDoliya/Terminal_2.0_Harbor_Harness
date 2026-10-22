@@ -6,7 +6,7 @@ min_outputs = 10
 default_description = "Build a stdlib-only data normalization pipeline for heterogeneous local files, emit canonical outputs, and ship a reusable transform script that handles verifier-generated hidden cases."
 default_keywords = ["python", "data-pipeline", "etl", "jsonl", "stdlib"]
 
-# Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Which input files each file needs to be interpreted (documentation of the interlock).
 # Input directories under environment/ and where each lands in the agent image
 # (QC S4: every one is a COPY source in environment/Dockerfile).
 [[inputs]]

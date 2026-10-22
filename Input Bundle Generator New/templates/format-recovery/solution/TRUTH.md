@@ -96,8 +96,7 @@ invented for this instance and nothing about it exists outside this bundle.
 same log with `capture_log()`, so the tallies are checked against
 ground truth; decoding all of them is the large-input half of the task, and only a
 decoder that follows the specification's precedence gets the error tally right. Deleting
-the log makes those two reports impossible to produce; the playground's ablation run
-measures this.
+the log makes those two reports impossible to produce.
 
 The exact shape of each report is written down for the agent in the "Report artifacts"
 section of the decoder appendix, and the instruction points there; the reference

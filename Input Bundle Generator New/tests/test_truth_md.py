@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import subprocess
 import sys
@@ -20,9 +19,6 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
-
-os.environ["IBG_MEMORY"] = "off"
-
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = ROOT / "generate_bundle.py"

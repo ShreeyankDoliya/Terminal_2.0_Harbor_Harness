@@ -6,7 +6,7 @@ min_outputs = 10
 default_description = "Compute an exact reconciled domain report from flat CSV and JSON inputs, and provide a reusable deterministic derivation script."
 default_keywords = ["python", "csv", "json", "calculation", "stdlib"]
 
-# Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Which input files each file needs to be interpreted (documentation of the interlock).
 # Input directories under environment/ and where each lands in the agent image
 # (QC S4: every one is a COPY source in environment/Dockerfile).
 [[inputs]]

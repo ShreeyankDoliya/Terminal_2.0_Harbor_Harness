@@ -19,8 +19,7 @@ The context files are large and each one is read by a complete repair: about 2,4
 regression cases, a 25,000-line pre-repair CI log, a lint report of several hundred
 issues, and seeded `package_manifest.json` and `build_config.json` values (the package
 version, the archive timestamp, compression and member mode). Deleting any of them makes
-part of the deliverable impossible to produce exactly; the playground's ablation run
-measures this per bundle.
+part of the deliverable impossible to produce exactly.
 
 0. (focal) The sidecars are inputs, not decoration. `VERSION`, `build_report()["version"]`
    and the `pyproject.toml` version must equal the manifest's seeded `version`; the

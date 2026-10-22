@@ -23,8 +23,7 @@ entries the repaired `score_entry` must reproduce (`fixtures_total`/`fixtures_pa
 `ci_config.yaml` lists the CI commands `selftest.json` echoes, `module_map.json` names the
 mapped package modules for `summary.json`, and the roughly 18,000-line `build.log` carries
 the exception types `build_report.json` must list in `log_errors`. Deleting any one of
-them makes part of the deliverable impossible to produce exactly; the playground's
-ablation run measures this per bundle.
+them makes part of the deliverable impossible to produce exactly.
 
 1. (focal) `pyproject.toml` is wrong in four independent ways and every one of them
    blocks installation. `package-dir` points at a `python/` directory that does not exist

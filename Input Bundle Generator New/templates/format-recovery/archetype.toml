@@ -6,12 +6,10 @@ min_outputs = 6
 default_description = "Implement a decoder and byte-exact encoder for a seeded binary container format from its complete written specification; validated against a hidden capture corpus."
 default_keywords = ["python", "binary-format", "decoder", "encoder", "stdlib"]
 
-# Playground ablation ceiling. Every shipped file except the capture log is a
 # specification document (never ablated); the log feeds two report artifacts,
 # while most test weight grades the codec on the verifier's hidden corpus.
-ablation_max = 0.95
 
-# Which input files each file needs to be interpreted (used by memory/ideas.jsonl).
+# Which input files each file needs to be interpreted (documentation of the interlock).
 # Input directories under environment/ and where each lands in the agent image
 # (QC S4: every one is a COPY source in environment/Dockerfile).
 [[inputs]]

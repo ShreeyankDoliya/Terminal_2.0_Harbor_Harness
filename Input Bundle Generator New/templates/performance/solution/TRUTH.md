@@ -14,7 +14,7 @@ the delivered module against a corpus it generates from a different seed. Every 
 artifact draws on every input file (the workload, the account-to-region table, the rules,
 the thresholds, the baseline medians, the cost model, the hardware profile, the query plan
 and the index config), so deleting any one input fails all five scenario artifacts and the
-summary set; the playground's ablation run measures this per bundle.
+summary set.
 
 0. (focal) Rows carry no region. The region of a row is its account's `region` in the
    file `rules.json` names in `accounts_file`, resolved next to `rules.json`, so
