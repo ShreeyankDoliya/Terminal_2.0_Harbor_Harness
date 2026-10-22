@@ -26,12 +26,14 @@ Every ID:
   S1  directory name matches ^[a-z0-9][a-z0-9-]{2,63}$.
   S2  every required file exists (solve.py is optional).
   S3  cheat/ (fail), tests/test_weights.json (fail), tests/rubric.json (fail);
-      any other entry outside the tree fails.
+      a trajectories/ directory of recorded runs at the root warns; any other
+      entry outside the tree fails.
   S4  environment/ holds at least one input directory besides the Dockerfile
       (any name: data/, repo/, fixtures/...); every one holds at least one file
       and is copied into the image by a COPY/ADD in environment/Dockerfile.
   S5  no reward.txt, reward.json, reward-details.json, ctrf.json, .DS_Store,
-      __pycache__/, .git/, .pytest_cache/ anywhere.
+      __pycache__/, .git/, .pytest_cache/ anywhere; the four grader-output
+      names warn instead under trajectories/.
   S6  CRLF: fail in .sh files, warn elsewhere.
   S7  environment/Dockerfile copies nothing from outside environment/;
       wildcard sources warn.
@@ -108,6 +110,14 @@ def fails_for(check: str) -> int:
 
 FORBIDDEN_NAMES = {"reward.txt", "reward.json", "reward-details.json", "ctrf.json", ".DS_Store"}
 FORBIDDEN_DIRS = {"__pycache__", ".git", ".pytest_cache"}
+# Recorded agent runs. Delivery policy accepts a bundle that ships them, so the
+# directory itself and the grader output inside it warn instead of failing: no
+# Dockerfile copies this directory, so nothing in it reaches either container
+# and nothing in it can influence a score. Everything outside it is unchanged.
+TRAJECTORY_DIR = "trajectories"
+# Grader output that is a genuine record of a past run when it sits under
+# trajectories/. .DS_Store is never a run record, so it stays a fail anywhere.
+RUN_RECORD_NAMES = {"reward.txt", "reward.json", "reward-details.json", "ctrf.json"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # An author field that credits nobody. Checked case-insensitively.
@@ -223,7 +233,10 @@ def check_tree(bundle: Path) -> None:
         its own grader; tests/test_weights.json fails, since test weights are
         registered in test_output.py and a second copy drifts;
         tests/rubric.json fails, since the judged channel is tests/judge.toml
-        only and a second file is a second source of truth. Any other entry
+        only and a second file is a second source of truth. A trajectories/
+        directory of recorded agent runs at the bundle root warns instead of
+        failing: no Dockerfile copies it, so it reaches neither container and
+        cannot influence a score. Any other entry
         at the bundle root, in environment/, solution/ or tests/ fails: each
         holds exactly the entries the tree names. environment/ is the one
         open folder: besides the Dockerfile it holds the task's input
@@ -236,7 +249,11 @@ def check_tree(bundle: Path) -> None:
         sees, and fails.
     S5  forbidden anywhere: reward.txt / reward.json / reward-details.json /
         ctrf.json (runtime outputs of grading: shipping one means a pre-baked
-        score), .DS_Store, __pycache__/, .git/, .pytest_cache/.
+        score), .DS_Store, __pycache__/, .git/, .pytest_cache/. The four
+        grader-output names warn instead of failing when they sit under
+        trajectories/, where they are the record of a past run rather than a
+        score staged for this bundle's grading; .DS_Store is never a run
+        record, so it fails there too.
     S6  CRLF line endings: fail in .sh files (the shebang becomes "bash\\r"
         and the script never runs, so no reward is written), warn elsewhere.
     """
@@ -273,6 +290,11 @@ def check_tree(bundle: Path) -> None:
                 continue
             if folder == "environment" and p.is_dir() and not p.name.startswith("."):
                 continue
+            if not folder and p.is_dir() and p.name == TRAJECTORY_DIR:
+                warn("S3", f"{rel}/ holds recorded agent runs and is accepted by delivery "
+                           "policy: no Dockerfile copies it, so it reaches neither container "
+                           "and cannot influence a score. Delete it for a clean root.")
+                continue
             only = (f"only {sorted(allowed)} and input directories" if folder == "environment"
                     else f"only {sorted(allowed)}")
             fail("S3", f"unexpected entry {rel}: {folder + '/' if folder else 'the bundle root'} holds "
@@ -308,8 +330,14 @@ def check_tree(bundle: Path) -> None:
 
     for p in sorted(bundle.rglob("*")):
         rel = p.relative_to(bundle)
+        in_trajectory = rel.parts[:1] == (TRAJECTORY_DIR,)
         if p.name in FORBIDDEN_NAMES:
-            fail("S5", f"forbidden file: {rel}")
+            if in_trajectory and p.name in RUN_RECORD_NAMES:
+                warn("S5", f"{rel} is grader output from a recorded run, accepted by "
+                           "delivery policy: nothing copies trajectories/ into either "
+                           "container, so it is no pre-baked score for this bundle.")
+            else:
+                fail("S5", f"forbidden file: {rel}")
         if p.is_dir() and p.name in FORBIDDEN_DIRS:
             fail("S5", f"forbidden directory: {rel}")
         if p.is_file() and is_text(p) and b"\r\n" in p.read_bytes():

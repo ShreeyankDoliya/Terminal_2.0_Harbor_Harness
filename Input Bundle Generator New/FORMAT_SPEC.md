@@ -49,7 +49,13 @@ and contains exactly these entries:
     └── rubric.json             [file, required]
 ```
 
-No other files at the bundle root or under `solution/` or `tests/`. The
+No other files at the bundle root or under `solution/` or `tests/`, with one
+policy exception: a `trajectories/` directory of recorded agent runs at the
+bundle root is accepted on delivery. No Dockerfile copies it, so it reaches
+neither container and cannot influence a score; `structure_qc.py` warns on the
+directory and on the `reward*.json` / `ctrf.json` run records inside it instead
+of failing. The generator never emits one, and a `.DS_Store` still fails there
+as it does anywhere else. The
 generator never emits a `cheat/` overlay; `validate_bundle.py` still tolerates
 an author-supplied one for backward compatibility (see §13.1 for the retired
 generator flag). `environment/data/` is flat — files only, with no
