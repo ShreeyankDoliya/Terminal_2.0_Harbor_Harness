@@ -1931,7 +1931,7 @@ _LOCKED_WEIGHTS = frozenset({5, 3, 1, -1, -3, -5})
 _ANNOTATION_KEYS = ["mode", "type", "evaluation_target", "importance"]
 _JUDGE_HEADER = {
     "judge": "openai/gpt-5.6-sol",
-    "mode": "individual",
+    "mode": "batched",
     "timeout": 300,
     "atif-trajectory": "/logs/agent/trajectory.json",
     "weight": 1.0,

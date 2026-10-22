@@ -50,7 +50,7 @@ And whole-file:
   G1      judge.toml parses and carries a [judge] table plus at least one
           [[criterion]].
   G2      [judge] is exactly judge = "openai/gpt-5.6-sol", mode =
-          "individual", timeout = 300, atif-trajectory =
+          "batched", timeout = 300, atif-trajectory =
           "/logs/agent/trajectory.json", weight = 1.0, in that order (no
           reasoning_effort key);
           [scoring] is exactly aggregation = "weighted-sum"; no other
@@ -97,7 +97,12 @@ def fails_for(check: str) -> int:
 # it: the key is left out and fails as an extra key.
 JUDGE_HEADER: list[tuple[str, object]] = [
     ("judge", "openai/gpt-5.6-sol"),
-    ("mode", "individual"),
+    # rewardkit's own default. "individual" would judge each criterion in its
+    # own concurrent call, which re-sends the whole trajectory once per
+    # criterion; on a 30-criterion file that is 30x the input tokens for the
+    # same verdicts. Its one advantage, per-criterion "files", is already
+    # forbidden by J1, so batched costs this contract nothing.
+    ("mode", "batched"),
     ("timeout", 300),
     # Without this key rewardkit 0.2.1 never hands the trajectory to the judge,
     # so every trajectory / state_change criterion would be judged blind.

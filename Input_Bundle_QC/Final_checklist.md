@@ -108,12 +108,12 @@ Rules the template encodes:
 
 ## Authoritative judge.toml template
 
-This is the exact shape every bundle's `tests/judge.toml` must match. The `[judge]` and `[scoring]` tables are pinned and identical in every task; `[judge]` carries no `reasoning_effort` key. rewardkit reads them at run time: `judge` is the model it calls (unless the runner sets `REWARDKIT_JUDGE`), and `[scoring]` is how it adds up this file's criteria. Table order and key order are mandatory, and extra keys are a fail (judge_qc.py G2 in the header, J1 and J6 in a criterion).
+This is the exact shape every bundle's `tests/judge.toml` must match. The `[judge]` and `[scoring]` tables are pinned and identical in every task; `[judge]` carries no `reasoning_effort` key. rewardkit reads them at run time: `judge` is the model it calls (unless the runner sets `REWARDKIT_JUDGE`), and `[scoring]` is how it adds up this file's criteria. `mode = "batched"` is rewardkit's own default and sends every criterion in one judged call. The alternative, `"individual"`, opens one concurrent call per criterion and re-sends the whole trajectory in each of them, so a 30-criterion file pays 30 times the input tokens for the same verdicts; its only real advantage is a per-criterion `files` key, which JD-S3 forbids anyway. The price of batching is blast radius: on a judge timeout rewardkit scores every criterion in the call 0.0, so one slow response zeroes the whole judged half rather than a single criterion. That is what `timeout = 300` is sized for, and a judged run that comes back with every criterion at 0.0 and a timeout warning is an infrastructure failure to re-run, not a task the agent failed. Table order and key order are mandatory, and extra keys are a fail (judge_qc.py G2 in the header, J1 and J6 in a criterion).
 
 ```toml
 [judge]
 judge = "openai/gpt-5.6-sol"
-mode = "individual"
+mode = "batched"
 timeout = 300
 atif-trajectory = "/logs/agent/trajectory.json"
 weight = 1.0
