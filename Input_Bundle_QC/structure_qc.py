@@ -62,8 +62,9 @@ Every ID:
   T13 pinned values ([task] name = terminal-bench/<dir> included) and
       positive-integer cpus/memory_mb/storage_mb.
   T14 authors: non-empty array of { name, email } tables; name is your own
-      full name like "Ram Lakhan" (blank or a placeholder like "Task Author"
-      fails); email ends in @ethara.ai; an email not built from the name warns.
+      name in any capitalisation or script (blank, a placeholder like "Task
+      Author", or digits/symbols fail); email domain is ethara.ai or a
+      subdomain; an email that cannot be related to the name warns.
   T15 [verifier.env] is exactly OPENAI_API_KEY = "${OPENAI_API_KEY:-}".
   X1  no em/en dash in any text file; binary-skipped files warn.
   X2  unresolved generator placeholders fail; TODO/FIXME/XXX/PLACEHOLDER
@@ -117,16 +118,25 @@ PLACEHOLDER_WORDS = {"task", "tasks", "author", "authors", "name", "names", "you
                      "default", "team", "admin", "owner", "creator", "maintainer", "dev",
                      "developer", "bundle", "terminal", "bench", "ethara", "person", "someone",
                      "me", "none", "null", "na", "n", "a", "unknown", "anonymous", "tbd", "todo",
-                     "placeholder", "john", "jane", "doe", "foo", "bar", "xxx", "abc"}
+                     "placeholder", "john", "jane", "doe", "foo", "bar", "xxx", "abc",
+                     "ib", "model", "training", "role", "handle", "new", "final", "copy"}
+# Words no person is called, so one of them anywhere marks the whole field a
+# stand-in. The second line is what taskers actually typed instead of a name
+# ("IB Created", "task creation", "QC fixes", "Anubis Harness", "task-generator").
 STRONG_PLACEHOLDER_WORDS = {"author", "authors", "placeholder", "tbd", "todo", "unknown",
-                            "anonymous", "yourname", "taskauthor", "doe", "example", "sample"}
-AUTHOR_DOMAIN = "@ethara.ai"
+                            "anonymous", "yourname", "taskauthor", "doe", "example", "sample",
+                            "created", "creation", "creator", "generator", "generated",
+                            "remediation", "fixed", "fixes", "harness", "anubis", "harbor", "qc"}
+AUTHOR_DOMAIN = "ethara.ai"
 
 
 def is_placeholder_name(name: str) -> bool:
     words = [w for w in re.split(r"[^a-z]+", name.lower()) if w]
-    if not words or "<" in name or "{" in name:
+    if "<" in name or "{" in name:
         return True
+    if not words:
+        # A name in a non-Latin script has no words this vocabulary can judge.
+        return not any(character.isalpha() for character in name)
     return all(w in PLACEHOLDER_WORDS for w in words) or any(w in STRONG_PLACEHOLDER_WORDS for w in words)
 REQUIRED = ["instruction.md", "task.toml",
             "environment/Dockerfile", "solution/solve.sh", "solution/TRUTH.md",
@@ -363,19 +373,56 @@ def check_agent_image_scope(bundle: Path) -> None:
         ok("S7", "agent image copies nothing from outside environment/")
 
 
-_NAME_WORD = r"[A-Z](?:[a-z]+|'[A-Z][a-z]+)(?:-[A-Z][a-z]+)*"
-AUTHOR_NAME_RE = re.compile(rf"^{_NAME_WORD}(?: {_NAME_WORD})+$")
+NAME_PUNCTUATION = " -.'\u2019"
+
+
+def name_words(name: str) -> list[str]:
+    return [w for w in re.split(rf"[{re.escape(NAME_PUNCTUATION)}]+", name.strip()) if w]
+
+
+def is_name_shaped(name: str) -> bool:
+    """A person's name in any script, judged on content rather than style.
+
+    Capitalisation, script and initials are not judged: `Anjali kumari`,
+    `JOSE GARCIA`, `Ram K. Lakhan`, `van der Berg`, `O'Brien` and non-Latin
+    names all qualify. Only digits, `@`, underscores and other symbols
+    disqualify, which is what separates a name from a handle like
+    `task_creator` or an email.
+    """
+    text = name.strip()
+    if not text or any(character.isdigit() for character in text):
+        return False
+    if not all(character.isalpha() or character in NAME_PUNCTUATION for character in text):
+        return False
+    words = name_words(text)
+    return bool(words) and max(len(w) for w in words) >= 2
+
+
+def email_in_domain(email: str) -> bool:
+    host = email.strip().lower().rsplit("@", 1)[-1]
+    return host == AUTHOR_DOMAIN or host.endswith("." + AUTHOR_DOMAIN)
 
 
 def name_matches_email(name: str, email: str) -> bool:
-    """True when the email's local part, digits and separators dropped, is
-    built from the name's words in any order, each word used whole, as its
-    initial, or skipped, with at least one word used whole: ram124, ram.lakhan,
-    rlakhan and lakhan.ram all relate to Ram Lakhan; r43243 does not."""
+    """True when the address plausibly belongs to the named person.
+
+    Any name word of three letters or more appearing in the local part is
+    enough, so the intern suffixes in real addresses relate fine
+    (`abdus.samadint17` to `Abdus Samad Ali`). Initials count too (`rl`,
+    `r.k.lakhan`). A name with no Latin words cannot be compared, so it is
+    accepted rather than warned about. `r43243` still fails to relate.
+    """
     local = re.sub(r"[^a-z]", "", email.strip().split("@", 1)[0].lower())
     words = [w for w in re.split(r"[^a-z]+", name.lower()) if w]
-    if not local or not words:
+    if not words:
+        return True
+    if not local:
         return False
+    if any(len(w) >= 3 and w in local for w in words):
+        return True
+    initials = "".join(w[0] for w in words)
+    if len(initials) > 1 and (local.startswith(initials) or local.startswith(initials[::-1])):
+        return True
 
     def build(rest: str, ws: tuple[str, ...], whole: bool) -> bool:
         if not ws:
@@ -395,8 +442,9 @@ def check_authors(authors: object) -> None:
     strings. On rejection the task directory stops being recognised as a task
     at all, so the bundle disappears from discovery instead of raising: nothing
     here can be relaxed on the grounds that "it still parses". The name
-    must be a full name like "Ram Lakhan"; an email not built from the name
-    warns, so the tasker confirms the author.
+    must be a name rather than a handle or a stand-in, in whatever
+    capitalisation and script the author uses; an email that cannot be
+    related to the name warns, so the tasker confirms the author.
     """
     if not isinstance(authors, list) or not authors:
         fail("T14", "[task] authors must be a non-empty array of { name, email } tables: "
@@ -419,14 +467,20 @@ def check_authors(authors: object) -> None:
                         "name and nothing else; the address belongs in email.")
         elif is_placeholder_name(name):
             fail("T14", f"{where} name {name!r} is a placeholder, not a person. Fill in your own full name, like 'Ram Lakhan'.")
-        elif not AUTHOR_NAME_RE.match(name.strip()):
-            fail("T14", f"{where} name {name!r} must be the author's full name as capitalised words separated by single spaces, like 'Ram Lakhan'")
+        elif not is_name_shaped(name.strip()):
+            fail("T14", f"{where} name {name!r} is not a name: it holds digits or symbols. "
+                        "Any capitalisation, script, initial or particle is fine, so write your "
+                        "own name as you spell it, like 'Ram Lakhan'.")
+        elif len(name_words(name)) == 1:
+            warn("T14", f"{where} name {name!r} is a single word; give your full name unless "
+                        "that really is how you are credited")
         email = entry.get("email")
         if not isinstance(email, str) or not EMAIL_RE.match(email.strip()) or "<" in email:
             fail("T14", f"{where} email {email!r} is missing or not a well-formed address")
-        elif not email.strip().lower().endswith(AUTHOR_DOMAIN):
-            fail("T14", f"{where} email {email!r} must be your ethara.ai address (ending in {AUTHOR_DOMAIN})")
-        elif (isinstance(name, str) and AUTHOR_NAME_RE.match(name.strip())
+        elif not email_in_domain(email):
+            fail("T14", f"{where} email {email!r} must be your ethara.ai address (the domain is "
+                        f"{AUTHOR_DOMAIN} or a subdomain of it)")
+        elif (isinstance(name, str) and is_name_shaped(name.strip())
               and not is_placeholder_name(name) and not name_matches_email(name, email)):
             warn("T14", f"{where} name {name!r} does not match the email {email!r}; "
                         "confirm it is the author")
