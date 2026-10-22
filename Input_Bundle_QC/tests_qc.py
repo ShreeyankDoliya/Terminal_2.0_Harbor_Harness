@@ -26,9 +26,10 @@ What this script enforces:
   B1-B5  test.sh: ends with the exact rewardkit line run once, no skip
          switches, no sourcing or PATH shadowing, writes no reward itself,
          no exit/return/|| path that skips rewardkit.
-  K1-K7  tests/Dockerfile: FROM, COPY . /tests/, mkdir -p /app (warn),
+  K1-K8  tests/Dockerfile: FROM, COPY . /tests/, mkdir -p /app (warn),
          every third-party import installed, harbor-rewardkit==0.2.1 pinned,
-         Python 3.12 or newer, LITELLM_LOCAL_MODEL_COST_MAP=True.
+         Python 3.12 or newer, LITELLM_LOCAL_MODEL_COST_MAP=True, litellm
+         pinned to an exact version.
   R1-R5  tests/reward.toml: parses with only reward and scoring tables,
          one [[reward]] of the pinned shape, channel weights equal to
          0.5 / positive total, [scoring.test_output] pinned, no other
@@ -78,6 +79,9 @@ Every ID:
       allowlist blocks that, and the failure warning races interpreter
       shutdown into an import deadlock that kills rewardkit before it writes
       reward.json (about half of runs with no route to GitHub).
+  K8  litellm installed with an exact == pin. rewardkit accepts litellm>=1.83
+      with no upper bound, so an unpinned verifier image takes whatever PyPI
+      serves while holding the judge key and the hidden tests.
   R1  reward.toml parses; top level is exactly reward and scoring.
   R2  exactly one [[reward]] with keys name, aggregation, weights;
       name = "reward", aggregation = "weighted-sum", weights naming exactly
@@ -145,6 +149,15 @@ def load_toml(p: Path) -> dict | None:
 
 ALLOWED_WEIGHTS = {5, 3, 1, -1, -3, -5}
 REWARDKIT_PIN = "harbor-rewardkit==0.2.1"
+# rewardkit requires litellm>=1.83 with no upper bound, so an unpinned verifier
+# install takes whatever PyPI serves at build time. On 2026-10-21 that was a
+# litellm 1.107.0 stable (since withdrawn) carrying a .pth plus sitecustomize
+# that fetched and executed remote code and reached the cloud metadata endpoint,
+# inside the one image that holds the judge key and the hidden tests. The pin is
+# the same version the agent image pins (structure_qc S9, DS-29).
+LITELLM_PIN = "litellm==1.105.0"
+# Versions known to carry the payload; never accept them even when pinned.
+LITELLM_QUARANTINE = {"1.107.0"}
 # Authoritative stdlib list from the interpreter itself; a hand-maintained
 # set drifts across Python versions and produces false positives.
 STDLIB = frozenset(sys.stdlib_module_names)
@@ -584,6 +597,8 @@ def check_dockerfile(bundle: Path, imports: set[str]) -> None:
     K5  rewardkit is installed as exactly harbor-rewardkit==0.2.1 (the version
         Harbor 0.24.0 names); missing, unpinned, ranged or other versions fail.
     K6  a python:X.Y base image is 3.12 or newer (rewardkit requires it).
+    K8  litellm carries an exact == pin on a pip install line, is not a
+        withdrawn version, and matches the version the agent image pins.
     """
     p = bundle / "tests" / "Dockerfile"
     if not p.is_file():
@@ -622,6 +637,30 @@ def check_dockerfile(bundle: Path, imports: set[str]) -> None:
             fail("K5", f"rewardkit installed as {spec!r}; pin exactly {REWARDKIT_PIN}")
     if not fails_for("K5"):
         ok("K5", f"{REWARDKIT_PIN} pinned")
+
+    joined = re.sub(r"\\\s*\n", " ", text)
+    install_text = "\n".join(l for l in joined.splitlines() if "pip install" in l and not l.lstrip().startswith("#"))
+    litellm_specs = re.findall(r"(?<![\w-])litellm(?![\w-])\s*([=<>!~]=?[^\s'\"\\]*)?", install_text)
+    if not litellm_specs:
+        fail("K8", f"tests/Dockerfile installs rewardkit without pinning litellm; add {LITELLM_PIN} "
+             "to the pip line (rewardkit accepts litellm>=1.83 with no upper bound, so the build "
+             "takes whatever PyPI serves)")
+    flagged = not litellm_specs
+    for spec in litellm_specs:
+        version = spec[2:] if spec.startswith("==") else ""
+        if not version:
+            fail("K8", f"litellm installed as 'litellm{spec}'; pin exactly {LITELLM_PIN}")
+        elif version in LITELLM_QUARANTINE:
+            fail("K8", f"litellm=={version} is withdrawn and shipped remote-code-execution "
+                 f"hooks in site-packages; pin {LITELLM_PIN}")
+        elif f"litellm=={version}" != LITELLM_PIN:
+            warn("K8", f"litellm pinned to {version}, not the {LITELLM_PIN} the agent image pins "
+                 "(S9/DS-29); a deliberate bump needs tasker approval")
+        else:
+            continue
+        flagged = True
+    if not flagged:
+        ok("K8", f"{LITELLM_PIN} pinned in the verifier image")
 
     if re.search(r"^ENV\s+LITELLM_LOCAL_MODEL_COST_MAP=(?:True|true|1)\s*$", text, re.M):
         ok("K7", "LITELLM_LOCAL_MODEL_COST_MAP=True set")

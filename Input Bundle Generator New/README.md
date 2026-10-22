@@ -230,7 +230,7 @@ Full directory shape (every entry is mandatory unless noted `optional`):
 │   ├── solve.py                oracle reference implementation
 │   └── TRUTH.md                author-side golden trajectory: the derivation that answers instruction.md
 └── tests/
-    ├── Dockerfile              verifier image: python:3.12-slim + harbor-rewardkit==0.2.1
+    ├── Dockerfile              verifier image: python:3.12-slim + harbor-rewardkit==0.2.1 litellm==1.105.0
     ├── test.sh                 hardens the verifier, then exec rewardkit; writes no reward itself
     ├── test_output.py          rewardkit @criterion checks + criteria.<name>(weight=W) registrations
     ├── judge.toml              LLM-judged criteria, pinned [judge] header incl. atif-trajectory
