@@ -903,14 +903,41 @@ def _names(node: ast.AST) -> set[str]:
     return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
 
 
+# Interpreter switches that sit between sys.executable and the program path.
+# -c and -m take code or a module name, so the list holds no program file at
+# all and there is nothing for H6 to look for; -X and -W take a value of their
+# own, so the token after them is not the program either.
+NO_PROGRAM_FLAGS = {"-c", "-m"}
+FLAGS_WITH_VALUE = {"-X", "-W", "-Q", "--check-hash-based-pycs"}
+STRING_LITERAL = re.compile(r"""^['"](.*)['"]$""", re.S)
+
+
 def _executed_programs(tree: ast.AST) -> list[ast.expr]:
+    """The program each `[sys.executable, ...]` list runs, skipping switches.
+
+    `python -I program.py` is the usual hardening form, so the token after
+    sys.executable is frequently `-I` and not the program. Reporting that
+    asks the author to chmod a command-line switch.
+    """
     programs = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.List):
             continue
         parts = [ast.unparse(e) for e in node.elts]
-        if "sys.executable" in parts and len(node.elts) > parts.index("sys.executable") + 1:
-            programs.append(node.elts[parts.index("sys.executable") + 1])
+        if "sys.executable" not in parts:
+            continue
+        index = parts.index("sys.executable") + 1
+        while index < len(parts):
+            literal = STRING_LITERAL.match(parts[index])
+            if literal is None or not literal.group(1).startswith("-"):
+                break
+            switch = literal.group(1)
+            if switch in NO_PROGRAM_FLAGS:
+                index = len(parts)
+                break
+            index += 2 if switch in FLAGS_WITH_VALUE else 1
+        if index < len(parts):
+            programs.append(node.elts[index])
     return programs
 
 
