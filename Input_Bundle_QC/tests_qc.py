@@ -36,9 +36,10 @@ What this script enforces:
          criteria-bearing input under tests/.
   O1     solve.py is an independent implementation, not a copy of the
          verifier.
-  H1,H3-H5 verifier hardening: util-linux installed when setpriv/runuser is
+  H1,H3-H6 verifier hardening: util-linux installed when setpriv/runuser is
          used, /tests restricted, stale reward files cleared, log directory
-         locked to root.
+         locked to root, agent-written programs made readable before the
+         uid drop.
 
 Every ID:
 
@@ -97,6 +98,9 @@ Every ID:
   H3  /tests restricted (chmod -R go-rwx /tests) (warn).
   H4  test.sh removes stale reward files (warn).
   H5  test.sh locks the log directory: chown root + chmod 755 (warn; 700 also warns).
+  H6  when checks drop the uid, the agent-written program they execute is made
+      readable first (chmod, or run a copy the verifier wrote). An agent editor
+      leaves it at mode 0600; solve.sh uses cp, so only a real trajectory feels it.
 
 Usage: python3 tests_qc.py /path/to/bundle
 Exit codes: 0 = pass (warns allowed), 1 = fail, 2 = usage error.
@@ -889,6 +893,97 @@ def check_hardening(bundle: Path) -> None:
             warn("H5", "verifier log directory not locked (chown root:root + chmod 755)")
 
 
+DROPS_PRIVILEGES = re.compile(r"setpriv|runuser|setuid|setresuid|preexec_fn|extra_groups")
+GRANTS_READ = re.compile(r"chmod|grant|readable|share")
+STAGES_FILE = re.compile(r"copyfile|copy2|copytree|shutil\.copy|write_text|write_bytes")
+PY_LITERAL = re.compile(r"""['"][^'"\s]*\.py['"]""")
+
+
+def _names(node: ast.AST) -> set[str]:
+    return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
+
+
+def _executed_programs(tree: ast.AST) -> list[ast.expr]:
+    programs = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.List):
+            continue
+        parts = [ast.unparse(e) for e in node.elts]
+        if "sys.executable" in parts and len(node.elts) > parts.index("sys.executable") + 1:
+            programs.append(node.elts[parts.index("sys.executable") + 1])
+    return programs
+
+
+def _drop_builders(tree: ast.AST) -> list[ast.FunctionDef]:
+    return [n for n in ast.walk(tree)
+            if isinstance(n, ast.FunctionDef)
+            and re.search(r"setpriv|runuser|_SETPRIV", ast.unparse(n))]
+
+
+def check_agent_program_readable(bundle: Path) -> None:
+    """H6: a verifier that drops privileges must make the agent's program readable.
+
+    Agent editors write through a temp file and rename it, so a program the agent
+    wrote lands at mode 0600 (owner-only). Checks that run it as an unprivileged
+    user then cannot open it and fail even on a correct submission. The oracle's
+    solve.sh installs its program with cp, which leaves 0644, so Step 10 reads
+    1.000 and the hole stays invisible until a real trajectory is graded. Passing
+    shapes: the privilege dropper grants read to its arguments, a grant call names
+    the executed program, or the verifier executes a python file it staged itself.
+    """
+    path = bundle / "tests" / "test_output.py"
+    if not path.is_file():
+        return
+    src = read(path)
+    if not DROPS_PRIVILEGES.search(src):
+        return
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return
+    programs = _executed_programs(tree)
+    if not programs:
+        return
+
+    if any(GRANTS_READ.search(ast.unparse(f)) for f in _drop_builders(tree)):
+        ok("H6", "the privilege dropper grants read on the program it is about to run")
+        return
+
+    staged_py = {t.id for node in ast.walk(tree)
+                 if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None
+                 and PY_LITERAL.search(ast.unparse(node.value))
+                 for t in ([node.target] if isinstance(node, ast.AnnAssign) else node.targets)
+                 if isinstance(t, ast.Name)}
+    calls = [c for c in ast.walk(tree) if isinstance(c, ast.Call)]
+    granted: set[str] = set()
+    staged: set[str] = set()
+    for call in calls:
+        text = ast.unparse(call)
+        if GRANTS_READ.search(text):
+            granted |= _names(call)
+        if STAGES_FILE.search(text) and _names(call) & staged_py:
+            staged |= _names(call) | staged_py
+
+    aliases: dict[str, set[str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+            targets = [node.target] if isinstance(node, ast.AnnAssign) else node.targets
+            bound = {t.id for t in targets if isinstance(t, ast.Name)}
+            aliases.setdefault(ast.unparse(node.value), set()).update(bound)
+
+    unguarded = sorted({ast.unparse(p) for p in programs
+                        if not ((_names(p) | aliases.get(ast.unparse(p), set()))
+                                & (granted | staged))})
+    if unguarded:
+        fail("H6", "grading runs an agent-written program under a dropped uid without making it "
+             f"readable first: {', '.join(unguarded)}. An agent editor leaves that file at mode "
+             "0600, so every check that executes it fails on a correct submission. chmod the "
+             "program and its parents (the verifier is root) or run a copy the verifier staged, "
+             "then prove it with the --owner-only oracle run in Step 10")
+    else:
+        ok("H6", "the agent-written program is made readable before the uid drop")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
@@ -909,6 +1004,7 @@ def main() -> int:
     check_reward_toml(bundle, weights)
     check_oracle_independence(bundle)
     check_hardening(bundle)
+    check_agent_program_readable(bundle)
 
     print(f"tests_qc: {bundle.name}")
     print("=" * 60)

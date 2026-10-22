@@ -142,8 +142,35 @@ def untrusted_kwargs() -> dict[str, Any]:
     return {}
 
 
+def _grant_read(argument: str) -> None:
+    """Make an agent-written path readable before the uid drop.
+
+    Agent editors write through a temp file in the same directory and rename it,
+    so a program the agent wrote can land at mode 0600 (owner-only). The checks
+    run that program as an unprivileged user, which then cannot open it, and a
+    correct submission would score zero for a reason that has nothing to do with
+    the task. The verifier runs as root, so widening the mode is always allowed
+    here and it changes no graded content.
+    """
+    if not argument.startswith("/app"):
+        return
+    path = Path(argument)
+    if not path.exists():
+        return
+    try:
+        path.chmod(path.stat().st_mode | (0o555 if path.is_dir() else 0o444))
+        for parent in path.parents:
+            parent.chmod(parent.stat().st_mode | 0o555)
+            if str(parent) == "/app":
+                break
+    except OSError:
+        pass
+
+
 def untrusted_command(command: list[str]) -> list[str]:
     if os.name == "posix" and os.geteuid() == 0:
+        for argument in command:
+            _grant_read(argument)
         return [*_SETPRIV, *command]
     return command
 

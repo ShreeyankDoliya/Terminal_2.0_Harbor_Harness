@@ -31,11 +31,15 @@ What the copy changes, and nothing else:
      A real openhands-sdk run must use the bundle itself, never this copy.
   6. With --stub, replaces solution/ with a solve.sh that only creates each
      declared artifact empty ({} for .json), for the stub run.
+  7. With --owner-only, appends a trailer to solution/solve.sh that strips group
+     and other access from every file the run wrote under /app (0600, or 0700
+     where the owner could already execute it), the mode an agent editor leaves
+     behind, for the owner-only oracle run.
 
 Every change is printed. Exit codes: 0 copy built, 1 refused, 2 usage error.
 
 Usage:
-  python3 exe_copy.py <BUNDLE_PATH> <DEST_DIR> [--stub]
+  python3 exe_copy.py <BUNDLE_PATH> <DEST_DIR> [--stub] [--owner-only]
 """
 
 from __future__ import annotations
@@ -223,10 +227,48 @@ def write_stub(dest: Path) -> list[str]:
     return [f"solution/ replaced by a stub solve.sh creating {len(artifacts)} empty artifact(s)"]
 
 
+def write_owner_only(dest: Path) -> list[str]:
+    """Make the oracle leave its files at mode 0600, the mode an agent editor leaves.
+
+    The OpenHands file_editor writes through a temp file in the same directory
+    and renames it, and temp files are created owner-only, so a program the
+    agent wrote is readable by uid 1000 alone. A verifier that runs that program
+    after dropping to an unprivileged uid cannot open it and fails every check
+    that executes it. solution/solve.sh installs its program with cp, which
+    leaves 0644, so the plain oracle run scores 1.000 and the hole stays
+    invisible until a real trajectory is graded. This variant reproduces the
+    agent's mode, so the same oracle has to score 1.000 against it.
+
+    The owner's own execute bit survives: an agent told to deliver an executable
+    entry point runs chmod +x and lands at 0700, not 0600, so stripping that bit
+    would fail the task for a reason no agent could avoid. Only group and other
+    access, which an editor never grants, is taken away.
+    """
+    solve = dest / "solution" / "solve.sh"
+    trailer = (
+        "\n# Owner-only variant (QC Step 10): leave every file this run wrote readable by its\n"
+        "# owner alone, the mode an agent editor leaves behind, keeping the owner execute bit.\n"
+        "find /app -xdev -type f -user 1000 -perm -u+x -print0 2>/dev/null"
+        " | xargs -0 -r chmod 700 || true\n"
+        "find /app -xdev -type f -user 1000 ! -perm -u+x -print0 2>/dev/null"
+        " | xargs -0 -r chmod 600 || true\n"
+    )
+    solve.write_text(solve.read_text(encoding="utf-8") + trailer, encoding="utf-8")
+    return [
+        "solution/solve.sh: appended a trailer leaving every file the run wrote under /app at"
+        " mode 0600, or 0700 where the owner could already execute it (agent editor mode)"
+    ]
+
+
 def main(argv: list[str]) -> int:
-    args = [a for a in argv if a != "--stub"]
-    stub = len(args) != len(argv)
-    if len(args) != 2:
+    flags = {a for a in argv if a.startswith("-")}
+    args = [a for a in argv if not a.startswith("-")]
+    stub = "--stub" in flags
+    owner_only = "--owner-only" in flags
+    unknown = sorted(flags - {"--stub", "--owner-only"})
+    if len(args) != 2 or unknown:
+        if unknown:
+            print(f"usage error: unknown flag(s) {' '.join(unknown)}", file=sys.stderr)
         print((__doc__ or "").split("Usage:")[-1].strip(), file=sys.stderr)
         return 2
     bundle, dest = Path(args[0]).resolve(), Path(args[1]).resolve()
@@ -261,6 +303,9 @@ def main(argv: list[str]) -> int:
         log(change)
     if stub:
         for change in write_stub(dest):
+            log(change)
+    if owner_only:
+        for change in write_owner_only(dest):
             log(change)
     log("scores from this copy are TESTS-ONLY; the bundle under review was not edited")
     return 0

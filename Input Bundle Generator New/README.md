@@ -103,15 +103,27 @@ python3 validate_bundle.py ../Tasks_INPUT/my-new-task/
 # Step 10 (Final_checklist.md): build the tests-only copies, then run harbor 0.24 on them.
 python3 ../Input_Bundle_QC/exe_copy.py ../Tasks_INPUT/my-new-task/ /tmp/step10run
 python3 ../Input_Bundle_QC/exe_copy.py ../Tasks_INPUT/my-new-task/ /tmp/stubrun --stub
+python3 ../Input_Bundle_QC/exe_copy.py ../Tasks_INPUT/my-new-task/ /tmp/ownerrun --owner-only
 harbor run --path /tmp/step10run --agent oracle --env docker -y   # five times, exactly 1.000 each
 harbor run --path /tmp/step10run --agent nop    --env docker -y   # exactly 0.000
+harbor run --path /tmp/ownerrun  --agent oracle --env docker -y   # exactly 1.000 at mode 0600
 harbor run --path /tmp/stubrun   --agent oracle --env docker -y   # judge the score
 ```
 
 The contract is `Input_Bundle_QC/Final_checklist.md`; where this README or
 `FORMAT_SPEC.md` disagree with it, the checklist wins. A bundle is ready for the
 model gates when `validate_bundle.py` reports no FAIL, the five tests-only oracle
-runs read exactly `1.000`, and nop reads exactly `0.000`.
+runs read exactly `1.000`, nop reads exactly `0.000`, and the owner-only run
+reads exactly `1.000` as well.
+
+The owner-only run matters because `solve.sh` installs its program with `cp`
+(mode 0644) while a real agent writes it through an editor that renames a temp
+file into place (mode 0600, uid 1000). Harbor preserves those modes, so a check
+that runs the program under `setpriv --reuid=nobody` cannot read it and fails on
+a correct submission while the plain oracle still reads 1.000. Every template
+grants read on the arguments it is about to hand to the unprivileged child, from
+inside `_untrusted_command`; keep that helper if you edit a template's checks
+(QC rule TS-30, tests_qc H6).
 
 ### What every scaffold emits and checks
 

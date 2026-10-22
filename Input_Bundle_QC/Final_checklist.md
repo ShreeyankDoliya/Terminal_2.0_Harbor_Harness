@@ -272,7 +272,7 @@ Run the four scripts first, then the five model gates, then the execution gate, 
 | 7 | `03_Tests_QC.md` | same |
 | 8 | `04_Judge_QC.md` | same |
 | 9 | `05_Alignment_Integrity_QC.md` | same (this one reads the whole bundle) |
-| 10 | Execution gate | build the tests-only copies with `exe_copy.py`, then run the harbor commands below, verbatim: five oracle runs, one nop run, one stub run |
+| 10 | Execution gate | build the tests-only copies with `exe_copy.py`, then run the harbor commands below, verbatim: five oracle runs, one nop run, one stub run, one owner-only oracle run |
 | 11 | Final coverage and overlap re-check | Model derives coverage and overlap again from the material, not from its earlier verdicts |
 
 ## Reference: what the scripts enforce (context, not a re-check)
@@ -339,6 +339,7 @@ Why tests-only. Harbor 0.24.0 runs the same verifier for every agent, and the or
 ```
 python3 <QC_FOLDER>/exe_copy.py "/path/to/bundle" /tmp/step10run
 python3 <QC_FOLDER>/exe_copy.py "/path/to/bundle" /tmp/stubrun --stub
+python3 <QC_FOLDER>/exe_copy.py "/path/to/bundle" /tmp/ownerrun --owner-only
 ```
 
 The script refuses (exit 1) when `tests/judge.toml` does not load or when tests_qc.py A1-A4 or W1-W7 fails, because a tests-only score built on broken weights proves nothing. Otherwise it copies the bundle and changes exactly these things in the copy, printing each one; paste that output into the sign-off:
@@ -347,7 +348,8 @@ The script refuses (exit 1) when `tests/judge.toml` does not load or when tests_
 - rewrites `tests/reward.toml` to `weights = { test_output = 1 / positive total }` (full float), so every positive passing and no negative firing reads exactly 1.0 and doing nothing reads exactly 0.0 - the same channel the shipped bundle scores at half weight;
 - sets `network_mode = "public"` in `[environment]`, `[verifier]`, `[verifier.environment]` and `[agent]` and drops their `allowed_hosts` lines (the host limit below);
 - drops the pre-baked OpenHands SDK install (S9 / DS-29) from `environment/Dockerfile`, which turns a multi-minute image build into seconds. It changes no score: the oracle uploads `solution/` and execs `solve.sh`, nop does nothing, and the stub is the oracle over a stub `solution/`, so none of the three ever starts an installed agent or reads `/opt/openhands-sdk-venv`. A real `openhands-sdk` run must use the bundle itself, never this copy;
-- with `--stub`, replaces `solution/` with the stub described below.
+- with `--stub`, replaces `solution/` with the stub described below;
+- with `--owner-only`, appends two lines to the copy's `solution/solve.sh` that strip group and other access from every file the run wrote under `/app`, which is what a real agent leaves behind: 0600, or 0700 where the owner could already execute the file, so a documented executable artifact stays executable.
 
 Then the runs, from the copies. The oracle runs five times, not once, because one run cannot tell a correct verifier from a flaky one:
 
@@ -359,9 +361,12 @@ harbor run --path /tmp/step10run --agent oracle --env docker --job-name oracle-4
 harbor run --path /tmp/step10run --agent oracle --env docker --job-name oracle-5 -y
 harbor run --path /tmp/step10run --agent nop    --env docker --job-name nop-1 -y
 harbor run --path /tmp/stubrun   --agent oracle --env docker --job-name stub-1 -y
+harbor run --path /tmp/ownerrun  --agent oracle --env docker --job-name owner-only-1 -y
 ```
 
 Five runs is enough to prove determinism here because nothing in the tests-only channel is stochastic: a disagreement among the five is a flaky check, never noise from a model.
+
+The owner-only run exists because the oracle lies about file modes. `solve.sh` installs its program with `cp`, which leaves 0644; a real agent writes the same program through its editor, which creates a temp file and renames it, so the file arrives at 0600, owned by uid 1000 and readable by nobody else. Harbor hands `/app` to the verifier with those modes intact. A verifier that runs the program under `setpriv --reuid=nobody` (or Popen `user=`) then cannot open it, every check that executes the program fails, and the ordinary oracle run still reads 1.000, so the bundle ships and every real trajectory loses that whole tier. The owner-only copy reproduces the agent's mode and must read exactly 1.000 like the other five. Anything lower is a verifier defect, not an agent one: the fix is to chmod the program and its parent directories inside the verifier (it runs as root) or to execute a copy the verifier staged itself, never to relax the privilege drop. tests_qc H6 reads the same property statically; this run is the proof (TS-30).
 
 `-y` is not optional. The `[verifier.env]` block makes Harbor stop and ask "Tasks in this run will load these from your environment. Proceed?", and without `-y` the command sits waiting for input and then aborts. Harbor also prints "The verifier.env contains an API key ... You will incur costs associated with the API calls" on every run. That line is expected and is not a finding: the copy has no judge, so nothing is spent even when the reviewer's environment exports a key.
 
@@ -508,7 +513,8 @@ Run them with `instruction.md`, `tests/` (including `tests/judge.toml`), `soluti
 - [ ] Step 10 preflight run and pasted (harbor version 0.24.0 or newer, with the exact number recorded; docker reachable; bundle path listed), or the failing preflight command named with its exact error
 - [ ] Step 10 oracle run executed for real FIVE times: all five exactly 1.000, every number reported individually (evidence pasted)
 - [ ] Step 10 nop run executed for real: reward exactly 0.000 (evidence pasted)
-- [ ] Step 10 stub run executed for real: score reported, tests that paid named, judgement given with reasons (evidence pasted) (when the preflight showed this machine cannot run the harness, mark all three run lines ⏸️ rather than ✅ or ❌, keep the preflight line ✅ because it was attempted and reported, and state plainly that the bundle is not cleared to ship until the runs happen elsewhere)
+- [ ] Step 10 owner-only oracle run executed for real: reward exactly 1.000 with the agent's 0600 modes reproduced (evidence pasted)
+- [ ] Step 10 stub run executed for real: score reported, tests that paid named, judgement given with reasons (evidence pasted) (when the preflight showed this machine cannot run the harness, mark all four run lines ⏸️ rather than ✅ or ❌, keep the preflight line ✅ because it was attempted and reported, and state plainly that the bundle is not cleared to ship until the runs happen elsewhere)
 - [ ] Step 10 runs made from `exe_copy.py` copies only: its full output pasted (judge.toml validated against the rewardkit 0.2.1 schema, judge.toml deleted, tests-only reward.toml weight, network roles opened), scores recorded as TESTS-ONLY, both copies deleted, and the original confirmed unedited
 - [ ] Every oracle or empty-run score claimed anywhere in the bundle (TRUTH.md included) is scoped to the test channel; no judged-channel oracle score is claimed, because none can exist
 - [ ] Step 11: re-check done, coverage mapping complete both directions, zero overlap between tests and judged criteria

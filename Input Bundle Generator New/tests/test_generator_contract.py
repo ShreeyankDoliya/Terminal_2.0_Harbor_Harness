@@ -283,6 +283,16 @@ class GeneratorContractTests(unittest.TestCase):
                 }
                 self.assertEqual(sorted(called - defined), [])
 
+    def test_privilege_dropping_templates_grant_read_on_agent_programs(self) -> None:
+        for archetype in _archetypes():
+            source = (TEMPLATES / archetype / "tests" / "test_output.py").read_text()
+            if "setpriv" not in source:
+                continue
+            with self.subTest(archetype=archetype):
+                self.assertIn("def _grant_read(", source)
+                dropper = source.split("_SETPRIV, *command")[0].rsplit("def ", 1)[-1]
+                self.assertIn("_grant_read(argument)", dropper)
+
     def test_every_archetype_passes_the_structure_judge_and_tests_scripts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
