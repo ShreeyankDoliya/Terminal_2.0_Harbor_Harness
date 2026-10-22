@@ -44,7 +44,7 @@ import logging
 import os
 import re
 import uuid
-from typing import Any, AsyncIterator, Optional
+from typing import Any, AsyncIterator, Awaitable, Optional
 
 import httpx
 from fastapi import FastAPI, Request, Response
@@ -156,6 +156,78 @@ def _keepalive_interval() -> float:
         return float(raw)
     except ValueError:
         return 15.0
+
+
+def _early_headers_sec() -> float:
+    """Seconds a NON-streaming request may run before the bridge commits 200
+    headers and holds the body open with whitespace keep-alives.
+
+    Harbor's egress-control sidecar (gost, used by allowlisted verifier/agent
+    containers) closes any proxied HTTP connection whose response has not
+    STARTED within 15s; once headers are out, long gaps are fine. A unary judge
+    call that waits on the whole Codex turn sends nothing until it finishes, so
+    every call slower than 15s was cut ("Server disconnected"). Default 10s keeps
+    us under that limit; fast calls (< grace) still get a plain JSONResponse with
+    the real status code. Override via ANUBIS_CODEX_EARLY_HEADERS_SEC; <= 0
+    restores the old wait-for-everything behaviour.
+    """
+    raw = os.environ.get("ANUBIS_CODEX_EARLY_HEADERS_SEC", "10").strip()
+    try:
+        return float(raw)
+    except ValueError:
+        return 10.0
+
+
+class _LateUpstreamError(RuntimeError):
+    """Upstream failed after 200 headers were already committed. Raised inside
+    the response body so the connection is aborted (incomplete chunked body):
+    the client sees a connection error and its own retry logic re-issues,
+    instead of parsing a truncated or error body as a successful completion."""
+
+
+async def _json_when_ready(task: asyncio.Future[Response]) -> AsyncIterator[bytes]:
+    """Body of an early-headers response: whitespace now and on every keep-alive
+    interval (JSON permits leading whitespace), then the finished JSON body."""
+    interval = _keepalive_interval()
+    try:
+        yield b" "
+        while not task.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(task),
+                                       interval if interval > 0 else None)
+            except asyncio.TimeoutError:
+                yield b" "
+        resp = task.result()
+        if resp.status_code >= 400:
+            _LOG.warning("codex unary request failed after headers were committed "
+                         "(%s): %s -> aborting the response so the client retries",
+                         resp.status_code, bytes(resp.body)[:300])
+            raise _LateUpstreamError(f"upstream status {resp.status_code}")
+        yield bytes(resp.body)
+    finally:
+        if not task.done():
+            task.cancel()
+
+
+async def _respond_with_early_headers(work: Awaitable[Response]) -> Response:
+    """Return ``work``'s Response unchanged if it is ready within the grace
+    period; otherwise answer 200 application/json immediately and stream the
+    body once ``work`` completes (see _early_headers_sec)."""
+    task = asyncio.ensure_future(work)
+    grace = _early_headers_sec()
+    if grace <= 0:
+        return await task
+    try:
+        return await asyncio.wait_for(asyncio.shield(task), grace)
+    except asyncio.TimeoutError:
+        pass
+    except asyncio.CancelledError:
+        task.cancel()
+        raise
+    _LOG.info("codex unary turn still running after %.0fs -> committing 200 headers early", grace)
+    return StreamingResponse(_json_when_ready(task), status_code=200,
+                             media_type="application/json",
+                             headers={"X-Kaiju-Bridge-Mode": "early-headers"})
 
 
 async def _stream_with_keepalive(
@@ -737,16 +809,23 @@ def build_app(provider=None) -> FastAPI:
                 _stream_with_cap_wait(request, body),
                 status_code=200, media_type="text/event-stream")
 
+        return await _respond_with_early_headers(_unary(request, body, lambda final: final))
+
+    async def _unary(request: Request, body: bytes, shape) -> Response:
+        """One non-streaming turn: open (cap-wait aware), buffer the whole
+        upstream SSE, aggregate, and shape the final object for the client."""
         upstream, err_resp = await _open_unary_with_cap_wait(request, body)
         if err_resp is not None:
             return err_resp
-        raw_sse = await upstream.aread()
-        await upstream.aclose()
+        try:
+            raw_sse = await upstream.aread()
+        finally:
+            await upstream.aclose()
         final, err = _aggregate_sse(raw_sse)
         if final is None:
             msg = err or "bridge: upstream stream produced no response.completed event"
             return JSONResponse({"error": {"message": msg, "type": "upstream_error"}}, status_code=502)
-        return JSONResponse(final, status_code=200)
+        return JSONResponse(shape(final), status_code=200)
 
     async def _proxy_chat(request: Request) -> Response:
         """/chat/completions -> translate to Responses, forward, translate back.
@@ -787,16 +866,8 @@ def build_app(provider=None) -> FastAPI:
                 _stream_with_cap_wait(request, prepared, chat_model=model, created=created),
                 status_code=200, media_type="text/event-stream")
 
-        upstream, err_resp = await _open_unary_with_cap_wait(request, prepared)
-        if err_resp is not None:
-            return err_resp
-        raw_sse = await upstream.aread()
-        await upstream.aclose()
-        final, err = _aggregate_sse(raw_sse)
-        if final is None:
-            msg = err or "bridge: upstream stream produced no response.completed event"
-            return JSONResponse({"error": {"message": msg, "type": "upstream_error"}}, status_code=502)
-        return JSONResponse(_xlate.responses_to_chat(final, model, created), status_code=200)
+        return await _respond_with_early_headers(_unary(
+            request, prepared, lambda final: _xlate.responses_to_chat(final, model, created)))
 
     # Responses API (native path — preferred when the client uses responses mode).
     @app.post("/responses")
