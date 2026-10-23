@@ -249,8 +249,7 @@ grep -ciE "connection error|401|403|authentication" "$J"/*/agent/openhands_sdk.t
 Finalize runs on its own: rescale rewards, normalize `ctrf.json`, reuse the
 judge verdicts into `report.json`, write `pass_summary.json`, backfill thinking
 tokens, post usage to Odoo, aggregate logs, reshape trials into
-`trajectory/<model>/Run <N>/`, then build the deliverables and the hand-off
-package.
+`trajectory/<model>/Run <N>/`, then build the delivery-ready RFP package.
 
 | What | Path |
 |---|---|
@@ -261,7 +260,6 @@ package.
 | Agent trajectory | `.../Run 1/agent/trajectory.json` |
 | Delivered artifacts | `.../Run 1/artifacts/app/out/` |
 | Odoo usage record | `.../trajectory_usage.json` (`.sent.json` = accepted) |
-| Deliverable copy | `Output_Deliverables/<job>/` |
 | Hand-off package | `Output_RFP/<task-id>/` |
 
 ```bash

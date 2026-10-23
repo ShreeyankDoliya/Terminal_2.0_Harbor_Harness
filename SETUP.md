@@ -172,7 +172,7 @@ Output/<task-name>/                                  # renamed from <task>-pass1
         ├── artifacts/  manifest.json + the files the agent produced
         └── verifier/  ctrf.json, reward.json, reward_raw.json, test-stdout.txt
 
-Output_Deliverables/<task-name>/trajectory/<model>/   # filtered, shareable subset
+Output_RFP/<task-name>/trajectories/<model>/          # delivery-ready task + run evidence
 ```
 
 Scores live in `pass_summary.json`:
