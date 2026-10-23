@@ -26,9 +26,9 @@ This fills the gap from three sources, in order of preference:
     so the presence of extended thinking is provable per completion. Visible
     text chars yield a token estimate; when text is redacted (signature only)
     the count of signed blocks is still recorded so a reader can tell that
-    thinking ran even without a token figure. build_deliverables.py drops the
-    completions directory when it packages the bundle, so this pass must run
-    on the raw run tree (finalize_outputs.sh step 4.5/5 does).
+    thinking ran even without a token figure. The RFP packager keeps only
+    agent/trajectory.json, so this pass must run on the raw run tree
+    (finalize_outputs.sh step 4.5/5 does).
 
 Every touched entry gains ``thinking_tokens_source``, so a reader can tell a
 counted value from an estimated one. Entries the provider did report are
@@ -160,8 +160,8 @@ def backfill_file(path: Path, dry_run: bool) -> tuple[int, int, int]:
             for s in steps if isinstance(s, dict))
         final["total_thinking_tokens_source"] = ESTIMATED
 
-    # Anthropic-shaped completions log sits next to trajectory.json until
-    # build_deliverables.py drops it. Signature proves thinking ran even when
+    # Anthropic-shaped completions log sits next to trajectory.json until the
+    # RFP packager drops it. Signature proves thinking ran even when
     # the returned text is redacted; visible text yields a char-based estimate.
     summary = _completions_summary(path)
     signatures = summary["signatures"] if summary else 0

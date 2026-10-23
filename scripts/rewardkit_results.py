@@ -4,7 +4,7 @@ Tasks graded by rewardkit (``tests/reward.toml`` + ``tests/judge.toml``) write
 ``verifier/reward-details.json`` instead of a pytest ``ctrf.json``, and grade
 the trajectory with an LLM judge *inside* the verifier. The finalize chain
 (normalize_ctrf -> judge_trajectory -> generate_pass_summary ->
-build_deliverables) keys on ctrf.json and report.json, so without this adapter
+package_rfp_bundles) keys on ctrf.json and report.json, so without this adapter
 such trials produce no report.json and no pass_summary.json.
 
 * ``synthesize_ctrf`` turns the programmatic components into ctrf.json.
