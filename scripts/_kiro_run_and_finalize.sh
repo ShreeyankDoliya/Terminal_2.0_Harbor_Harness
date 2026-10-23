@@ -179,12 +179,12 @@ done
 "$USAGE_PYTHON" "$SCRIPT_DIR/build_trajectory_usage.py" "${USAGE_ARGS[@]}" \
     || _warn "build_trajectory_usage.py exited non-zero (non-fatal; grading unaffected)"
 
-# ------- Step 6: bundle layout + deliverables (as run-with-subscription.sh) -
+# ------- Step 6: bundle layout + RFP delivery (as run-with-subscription.sh) -
 # Order matters: logs are aggregated and trials reshaped into
 # trajectory/<model>/Run <N>/ before the job is renamed after its task, and
-# deliverables are built last from the finished bundle.
+# the RFP delivery is built last from the finished bundle.
 JOBS_ROOT="$(dirname "$JOBS_DIR")"
-_ok "step 6/6: aggregate_logs / reshape_trajectories / name_job_by_task / build_deliverables / package_rfp_bundles"
+_ok "step 6/6: aggregate_logs / reshape_trajectories / name_job_by_task / package_rfp_bundles"
 "$PYTHON" "$SCRIPT_DIR/aggregate_logs.py" "$JOBS_DIR" \
     || _warn "aggregate_logs.py exited non-zero (non-fatal)"
 
@@ -214,8 +214,6 @@ if [ -n "$_slug" ] && [ -d "$JOBS_ROOT/$_slug" ] && [ ! -d "$JOBS_DIR" ]; then
     JOBS_DIR="$JOBS_ROOT/$_slug"
 fi
 
-"$PYTHON" "$SCRIPT_DIR/build_deliverables.py" "$JOBS_ROOT" \
-    || _warn "build_deliverables.py exited non-zero (the bundle itself is unaffected)"
 "$PYTHON" "$SCRIPT_DIR/package_rfp_bundles.py" --jobs "$JOBS_ROOT" \
     || _warn "package_rfp_bundles.py exited non-zero (the bundle itself is unaffected)"
 

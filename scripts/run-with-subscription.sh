@@ -894,24 +894,10 @@ if [ -n "$_this_job_dir" ] && [ -x "$_script_dir/name_job_by_task.py" ]; then
         || _warn "name_job_by_task.py exited non-zero (job left under its original name)"
 fi
 
-# Deliverables, deliberately last: the copy under Output_Deliverables/ mirrors
-# the finished bundle minus its logs, with verifier/ reduced to ctrf.json and a
-# rubric-only score.json. Runs after the rename so the deliverable carries the
-# task name rather than the job name, and takes the jobs root rather than one
-# bundle so it needs no knowledge of what that rename produced.
-#
-# Non-fatal, and it only ever reads the bundle: a failure here leaves a graded
-# run exactly as it was.
-if [ -d "$_jobs_root" ] && [ -x "$_script_dir/build_deliverables.py" ]; then
-    "$PYTHON" "$_script_dir/build_deliverables.py" "$_jobs_root" \
-        || _warn "build_deliverables.py exited non-zero (the bundle itself is unaffected)"
-fi
-
-# Then the hand-off format, which is a different consumer and so a different
-# tree: one directory per task uuid holding the task definition alongside every
-# model's trajectories, per scripts/STRUCTURE.md. It keeps the evidence
-# build_deliverables.py strips (report.json, reward.json, test-stdout.txt),
-# so neither output can be derived from the other and both are produced.
+# Build the sole hand-off tree: one directory per task holding the task
+# definition alongside every model's trajectories, per scripts/STRUCTURE.md.
+# Each run retains report.json, trajectory_usage.json, reward.json,
+# reward_raw.json, reward-details.json and test-stdout.txt.
 #
 # Reads forge_tasks/ for the task side and declines quietly when that is absent,
 # which is the normal case on a branch that carries only the harness.
