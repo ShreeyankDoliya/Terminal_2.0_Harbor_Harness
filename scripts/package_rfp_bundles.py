@@ -17,10 +17,10 @@ forge_tasks/, touchstones/ or anywhere else packages the same way with no
 configuration. A job whose config.json predates that field is skipped by name
 lookup in --corpus, and reported rather than passed over in silence.
 
-Differences from build_deliverables.py, which serves a different consumer:
-this keeps report.json, reward.json and test-stdout.txt (the convention lists
-them as required evidence), renames "Run N" to "run_N", and writes score.json
-in the exact field order scripts/STRUCTURE.md section 6 specifies.
+This is the only delivery builder. It keeps report.json, reward.json,
+reward_raw.json, reward-details.json, test-stdout.txt and trajectory_usage.json,
+renames "Run N" to "run_N", and writes score.json in the exact field order
+scripts/STRUCTURE.md section 6 specifies.
 
 STRUCTURE.md itself is not copied into the bundles. It documents the layout for
 whoever maintains this packager; the delivered corpus does not carry it, and
@@ -52,9 +52,16 @@ RUBRIC_ORDER = ("number", "criterion", "type", "evaluation_target",
                 "importance", "score", "is_positive", "passed", "justification")
 #: Section 4: agent/ holds exactly one file.
 AGENT_KEEP = "trajectory.json"
-#: Section 4: verifier/ holds exactly these four.
-VERIFIER_KEEP = ("ctrf.json", "reward.json", "score.json", "test-stdout.txt")
-#: Section 4: run root holds exactly these three files plus the subdirectories.
+#: Section 4: verifier/ holds exactly these six.
+VERIFIER_KEEP = (
+    "ctrf.json",
+    "reward.json",
+    "reward_raw.json",
+    "reward-details.json",
+    "score.json",
+    "test-stdout.txt",
+)
+#: Files copied directly from the run root; trajectory_usage.json is resolved separately.
 RUN_ROOT_KEEP = ("config.json", "report.json", "result.json")
 
 RUN_RE = re.compile(r"^Run (\d+)$")
@@ -84,8 +91,33 @@ def _score_from_report(report: dict) -> dict:
     return out
 
 
-def _package_run(src: Path, dst: Path) -> None:
+def _trajectory_usage_source(src: Path, model_dir: Path) -> Path | None:
+    """Return the recorded usage file for one run, preferring run-local data."""
+    candidates = (
+        src / "trajectory_usage.json",
+        src / "verifier" / "trajectory_usage.json",
+        model_dir / "trajectory_usage.json",
+    )
+    return next((path for path in candidates if path.is_file()), None)
+
+
+def _required_run_sources(src: Path, model_dir: Path) -> dict[str, Path]:
+    """Resolve delivery-required evidence and fail before writing partial output."""
+    sources = {
+        "trajectory_usage.json": _trajectory_usage_source(src, model_dir),
+        "verifier/reward_raw.json": src / "verifier" / "reward_raw.json",
+        "verifier/reward-details.json": src / "verifier" / "reward-details.json",
+    }
+    missing = [name for name, path in sources.items() if path is None or not path.is_file()]
+    if missing:
+        raise FileNotFoundError(f"{src}: missing delivery evidence: {', '.join(missing)}")
+    return {name: path for name, path in sources.items() if path is not None}
+
+
+def _package_run(src: Path, dst: Path, model_dir: Path) -> None:
     dst.mkdir(parents=True, exist_ok=True)
+
+    required = _required_run_sources(src, model_dir)
 
     agent_src = src / "agent" / AGENT_KEEP
     if agent_src.is_file():
@@ -99,14 +131,16 @@ def _package_run(src: Path, dst: Path) -> None:
     for name in RUN_ROOT_KEEP:
         if (src / name).is_file():
             shutil.copy2(src / name, dst / name)
+    shutil.copy2(required["trajectory_usage.json"], dst / "trajectory_usage.json")
 
     vdst = dst / "verifier"
     vdst.mkdir(exist_ok=True)
     for name in VERIFIER_KEEP:
         if name == "score.json":
             continue
-        if (src / "verifier" / name).is_file():
-            shutil.copy2(src / "verifier" / name, vdst / name)
+        source = required.get(f"verifier/{name}", src / "verifier" / name)
+        if source.is_file():
+            shutil.copy2(source, vdst / name)
 
     report_p = src / "report.json"
     if report_p.is_file():
@@ -159,8 +193,10 @@ def _discover(jobs_root: Path, corpus: Path) -> dict[Path, list[Path]]:
     for traj in sorted(jobs_root.glob("*/trajectory")):
         bundle = traj.parent
         src = _task_source(bundle)
-        if src is None:
-            src = by_name.get(bundle.name)
+        if src is None or not src.is_dir():
+            current = by_name.get(bundle.name)
+            if current is not None:
+                src = current
         if src is None:
             print(f"  {bundle.name}: no task.path in config.json and no "
                   f"match in {corpus.name}/, skipped")
@@ -179,6 +215,16 @@ def _task_name(task_toml: Path) -> str | None:
 
 def package(task_src: Path, bundles: list[Path], out_root: Path) -> bool:
     """One <uuid>/ bundle: the task definition plus every model's trajectories."""
+    seen_models: set[str] = set()
+    for bundle in bundles:
+        for model_dir in sorted((bundle / "trajectory").iterdir()):
+            if not model_dir.is_dir() or model_dir.name in seen_models:
+                continue
+            seen_models.add(model_dir.name)
+            for run in sorted(model_dir.iterdir()):
+                if run.is_dir() and RUN_RE.match(run.name):
+                    _required_run_sources(run, model_dir)
+
     dst = out_root / task_src.name
     if dst.exists():
         shutil.rmtree(dst)
@@ -216,7 +262,7 @@ def package(task_src: Path, bundles: list[Path], out_root: Path) -> bool:
                 m = RUN_RE.match(run.name)
                 if not (run.is_dir() and m):
                     continue
-                _package_run(run, mdst / f"run_{int(m.group(1))}")
+                _package_run(run, mdst / f"run_{int(m.group(1))}", model_dir)
                 n += 1
             total += n
             print(f"    {model_dir.name}: {n} run(s)")
