@@ -153,20 +153,23 @@ run_N/
 ├── config.json               # Trial configuration passed to the runner
 ├── report.json               # Per-run graded report (pytest + rubric + final_reward)
 ├── result.json               # Runtime metadata (timings, token usage, cost)
+├── trajectory_usage.json     # Usage and cost record for this run
 └── verifier/
     ├── ctrf.json             # Machine-readable pytest CTRF report
     ├── reward.json           # Final numeric reward (single number)
+    ├── reward_raw.json       # Raw verifier reward before harness normalization
+    ├── reward-details.json   # Rewardkit component and criterion detail
     ├── score.json            # Distilled rubric + weights + final_reward (see §6)
     └── test-stdout.txt       # Verbatim stdout from the verifier run
 ```
 
 ### Required files
 
-- **In `run_N/` root:** exactly `config.json`, `report.json`, `result.json`,
+- **In `run_N/` root:** exactly `config.json`, `report.json`, `result.json`, `trajectory_usage.json`,
   and the three subdirectories `agent/`, `artifacts/`, `verifier/`.
 - **In `agent/`:** exactly one file, `trajectory.json`.
-- **In `verifier/`:** exactly `ctrf.json`, `reward.json`, `score.json`,
-  `test-stdout.txt`.
+- **In `verifier/`:** exactly `ctrf.json`, `reward.json`, `reward_raw.json`,
+  `reward-details.json`, `score.json`, `test-stdout.txt`.
 
 ### Files that MUST NOT appear in a clean bundle
 
@@ -175,8 +178,7 @@ The following are runner intermediates that must be removed before hand-off:
 - Bundle root of the run: `judge_response.txt`, `lock.json`, `trial.log`
 - Inside `agent/`: `claude-code.txt`, `instruction.md`, `metrics.json`,
   `sessions/`, `setup/`
-- Inside `verifier/`: `report/`, `reward.txt`, `reward_raw.json`,
-  `reward_raw.txt`
+- Inside `verifier/`: `report/`, `reward.txt`, `reward_raw.txt`
 
 If any of these appear, the bundle is not clean — remove them before
 committing.
@@ -337,10 +339,10 @@ Use this as the final QC gate for every bundle:
 
 **Per `run_N/`**
 - [ ] Root contains only: `agent/`, `artifacts/`, `verifier/`, `config.json`,
-      `report.json`, `result.json`
+      `report.json`, `result.json`, `trajectory_usage.json`
 - [ ] `agent/` contains only `trajectory.json`
-- [ ] `verifier/` contains only `ctrf.json`, `reward.json`, `score.json`,
-      `test-stdout.txt`
+- [ ] `verifier/` contains only `ctrf.json`, `reward.json`, `reward_raw.json`,
+      `reward-details.json`, `score.json`, `test-stdout.txt`
 - [ ] `score.json` field order matches §6
 - [ ] `artifacts/` contents are **untouched** — matches whatever the run
       produced
