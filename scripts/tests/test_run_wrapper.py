@@ -361,6 +361,12 @@ class TestBedrockModelRouting:
         )[1].split("set +e", 1)[0]
         assert '[ "$MODEL_ROUTE" = "bedrock" ]' in quota_preflight
 
+    def test_installed_openhands_agents_receive_runtime_model_patch(self):
+        source = (SCRIPTS_DIR.parent / "patches" / "apply.sh").read_text()
+        assert '"agents/installed/openhands.py"' in source
+        assert '"agents/installed/openhands_sdk.py"' in source
+        assert 'runtime_model = self._get_env(\\"LLM_RUNTIME_MODEL\\")' in source
+
     def test_bedrock_route_scrubs_inherited_provider_credentials(self, creds):
         out = _norm(
             _run(

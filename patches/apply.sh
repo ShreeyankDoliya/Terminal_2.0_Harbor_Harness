@@ -2,7 +2,7 @@
 # patches/apply.sh — re-apply required patches to the installed harbor tool.
 #
 # Harbor is installed via `uv tool install harbor` and lives outside this
-# repository, so its source is not tracked. Two of its files need small
+# repository, so its source is not tracked. Several of its files need small
 # fixes for openhands-based smoke tests to complete without infrastructure
 # errors. This script is invoked from scripts/anubis-run before every run so
 # a fresh git clone + `uv tool install harbor` + `scripts/anubis-run ...`
@@ -25,12 +25,23 @@
 #      doesn't reject the dict. Without this a legitimate 0.0 reward with
 #      a diagnostic message crashes the trial with VerifierOutputParseError.
 #
+#   3. harbor/agents/installed/openhands_sdk_runner.py
+#      Forward the LLM retry/output/thinking/stream knobs that the installed
+#      runner otherwise drops before constructing the SDK LLM.
+#
+#   4. harbor/agents/installed/{openhands,openhands_sdk}.py
+#      Prefer LLM_RUNTIME_MODEL over the durable Harbor metadata label. This
+#      lets Bedrock use a provider-qualified inference-profile ARN at runtime
+#      while trajectory metadata remains the human-readable model name.
+#
 # Exit codes:
 #   0  — all patches present (already applied or applied just now)
 #   1  — harbor not installed / cannot be located
 #   2  — a target file is missing from the harbor tree
 #   3  — openhands.py has drifted from the known pristine form
 #   4  — verifier.py has drifted from the known pristine form
+#   5  — openhands_sdk_runner.py has drifted from the known pristine form
+#   6  — an OpenHands runtime-model block has drifted
 
 set -euo pipefail
 
@@ -237,6 +248,53 @@ else:
     src3 = src3.replace(original3b, replacement3b, 1)
     p3.write_text(src3)
     print("[patches] openhands_sdk_runner.py: patched (forwards stream + LLM_* knobs)")
+
+# ---- 4. OpenHands agents: separate runtime model from metadata label -------
+runtime_patches = (
+    (
+        "agents/installed/openhands.py",
+        "        # Set model name\n"
+        "        if self.model_name:\n"
+        "            env[\"LLM_MODEL\"] = self.model_name\n"
+        "        elif llm_model := self._get_env(\"LLM_MODEL\"):\n",
+        "        # anubis patch 4: keep the durable metadata label separate from a\n"
+        "        # provider-specific runtime identifier such as a Bedrock profile ARN.\n"
+        "        runtime_model = self._get_env(\"LLM_RUNTIME_MODEL\")\n"
+        "        if runtime_model:\n"
+        "            env[\"LLM_MODEL\"] = runtime_model\n"
+        "        elif self.model_name:\n"
+        "            env[\"LLM_MODEL\"] = self.model_name\n"
+        "        elif llm_model := self._get_env(\"LLM_MODEL\"):\n",
+    ),
+    (
+        "agents/installed/openhands_sdk.py",
+        "        # Set model name\n"
+        "        if self.model_name:\n"
+        "            env[\"LLM_MODEL\"] = self.model_name\n"
+        "        elif (llm_model := self._get_env(\"LLM_MODEL\")) is not None:\n",
+        "        # anubis patch 4: keep the durable metadata label separate from a\n"
+        "        # provider-specific runtime identifier such as a Bedrock profile ARN.\n"
+        "        runtime_model = self._get_env(\"LLM_RUNTIME_MODEL\")\n"
+        "        if runtime_model:\n"
+        "            env[\"LLM_MODEL\"] = runtime_model\n"
+        "        elif self.model_name:\n"
+        "            env[\"LLM_MODEL\"] = self.model_name\n"
+        "        elif (llm_model := self._get_env(\"LLM_MODEL\")) is not None:\n",
+    ),
+)
+for rel, original, replacement in runtime_patches:
+    path, source = load(rel, 2)
+    if "anubis patch 4" in source:
+        print(f"[patches] {path.name}: runtime model already patched")
+    elif original in source:
+        path.write_text(source.replace(original, replacement, 1))
+        print(f"[patches] {path.name}: patched (runtime model override)")
+    else:
+        print(
+            f"[patches] {path.name}: model-selection block has drifted. Refusing to guess.",
+            file=sys.stderr,
+        )
+        sys.exit(6)
 
 print("[patches] all patches applied")
 PY
