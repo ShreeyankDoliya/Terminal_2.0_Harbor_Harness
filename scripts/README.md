@@ -128,6 +128,10 @@ purpose — it would be metered, defeating the point. Without it the bridge
 preflight fails in about a second with an actionable message, rather than after a
 full transcript has been built for every trial.
 
+The wrapper also adds only the local Codex bridge hostname to Harbor's
+environment baseline. Separate verifier environments therefore can reach the
+host bridge without widening their external allowlist.
+
 **Rollback is one line**: `ANUBIS_JUDGE_PROVIDER=anthropic` in
 `$ANUBIS_HOME/subscription.env`, or `--judge-provider anthropic` on
 `finalize_outputs.sh`. An explicit flag is never overridden by the config file.
