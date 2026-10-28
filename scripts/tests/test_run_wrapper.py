@@ -37,6 +37,9 @@ def _invoke(
     secret: str = "test-secret",
     zai_key: str | None = None,
     glm_model: str | None = None,
+    bedrock_key: str | None = None,
+    bedrock_arn: str | None = None,
+    bedrock_region: str | None = None,
     judge_provider: str | None = None,
 ) -> subprocess.CompletedProcess:
     """Run the wrapper under --dry-run with a hermetic environment.
@@ -71,12 +74,28 @@ def _invoke(
                 "ANUBIS_ZAI_BASE_URL", "ANUBIS_JUDGE_PROVIDER",
                 "ANUBIS_CODEX_JUDGE_MODEL", "ANUBIS_CODEX_BRIDGE_SECRET"):
         env.pop(var, None)
+    for var in (
+        "ANUBIS_BEDROCK_API_KEY",
+        "ANUBIS_BEDROCK_MODEL_ARN",
+        "ANUBIS_BEDROCK_REGION",
+        "AWS_BEARER_TOKEN_BEDROCK",
+        "AWS_REGION_NAME",
+        "AWS_REGION",
+        "CLAUDE_CODE_USE_BEDROCK",
+    ):
+        env.pop(var, None)
     if judge_provider is not None:
         env["ANUBIS_JUDGE_PROVIDER"] = judge_provider
     if zai_key is not None:
         env["ANUBIS_ZAI_API_KEY"] = zai_key
     if glm_model is not None:
         env["ANUBIS_GLM_MODEL"] = glm_model
+    if bedrock_key is not None:
+        env["ANUBIS_BEDROCK_API_KEY"] = bedrock_key
+    if bedrock_arn is not None:
+        env["ANUBIS_BEDROCK_MODEL_ARN"] = bedrock_arn
+    if bedrock_region is not None:
+        env["ANUBIS_BEDROCK_REGION"] = bedrock_region
 
     return subprocess.run(
         ["bash", str(SCRIPT), "--dry-run", *args],
@@ -100,17 +119,17 @@ pytestmark = pytest.mark.skipif(
 
 
 class TestDefaults:
-    def test_agent_defaults_to_claude_code(self, creds):
-        assert "--agent claude-code" in _norm(_run(creds, "-p", "T"))
+    def test_agent_defaults_to_openhands(self, creds):
+        assert "--agent openhands" in _norm(_run(creds, "-p", "T"))
 
-    def test_model_defaults_to_opus_4_8(self, creds):
+    def test_model_defaults_to_opus_5(self, creds):
         out = _norm(_run(creds, "-p", "T"))
-        assert "--model claude-opus-4-8" in out
+        assert "--model claude-opus-5" in out
 
     def test_explicit_model_is_not_overridden(self, creds):
         out = _norm(_run(creds, "-p", "T", "-m", "claude-opus-5"))
         assert "-m claude-opus-5" in out
-        assert "claude-opus-4-8" not in out
+        assert "--model claude-opus-5" not in out
 
     def test_no_empty_argument_leaks_through(self, creds):
         """An empty bash array expands to a stray '' on macOS bash 3.2, which
@@ -132,7 +151,7 @@ class TestJudgeRouting:
     def test_judge_off_by_default(self, creds):
         out = _run(creds, "-p", "T")
         assert "REWARDKIT_JUDGE" not in out
-        assert "--port" not in out
+        assert "codex_oauth.launcher" not in out
 
     def test_judge_with_defaults_to_sonnet_4_6(self, creds):
         out = _norm(_run(creds, "-p", "T", "--judge-with", **self.ANTHROPIC))
@@ -162,7 +181,8 @@ class TestJudgeRouting:
 
     def test_judge_gets_the_bridge_secret(self, creds):
         out = _norm(_run(creds, "-p", "T", "--judge-with", secret="s3cr3t", **self.ANTHROPIC))
-        assert "--ve ANTHROPIC_API_KEY=s3cr3t" in out
+        assert "--ve ANTHROPIC_API_KEY=REDACTED" in out
+        assert "s3cr3t" not in out
 
     def test_judge_url_uses_a_container_reachable_host(self, creds):
         """127.0.0.1 inside the verifier container is the container itself."""
@@ -221,8 +241,9 @@ class TestModelRouting:
         assert "ANTHROPIC_BASE_URL=https://api.z.ai/api/anthropic" in out
         # Both key vars: harbor forwards whichever it finds, Z.ai honours the
         # AUTH_TOKEN form.
-        assert f"ANTHROPIC_API_KEY={self.KEY}" in out
-        assert f"ANTHROPIC_AUTH_TOKEN={self.KEY}" in out
+        assert "ANTHROPIC_API_KEY=REDACTED" in out
+        assert "ANTHROPIC_AUTH_TOKEN=REDACTED" in out
+        assert self.KEY not in out
 
     def test_glm_route_strips_the_subscription_bearer(self, creds):
         """A Claude OAuth token must never reach a third-party endpoint."""
@@ -277,6 +298,180 @@ class TestModelRouting:
 
     def test_no_empty_argument_leaks_on_the_glm_route(self, creds):
         assert "''" not in _run(creds, "-p", "T", "-m", "glm", zai_key=self.KEY)
+
+
+class TestBedrockModelRouting:
+    KEY = "bedrock-secret-sentinel"
+    ARN = (
+        "arn:aws:bedrock:ap-south-1:123456789012:"
+        "application-inference-profile/glm-5-3-test"
+    )
+
+    @pytest.mark.parametrize("alias", ["bedrock", "glm/bedrock", "glm-5.3/bedrock"])
+    def test_aliases_record_glm_label_and_route_runtime_to_arn(self, creds, alias):
+        out = _norm(
+            _run(
+                creds,
+                "-p",
+                "T",
+                "-m",
+                alias,
+                bedrock_key=self.KEY,
+                bedrock_arn=self.ARN,
+            )
+        )
+        assert "-m glm-5.3" in out
+        assert f"--ae LLM_RUNTIME_MODEL=bedrock/{self.ARN}" in out
+        assert "via AWS Bedrock profile (ap-south-1)" in out
+
+    def test_openhands_receives_bedrock_configuration(self, creds):
+        out = _norm(
+            _run(
+                creds,
+                "-p",
+                "T",
+                "-m",
+                "bedrock",
+                bedrock_key=self.KEY,
+                bedrock_arn=self.ARN,
+            )
+        )
+        assert f"--ae LLM_RUNTIME_MODEL=bedrock/{self.ARN}" in out
+        assert "--ae LLM_API_KEY=REDACTED" in out
+        assert "--ae AWS_BEARER_TOKEN_BEDROCK=REDACTED" in out
+        assert "--ae AWS_REGION_NAME=ap-south-1" in out
+        assert "--ae AWS_REGION=ap-south-1" in out
+        assert "--allow-agent-host bedrock-runtime.ap-south-1.amazonaws.com" in out
+        assert "LLM_BASE_URL=" not in out
+        assert "--ae LLM_EXTENDED_THINKING_BUDGET=" not in out
+        assert self.KEY not in out
+
+    def test_bedrock_does_not_enter_zai_preflight(self):
+        source = SCRIPT.read_text()
+        zai_preflight = source.split("# Z.ai side first.", 1)[1].split(
+            '_ok "pre-flight: checking subscription quota"', 1
+        )[0]
+        assert '[ "$MODEL_ROUTE" = "bedrock" ]' not in zai_preflight
+
+    def test_bedrock_quota_probe_uses_judge_model(self):
+        source = SCRIPT.read_text()
+        quota_preflight = source.split(
+            '_ok "pre-flight: checking subscription quota"', 1
+        )[1].split("set +e", 1)[0]
+        assert '[ "$MODEL_ROUTE" = "bedrock" ]' in quota_preflight
+
+    def test_bedrock_route_scrubs_inherited_provider_credentials(self, creds):
+        out = _norm(
+            _run(
+                creds,
+                "-p",
+                "T",
+                "-m",
+                "bedrock",
+                bedrock_key=self.KEY,
+                bedrock_arn=self.ARN,
+            )
+        )
+        assert "env -u CLAUDE_CODE_OAUTH_TOKEN" in out
+        assert "-u ANTHROPIC_BASE_URL" in out
+        assert "-u ANTHROPIC_API_KEY" in out
+        assert "-u ANTHROPIC_AUTH_TOKEN" in out
+        assert "-u CLAUDE_CODE_USE_BEDROCK" in out
+        assert "-u AWS_BEARER_TOKEN_BEDROCK" in out
+        assert "-u AWS_REGION_NAME" in out
+        assert "-u AWS_REGION" in out
+
+    def test_missing_key_fails_before_harbor(self, creds):
+        result = _invoke(creds, "-p", "T", "-m", "bedrock", bedrock_arn=self.ARN)
+        out = result.stdout + result.stderr
+        assert result.returncode == 5
+        assert "needs ANUBIS_BEDROCK_API_KEY" in out
+        assert "/usr/bin/true" not in out
+
+    def test_missing_arn_fails_before_harbor(self, creds):
+        result = _invoke(creds, "-p", "T", "-m", "bedrock", bedrock_key=self.KEY)
+        out = result.stdout + result.stderr
+        assert result.returncode == 5
+        assert "needs ANUBIS_BEDROCK_MODEL_ARN" in out
+        assert self.KEY not in out
+        assert "/usr/bin/true" not in out
+
+    def test_invalid_arn_is_rejected(self, creds):
+        result = _invoke(
+            creds,
+            "-p",
+            "T",
+            "-m",
+            "bedrock",
+            bedrock_key=self.KEY,
+            bedrock_arn="arn:aws:bedrock:ap-south-1:bad:model/nope",
+        )
+        assert result.returncode == 5
+        assert "not a supported Bedrock" in (result.stdout + result.stderr)
+
+    def test_region_mismatch_is_rejected(self, creds):
+        result = _invoke(
+            creds,
+            "-p",
+            "T",
+            "-m",
+            "bedrock",
+            bedrock_key=self.KEY,
+            bedrock_arn=self.ARN,
+            bedrock_region="us-east-1",
+        )
+        assert result.returncode == 5
+        assert "Bedrock region mismatch" in (result.stdout + result.stderr)
+
+    def test_claude_code_agent_is_rejected(self, creds):
+        result = _invoke(
+            creds,
+            "-p",
+            "T",
+            "-a",
+            "claude-code",
+            "-m",
+            "bedrock",
+            bedrock_key=self.KEY,
+            bedrock_arn=self.ARN,
+        )
+        assert result.returncode == 2
+        assert "supports only the openhands" in (result.stdout + result.stderr)
+
+    def test_codex_judge_composes_with_bedrock(self, creds):
+        out = _norm(
+            _run(
+                creds,
+                "-p",
+                "T",
+                "-m",
+                "bedrock",
+                "--judge-with",
+                bedrock_key=self.KEY,
+                bedrock_arn=self.ARN,
+            )
+        )
+        assert f"--ae LLM_RUNTIME_MODEL=bedrock/{self.ARN}" in out
+        assert "--ve REWARDKIT_JUDGE=gpt-5.6-sol" in out
+        assert "codex_oauth.launcher" in out
+        assert "claude_oauth.launcher" not in out
+        assert self.KEY not in out
+
+    def test_dry_run_redacts_all_secret_sentinels(self, creds):
+        out = _run(
+            creds,
+            "-p",
+            "T",
+            "-m",
+            "bedrock",
+            "--judge-with",
+            bedrock_key=self.KEY,
+            bedrock_arn=self.ARN,
+            secret="claude-bridge-secret-sentinel",
+        )
+        assert self.KEY not in out
+        assert "claude-bridge-secret-sentinel" not in out
+        assert "OPENAI_API_KEY=REDACTED" in _norm(out)
 
 
 class TestCodexJudgeRouting:

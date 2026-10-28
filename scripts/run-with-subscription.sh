@@ -48,9 +48,12 @@
 #   claude-*, anthropic/*         -> literal              via the subscription
 #   glm, glm-5.3, glm5.3          -> $ANUBIS_GLM_MODEL    via Z.ai
 #   glm-*, zai/*                  -> literal              via Z.ai
+#   bedrock, glm/bedrock,
+#   glm-5.3/bedrock               -> glm-5.3 metadata      via AWS Bedrock ARN
 # The Z.ai route needs ANUBIS_ZAI_API_KEY (or ~/.zai_api_key from `glm login`).
-# The rubric judge always stays on the subscription so scores stay comparable
-# across agent cohorts.
+# The Bedrock route needs ANUBIS_BEDROCK_API_KEY and
+# ANUBIS_BEDROCK_MODEL_ARN in ~/.anubis/subscription.env. The rubric judge is
+# routed independently; `--judge-with` uses Codex by default.
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -111,6 +114,8 @@ DEFAULT_LLM_EXTENDED_THINKING_BUDGET="32000"
 # of a run that dies inside the first trial.
 GLM_MODEL_DEFAULT="glm-5.3"
 ZAI_BASE_URL_DEFAULT="https://api.z.ai/api/anthropic"
+BEDROCK_REGION_DEFAULT="ap-south-1"
+BEDROCK_MODEL_LABEL_DEFAULT="glm-5.3"
 
 # Bash tracks execution position by BYTE OFFSET in the source file, not by
 # line number. Long runs held this file open for over an hour; when we edit
@@ -179,20 +184,8 @@ fi
 JUDGE_PROVIDER="${ANUBIS_JUDGE_PROVIDER:-$(conf_get ANUBIS_JUDGE_PROVIDER)}"
 [ -n "$JUDGE_PROVIDER" ] || JUDGE_PROVIDER="codex"
 
-if [ -z "${ANUBIS_CC_ACCOUNT_POOL:-}" ]; then
-    _err "no Claude subscription credentials configured."
-    _err "Run:  scripts/anubis-auth setup   (once per laptop), then"
-    _err "      source scripts/anubis-auth login"
-    exit 1
-fi
-export ANUBIS_CC_ACCOUNT_POOL
-if [ -n "${ANUBIS_CC_BRIDGE_SECRET:-}" ]; then
-    export ANUBIS_CC_BRIDGE_SECRET
-else
-    # The launcher would generate one, but an explicit secret keeps the bridge
-    # locked down across restarts and makes `doctor` reproducible.
-    _warn "no ANUBIS_CC_BRIDGE_SECRET configured — the launcher will generate a per-run secret."
-fi
+[ -n "${ANUBIS_CC_ACCOUNT_POOL:-}" ] && export ANUBIS_CC_ACCOUNT_POOL
+[ -n "${ANUBIS_CC_BRIDGE_SECRET:-}" ] && export ANUBIS_CC_BRIDGE_SECRET
 
 # --- things that would silently route around the subscription -------------
 if [ "${CLAUDE_FORCE_OAUTH:-}" != "" ]; then
@@ -327,6 +320,11 @@ else
             [ -n "$MODEL_STRING" ] || MODEL_STRING="$GLM_MODEL_DEFAULT"
             MODEL_ROUTE="zai"
             ;;
+        bedrock|glm/bedrock|glm-5.3/bedrock)
+            BEDROCK_MODEL_ARN="${ANUBIS_BEDROCK_MODEL_ARN:-$(conf_get ANUBIS_BEDROCK_MODEL_ARN)}"
+            MODEL_STRING="${ANUBIS_BEDROCK_MODEL_LABEL:-$BEDROCK_MODEL_LABEL_DEFAULT}"
+            MODEL_ROUTE="bedrock"
+            ;;
         glm-*|zai/*)
             # Literal pass-through, so the requirements-pinned glm-5.2 string
             # works without a code change.
@@ -341,8 +339,9 @@ else
             ;;
         *)
             _err "unknown --model '$MODEL_REQUEST'."
-            _err "Valid: opus-5 | glm (=$GLM_MODEL_DEFAULT) | any literal"
-            _err "claude-*, anthropic/*, glm-* or zai/* string."
+            _err "Valid: opus-5 | glm (=$GLM_MODEL_DEFAULT) | bedrock |"
+            _err "glm/bedrock | glm-5.3/bedrock | any literal claude-*,"
+            _err "anthropic/*, glm-* or zai/* string."
             exit 2
             ;;
     esac
@@ -364,6 +363,29 @@ else
         _prev="$arg"
     done
     HARBOR_ARGS=(${_rewritten[@]+"${_rewritten[@]}"})
+fi
+
+# Bedrock supplies the agent directly, and Codex supplies its own judge bridge.
+# In that combination Claude OAuth is not in the data path and must not block a
+# run merely because an unrelated Anthropic credential is expired.
+NEEDS_CLAUDE_BRIDGE=1
+if [ "$MODEL_ROUTE" = "bedrock" ] \
+    && { [ -z "$JUDGE_MODEL" ] || [ "$JUDGE_PROVIDER" = "codex" ] || [ "$JUDGE_PROVIDER" = "openai" ]; }; then
+    NEEDS_CLAUDE_BRIDGE=0
+fi
+if [ "$NEEDS_CLAUDE_BRIDGE" -eq 1 ]; then
+    if [ -z "${ANUBIS_CC_ACCOUNT_POOL:-}" ]; then
+        _err "no Claude subscription credentials configured."
+        _err "Run:  scripts/anubis-auth setup   (once per laptop), then"
+        _err "      source scripts/anubis-auth login"
+        exit 1
+    fi
+    export ANUBIS_CC_ACCOUNT_POOL
+    if [ -n "${ANUBIS_CC_BRIDGE_SECRET:-}" ]; then
+        export ANUBIS_CC_BRIDGE_SECRET
+    else
+        _warn "no ANUBIS_CC_BRIDGE_SECRET configured — the launcher will generate a per-run secret."
+    fi
 fi
 
 # --- log capture ----------------------------------------------------------
@@ -414,25 +436,6 @@ fi
 LAUNCHER_ARGS=()
 CODEX_LAUNCHER_PREFIX=()
 if [ -n "$JUDGE_MODEL" ]; then
-    BRIDGE_PORT="${ANUBIS_CC_BRIDGE_PORT:-$("$PYTHON" - <<'PY'
-import socket
-s = socket.socket()
-s.bind(("127.0.0.1", 0))
-print(s.getsockname()[1])
-s.close()
-PY
-)}"
-    CONTAINER_HOST="$(PYTHONPATH="$_script_dir" "$PYTHON" -c \
-        'from claude_oauth.launcher import default_container_host; print(default_container_host())')"
-    JUDGE_BASE_URL="http://${CONTAINER_HOST}:${BRIDGE_PORT}"
-
-    if [ -z "${ANUBIS_CC_BRIDGE_SECRET:-}" ]; then
-        _err "--judge-with needs ANUBIS_CC_BRIDGE_SECRET so the verifier can authenticate to the bridge."
-        _err "Run 'scripts/anubis-auth setup' then 'source scripts/anubis-auth login'."
-        exit 1
-    fi
-
-    LAUNCHER_ARGS+=("--port" "$BRIDGE_PORT")
     # REWARDKIT_JUDGE overrides each rubric's [judge] field, so one flag
     # re-points every rubric in the task without editing any of them.
     if [ "$JUDGE_PROVIDER" = "codex" ] || [ "$JUDGE_PROVIDER" = "openai" ]; then
@@ -471,6 +474,23 @@ PY
         )
         _ok "judge: $JUDGE_MODEL via $CODEX_JUDGE_URL (ChatGPT subscription)"
     else
+        BRIDGE_PORT="${ANUBIS_CC_BRIDGE_PORT:-$("$PYTHON" - <<'PY'
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()
+PY
+)}"
+        CONTAINER_HOST="$(PYTHONPATH="$_script_dir" "$PYTHON" -c \
+            'from claude_oauth.launcher import default_container_host; print(default_container_host())')"
+        JUDGE_BASE_URL="http://${CONTAINER_HOST}:${BRIDGE_PORT}"
+        if [ -z "${ANUBIS_CC_BRIDGE_SECRET:-}" ]; then
+            _err "--judge-with needs ANUBIS_CC_BRIDGE_SECRET so the verifier can authenticate to the bridge."
+            _err "Run 'scripts/anubis-auth setup' then 'source scripts/anubis-auth login'."
+            exit 1
+        fi
+        LAUNCHER_ARGS+=("--port" "$BRIDGE_PORT")
         HARBOR_ARGS+=(
             "--ve" "REWARDKIT_JUDGE=$JUDGE_MODEL"
             "--ve" "ANTHROPIC_API_BASE=$JUDGE_BASE_URL"
@@ -561,6 +581,49 @@ if [ "$MODEL_ROUTE" = "zai" ]; then
     _ok "model: $MODEL_STRING via Z.ai ($ZAI_BASE_URL)"
     _warn "GLM route: the agent bypasses the subscription bridge and bills your Z.ai key."
     _warn "The judge stays on ${JUDGE_MODEL:-$DEFAULT_JUDGE} via the subscription."
+elif [ "$MODEL_ROUTE" = "bedrock" ]; then
+    if [ "$AGENT_NAME" != "openhands" ] && [ "$AGENT_NAME" != "openhands-sdk" ]; then
+        _err "the Bedrock route supports only the openhands and openhands-sdk agents."
+        _err "Remove --agent or pass --agent openhands."
+        exit 2
+    fi
+    BEDROCK_API_KEY="${ANUBIS_BEDROCK_API_KEY:-$(conf_get ANUBIS_BEDROCK_API_KEY)}"
+    BEDROCK_REGION="${ANUBIS_BEDROCK_REGION:-$(conf_get ANUBIS_BEDROCK_REGION)}"
+    [ -n "$BEDROCK_REGION" ] || BEDROCK_REGION="$BEDROCK_REGION_DEFAULT"
+    if [ -z "$BEDROCK_API_KEY" ]; then
+        _err "the Bedrock route needs ANUBIS_BEDROCK_API_KEY and none is configured."
+        _err "Add it to $CONF or export it before running."
+        exit 5
+    fi
+    if [ -z "${BEDROCK_MODEL_ARN:-}" ]; then
+        _err "the Bedrock route needs ANUBIS_BEDROCK_MODEL_ARN and none is configured."
+        _err "Add the application inference profile ARN to $CONF."
+        exit 5
+    fi
+    if [[ ! "$BEDROCK_MODEL_ARN" =~ ^arn:aws:bedrock:[a-z0-9-]+:[0-9]{12}:(application-inference-profile|inference-profile)/[^[:space:]]+$ ]]; then
+        _err "ANUBIS_BEDROCK_MODEL_ARN is not a supported Bedrock inference-profile ARN."
+        _err "Expected arn:aws:bedrock:<region>:<12-digit-account>:application-inference-profile/<id>."
+        exit 5
+    fi
+    BEDROCK_ARN_REGION="$(printf '%s' "$BEDROCK_MODEL_ARN" | cut -d: -f4)"
+    if [ "$BEDROCK_ARN_REGION" != "$BEDROCK_REGION" ]; then
+        _err "Bedrock region mismatch: ARN uses '$BEDROCK_ARN_REGION' but ANUBIS_BEDROCK_REGION is '$BEDROCK_REGION'."
+        exit 5
+    fi
+    BEDROCK_RUNTIME_HOST="bedrock-runtime.${BEDROCK_REGION}.amazonaws.com"
+    AGENT_ENV_PREFIX=(env
+                      -u CLAUDE_CODE_OAUTH_TOKEN
+                      -u ANTHROPIC_BASE_URL
+                      -u ANTHROPIC_API_KEY
+                      -u ANTHROPIC_AUTH_TOKEN
+                      -u CLAUDE_CODE_USE_BEDROCK
+                      -u AWS_BEARER_TOKEN_BEDROCK
+                      -u AWS_REGION_NAME
+                      -u AWS_REGION)
+    HARBOR_ARGS+=("--allow-agent-host" "$BEDROCK_RUNTIME_HOST")
+    _ok "model: $MODEL_STRING via AWS Bedrock profile ($BEDROCK_REGION)"
+    _warn "Bedrock route: the agent bypasses the subscription bridge and bills your AWS account."
+    _warn "The judge stays on ${JUDGE_MODEL:-$DEFAULT_JUDGE} via its configured provider."
 elif [ "$has_model" -ne 0 ]; then
     _ok "model: $MODEL_STRING (subscription bridge)"
 fi
@@ -573,14 +636,19 @@ fi
 # bridge, zai -> Z.ai's anthropic-compat endpoint.
 case "$AGENT_NAME" in
     openhands|openhands-sdk)
-        # LiteLLM prefix so the correct client formats the wire. Z.ai is
-        # anthropic-compatible, so `anthropic/` works for both routes.
-        _oh_llm_model="anthropic/$MODEL_STRING"
+        # LiteLLM prefix selects the provider-specific wire format.
+        if [ "$MODEL_ROUTE" = "bedrock" ]; then
+            _oh_llm_model="bedrock/$BEDROCK_MODEL_ARN"
+        else
+            _oh_llm_model="anthropic/$MODEL_STRING"
+        fi
         _oh_llm_url=""
         _oh_llm_key=""
         if [ "$MODEL_ROUTE" = "zai" ]; then
             _oh_llm_url="$ZAI_BASE_URL"
             _oh_llm_key="$ZAI_API_KEY"
+        elif [ "$MODEL_ROUTE" = "bedrock" ]; then
+            _oh_llm_key="$BEDROCK_API_KEY"
         else
             # Pre-pick the bridge port when --judge-with hasn't already done so,
             # then reuse whichever it settled on. The launcher would otherwise
@@ -609,13 +677,21 @@ PY
             _oh_llm_key="$ANUBIS_CC_BRIDGE_SECRET"
         fi
         HARBOR_ARGS+=(
-            "--ae" "LLM_BASE_URL=$_oh_llm_url"
             "--ae" "LLM_API_KEY=$_oh_llm_key"
-            "--ae" "LLM_MODEL=$_oh_llm_model"
+            "--ae" "LLM_RUNTIME_MODEL=$_oh_llm_model"
             "--ae" "LLM_TEMPERATURE=${LLM_TEMPERATURE:-$DEFAULT_LLM_TEMPERATURE}"
             "--ae" "LLM_MAX_OUTPUT_TOKENS=${LLM_MAX_OUTPUT_TOKENS:-$DEFAULT_LLM_MAX_OUTPUT_TOKENS}"
             "--ae" "MAX_ITERATIONS=${MAX_ITERATIONS:-$DEFAULT_MAX_ITERATIONS}"
         )
+        if [ "$MODEL_ROUTE" = "bedrock" ]; then
+            HARBOR_ARGS+=(
+                "--ae" "AWS_BEARER_TOKEN_BEDROCK=$BEDROCK_API_KEY"
+                "--ae" "AWS_REGION_NAME=$BEDROCK_REGION"
+                "--ae" "AWS_REGION=$BEDROCK_REGION"
+            )
+        else
+            HARBOR_ARGS+=("--ae" "LLM_BASE_URL=$_oh_llm_url")
+        fi
         # Optional knobs (reference doesn't set them; forward only when caller does).
         [ -n "${LLM_MAX_INPUT_TOKENS:-}" ]         && HARBOR_ARGS+=("--ae" "LLM_MAX_INPUT_TOKENS=$LLM_MAX_INPUT_TOKENS")
         [ -n "${LLM_REASONING_EFFORT:-}" ]         && HARBOR_ARGS+=("--ae" "LLM_REASONING_EFFORT=$LLM_REASONING_EFFORT")
@@ -623,20 +699,41 @@ PY
         # (Anthropic) route so every run emits genuine thinking tokens; opt-in
         # on zai/glm because glm-5.3 doesn't support extended-thinking (LiteLLM
         # would 400 or silently drop). Caller env override wins on both routes.
-        if [ "$MODEL_ROUTE" != "zai" ]; then
+        if [ "$MODEL_ROUTE" = "subscription" ]; then
             HARBOR_ARGS+=("--ae" "LLM_EXTENDED_THINKING_BUDGET=${LLM_EXTENDED_THINKING_BUDGET:-$DEFAULT_LLM_EXTENDED_THINKING_BUDGET}")
             _oh_thinking_display="${LLM_EXTENDED_THINKING_BUDGET:-$DEFAULT_LLM_EXTENDED_THINKING_BUDGET}"
         elif [ -n "${LLM_EXTENDED_THINKING_BUDGET:-}" ]; then
             HARBOR_ARGS+=("--ae" "LLM_EXTENDED_THINKING_BUDGET=$LLM_EXTENDED_THINKING_BUDGET")
             _oh_thinking_display="$LLM_EXTENDED_THINKING_BUDGET"
         else
-            _oh_thinking_display="off (zai route)"
+            _oh_thinking_display="off ($MODEL_ROUTE route)"
         fi
         _ok "openhands env: LLM_MODEL=$_oh_llm_model LLM_TEMPERATURE=${LLM_TEMPERATURE:-$DEFAULT_LLM_TEMPERATURE} LLM_MAX_OUTPUT_TOKENS=${LLM_MAX_OUTPUT_TOKENS:-$DEFAULT_LLM_MAX_OUTPUT_TOKENS} MAX_ITERATIONS=${MAX_ITERATIONS:-$DEFAULT_MAX_ITERATIONS} LLM_EXTENDED_THINKING_BUDGET=$_oh_thinking_display"
         ;;
 esac
 
-CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- ${CODEX_LAUNCHER_PREFIX[@]+"${CODEX_LAUNCHER_PREFIX[@]}"} ${AGENT_ENV_PREFIX[@]+"${AGENT_ENV_PREFIX[@]}"} "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
+if [ "$NEEDS_CLAUDE_BRIDGE" -eq 1 ]; then
+    CMD=("$PYTHON" -m claude_oauth.launcher ${LAUNCHER_ARGS[@]+"${LAUNCHER_ARGS[@]}"} -- ${CODEX_LAUNCHER_PREFIX[@]+"${CODEX_LAUNCHER_PREFIX[@]}"} ${AGENT_ENV_PREFIX[@]+"${AGENT_ENV_PREFIX[@]}"} "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
+else
+    CMD=(${CODEX_LAUNCHER_PREFIX[@]+"${CODEX_LAUNCHER_PREFIX[@]}"} ${AGENT_ENV_PREFIX[@]+"${AGENT_ENV_PREFIX[@]}"} "$HARBOR_BIN" run ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"})
+fi
+
+_print_redacted_command() {
+    local _arg _name _safe
+    for _arg in "$@"; do
+        _safe="$_arg"
+        case "$_arg" in
+            *=*)
+                _name="${_arg%%=*}"
+                case "$_name" in
+                    *KEY*|*TOKEN*|*SECRET*) _safe="${_name}=REDACTED" ;;
+                esac
+                ;;
+        esac
+        printf '  %q' "$_safe"
+    done
+    printf '\n'
+}
 
 # --- pre-flight: will this run's usage reach Odoo? ------------------------
 # Every trajectory spends real subscription quota, and that spend is only
@@ -669,7 +766,7 @@ fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
     _ok "would run:"
-    printf '  %q' "${CMD[@]}"; printf '\n'
+    _print_redacted_command "${CMD[@]}"
     exit 0
 fi
 
@@ -682,6 +779,21 @@ fi
 # run. Anything else (network blip, bridge hiccup) warns and continues, so
 # pre-flight can never become a new way for a good run to fail.
 if [ "$SKIP_PREFLIGHT" -eq 0 ]; then
+    if [ "$MODEL_ROUTE" = "bedrock" ]; then
+        _ok "pre-flight: resolving AWS Bedrock runtime host ($BEDROCK_RUNTIME_HOST)"
+        if ! "$PYTHON" - "$BEDROCK_RUNTIME_HOST" <<'PYBEDROCK'
+import socket
+import sys
+
+socket.getaddrinfo(sys.argv[1], 443, type=socket.SOCK_STREAM)
+PYBEDROCK
+        then
+            _err "AWS Bedrock runtime host could not be resolved: $BEDROCK_RUNTIME_HOST"
+            exit 4
+        fi
+        _ok "pre-flight: AWS Bedrock runtime host resolved"
+    fi
+
     # Z.ai side first. A bad key or a model string Z.ai does not serve would
     # otherwise surface only once a trial is already running; one ~4-token call
     # catches both in about a second. It also reports which model actually
@@ -745,6 +857,9 @@ PYZ
         esac
     fi
 
+    if [ "$NEEDS_CLAUDE_BRIDGE" -eq 0 ]; then
+        _ok "pre-flight: Claude subscription is not used; skipping its quota check"
+    else
     _ok "pre-flight: checking subscription quota"
     export PYTHONPATH="$_script_dir${PYTHONPATH:+:$PYTHONPATH}"
     _pf_model="$(_harbor_arg_value --model || true)"
@@ -753,17 +868,17 @@ PYZ
     # with a GLM string would ask Anthropic about a model it has never heard
     # of. The subscription is still spent -- by the judge -- so probe that
     # instead and keep the quota check meaningful.
-    if [ "$MODEL_ROUTE" = "zai" ]; then
+    if [ "$MODEL_ROUTE" = "zai" ] || [ "$MODEL_ROUTE" = "bedrock" ]; then
         # The agent never touches the subscription on this route, so probe what
         # does. That is only the judge, and only while the judge is Anthropic --
         # probing api.anthropic.com with a GPT model id would 404 and degrade
         # the quota check to noise.
         if [ "$JUDGE_PROVIDER" = "codex" ] || [ "$JUDGE_PROVIDER" = "openai" ]; then
             _pf_model="$DEFAULT_JUDGE"
-            _ok "pre-flight: agent on Z.ai and judge on Codex; probing the subscription with $_pf_model only to confirm it is spendable"
+            _ok "pre-flight: agent on $MODEL_ROUTE and judge on Codex; probing the subscription with $_pf_model only to confirm it is spendable"
         else
             _pf_model="${JUDGE_MODEL:-$DEFAULT_JUDGE}"
-            _ok "pre-flight: agent runs on Z.ai; probing judge model instead"
+            _ok "pre-flight: agent runs on $MODEL_ROUTE; probing judge model instead"
         fi
     fi
     set +e
@@ -808,9 +923,14 @@ PYPF
         *SKIP*) _warn "pre-flight inconclusive, continuing: $(printf '%s' "$_pf_out" | grep -m1 SKIP)" ;;
         *)      _warn "pre-flight inconclusive, continuing" ;;
     esac
+    fi
 fi
 
-_ok "starting bridge, then: $HARBOR_BIN run ${HARBOR_ARGS[*]-}"
+if [ "$NEEDS_CLAUDE_BRIDGE" -eq 1 ]; then
+    _ok "starting Claude bridge, then running Harbor (secret-bearing arguments are not logged)"
+else
+    _ok "starting provider-specific route, then running Harbor (secret-bearing arguments are not logged)"
+fi
 # Resolve `-m claude_oauth.launcher` via PYTHONPATH rather than cd'ing into
 # scripts/ — the caller's working directory has to survive so relative paths
 # like `-p samples/dataset/<task>` still resolve against where they ran this.
