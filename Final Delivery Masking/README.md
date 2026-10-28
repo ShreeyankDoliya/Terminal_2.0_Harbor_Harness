@@ -73,10 +73,10 @@ neutral root by default; `--keep-host-paths` opts out.
 
 | Before | After |
 |---|---|
-| `/Users/op/terminal-harbor-harness-v4/.kiro-staged-tasks/<uuid>` | `/delivery/<uuid>` |
-| `file:///Users/op/h4/Output/<uuid>-pass1/<uuid32>__bJuYdnn` | `file:///delivery/<uuid>-pass1/<uuid32>__bJuYdnn` |
-| `/Users/op/Documents/17 oct qc new/.../<uuid>` | `/delivery/<uuid>` |
-| `/Users/op/notes.txt` | `/delivery/notes.txt` |
+| `/Users/op/terminal-harbor-harness-v4/.kiro-staged-tasks/<uuid>` | `/<uuid>` |
+| `file:///Users/op/h4/Output/<uuid>-pass1/<uuid32>__bJuYdnn` | `file:///<uuid>/<uuid32>__bJuYdnn` |
+| `/Users/op/Documents/17 oct qc new/.../<uuid>` | `/<uuid>` |
+| `/Users/op/notes.txt` | `/notes.txt` |
 | `/app/out/report.json` | unchanged |
 
 A path that already names the masked task keeps everything from that component
@@ -126,7 +126,7 @@ python3 mask_batch.py "<tasks>/Perfect_for_Delivery" --out /delivery \
         --ensure-trajectory-metadata --apply
 
 # prove it
-python3 verify_mask.py /delivery/<uuid> --slug session-watermark-settlement \
+python3 verify_mask.py /path/to/delivery/<uuid> --slug session-watermark-settlement \
         --qc ../Input_Bundle_QC
 python3 verify_mask.py /delivery --manifest ~/internal/mask_map.json
 ```
@@ -183,7 +183,7 @@ so every `trajectories/<model>/run_*` directory is normalized:
 
 | Field | Captured | Delivered | Why |
 |---|---|---|---|
-| `config.json` `trials_dir`, `result.json` `trial_uri`, `trajectory_usage.json` `_diagnostics.task_path` | `/delivery/<uuid>-pass1/...` | `/delivery/<uuid>` (plus the trial name where the path named one) | a delivery exposes one absolute path per bundle and no other folder name |
+| `config.json` `task.path` and `trials_dir`, `result.json` `trial_uri`, `trajectory_usage.json` `_diagnostics.task_path` | `/delivery/<uuid>-pass1/...` | `/<uuid>` (plus the trial name where the path named one) | a delivery exposes one absolute path per bundle and names no folder above it, since the staging root is provenance too |
 | `verifier/ctrf.json` `results.tool.version` | `"unknown"` | the key is absent | rewardkit writes the block before it can read pytest's version, and a placeholder version cannot be told apart from a real one |
 | `report.json` and `verifier/ctrf.json` `weight` | `3.0` | `3` | weights are whole numbers by contract, and a float round-trips as `3.0`, which reads as fractional |
 
