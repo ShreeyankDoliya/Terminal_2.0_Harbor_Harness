@@ -575,3 +575,9 @@ class TestCodexJudgeRouting:
 
     def test_no_empty_argument_leaks_on_the_codex_route(self, creds):
         assert "''" not in _run(creds, "-p", "T", "--judge-with")
+
+
+def test_delivery_root_is_sibling_of_selected_jobs_root():
+    source = SCRIPT.read_text()
+    assert '$(dirname "$_jobs_root")/Output_RFP' in source
+    assert '--jobs "$_jobs_root" --out "$_rfp_root"' in source

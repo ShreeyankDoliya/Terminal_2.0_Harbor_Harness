@@ -1024,7 +1024,8 @@ fi
 # which is the normal case on a branch that carries only the harness.
 # Non-fatal on the same terms as above.
 if [ -d "$_jobs_root" ] && [ -x "$_script_dir/package_rfp_bundles.py" ]; then
-    "$PYTHON" "$_script_dir/package_rfp_bundles.py" --jobs "$_jobs_root" \
+    _rfp_root="${ANUBIS_RFP_OUTPUT_ROOT:-$(dirname "$_jobs_root")/Output_RFP}"
+    "$PYTHON" "$_script_dir/package_rfp_bundles.py" --jobs "$_jobs_root" --out "$_rfp_root" \
         || _warn "package_rfp_bundles.py exited non-zero (the bundle itself is unaffected)"
 fi
 
