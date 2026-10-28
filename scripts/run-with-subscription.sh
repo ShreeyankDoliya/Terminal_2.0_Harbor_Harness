@@ -550,6 +550,28 @@ if [ "$_has_job_name" -eq 0 ]; then
     _ok "job name: $_gen_name (generated so grading can locate the output)"
 fi
 
+# Separate verifier environments do not share /logs/agent with the agent
+# container. Harbor's supported artifact channel copies declared paths through
+# the host and into that isolated verifier. RewardKit reads the ATIF transcript
+# from this exact path, so declare it for every run unless the caller already
+# did. Without this, a successful (and paid) agent rollout can become
+# ungradeable with RewardFileNotFoundError.
+_has_agent_trajectory_artifact=0
+_prev=""
+for arg in ${HARBOR_ARGS[@]+"${HARBOR_ARGS[@]}"}; do
+    if [ "$_prev" = "--artifact" ] && [ "$arg" = "/logs/agent/trajectory.json" ]; then
+        _has_agent_trajectory_artifact=1
+    fi
+    case "$arg" in
+        --artifact=/logs/agent/trajectory.json) _has_agent_trajectory_artifact=1 ;;
+    esac
+    _prev="$arg"
+done
+if [ "$_has_agent_trajectory_artifact" -eq 0 ]; then
+    HARBOR_ARGS+=("--artifact" "/logs/agent/trajectory.json")
+    _ok "verifier handoff: /logs/agent/trajectory.json"
+fi
+
 # --- agent provider env ---------------------------------------------------
 # On the Z.ai route the agent must reach Z.ai rather than the subscription
 # bridge. The bridge still starts, because the judge needs it; only the harbor

@@ -136,6 +136,23 @@ class TestDefaults:
         harbor would reject as an unknown argument."""
         assert "''" not in _run(creds, "-p", "T")
 
+    def test_agent_trajectory_is_declared_for_separate_verifiers(self, creds):
+        out = _norm(_run(creds, "-p", "T"))
+        assert "--artifact /logs/agent/trajectory.json" in out
+
+    @pytest.mark.parametrize(
+        "artifact_args",
+        [
+            ("--artifact", "/logs/agent/trajectory.json"),
+            ("--artifact=/logs/agent/trajectory.json",),
+        ],
+    )
+    def test_explicit_agent_trajectory_artifact_is_not_duplicated(
+        self, creds, artifact_args
+    ):
+        out = _norm(_run(creds, "-p", "T", *artifact_args))
+        assert out.count("/logs/agent/trajectory.json") == 1
+
 
 class TestJudgeRouting:
     """The Anthropic judge route.
