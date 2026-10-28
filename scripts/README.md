@@ -209,8 +209,10 @@ Then select it with `-m bedrock` (equivalently `-m glm/bedrock` or
 `-m glm-5.3/bedrock`). The wrapper validates the ARN and region before Harbor,
 records the durable model label as `glm-5.3`, sets LiteLLM's runtime model to
 `bedrock/<ARN>`, forwards the Bedrock bearer only to the agent container, and
-adds the exact regional runtime hostname to the task's agent allowlist. It does
-not set an Anthropic-compatible base URL. A no-cost DNS
+adds the exact regional runtime hostname to the task's agent allowlist. It also
+forces LiteLLM to use its bundled model-cost map, avoiding import-time network
+retries in egress-restricted agent containers. It does not set an
+Anthropic-compatible base URL. A no-cost DNS
 preflight checks the runtime hostname before a real run; the first actual model
 call remains the proof that the profile serves GLM 5.3 through Bedrock Converse
 and that the AWS principal has invoke permission.
