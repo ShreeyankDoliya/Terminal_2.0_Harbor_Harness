@@ -539,6 +539,12 @@ class TestCodexJudgeRouting:
         assert "--ve OPENAI_BASE_URL=http://" in out
         assert "--ve OPENAI_API_KEY=" in out
 
+    def test_codex_bridge_host_is_allowed_in_separate_verifier(self, creds):
+        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        bridge_host = re.search(r"OPENAI_API_BASE=http://([^:]+):", out)
+        assert bridge_host, out
+        assert f"--allow-environment-host {bridge_host.group(1)}" in out
+
     def test_codex_route_does_not_inject_anthropic_judge_vars(self, creds):
         """A stray ANTHROPIC_API_KEY in the verifier is a credential leak."""
         out = _norm(_run(creds, "-p", "T", "--judge-with"))

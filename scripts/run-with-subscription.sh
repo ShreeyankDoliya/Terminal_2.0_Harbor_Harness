@@ -471,6 +471,10 @@ PY
             "--ve" "OPENAI_API_BASE=$CODEX_JUDGE_URL"
             "--ve" "OPENAI_BASE_URL=$CODEX_JUDGE_URL"
             "--ve" "OPENAI_API_KEY=$ANUBIS_CODEX_BRIDGE_SECRET"
+            # Separate verifier environments inherit the environment baseline,
+            # not the agent-phase allowlist. Permit only the exact host-side
+            # bridge name so RewardKit can reach the local Codex bridge.
+            "--allow-environment-host" "$CODEX_CONTAINER_HOST"
         )
         _ok "judge: $JUDGE_MODEL via $CODEX_JUDGE_URL (ChatGPT subscription)"
     else
