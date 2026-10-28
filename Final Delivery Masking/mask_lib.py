@@ -81,7 +81,11 @@ CANARY_MARKERS = ("canary GUID", "ENGRAM-CANARY-")
 # (".kiro-staged-tasks" alone discloses the tooling). Those paths are recorded
 # provenance that nothing re-reads at grade time, so they are rewritten onto one
 # neutral root rather than deleted.
-DELIVERY_PATH_ROOT = "/delivery"
+# A named root is itself provenance: "/delivery" tells the reader which folder
+# the packaging pipeline staged the task in. A delivered path is therefore the
+# bundle identifier mounted at the filesystem root and nothing above it.
+DELIVERY_PATH_ROOT = ""
+LEGACY_DELIVERY_ROOT = "delivery"
 HOST_PATH_RE = re.compile(r'(file://)?(/(?:Users|home)/[^/"\s,\\]+/[^"\s,\\]*)')
 
 # Authoring paths hold spaces ("/Users/op/Documents/17 oct qc new/..."), and a
@@ -91,10 +95,10 @@ HOST_PATH_RE = re.compile(r'(file://)?(/(?:Users|home)/[^/"\s,\\]+/[^"\s,\\]*)')
 HOST_PATH_IN_JSON_RE = re.compile(r'"((?:file://)?/(?:Users|home)/[^"\\]*)"')
 
 # Harbor records the run directory it happened to use, so a delivered path can
-# still name a run-local folder ("/delivery/<uuid>-pass1") even after the host
-# prefix is gone. A delivery exposes one absolute path per bundle and no other
-# folder name, so every /delivery path is collapsed onto the bundle root.
-DELIVERY_PATH_RE = re.compile(r"^(file://)?/delivery(?:/[^\s\"]*)?$")
+# still name a staging root and a run-local folder ("/delivery/<uuid>-pass1")
+# even after the host prefix is gone. Any absolute path is a candidate here;
+# canonical_delivery_path is what decides whether it names this bundle.
+DELIVERY_PATH_RE = re.compile(r"^(file://)?/(?!Users/|home/)[^\"]*$")
 
 # The trial directory Harbor creates inside the run root is named
 # f"{task_name[:32]}__{suffix}", and it is the one child a delivered path may
@@ -265,10 +269,10 @@ def apply_variants(text: str, variants: list[Variant]) -> tuple[str, dict[str, i
 
 
 def scrub_host_paths(text: str, identifier: str) -> tuple[str, int, list[str]]:
-    """Rewrite authoring-machine paths onto ``DELIVERY_PATH_ROOT``.
+    """Rewrite authoring-machine paths onto the masked bundle root.
 
     A path that already names the masked task is kept from that component
-    onward, so ``.../.kiro-staged-tasks/<uuid>`` becomes ``/delivery/<uuid>``
+    onward, so ``.../.kiro-staged-tasks/<uuid>`` becomes ``/<uuid>``
     and the recorded structure still reads as a task directory. A path that
     names no task keeps only its final component, because every component above
     it is the authoring machine's private tree.
@@ -352,22 +356,35 @@ def strip_provenance(text: str) -> tuple[str, int]:
 
 
 def canonical_delivery_path(value: str, identifier: str) -> str | None:
-    """Return the canonical form of one /delivery path, or None if it is not one."""
+    """Return the canonical form of one recorded bundle path, or None if it is not one."""
     match = DELIVERY_PATH_RE.match(value)
     if match is None:
         return None
     scheme = match.group(1) or ""
-    components = value[len(scheme) :].strip("/").split("/")[1:]
-    if not components or not components[0].startswith(identifier[:TRIAL_NAME_LIMIT]):
-        return None
-    canonical = f"{scheme}{DELIVERY_PATH_ROOT}/{identifier}"
-    if DELIVERY_TRIAL_RE.match(components[-1]) and len(components) > 1:
-        canonical = f"{canonical}/{components[-1]}"
-    return canonical
+    components = [part for part in value[len(scheme) :].split("/") if part]
+    staged = bool(components) and components[0] == LEGACY_DELIVERY_ROOT
+    if staged:
+        components = components[1:]
+    truncated = identifier[:TRIAL_NAME_LIMIT]
+    anchor = next(
+        (index for index, part in enumerate(components) if truncated in part), None
+    )
+    if anchor is None:
+        if not staged:
+            return None
+        components = []
+    else:
+        components = components[anchor + 1 :]
+    tail = [
+        part
+        for part in components
+        if truncated not in part or DELIVERY_TRIAL_RE.match(part)
+    ]
+    return "/".join([f"{scheme}{DELIVERY_PATH_ROOT}", identifier, *tail])
 
 
 def canonicalize_delivery_paths(node: object, identifier: str) -> int:
-    """Collapse every /delivery path onto the one absolute bundle path."""
+    """Collapse every recorded bundle path onto the one absolute bundle path."""
     hits = 0
     if isinstance(node, dict):
         for key, value in list(node.items()):

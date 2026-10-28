@@ -167,12 +167,12 @@ class MaskingContract(unittest.TestCase):
             ).read_text(encoding="utf-8")
         )
         uuid5 = report.identifier
-        self.assertEqual(payload["task_id"]["path"], f"/delivery/{uuid5}")
+        self.assertEqual(payload["task_id"]["path"], f"/{uuid5}")
         self.assertEqual(
             payload["trial_uri"],
-            f"file:///delivery/{uuid5}/{uuid5[:32]}__9qDm7tL",
+            f"file:///{uuid5}/{uuid5[:32]}__9qDm7tL",
         )
-        self.assertEqual(payload["unrelated_path"], "/delivery/scratch.log")
+        self.assertEqual(payload["unrelated_path"], "/scratch.log")
         self.assertEqual(payload["container_path"], "/app/out/report.json")
 
     def test_run_metadata_is_normalized_for_delivery(self) -> None:
@@ -222,8 +222,8 @@ class MaskingContract(unittest.TestCase):
         uuid5 = report.identifier
 
         config = json.loads((masked / "config.json").read_text(encoding="utf-8"))
-        self.assertEqual(config["task"]["path"], f"/delivery/{uuid5}")
-        self.assertEqual(config["trials_dir"], f"/delivery/{uuid5}")
+        self.assertEqual(config["task"]["path"], f"/{uuid5}")
+        self.assertEqual(config["trials_dir"], f"/{uuid5}")
 
         ctrf = json.loads((masked / "verifier" / "ctrf.json").read_text(encoding="utf-8"))
         self.assertNotIn("version", ctrf["results"]["tool"])
@@ -236,17 +236,28 @@ class MaskingContract(unittest.TestCase):
         self.assertTrue(all(isinstance(weight, int) for weight in weights))
 
         usage = json.loads((masked / "trajectory_usage.json").read_text(encoding="utf-8"))
-        self.assertEqual(usage[0]["_diagnostics"]["task_path"], f"/delivery/{uuid5}")
+        self.assertEqual(usage[0]["_diagnostics"]["task_path"], f"/{uuid5}")
 
         self.assertEqual(
             mask_lib.normalize_trajectory_metadata(masked.parents[2], uuid5, apply=False), {}
         )
 
-    def test_delivery_paths_outside_the_bundle_are_left_alone(self) -> None:
-        payload = {"scratch": "/delivery/scratch.log", "trials_dir": "/delivery/other-task-pass1"}
+    def test_container_paths_are_left_alone(self) -> None:
+        payload = {"artifacts": ["/logs/agent/trajectory.json"], "home": "/tmp", "work": "/app"}
         self.assertEqual(mask_lib.canonicalize_delivery_paths(payload, "a" * 36), 0)
-        self.assertEqual(payload["scratch"], "/delivery/scratch.log")
-        self.assertEqual(payload["trials_dir"], "/delivery/other-task-pass1")
+        self.assertEqual(payload["artifacts"], ["/logs/agent/trajectory.json"])
+        self.assertEqual(payload["home"], "/tmp")
+        self.assertEqual(payload["work"], "/app")
+
+    def test_staging_roots_collapse_onto_the_bundle(self) -> None:
+        uuid5 = "a" * 36
+        payload = {
+            "staged": f"/delivery/.kiro-run-{uuid5}-20261024T194328/{uuid5}-pass1",
+            "batch": "/delivery/batch10-codex",
+        }
+        self.assertEqual(mask_lib.canonicalize_delivery_paths(payload, uuid5), 2)
+        self.assertEqual(payload["staged"], f"/{uuid5}")
+        self.assertEqual(payload["batch"], f"/{uuid5}")
 
     def test_no_host_home_path_survives_anywhere(self) -> None:
         write_bundle(self.src, SLUG)
