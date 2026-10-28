@@ -341,6 +341,7 @@ class TestBedrockModelRouting:
         assert "--ae AWS_BEARER_TOKEN_BEDROCK=REDACTED" in out
         assert "--ae AWS_REGION_NAME=ap-south-1" in out
         assert "--ae AWS_REGION=ap-south-1" in out
+        assert "--ae LITELLM_LOCAL_MODEL_COST_MAP=True" in out
         assert "--allow-agent-host bedrock-runtime.ap-south-1.amazonaws.com" in out
         assert "LLM_BASE_URL=" not in out
         assert "--ae LLM_EXTENDED_THINKING_BUDGET=" not in out

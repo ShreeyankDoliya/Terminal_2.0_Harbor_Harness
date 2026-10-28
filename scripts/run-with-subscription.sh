@@ -688,6 +688,7 @@ PY
                 "--ae" "AWS_BEARER_TOKEN_BEDROCK=$BEDROCK_API_KEY"
                 "--ae" "AWS_REGION_NAME=$BEDROCK_REGION"
                 "--ae" "AWS_REGION=$BEDROCK_REGION"
+                "--ae" "LITELLM_LOCAL_MODEL_COST_MAP=True"
             )
         else
             HARBOR_ARGS+=("--ae" "LLM_BASE_URL=$_oh_llm_url")
