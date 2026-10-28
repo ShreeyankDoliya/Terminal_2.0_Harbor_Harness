@@ -75,7 +75,9 @@ scripts/run-with-subscription.sh \
 
 Every argument is passed straight through to `harbor run`; `--agent openhands`
 is supplied automatically. Add `--dry-run` to print a redacted command without
-running it.
+running it. The wrapper also declares `/logs/agent/trajectory.json` as a Harbor
+artifact. This copies the ATIF transcript into isolated verifier environments,
+where RewardKit expects it, without sharing the agent log mount.
 
 ### Rubric judging on the subscription
 
