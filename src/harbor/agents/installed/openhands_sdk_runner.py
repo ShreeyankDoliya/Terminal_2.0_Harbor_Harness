@@ -4,6 +4,8 @@
 import argparse
 import json
 import os
+import socket
+import ssl
 import sys
 from pathlib import Path
 from typing import Any
@@ -28,6 +30,31 @@ from openhands.tools.task_tracker import TaskTrackerTool
 from openhands.tools.terminal import TerminalTool
 
 logger = get_logger(__name__)
+
+
+def check_bedrock_connectivity(model: str) -> None:
+    """Verify DNS and TLS in the task network before the first paid request."""
+    if not model.startswith("bedrock/arn:"):
+        return
+
+    arn = model.removeprefix("bedrock/")
+    arn_parts = arn.split(":", 5)
+    if len(arn_parts) != 6 or not arn_parts[3]:
+        raise ValueError("Bedrock runtime model has no ARN region")
+    region = os.environ.get("AWS_REGION_NAME") or os.environ.get("AWS_REGION")
+    if region and region != arn_parts[3]:
+        raise ValueError("Bedrock runtime model region does not match AWS region")
+    host = f"bedrock-runtime.{region or arn_parts[3]}.amazonaws.com"
+
+    try:
+        with socket.create_connection((host, 443), timeout=10) as tcp:
+            with ssl.create_default_context().wrap_socket(tcp, server_hostname=host):
+                pass
+    except OSError as exc:
+        raise RuntimeError(
+            f"Bedrock readiness check failed for {host}: {exc}"
+        ) from exc
+    print(f"Bedrock readiness check passed: {host}")
 
 
 def load_skill_from_file(skill_path: Path) -> Skill | None:
@@ -189,6 +216,8 @@ def main():
     if not api_key:
         print("Error: LLM_API_KEY environment variable not set", file=sys.stderr)
         sys.exit(1)
+
+    check_bedrock_connectivity(model)
 
     # Create logs directory
     logs_dir = Path(args.logs_dir)

@@ -367,6 +367,27 @@ class TestBedrockModelRouting:
         assert '"agents/installed/openhands_sdk.py"' in source
         assert 'runtime_model = self._get_env(\\"LLM_RUNTIME_MODEL\\")' in source
 
+    def test_installed_egress_sidecar_receives_embedded_dns_patch(self):
+        source = (SCRIPTS_DIR.parent / "patches" / "apply.sh").read_text()
+        assert "harbor-docker-egress-control-sidecar/bin/network-policy" in source
+        assert "anubis patch 5: Docker embedded DNS" in source
+        assert 'internal && /^# ExtServers: \\[/ {' in source
+
+    def test_installed_sdk_runner_receives_zero_cost_bedrock_readiness_gate(self):
+        source = (SCRIPTS_DIR.parent / "patches" / "apply.sh").read_text()
+        assert "anubis patch 6: zero-cost Bedrock DNS/TLS readiness" in source
+        assert "socket.create_connection((_host, 443), timeout=10)" in source
+        assert "Bedrock readiness check passed" in source
+
+        runner = (
+            SCRIPTS_DIR.parent
+            / "src/harbor/agents/installed/openhands_sdk_runner.py"
+        ).read_text()
+        check = runner.index("check_bedrock_connectivity(model)")
+        configure = runner.index("# Configure LLM")
+        conversation = runner.index("conversation.send_message")
+        assert check < configure < conversation
+
     def test_bedrock_route_scrubs_inherited_provider_credentials(self, creds):
         out = _norm(
             _run(

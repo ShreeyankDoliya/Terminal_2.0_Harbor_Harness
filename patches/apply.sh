@@ -34,6 +34,13 @@
 #      lets Bedrock use a provider-qualified inference-profile ARN at runtime
 #      while trajectory metadata remains the human-readable model name.
 #
+#   5. harbor/environments/docker/.../bin/network-policy
+#      Permit Docker embedded DNS to reach its exact ExtServers upstreams.
+#
+#   6. harbor/agents/installed/openhands_sdk_runner.py
+#      Verify Bedrock DNS and TLS from the actual task network namespace before
+#      the first paid model request.
+#
 # Exit codes:
 #   0  — all patches present (already applied or applied just now)
 #   1  — harbor not installed / cannot be located
@@ -42,6 +49,8 @@
 #   4  — verifier.py has drifted from the known pristine form
 #   5  — openhands_sdk_runner.py has drifted from the known pristine form
 #   6  — an OpenHands runtime-model block has drifted
+#   7  — the egress-sidecar DNS policy block has drifted
+#   8  — the OpenHands SDK Bedrock readiness insertion point has drifted
 
 set -euo pipefail
 
@@ -295,6 +304,124 @@ for rel, original, replacement in runtime_patches:
             file=sys.stderr,
         )
         sys.exit(6)
+
+# ---- 5. egress sidecar: permit Docker embedded DNS upstreams ---------------
+p5, src5 = load(
+    "environments/docker/harbor-docker-egress-control-sidecar/bin/network-policy", 2
+)
+sentinel5 = "anubis patch 5: Docker embedded DNS"
+if sentinel5 in src5:
+    print("[patches] network-policy: embedded DNS already patched")
+else:
+    original5 = r'''# Docker DNATs queries to the compose gateway:53 onto 127.0.0.11, so
+# `fib daddr type local` (re-evaluated after DNAT) already allows resolver
+# traffic. Podman aardvark-dns / pasta listen on the network gateway
+# (e.g. 10.89.x.1) with no such DNAT, and the filter chain would reject
+# UDP/TCP 53 (`meta l4proto != tcp reject`). Permit DNS only to nameservers
+# listed in resolv.conf — the same trust boundary Docker's embedded resolver
+# has. Hostname allowlisting still happens in gost via SNI.
+nft_dns_rules() {
+  action="$1"
+  awk -v action="$action" '
+    /^nameserver[[:space:]]+/ {
+      ns = $2
+      sub(/%.*/, "", ns)
+      if (ns ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) {
+        printf "    ip daddr %s udp dport 53 %s\n", ns, action
+        printf "    ip daddr %s tcp dport 53 %s\n", ns, action
+      } else if (ns ~ /:/) {
+        printf "    ip6 daddr %s udp dport 53 %s\n", ns, action
+        printf "    ip6 daddr %s tcp dport 53 %s\n", ns, action
+      }
+    }
+  ' /etc/resolv.conf
+}
+'''
+    replacement5 = r'''# anubis patch 5: Docker embedded DNS forwards through upstream servers that
+# appear only in an `ExtServers` resolv.conf comment on user-defined networks.
+# Permit those exact servers when the configured resolver is loopback/internal.
+nft_dns_rules() {
+  action="$1"
+  awk -v action="$action" '
+    function emit(ns) {
+      sub(/%.*/, "", ns)
+      if (!ns || seen[ns]++) return
+      if (ns ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) {
+        printf "    ip daddr %s udp dport 53 %s\n", ns, action
+        printf "    ip daddr %s tcp dport 53 %s\n", ns, action
+      } else if (ns ~ /:/) {
+        printf "    ip6 daddr %s udp dport 53 %s\n", ns, action
+        printf "    ip6 daddr %s tcp dport 53 %s\n", ns, action
+      }
+    }
+    /^nameserver[[:space:]]+/ {
+      ns = $2
+      emit(ns)
+      if (ns ~ /^127\./ || ns == "::1") internal = 1
+    }
+    internal && /^# ExtServers: \[/ {
+      line = $0
+      sub(/^# ExtServers: \[/, "", line)
+      sub(/\].*$/, "", line)
+      count = split(line, servers, /[[:space:]]+/)
+      for (i = 1; i <= count; i++) emit(servers[i])
+    }
+  ' /etc/resolv.conf
+}
+'''
+    if original5 not in src5:
+        print(
+            "[patches] network-policy: DNS policy block has drifted. Refusing to guess.",
+            file=sys.stderr,
+        )
+        sys.exit(7)
+    p5.write_text(src5.replace(original5, replacement5, 1))
+    print("[patches] network-policy: patched (Docker embedded DNS upstreams)")
+
+# ---- 6. OpenHands SDK runner: zero-cost Bedrock network readiness gate ------
+p6, src6 = load("agents/installed/openhands_sdk_runner.py", 2)
+sentinel6 = "anubis patch 6: zero-cost Bedrock DNS/TLS readiness"
+if sentinel6 in src6:
+    print("[patches] openhands_sdk_runner.py: Bedrock readiness already patched")
+else:
+    original6 = "    # Configure LLM\n"
+    replacement6 = '''    # anubis patch 6: zero-cost Bedrock DNS/TLS readiness. This runs inside
+    # the task container's real egress-controlled network namespace and must
+    # succeed before Conversation can issue the first paid model request.
+    if model.startswith("bedrock/arn:"):
+        import socket
+        import ssl
+
+        _arn_parts = model.removeprefix("bedrock/").split(":", 5)
+        if len(_arn_parts) != 6 or not _arn_parts[3]:
+            raise ValueError("Bedrock runtime model has no ARN region")
+        _region = os.environ.get("AWS_REGION_NAME") or os.environ.get("AWS_REGION")
+        if _region and _region != _arn_parts[3]:
+            raise ValueError("Bedrock runtime model region does not match AWS region")
+        _host = f"bedrock-runtime.{_region or _arn_parts[3]}.amazonaws.com"
+        try:
+            with socket.create_connection((_host, 443), timeout=10) as _tcp:
+                with ssl.create_default_context().wrap_socket(
+                    _tcp, server_hostname=_host
+                ):
+                    pass
+        except OSError as exc:
+            raise RuntimeError(
+                f"Bedrock readiness check failed for {_host}: {exc}"
+            ) from exc
+        print(f"Bedrock readiness check passed: {_host}")
+
+    # Configure LLM
+'''
+    if src6.count(original6) != 1:
+        print(
+            "[patches] openhands_sdk_runner.py: Bedrock readiness insertion point "
+            "has drifted. Refusing to guess.",
+            file=sys.stderr,
+        )
+        sys.exit(8)
+    p6.write_text(src6.replace(original6, replacement6, 1))
+    print("[patches] openhands_sdk_runner.py: patched (Bedrock readiness gate)")
 
 print("[patches] all patches applied")
 PY

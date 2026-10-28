@@ -30,6 +30,39 @@ ensure_file() {
   touch "$ALLOWLIST"
 }
 
+# Docker's embedded resolver can forward through upstream servers listed only
+# in an `ExtServers` resolv.conf comment. Permit those exact servers when the
+# configured nameserver is internal; otherwise the forwarded query is rejected
+# and applications receive EAI_AGAIN even though 127.0.0.11 is reachable.
+nft_dns_rules() {
+  action="$1"
+  awk -v action="$action" '
+    function emit(ns) {
+      sub(/%.*/, "", ns)
+      if (!ns || seen[ns]++) return
+      if (ns ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) {
+        printf "    ip daddr %s udp dport 53 %s\n", ns, action
+        printf "    ip daddr %s tcp dport 53 %s\n", ns, action
+      } else if (ns ~ /:/) {
+        printf "    ip6 daddr %s udp dport 53 %s\n", ns, action
+        printf "    ip6 daddr %s tcp dport 53 %s\n", ns, action
+      }
+    }
+    /^nameserver[[:space:]]+/ {
+      ns = $2
+      emit(ns)
+      if (ns ~ /^127\./ || ns == "::1") internal = 1
+    }
+    internal && /^# ExtServers: \[/ {
+      line = $0
+      sub(/^# ExtServers: \[/, "", line)
+      sub(/\].*$/, "", line)
+      count = split(line, servers, /[[:space:]]+/)
+      for (i = 1; i <= count; i++) emit(servers[i])
+    }
+  ' /etc/resolv.conf
+}
+
 setup_nftables() {
   nft --file - <<EOF
 add table inet $NFTABLES_RULESET_NAME
@@ -41,6 +74,7 @@ table inet $NFTABLES_RULESET_NAME {
 
     meta mark $GOST_MARK return
     fib daddr type local return
+$(nft_dns_rules return)
     meta l4proto tcp redirect to :$GOST_PORT
   }
 
@@ -49,6 +83,7 @@ table inet $NFTABLES_RULESET_NAME {
 
     meta mark $GOST_MARK accept
     fib daddr type local accept
+$(nft_dns_rules accept)
     ip protocol icmp accept
     ip6 nexthdr icmpv6 accept
     meta l4proto != tcp reject
