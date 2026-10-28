@@ -60,6 +60,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="mask only these bundle names, repeatable",
     )
     parser.add_argument(
+        "--keep-run-metadata",
+        action="store_true",
+        help="leave recorded-run paths, weights and tool versions exactly as captured",
+    )
+    parser.add_argument(
         "--ensure-trajectory-metadata",
         action="store_true",
         help="copy or transparently synthesize canonical trajectory metadata when absent",
@@ -106,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
                 namespace=args.namespace,
                 extra_terms=tuple(args.extra_term),
                 ensure_metadata=args.ensure_trajectory_metadata,
+                normalize=not args.keep_run_metadata,
             )
         except ValueError as error:
             print(f"[batch] refused {bundle.name}: {error}", file=sys.stderr)

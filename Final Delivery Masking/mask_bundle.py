@@ -75,6 +75,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the slug mapping here; INTERNAL ONLY, refused inside --out",
     )
     parser.add_argument(
+        "--keep-run-metadata",
+        action="store_true",
+        help="leave recorded-run paths, weights and tool versions exactly as captured",
+    )
+    parser.add_argument(
         "--ensure-trajectory-metadata",
         action="store_true",
         help="copy or transparently synthesize canonical trajectory metadata when absent",
@@ -129,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
             namespace=args.namespace,
             extra_terms=tuple(args.extra_term),
             ensure_metadata=args.ensure_trajectory_metadata,
+            normalize=not args.keep_run_metadata,
         )
     except ValueError as error:
         print(f"[mask] refused: {error}", file=sys.stderr)
