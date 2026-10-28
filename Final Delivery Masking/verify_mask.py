@@ -133,6 +133,24 @@ def check_host_paths(bundle: Path, checker: Checker) -> None:
         checker.ok("M9", "no authoring-machine home paths in any delivered file")
 
 
+def check_run_metadata(bundle: Path, identifier: str, checker: Checker) -> None:
+    """Trajectory metadata must carry one absolute path, int weights, no placeholder version."""
+    pending = mask_lib.normalize_trajectory_metadata(bundle, identifier, apply=False)
+    if pending:
+        for relative in sorted(pending):
+            checker.fail("M10", f"{relative}: {pending[relative]} field(s) not normalized")
+        return
+    runs = list(mask_lib.trajectory_runs(bundle))
+    if not runs:
+        checker.warn("M10", "no trajectory run directories to check")
+        return
+    checker.ok(
+        "M10",
+        f"{len(runs)} run(s) carry the canonical delivery path, integer weights "
+        "and no placeholder tool version",
+    )
+
+
 def check_root_entries(bundle: Path, checker: Checker) -> None:
     entries = sorted(p.name for p in bundle.iterdir())
     missing = [e for e in mask_lib.REQUIRED_ROOT_ENTRIES if e not in entries]
@@ -263,6 +281,7 @@ def main(argv: list[str] | None = None) -> int:
         check_root_entries(bundle, checker)
         check_provenance(bundle, identifier, slug, checker)
         check_no_leaks(bundle, slug, identifier, extra, checker)
+        check_run_metadata(bundle, identifier, checker)
         if not args.keep_host_paths:
             check_host_paths(bundle, checker)
         if args.qc:
