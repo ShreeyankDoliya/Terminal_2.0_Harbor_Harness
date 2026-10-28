@@ -42,6 +42,17 @@ works.
    provider-qualified inference-profile ARN at runtime, while Harbor should
    continue recording the durable `glm-5.3` metadata label.
 
+5. **Docker egress-sidecar DNS policy** — permit the exact upstream DNS
+   servers listed by Docker in the `ExtServers` comment when a user-defined
+   network exposes only the embedded loopback resolver. Without these rules,
+   the embedded resolver returns `SERVFAIL` under controlled egress and agent
+   calls fail with `EAI_AGAIN` before reaching an allowlisted endpoint.
+
+6. **OpenHands SDK Bedrock readiness gate** — perform a credential-free DNS
+   resolution and TLS handshake to the regional Bedrock runtime from inside
+   the actual task network namespace. A failure aborts before the conversation
+   can issue its first paid model request.
+
 ## How it stays safe
 
 All patches are gated:
@@ -71,6 +82,8 @@ Exit codes:
 | 4 | `verifier.py` has drifted from the known pristine form |
 | 5 | `openhands_sdk_runner.py` has drifted from the known pristine form |
 | 6 | An OpenHands runtime-model block has drifted |
+| 7 | The egress-sidecar DNS policy block has drifted |
+| 8 | The OpenHands SDK Bedrock readiness insertion point has drifted |
 
 ## When these can go away
 
@@ -82,5 +95,9 @@ Exit codes:
 - Patch 3 disappears when Harbor forwards these SDK LLM settings upstream.
 - Patch 4 disappears when Harbor supports a separate runtime model identifier
   and durable trajectory metadata label upstream.
+- Patch 5 disappears when Harbor's egress sidecar permits Docker embedded DNS
+  to reach the exact upstream resolvers from `resolv.conf`.
+- Patch 6 disappears when Harbor provides an equivalent in-container,
+  pre-request Bedrock connectivity gate.
 
 Delete the corresponding block from `apply.sh` when either lands.
