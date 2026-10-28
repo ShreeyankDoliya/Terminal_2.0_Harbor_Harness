@@ -102,6 +102,19 @@ class TestCreateRunAgentCommandsMCP:
         assert "--config-file" not in exec_calls[0].kwargs["command"]
 
     @pytest.mark.asyncio
+    async def test_runtime_model_override_preserves_metadata_label(self, temp_dir):
+        agent = OpenHands(
+            logs_dir=temp_dir,
+            model_name="glm-5.3",
+            extra_env={"LLM_API_KEY": "test-key", "LLM_RUNTIME_MODEL": "bedrock/arn:test"},
+        )
+        mock_env = AsyncMock()
+        mock_env.exec.return_value = AsyncMock(return_code=0, stdout="", stderr="")
+        await agent.run("do something", mock_env, AsyncMock())
+        assert agent.model_name == "glm-5.3"
+        assert mock_env.exec.call_args.kwargs["env"]["LLM_MODEL"] == "bedrock/arn:test"
+
+    @pytest.mark.asyncio
     async def test_mcp_servers_writes_config_and_passes_flag(self, temp_dir):
         servers = [
             MCPServerConfig(

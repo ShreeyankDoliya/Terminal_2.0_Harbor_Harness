@@ -87,6 +87,20 @@ class TestOpenHandsSDKAgent:
             assert "LOAD_SKILLS" in env
             assert "SKILL_PATHS" in env
 
+    @pytest.mark.asyncio
+    async def test_runtime_model_override_preserves_metadata_label(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            agent = OpenHandsSDK(
+                logs_dir=Path(tmpdir),
+                model_name="glm-5.3",
+                extra_env={"LLM_API_KEY": "test-key", "LLM_RUNTIME_MODEL": "bedrock/arn:test"},
+            )
+            mock_env = AsyncMock()
+            mock_env.exec.return_value = AsyncMock(return_code=0, stdout="", stderr="")
+            await agent.run("Test instruction", mock_env, AsyncMock())
+            assert agent.model_name == "glm-5.3"
+            assert mock_env.exec.call_args.kwargs["env"]["LLM_MODEL"] == "bedrock/arn:test"
+
     @patch.dict(
         "os.environ", {"LLM_API_KEY": "llm-key", "LLM_BASE_URL": "https://custom.api"}
     )

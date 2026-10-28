@@ -189,11 +189,18 @@ class OpenHandsSDK(BaseInstalledAgent):
         if llm_base_url is not None:
             env["LLM_BASE_URL"] = llm_base_url
 
-        # Set model name
-        if self.model_name:
+        # Keep the durable metadata label separate from a provider-specific
+        # runtime identifier (for example a Bedrock inference-profile ARN).
+        runtime_model = self._get_env("LLM_RUNTIME_MODEL")
+        if runtime_model:
+            env["LLM_MODEL"] = runtime_model
+        elif self.model_name:
             env["LLM_MODEL"] = self.model_name
         elif self._has_env("LLM_MODEL"):
-            env["LLM_MODEL"] = self._get_env("LLM_MODEL")  # ty: ignore[invalid-assignment]
+            fallback_model = self._get_env("LLM_MODEL")
+            if fallback_model is None:
+                raise ValueError("No LLM model specified")
+            env["LLM_MODEL"] = fallback_model
         else:
             raise ValueError("No LLM model specified")
 
