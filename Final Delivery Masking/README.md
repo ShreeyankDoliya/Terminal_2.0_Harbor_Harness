@@ -172,8 +172,24 @@ relative paths too.
 | M7 | the provenance block carries only the masked identity |
 | M8 | all four `Input_Bundle_QC` scripts still pass (with `--qc`) |
 | M9 | no authoring-machine home path survives in any delivered file |
+| M10 | every recorded run carries one absolute delivery path, integer check weights and no placeholder tool version |
 
 A failure exits non-zero and names the file and the count.
+
+## Recorded-run metadata
+
+Harbor and rewardkit record three shapes a delivery must not ship as captured,
+so every `trajectories/<model>/run_*` directory is normalized:
+
+| Field | Captured | Delivered | Why |
+|---|---|---|---|
+| `config.json` `trials_dir`, `result.json` `trial_uri`, `trajectory_usage.json` `_diagnostics.task_path` | `/delivery/<uuid>-pass1/...` | `/delivery/<uuid>` (plus the trial name where the path named one) | a delivery exposes one absolute path per bundle and no other folder name |
+| `verifier/ctrf.json` `results.tool.version` | `"unknown"` | the key is absent | rewardkit writes the block before it can read pytest's version, and a placeholder version cannot be told apart from a real one |
+| `report.json` and `verifier/ctrf.json` `weight` | `3.0` | `3` | weights are whole numbers by contract, and a float round-trips as `3.0`, which reads as fractional |
+
+A `/delivery` path that does not name this bundle (a scratch file, another task)
+is left alone, and the pass is idempotent: a normalized run reports no change.
+`--keep-run-metadata` opts out and ships the capture verbatim.
 
 ## Binary inputs
 
@@ -210,5 +226,5 @@ manifest containment, and nested-tree discovery.
 | `mask_lib.py` | derivation, spelling variants, copy and rewrite, manifest |
 | `mask_bundle.py` | one bundle |
 | `mask_batch.py` | a tree, with collision detection across derived identifiers |
-| `verify_mask.py` | the M1-M9 proof, optionally plus the four QC scripts |
+| `verify_mask.py` | the M1-M10 proof, optionally plus the four QC scripts |
 | `tests/test_masking.py` | the contract suite |
