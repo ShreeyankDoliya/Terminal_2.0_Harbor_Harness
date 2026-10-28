@@ -90,6 +90,31 @@ HOST_PATH_RE = re.compile(r'(file://)?(/(?:Users|home)/[^/"\s,\\]+/[^"\s,\\]*)')
 # so the quoted form is matched separately and may contain spaces.
 HOST_PATH_IN_JSON_RE = re.compile(r'"((?:file://)?/(?:Users|home)/[^"\\]*)"')
 
+# Harbor records the run directory it happened to use, so a delivered path can
+# still name a run-local folder ("/delivery/<uuid>-pass1") even after the host
+# prefix is gone. A delivery exposes one absolute path per bundle and no other
+# folder name, so every /delivery path is collapsed onto the bundle root.
+DELIVERY_PATH_RE = re.compile(r"^(file://)?/delivery(?:/[^\s\"]*)?$")
+
+# The trial directory Harbor creates inside the run root is named
+# f"{task_name[:32]}__{suffix}", and it is the one child a delivered path may
+# still name, so it survives the collapse while the run root does not.
+DELIVERY_TRIAL_RE = re.compile(rf"^.{{1,{TRIAL_NAME_LIMIT}}}{TRIAL_SUFFIX_RE}$")
+
+# rewardkit writes the CTRF tool block before it can learn pytest's version and
+# leaves the literal "unknown" behind. A placeholder version is worse than no
+# version: a consumer cannot tell it apart from a real one, so it is dropped.
+PLACEHOLDER_TOOL_VERSIONS = frozenset({"", "unknown", "none", "null", "n/a"})
+
+# Check weights are whole numbers by contract (+-1, +-3, +-5). json.dump writes
+# a float that round-trips as 3.0, which reads as a fractional weight, so every
+# integral value under these keys is written back as an int.
+INTEGRAL_SCORE_KEYS = frozenset({"weight", "weighted_weight", "points"})
+
+RUN_PATH_FILES = ("config.json", "result.json", TRAJECTORY_USAGE_NAME)
+RUN_WEIGHT_FILES = ("report.json", Path("verifier") / "ctrf.json")
+RUN_CTRF_FILE = Path("verifier") / "ctrf.json"
+
 
 def derive_uuid(slug: str, namespace: uuid.UUID = MASK_NAMESPACE) -> str:
     """Return the canonical dashed UUIDv5 that masks ``slug``."""
@@ -326,6 +351,155 @@ def strip_provenance(text: str) -> tuple[str, int]:
     return text, hits
 
 
+def canonical_delivery_path(value: str, identifier: str) -> str | None:
+    """Return the canonical form of one /delivery path, or None if it is not one."""
+    match = DELIVERY_PATH_RE.match(value)
+    if match is None:
+        return None
+    scheme = match.group(1) or ""
+    components = value[len(scheme) :].strip("/").split("/")[1:]
+    if not components or not components[0].startswith(identifier[:TRIAL_NAME_LIMIT]):
+        return None
+    canonical = f"{scheme}{DELIVERY_PATH_ROOT}/{identifier}"
+    if DELIVERY_TRIAL_RE.match(components[-1]) and len(components) > 1:
+        canonical = f"{canonical}/{components[-1]}"
+    return canonical
+
+
+def canonicalize_delivery_paths(node: object, identifier: str) -> int:
+    """Collapse every /delivery path onto the one absolute bundle path."""
+    hits = 0
+    if isinstance(node, dict):
+        for key, value in list(node.items()):
+            if isinstance(value, str):
+                canonical = canonical_delivery_path(value, identifier)
+                if canonical is not None and canonical != value:
+                    node[key] = canonical
+                    hits += 1
+            else:
+                hits += canonicalize_delivery_paths(value, identifier)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            if isinstance(value, str):
+                canonical = canonical_delivery_path(value, identifier)
+                if canonical is not None and canonical != value:
+                    node[index] = canonical
+                    hits += 1
+            else:
+                hits += canonicalize_delivery_paths(value, identifier)
+    return hits
+
+
+def integralize_scores(node: object) -> int:
+    """Write whole-number weights back as ints so they cannot read as fractions."""
+    hits = 0
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if (
+                key in INTEGRAL_SCORE_KEYS
+                and isinstance(value, float)
+                and value.is_integer()
+            ):
+                node[key] = int(value)
+                hits += 1
+            else:
+                hits += integralize_scores(value)
+    elif isinstance(node, list):
+        for value in node:
+            hits += integralize_scores(value)
+    return hits
+
+
+def drop_placeholder_tool_version(payload: object) -> int:
+    """Delete the CTRF tool version when the runner never resolved one."""
+    if not isinstance(payload, dict):
+        return 0
+    results = payload.get("results")
+    tool = results.get("tool") if isinstance(results, dict) else None
+    if not isinstance(tool, dict) or "version" not in tool:
+        return 0
+    version = tool["version"]
+    if version is None or (
+        isinstance(version, str) and version.strip().lower() in PLACEHOLDER_TOOL_VERSIONS
+    ):
+        del tool["version"]
+        return 1
+    return 0
+
+
+def _json_indent(text: str) -> int:
+    for line in text.splitlines()[1:]:
+        stripped = line.lstrip(" ")
+        if stripped and stripped != "}" and stripped != "]":
+            return len(line) - len(stripped)
+    return 2
+
+
+def _rewrite_json(path: Path, mutate, *, apply: bool) -> int:
+    text = read_text(path)
+    if text is None:
+        return 0
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return 0
+    hits = mutate(payload)
+    if hits and apply:
+        indent = _json_indent(text)
+        suffix = "\n" if text.endswith("\n") else ""
+        path.write_text(
+            json.dumps(payload, indent=indent, sort_keys=False) + suffix,
+            encoding="utf-8",
+        )
+    return hits
+
+
+def normalize_run_metadata(run: Path, identifier: str, *, apply: bool) -> dict[str, int]:
+    """Apply the delivery format rules to one trajectory run directory."""
+    counts: dict[str, int] = {}
+
+    def record(relative: Path | str, hits: int) -> None:
+        if hits:
+            counts[Path(relative).as_posix()] = counts.get(Path(relative).as_posix(), 0) + hits
+
+    for name in RUN_PATH_FILES:
+        path = run / name
+        if path.is_file():
+            record(
+                name,
+                _rewrite_json(
+                    path,
+                    lambda payload: canonicalize_delivery_paths(payload, identifier),
+                    apply=apply,
+                ),
+            )
+
+    for name in RUN_WEIGHT_FILES:
+        path = run / name
+        if path.is_file():
+            record(name, _rewrite_json(path, integralize_scores, apply=apply))
+
+    ctrf = run / RUN_CTRF_FILE
+    if ctrf.is_file():
+        record(
+            RUN_CTRF_FILE, _rewrite_json(ctrf, drop_placeholder_tool_version, apply=apply)
+        )
+
+    return counts
+
+
+def normalize_trajectory_metadata(
+    bundle: Path, identifier: str, *, apply: bool
+) -> dict[str, int]:
+    """Normalize every trajectory run in one bundle."""
+    counts: dict[str, int] = {}
+    for run in trajectory_runs(bundle):
+        prefix = run.relative_to(bundle)
+        for relative, hits in normalize_run_metadata(run, identifier, apply=apply).items():
+            counts[(prefix / relative).as_posix()] = hits
+    return counts
+
+
 @dataclass
 class FileChange:
     """One rewritten file and why it was rewritten."""
@@ -361,6 +535,7 @@ class BundleReport:
     canaries: list[str] = field(default_factory=list)
     path_samples: list[str] = field(default_factory=list)
     supplements: list[str] = field(default_factory=list)
+    normalizations: dict[str, int] = field(default_factory=dict)
 
     @property
     def rewritten_files(self) -> int:
@@ -384,6 +559,7 @@ class BundleReport:
             "canaries_preserved": len(self.canaries),
             "host_path_rewrites": self.path_samples,
             "trajectory_metadata": self.supplements,
+            "metadata_normalizations": self.normalizations,
             "files": [
                 {
                     "path": change.relative_path,
@@ -433,7 +609,7 @@ def _json_object(path: Path) -> dict:
     return value
 
 
-def _trajectory_runs(bundle: Path) -> list[Path]:
+def trajectory_runs(bundle: Path) -> list[Path]:
     root = bundle / TRAJECTORY_DIR
     if not root.is_dir():
         return []
@@ -554,7 +730,7 @@ def _synthesized_trajectory_usage(run: Path, slug: str) -> list[dict]:
 
 def ensure_trajectory_metadata(source: Path, destination: Path, slug: str) -> list[str]:
     actions: list[str] = []
-    source_runs = _trajectory_runs(source)
+    source_runs = trajectory_runs(source)
     for source_run in source_runs:
         relative = source_run.relative_to(source)
         target_run = destination / relative
@@ -593,7 +769,7 @@ def ensure_trajectory_metadata(source: Path, destination: Path, slug: str) -> li
 
 def plan_trajectory_metadata(source: Path) -> list[str]:
     actions: list[str] = []
-    for run in _trajectory_runs(source):
+    for run in trajectory_runs(source):
         relative = run.relative_to(source)
         locations = {
             TRAJECTORY_USAGE_NAME: relative / TRAJECTORY_USAGE_NAME,
@@ -627,6 +803,7 @@ def mask_bundle(
     namespace: uuid.UUID = MASK_NAMESPACE,
     extra_terms: tuple[str, ...] = (),
     ensure_metadata: bool = False,
+    normalize: bool = True,
 ) -> BundleReport:
     """Mask one bundle into ``out_root/<identifier>``.
 
@@ -741,6 +918,11 @@ def mask_bundle(
             report.changes.append(change)
             if apply and new_text != text:
                 path.write_text(new_text, encoding="utf-8")
+
+    if normalize:
+        report.normalizations = normalize_trajectory_metadata(
+            target_root, identifier, apply=apply
+        )
 
     return report
 
