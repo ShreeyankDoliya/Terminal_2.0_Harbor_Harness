@@ -47,8 +47,8 @@ Each gate names one or two files it judges, and several more it reads as evidenc
 |------|------|--------|-----------------------|
 | 5 | `01_Instruction_QC.md` | instruction.md | task.toml, environment/Dockerfile, environment/, tests/test_output.py, tests/judge.toml |
 | 6 | `02_Data_Solution_QC.md` | environment/Dockerfile, environment/, solution/ (solve.sh, solve.py, TRUTH.md) | instruction.md, task.toml, tests/test_output.py, tests/judge.toml |
-| 7 | `03_Tests_QC.md` | tests/Dockerfile, test.sh, test_output.py (checks and weight registrations), reward.toml | instruction.md and any spec file it points at under environment/, task.toml, tests/judge.toml (positive total for reward.toml) |
-| 8 | `04_Judge_QC.md` | tests/judge.toml | solution/, tests/test_output.py, tests/reward.toml, instruction.md and any spec file it points at under environment/ |
+| 7 | `03_Tests_QC.md` | tests/Dockerfile, test.sh, test_output.py (checks and weight registrations), reward.toml | instruction.md, the input directories environment/Dockerfile copies into the agent image, task.toml, tests/judge.toml (positive total for reward.toml) |
+| 8 | `04_Judge_QC.md` | tests/judge.toml | solution/, tests/test_output.py, tests/reward.toml, instruction.md, the input directories environment/Dockerfile copies into the agent image |
 | 9 | `05_Alignment_Integrity_QC.md` | the whole bundle, cross-layer, including the client feedback checks CL-1..CL-10 | everything |
 
 Gate 9 carries one block that is not like the others: the client feedback checks CL-1..CL-10. Every one of them exists because the client found that exact defect in tasks we already delivered and measured what it cost, so none of them may be marked ✅ on a reading alone. Each names a number to compute or a file and line to quote, and the sign-off wants that number or that quote. The full wording is in `Final_checklist.md`; gate 05 repeats it so the gate stands on its own.
