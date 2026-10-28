@@ -73,8 +73,9 @@ scripts/run-with-subscription.sh \
     --n-concurrent 4
 ```
 
-Every argument is passed straight through to `harbor run`; `--agent claude-code`
-is supplied automatically. Add `--dry-run` to print the command without running it.
+Every argument is passed straight through to `harbor run`; `--agent openhands`
+is supplied automatically. Add `--dry-run` to print a redacted command without
+running it.
 
 ### Rubric judging on the subscription
 
@@ -98,8 +99,9 @@ choose), then injects three verifier env vars via Harbor's `--ve`:
 | `ANTHROPIC_API_BASE` | litellm reads this itself — no harness patch needed |
 | `ANTHROPIC_API_KEY` | The bridge secret, so the verifier can authenticate |
 
-Defaults injected unless overridden: `--agent claude-code`,
-`--model claude-opus-4-8`. Judge default: `claude-sonnet-4-6`.
+Defaults injected unless overridden: `--agent openhands`,
+`--model claude-opus-5`. With `--judge-with`, the judge provider defaults to
+Codex and the model defaults to `gpt-5.6-sol`.
 
 ### Judge routing
 
@@ -128,8 +130,9 @@ full transcript has been built for every trial.
 `$ANUBIS_HOME/subscription.env`, or `--judge-provider anthropic` on
 `finalize_outputs.sh`. An explicit flag is never overridden by the config file.
 
-On the Codex route the launchers nest — Claude outermost (the agent's bridge),
-Codex inside it (the judge's), harbor within both:
+When the agent uses the Claude subscription, the launchers nest — Claude
+outermost (the agent's bridge), Codex inside it (the judge's), harbor within
+both. Bedrock plus Codex skips the unrelated Claude launcher entirely:
 
 ```
 claude_oauth.launcher --port <cc>  --
@@ -158,19 +161,21 @@ the trajectory metadata all see the resolved string.
 
 | `-m` value | resolves to | route |
 |---|---|---|
-| *(omitted)* | `claude-opus-4-8` | subscription |
+| *(omitted)* | `claude-opus-5` | subscription |
 | `opus-5`, `opus5` | `claude-opus-5` | subscription |
 | `claude-*`, `anthropic/*` | literal | subscription |
 | `glm`, `glm-5.3`, `glm5.3` | `$ANUBIS_GLM_MODEL`, else `glm-5.3` | Z.ai |
 | `glm-*`, `zai/*` | literal | Z.ai |
+| `bedrock`, `glm/bedrock`, `glm-5.3/bedrock` | `glm-5.3` metadata; `$ANUBIS_BEDROCK_MODEL_ARN` at runtime | AWS Bedrock |
 | anything else | — | rejected, exit 2 |
 
 On the Z.ai route the agent reaches `https://api.z.ai/api/anthropic` directly
 instead of the subscription bridge, via an `env` wrapper around `harbor` that
 also does `env -u CLAUDE_CODE_OAUTH_TOKEN` — a Claude subscription bearer must
 never be transmitted to a third party. The bridge still starts, because **the
-rubric judge stays on `claude-sonnet-4-6` over the subscription on both
-routes**, so scores remain comparable across agent cohorts.
+judge route is independent of the agent route**. With `--judge-with`, Codex is
+the default; setting `ANUBIS_JUDGE_PROVIDER=anthropic` sends the rubric judge
+through the Claude subscription bridge instead.
 
 The key is resolved from `ANUBIS_ZAI_API_KEY` → `$ANUBIS_HOME/subscription.env`
 → `~/.zai_api_key` (written by `glm login` from the standalone zai-bridge), so a
@@ -187,6 +192,33 @@ touches the subscription on this route.
 Code docs still list `glm-4.x`. If it is wrong, set `ANUBIS_GLM_MODEL`; the
 pre-flight probe turns a wrong string into a one-second error rather than a run
 that dies inside the first trial.
+
+#### AWS Bedrock GLM route
+
+The Bedrock aliases are intentionally distinct from `glm`: existing GLM aliases
+continue to use Z.ai. Configure the Bedrock route in the machine-local
+`~/.anubis/subscription.env` (mode `0600`):
+
+```dotenv
+ANUBIS_BEDROCK_API_KEY=<Bedrock API key>
+ANUBIS_BEDROCK_MODEL_ARN=arn:aws:bedrock:ap-south-1:<account-id>:application-inference-profile/<profile-id>
+ANUBIS_BEDROCK_REGION=ap-south-1
+```
+
+Then select it with `-m bedrock` (equivalently `-m glm/bedrock` or
+`-m glm-5.3/bedrock`). The wrapper validates the ARN and region before Harbor,
+records the durable model label as `glm-5.3`, sets LiteLLM's runtime model to
+`bedrock/<ARN>`, forwards the Bedrock bearer only to the agent container, and
+adds the exact regional runtime hostname to the task's agent allowlist. It does
+not set an Anthropic-compatible base URL. A no-cost DNS
+preflight checks the runtime hostname before a real run; the first actual model
+call remains the proof that the profile serves GLM 5.3 through Bedrock Converse
+and that the AWS principal has invoke permission.
+
+The route supports `openhands` and `openhands-sdk`. It deliberately rejects
+`claude-code` rather than risking provider auto-detection or credential leakage.
+`--judge-with` remains independent and uses the configured Codex/Anthropic judge.
+Dry runs redact every key, token, and secret assignment.
 
 Caveats:
 
@@ -221,9 +253,9 @@ scripts/anubis-auth add account_b   # after signing in as the second account
   IP reachable from containers.
 - **Network policy.** A task pinned to `network_mode: none` cannot reach the
   bridge. Such tasks must run on the API-key path.
-- **Judges are opt-in.** Agent trajectories always route through the
-  subscription; rewardkit judges keep their existing Bedrock/API-key routing
-  unless you pass `--judge-with` (see above).
+- **Judges are opt-in.** Agent trajectories follow the selected model route
+  (subscription, Z.ai, or Bedrock); rewardkit judges keep their existing
+  provider routing unless you pass `--judge-with` (see above).
 - **Not ported from WildClawBench:** `recovery.py` (dead code there — the bridge
   already retries 429/529 inline and rotates accounts) and the containerized
   `cc-bridge` image (Harbor manages its own compose project, so the bridge runs
@@ -244,6 +276,9 @@ scripts/anubis-auth add account_b   # after signing in as the second account
 | `ANUBIS_ZAI_API_KEY` | `~/.zai_api_key` | Z.ai Coding Plan key for the GLM route |
 | `ANUBIS_ZAI_BASE_URL` | `https://api.z.ai/api/anthropic` | Z.ai Anthropic-compatible endpoint |
 | `ANUBIS_GLM_MODEL` | `glm-5.3` | Model string the `glm` alias resolves to |
+| `ANUBIS_BEDROCK_API_KEY` | — | Bedrock API key for the `bedrock` route (secret) |
+| `ANUBIS_BEDROCK_MODEL_ARN` | — | Bedrock application inference-profile ARN |
+| `ANUBIS_BEDROCK_REGION` | `ap-south-1` | Region for the profile and runtime endpoint |
 | `ANUBIS_JUDGE_PROVIDER` | `codex` | Judge provider: `codex`/`openai` or `anthropic` |
 | `ANUBIS_CODEX_JUDGE_MODEL` | `gpt-5.6-sol` | Judge model on the Codex route |
 | `ANUBIS_CODEX_BRIDGE_SECRET` | generated per run | Shared secret for the Codex bridge |
@@ -252,7 +287,7 @@ scripts/anubis-auth add account_b   # after signing in as the second account
 ### Tests
 
 ```bash
-cd scripts && python -m pytest        # 98 passed, 1 skipped — no network or subscription needed
+cd scripts && python -m pytest        # unit tests require no network or subscription
 ```
 
 The skipped one is `tests/test_harbor_integration.py`, which asserts that
