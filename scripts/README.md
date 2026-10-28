@@ -128,9 +128,11 @@ purpose — it would be metered, defeating the point. Without it the bridge
 preflight fails in about a second with an actionable message, rather than after a
 full transcript has been built for every trial.
 
-The wrapper also adds only the local Codex bridge hostname to Harbor's
-environment baseline. Separate verifier environments therefore can reach the
-host bridge without widening their external allowlist.
+The wrapper also adds only the detected local Codex bridge hostname or IP to
+Harbor's environment baseline. Before Harbor starts, the launcher proves that a
+real Docker container can reach the bridge health endpoint. Separate verifier
+environments therefore can reach the host bridge without widening their
+external allowlist or risking a paid rollout on a broken bridge route.
 
 **Rollback is one line**: `ANUBIS_JUDGE_PROVIDER=anthropic` in
 `$ANUBIS_HOME/subscription.env`, or `--judge-provider anthropic` on
@@ -259,6 +261,12 @@ scripts/anubis-auth add account_b   # after signing in as the second account
   files, so the launcher binds `0.0.0.0` and resolves the Docker bridge gateway
   instead. If a trial cannot connect, set `ANUBIS_CC_BRIDGE_HOST_ALIAS` to a host
   IP reachable from containers.
+- **Docker Desktop hosts.** The Codex launcher tests
+  `host.docker.internal` from a local Harbor sidecar container. If this Docker
+  Desktop installation does not publish that DNS name, it uses the Desktop host
+  proxy `192.168.65.254`, binds `0.0.0.0`, and verifies `/healthz` from a
+  container before Harbor starts. `ANUBIS_CODEX_BRIDGE_HOST_ALIAS` and
+  `ANUBIS_CODEX_BRIDGE_BIND` remain explicit overrides.
 - **Network policy.** A task pinned to `network_mode: none` cannot reach the
   bridge. Such tasks must run on the API-key path.
 - **Judges are opt-in.** Agent trajectories follow the selected model route
@@ -291,6 +299,8 @@ scripts/anubis-auth add account_b   # after signing in as the second account
 | `ANUBIS_CODEX_JUDGE_MODEL` | `gpt-5.6-sol` | Judge model on the Codex route |
 | `ANUBIS_CODEX_BRIDGE_SECRET` | generated per run | Shared secret for the Codex bridge |
 | `ANUBIS_CODEX_BRIDGE_PORT` | free port | Pin the Codex bridge port |
+| `ANUBIS_CODEX_BRIDGE_HOST_ALIAS` | container-tested | Hostname or IP containers use to reach the Codex bridge |
+| `ANUBIS_CODEX_BRIDGE_BIND` | route-dependent | Codex bridge bind address; defaults to `0.0.0.0` when the route uses a host IP |
 
 ### Tests
 
