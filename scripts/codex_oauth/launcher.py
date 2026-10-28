@@ -44,9 +44,13 @@ logger = logging.getLogger(__name__)
 
 ENV_PORT = "ANUBIS_CODEX_BRIDGE_PORT"
 ENV_SECRET = "ANUBIS_CODEX_BRIDGE_SECRET"
+ENV_HOST_ALIAS = "ANUBIS_CODEX_BRIDGE_HOST_ALIAS"
+ENV_BIND = "ANUBIS_CODEX_BRIDGE_BIND"
 
 #: Docker Desktop's host alias, for a container reaching the bridge on the host.
 DESKTOP_HOST_ALIAS = "host.docker.internal"
+DESKTOP_HOST_PROXY = "192.168.65.254"
+SIDECAR_IMAGE_PREFIX = "harbor-prebuilt:harbor-docker-egress-control-sidecar--"
 
 
 class BridgeStartupError(RuntimeError):
@@ -80,6 +84,80 @@ def _docker_bridge_gateway() -> str | None:
     return gw or None
 
 
+def _docker_probe_image() -> str | None:
+    """Return a local Harbor sidecar image with DNS and HTTP probe tools."""
+    try:
+        result = subprocess.run(
+            ["docker", "image", "ls", "--format", "{{.Repository}}:{{.Tag}}"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return next(
+        (
+            image.strip()
+            for image in result.stdout.splitlines()
+            if image.strip().startswith(SIDECAR_IMAGE_PREFIX)
+        ),
+        None,
+    )
+
+
+def _container_resolves(host: str) -> bool:
+    """Check the hostname from a real Docker container without network spend."""
+    image = _docker_probe_image()
+    if image is None:
+        return False
+    try:
+        result = subprocess.run(
+            [
+                "docker", "run", "--rm", "--network", "bridge",
+                "--entrypoint", "/usr/bin/getent", image, "hosts", host,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and bool(result.stdout.strip())
+
+
+def _check_container_health(url: str) -> None:
+    """Prove a container can reach the bridge before a paid rollout starts."""
+    image = _docker_probe_image()
+    if image is None:
+        raise BridgeStartupError(
+            "cannot run the Codex container-readiness check: Harbor's local "
+            "egress sidecar image is unavailable"
+        )
+    try:
+        result = subprocess.run(
+            [
+                "docker", "run", "--rm", "--network", "bridge",
+                "--entrypoint", "/usr/bin/wget", image,
+                "--quiet", "--timeout=10", "--tries=1", "--output-document=-",
+                url,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise BridgeStartupError(
+            f"Codex bridge container-readiness check failed for {url}: {exc}"
+        ) from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "wget failed").strip()
+        raise BridgeStartupError(
+            f"a Docker container cannot reach the Codex bridge at {url}: {detail}"
+        )
+
+
 def default_container_host() -> str:
     """Hostname a container uses to reach the bridge on the host.
 
@@ -87,7 +165,7 @@ def default_container_host() -> str:
     ``host.docker.internal``; native Linux gets the default-bridge gateway IP,
     because the Desktop alias does not resolve there.
     """
-    override = os.environ.get("ANUBIS_CODEX_BRIDGE_HOST_ALIAS", "").strip()
+    override = os.environ.get(ENV_HOST_ALIAS, "").strip()
     if override:
         return override
     if platform.system() == "Linux":
@@ -100,10 +178,18 @@ def default_container_host() -> str:
             "container cannot resolve it.",
             DESKTOP_HOST_ALIAS,
         )
-    return DESKTOP_HOST_ALIAS
+        return DESKTOP_HOST_ALIAS
+    if _container_resolves(DESKTOP_HOST_ALIAS):
+        return DESKTOP_HOST_ALIAS
+    logger.warning(
+        "%s does not resolve in Docker; using Docker Desktop's host proxy %s",
+        DESKTOP_HOST_ALIAS,
+        DESKTOP_HOST_PROXY,
+    )
+    return DESKTOP_HOST_PROXY
 
 
-def default_bind_host() -> str:
+def default_bind_host(container_host: str | None = None) -> str:
     """Address the bridge binds on.
 
     Loopback on Docker Desktop (which proxies host.docker.internal to the host
@@ -111,10 +197,13 @@ def default_bind_host() -> str:
     docker gateway and loopback-only would refuse them. The shared secret, not
     the bind address, is what keeps the subscription private.
     """
-    override = os.environ.get("ANUBIS_CODEX_BRIDGE_BIND", "").strip()
+    override = os.environ.get(ENV_BIND, "").strip()
     if override:
         return override
-    return "0.0.0.0" if platform.system() == "Linux" else "127.0.0.1"
+    selected_container_host = container_host or default_container_host()
+    if platform.system() == "Linux" or selected_container_host != DESKTOP_HOST_ALIAS:
+        return "0.0.0.0"
+    return "127.0.0.1"
 
 
 class CodexBridge:
@@ -129,13 +218,15 @@ class CodexBridge:
         startup_timeout: float = 45.0,
         log_level: str = "info",
         bridge_secret: str | None = None,
+        check_container: bool = False,
     ) -> None:
-        self.host = host or default_bind_host()
+        self.container_host = container_host or default_container_host()
+        self.host = host or default_bind_host(self.container_host)
         env_port = os.environ.get(ENV_PORT, "").strip()
         self.port = port or (int(env_port) if env_port else _find_free_port())
-        self.container_host = container_host or default_container_host()
         self.startup_timeout = startup_timeout
         self.log_level = log_level
+        self.check_container = check_container
         # The shared secret is the only thing between a co-tenant process and the
         # ChatGPT subscription. Generated per run unless pinned.
         self.bridge_secret = (
@@ -143,7 +234,7 @@ class CodexBridge:
             or os.environ.get(ENV_SECRET, "").strip()
             or secrets.token_urlsafe(24)
         )
-        self._proc: subprocess.Popen[str] | None = None
+        self._proc: subprocess.Popen[bytes] | None = None
 
     @property
     def stub_api_key(self) -> str:
@@ -210,6 +301,8 @@ class CodexBridge:
             env=env,
         )
         self._await_health()
+        if self.check_container:
+            _check_container_health(f"{self.container_base_url}/healthz")
         logger.info("Codex bridge ready at %s", self.base_url)
 
     def _await_health(self) -> None:
@@ -284,6 +377,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--log-level", default="info")
     parser.add_argument(
+        "--check-container", action="store_true",
+        help="fail before the wrapped command unless a Docker container can reach /healthz",
+    )
+    parser.add_argument(
         "--check", action="store_true",
         help="Pre-flight the Codex credential and exit (starts no server).",
     )
@@ -299,6 +396,7 @@ def main(argv: list[str] | None = None) -> int:
         host=args.host,
         container_host=args.container_host,
         log_level=args.log_level,
+        check_container=args.check_container,
     )
 
     if args.check:

@@ -70,9 +70,10 @@ def _invoke(
     else:
         env.pop("ANUBIS_CC_BRIDGE_SECRET", None)
     for var in ("ANTHROPIC_BASE_URL", "REWARDKIT_FORCE_OAUTH",
-                "ANUBIS_ZAI_API_KEY", "ANUBIS_GLM_MODEL",
-                "ANUBIS_ZAI_BASE_URL", "ANUBIS_JUDGE_PROVIDER",
-                "ANUBIS_CODEX_JUDGE_MODEL", "ANUBIS_CODEX_BRIDGE_SECRET"):
+                 "ANUBIS_ZAI_API_KEY", "ANUBIS_GLM_MODEL",
+                 "ANUBIS_ZAI_BASE_URL", "ANUBIS_JUDGE_PROVIDER",
+                 "ANUBIS_CODEX_JUDGE_MODEL", "ANUBIS_CODEX_BRIDGE_SECRET",
+                 "ANUBIS_CODEX_BRIDGE_HOST_ALIAS", "ANUBIS_CODEX_BRIDGE_BIND"):
         env.pop(var, None)
     for var in (
         "ANUBIS_BEDROCK_API_KEY",
@@ -544,6 +545,11 @@ class TestCodexJudgeRouting:
         bridge_host = re.search(r"OPENAI_API_BASE=http://([^:]+):", out)
         assert bridge_host, out
         assert f"--allow-environment-host {bridge_host.group(1)}" in out
+
+    def test_codex_launcher_checks_container_reachability_before_harbor(self, creds):
+        out = _norm(_run(creds, "-p", "T", "--judge-with"))
+        assert "codex_oauth.launcher --port" in out
+        assert "--check-container" in out
 
     def test_codex_route_does_not_inject_anthropic_judge_vars(self, creds):
         """A stray ANTHROPIC_API_KEY in the verifier is a credential leak."""

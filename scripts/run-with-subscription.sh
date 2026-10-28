@@ -463,7 +463,7 @@ PY
         # Nested before harbor: the Claude launcher starts the agent's bridge,
         # this one starts the judge's, and harbor runs inside both.
         CODEX_LAUNCHER_PREFIX=("$PYTHON" -m codex_oauth.launcher
-                               --port "$CODEX_BRIDGE_PORT" --)
+                               --port "$CODEX_BRIDGE_PORT" --check-container --)
         # Both names: litellm reads OPENAI_API_BASE, the OpenAI SDK reads
         # OPENAI_BASE_URL, and rewardkit may route through either.
         HARBOR_ARGS+=(

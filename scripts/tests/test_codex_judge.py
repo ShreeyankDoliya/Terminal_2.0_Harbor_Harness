@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -21,6 +22,60 @@ VENV_PY = SCRIPTS_DIR / ".venv" / "bin" / "python3"
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 import judge_trajectory as jt  # noqa: E402
+from codex_oauth import launcher  # noqa: E402
+
+
+class TestCodexBridgeContainerRouting:
+    def test_explicit_host_override_wins(self, monkeypatch):
+        monkeypatch.setenv(launcher.ENV_HOST_ALIAS, "10.1.2.3")
+        assert launcher.default_container_host() == "10.1.2.3"
+
+    def test_docker_desktop_alias_is_used_when_it_resolves(self, monkeypatch):
+        monkeypatch.delenv(launcher.ENV_HOST_ALIAS, raising=False)
+        monkeypatch.setattr(launcher.platform, "system", lambda: "Darwin")
+        monkeypatch.setattr(launcher, "_container_resolves", lambda host: True)
+        assert launcher.default_container_host() == launcher.DESKTOP_HOST_ALIAS
+
+    def test_docker_desktop_proxy_is_used_when_alias_does_not_resolve(
+        self, monkeypatch
+    ):
+        monkeypatch.delenv(launcher.ENV_HOST_ALIAS, raising=False)
+        monkeypatch.setattr(launcher.platform, "system", lambda: "Darwin")
+        monkeypatch.setattr(launcher, "_container_resolves", lambda host: False)
+        assert launcher.default_container_host() == launcher.DESKTOP_HOST_PROXY
+
+    def test_proxy_route_binds_all_interfaces(self, monkeypatch):
+        monkeypatch.delenv(launcher.ENV_BIND, raising=False)
+        monkeypatch.setattr(launcher.platform, "system", lambda: "Darwin")
+        assert launcher.default_bind_host(launcher.DESKTOP_HOST_PROXY) == "0.0.0.0"
+
+    def test_desktop_alias_keeps_loopback_binding(self, monkeypatch):
+        monkeypatch.delenv(launcher.ENV_BIND, raising=False)
+        monkeypatch.setattr(launcher.platform, "system", lambda: "Darwin")
+        assert launcher.default_bind_host(launcher.DESKTOP_HOST_ALIAS) == "127.0.0.1"
+
+    def test_bridge_checks_container_health_when_requested(self, monkeypatch):
+        checked = []
+        bridge = launcher.CodexBridge(
+            port=12345,
+            host="127.0.0.1",
+            container_host="bridge.test",
+            bridge_secret="secret",
+            check_container=True,
+        )
+        monkeypatch.setattr(bridge, "preflight", lambda: None)
+        monkeypatch.setattr(bridge, "_await_health", lambda: None)
+        monkeypatch.setattr(
+            launcher, "_check_container_health", lambda url: checked.append(url)
+        )
+
+        class Process:
+            def poll(self):
+                return 0
+
+        monkeypatch.setattr(launcher.subprocess, "Popen", lambda *a, **k: Process())
+        bridge.start()
+        assert checked == ["http://bridge.test:12345/healthz"]
 
 
 class TestOpenAIUsageMapping:
@@ -54,7 +109,7 @@ class TestOpenAIUsageMapping:
             "input_tokens": 0, "output_tokens": 0,
             "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
         }
-        assert jt._openai_usage_to_anthropic(None) == {}
+        assert jt._openai_usage_to_anthropic(cast(dict, None)) == {}
 
 
 class TestBlocksToText:
