@@ -33,12 +33,21 @@ works.
    value to be present, and strips the metadata before returning so
    pydantic's typed `VerifierResult` doesn't reject the dict either.
 
+3. **`harbor/agents/installed/openhands_sdk_runner.py`** — forward the
+   configured LLM stream, retry, output-token, and thinking-budget settings
+   into the OpenHands SDK runtime.
+
+4. **OpenHands agent model selection** — prefer `LLM_RUNTIME_MODEL` over the
+   Harbor model label in both installed OpenHands agents. Bedrock needs the
+   provider-qualified inference-profile ARN at runtime, while Harbor should
+   continue recording the durable `glm-5.3` metadata label.
+
 ## How it stays safe
 
-Both patches are gated:
+All patches are gated:
 
 - **Idempotency**: each patch looks for a unique sentinel (the pinned
-  version literal, and the "Tolerate string/None metadata fields" comment).
+  version literal or a unique patch comment).
   If already present, the patch is skipped.
 - **Drift detection**: if the sentinel is absent AND the pristine block we
   know how to replace is also absent, the script exits non-zero with a
@@ -60,6 +69,8 @@ Exit codes:
 | 2 | A target file is missing from the harbor tree |
 | 3 | `openhands.py` has drifted from the known pristine form |
 | 4 | `verifier.py` has drifted from the known pristine form |
+| 5 | `openhands_sdk_runner.py` has drifted from the known pristine form |
+| 6 | An OpenHands runtime-model block has drifted |
 
 ## When these can go away
 
@@ -68,5 +79,8 @@ Exit codes:
   `openhands/core/main.py`.
 - Patch 2 disappears the day harbor's `_parse_reward_json` accepts
   string/None metadata fields upstream.
+- Patch 3 disappears when Harbor forwards these SDK LLM settings upstream.
+- Patch 4 disappears when Harbor supports a separate runtime model identifier
+  and durable trajectory metadata label upstream.
 
 Delete the corresponding block from `apply.sh` when either lands.
