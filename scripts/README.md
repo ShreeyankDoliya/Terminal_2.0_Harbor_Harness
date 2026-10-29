@@ -267,6 +267,11 @@ scripts/anubis-auth add account_b   # after signing in as the second account
   proxy `192.168.65.254`, binds `0.0.0.0`, and verifies `/healthz` from a
   container before Harbor starts. `ANUBIS_CODEX_BRIDGE_HOST_ALIAS` and
   `ANUBIS_CODEX_BRIDGE_BIND` remain explicit overrides.
+- **Long judge calls.** After committing early response headers, the Codex
+  bridge sends a whitespace keepalive every 5 seconds so Harbor's roughly
+  15-second GOST idle timeout cannot reset a slow unary judge response. Override
+  the interval with `ANUBIS_CODEX_KEEPALIVE_SEC`; values at or above the proxy
+  timeout are unsafe.
 - **Network policy.** A task pinned to `network_mode: none` cannot reach the
   bridge. Such tasks must run on the API-key path.
 - **Judges are opt-in.** Agent trajectories follow the selected model route
@@ -301,6 +306,7 @@ scripts/anubis-auth add account_b   # after signing in as the second account
 | `ANUBIS_CODEX_BRIDGE_PORT` | free port | Pin the Codex bridge port |
 | `ANUBIS_CODEX_BRIDGE_HOST_ALIAS` | container-tested | Hostname or IP containers use to reach the Codex bridge |
 | `ANUBIS_CODEX_BRIDGE_BIND` | route-dependent | Codex bridge bind address; defaults to `0.0.0.0` when the route uses a host IP |
+| `ANUBIS_CODEX_KEEPALIVE_SEC` | `5` | Seconds between response-body keepalives while a slow Codex judge call is pending |
 
 ### Tests
 
