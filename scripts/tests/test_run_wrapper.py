@@ -86,6 +86,10 @@ def _invoke(
         "CLAUDE_CODE_USE_BEDROCK",
     ):
         env.pop(var, None)
+    # Wrapper unit tests exercise command composition, not Docker Desktop host
+    # discovery. Pin a documentation-only container IP so the suite stays
+    # hermetic even when the local Docker daemon is busy or unavailable.
+    env["ANUBIS_CODEX_BRIDGE_HOST_ALIAS"] = "192.0.2.1"
     if judge_provider is not None:
         env["ANUBIS_JUDGE_PROVIDER"] = judge_provider
     if zai_key is not None:
@@ -179,10 +183,12 @@ class TestPendingSweepLock:
         assert 'kill -0 "$holder"' in source
         assert "reclaiming stale sweep lock" in source
 
-    def test_parallel_operators_can_skip_only_the_pre_sweep(self):
+    def test_managed_operators_can_skip_each_sweep_independently(self):
         source = SCRIPT.read_text()
         assert '"${ANUBIS_SKIP_PRE_SWEEP:-0}" = "1"' in source
+        assert '"${ANUBIS_SKIP_POST_SWEEP:-0}" = "1"' in source
         assert '"$label" = "pre-sweep"' in source
+        assert '"$label" = "post-sweep"' in source
         assert "_sweep_pending post-sweep" in source
 
 

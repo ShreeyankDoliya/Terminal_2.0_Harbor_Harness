@@ -431,6 +431,10 @@ _sweep_pending() {
         _ok "finalize_pending pre-sweep: disabled for this run"
         return 0
     fi
+    if [ "$label" = "post-sweep" ] && [ "${ANUBIS_SKIP_POST_SWEEP:-0}" = "1" ]; then
+        _ok "finalize_pending post-sweep: disabled for this run"
+        return 0
+    fi
     [ -d "$_jobs_root" ] || return 0
     [ -x "$_script_dir/finalize_pending.sh" ] || return 0
 
