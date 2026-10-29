@@ -148,14 +148,14 @@ _KEEPALIVE_LINE = b": keepalive\n\n"
 def _keepalive_interval() -> float:
     """Seconds of upstream idle before we emit a downstream SSE keep-alive.
 
-    Default 15s (well under a typical client read-timeout); override via
+    Default 5s, safely below Harbor's roughly 15s GOST idle timeout; override via
     ANUBIS_CODEX_KEEPALIVE_SEC. A value <= 0 disables keep-alives.
     """
-    raw = os.environ.get("ANUBIS_CODEX_KEEPALIVE_SEC", "15").strip()
+    raw = os.environ.get("ANUBIS_CODEX_KEEPALIVE_SEC", "5").strip()
     try:
         return float(raw)
     except ValueError:
-        return 15.0
+        return 5.0
 
 
 def _early_headers_sec() -> float:

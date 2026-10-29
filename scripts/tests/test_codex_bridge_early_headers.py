@@ -62,6 +62,21 @@ CHAT = {"model": "gpt-5.6-sol", "messages": [{"role": "user", "content": "grade"
 RESPONSES = {"model": "gpt-5.6-sol", "input": "grade"}
 
 
+def test_keepalive_default_stays_below_sidecar_idle_timeout(monkeypatch):
+    monkeypatch.delenv("ANUBIS_CODEX_KEEPALIVE_SEC", raising=False)
+    assert bridge._keepalive_interval() == 5.0
+
+
+def test_keepalive_interval_accepts_override(monkeypatch):
+    monkeypatch.setenv("ANUBIS_CODEX_KEEPALIVE_SEC", "2.5")
+    assert bridge._keepalive_interval() == 2.5
+
+
+def test_invalid_keepalive_interval_uses_safe_default(monkeypatch):
+    monkeypatch.setenv("ANUBIS_CODEX_KEEPALIVE_SEC", "invalid")
+    assert bridge._keepalive_interval() == 5.0
+
+
 def test_fast_chat_is_plain_json(monkeypatch):
     client = make_client(monkeypatch, delay=0)
     r = client.post("/v1/chat/completions", json=CHAT)
