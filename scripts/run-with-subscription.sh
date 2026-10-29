@@ -419,12 +419,43 @@ if [ -n "$_job_name" ]; then
     _ok "for live trial output from another terminal: scripts/tail_run.sh"
 fi
 
+# Sweep the jobs dir under an advisory lock. Several wrappers may share one
+# jobs root when runs go in parallel, and two sweeps over the same bundle
+# rewrite the same reward/report/usage files, so only one sweep runs at a
+# time. A lock held by a dead process is reclaimed; a lock held by a live one
+# makes this sweep a no-op, which is safe because whoever holds it covers the
+# same bundles.
+_sweep_pending() {
+    local label="$1"
+    [ -d "$_jobs_root" ] || return 0
+    [ -x "$_script_dir/finalize_pending.sh" ] || return 0
+
+    local lock="$_jobs_root/.finalize-sweep.lock"
+    if ! mkdir "$lock" 2>/dev/null; then
+        local holder=""
+        [ -f "$lock/pid" ] && holder="$(cat "$lock/pid" 2>/dev/null || true)"
+        if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
+            _ok "finalize_pending $label: another run holds the sweep lock (pid $holder) — skipping"
+            return 0
+        fi
+        _warn "finalize_pending $label: reclaiming stale sweep lock"
+        rm -rf "$lock"
+        mkdir "$lock" 2>/dev/null || {
+            _warn "finalize_pending $label: could not take sweep lock — skipping"
+            return 0
+        }
+    fi
+    echo "$$" >"$lock/pid" 2>/dev/null || true
+
+    bash "$_script_dir/finalize_pending.sh" "$_jobs_root" --quiet ||
+        _warn "finalize_pending $label exited non-zero (continuing)"
+    rm -rf "$lock"
+}
+
 # Catch up any orphan bundles left by earlier bare `harbor run` invocations
 # before starting a new run. finalize_pending.sh silently exits when there is
 # nothing pending, so this is a no-op on a clean tree.
-if [ -d "$_jobs_root" ] && [ -x "$_script_dir/finalize_pending.sh" ]; then
-    bash "$_script_dir/finalize_pending.sh" "$_jobs_root" --quiet || _warn "finalize_pending pre-sweep exited non-zero (continuing with main run)"
-fi
+_sweep_pending pre-sweep
 
 # --- judge routing --------------------------------------------------------
 # rewardkit runs inside the *verifier* container and calls litellm, which reads
@@ -1027,9 +1058,7 @@ fi
 # Belt-and-suspenders: sweep the whole jobs-dir for any other bundle that
 # finished but didn't get finalized (e.g. parallel bare `harbor run` that
 # completed while this wrapper was busy). No-op when nothing is pending.
-if [ -d "$_jobs_root" ] && [ -x "$_script_dir/finalize_pending.sh" ]; then
-    bash "$_script_dir/finalize_pending.sh" "$_jobs_root" --quiet || _warn "finalize_pending post-sweep exited non-zero"
-fi
+_sweep_pending post-sweep
 
 # Last step, deliberately after grading and after the pending sweep: give the
 # job directory the task's name instead of its uuid. Everything upstream takes

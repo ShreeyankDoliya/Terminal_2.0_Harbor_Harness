@@ -165,6 +165,21 @@ class TestAnubisRun:
         assert 'exec "$_dir/run-with-subscription.sh" "${_run_args[@]}"' in source
 
 
+class TestPendingSweepLock:
+    def test_both_sweeps_go_through_the_locked_helper(self):
+        source = SCRIPT.read_text()
+        assert "_sweep_pending pre-sweep" in source
+        assert "_sweep_pending post-sweep" in source
+        assert source.count("finalize_pending.sh") == 3
+
+    def test_lock_is_exclusive_and_reclaims_dead_holders(self):
+        source = SCRIPT.read_text()
+        assert 'lock="$_jobs_root/.finalize-sweep.lock"' in source
+        assert 'if ! mkdir "$lock" 2>/dev/null; then' in source
+        assert 'kill -0 "$holder"' in source
+        assert "reclaiming stale sweep lock" in source
+
+
 class TestJudgeRouting:
     """The Anthropic judge route.
 
