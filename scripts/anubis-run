@@ -222,7 +222,7 @@ esac
 # shellcheck disable=SC1091
 . "$_dir/anubis-auth" login >/dev/null
 
-exec "$_dir/run-with-subscription.sh" \
+_run_args=(
     -p "$TASK_DIR" \
     -o "$OUT_ROOT" \
     -k "$K" \
@@ -230,3 +230,14 @@ exec "$_dir/run-with-subscription.sh" \
     --judge-with \
     ${_setup_args[@]+"${_setup_args[@]}"} \
     "$@"
+)
+
+# Long agent and verifier runs must survive unattended execution. On macOS,
+# prevent idle system/display/disk sleep for exactly the lifetime of the
+# wrapper. Other platforms retain the direct exec path.
+if [ "$(uname -s)" = "Darwin" ] && command -v caffeinate >/dev/null 2>&1; then
+    _ok "sleep prevention: caffeinate -dimsu"
+    exec caffeinate -dimsu "$_dir/run-with-subscription.sh" "${_run_args[@]}"
+fi
+
+exec "$_dir/run-with-subscription.sh" "${_run_args[@]}"

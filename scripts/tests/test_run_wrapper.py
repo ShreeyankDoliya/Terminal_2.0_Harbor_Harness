@@ -21,6 +21,7 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "run-with-subscription.sh"
 SCRIPTS_DIR = SCRIPT.parent
+ANUBIS_RUN = SCRIPTS_DIR / "anubis-run"
 
 
 @pytest.fixture
@@ -153,6 +154,15 @@ class TestDefaults:
     ):
         out = _norm(_run(creds, "-p", "T", *artifact_args))
         assert out.count("/logs/agent/trajectory.json") == 1
+
+
+class TestAnubisRun:
+    def test_macos_runs_are_guarded_against_sleep(self):
+        source = ANUBIS_RUN.read_text()
+        assert '"$(uname -s)" = "Darwin"' in source
+        assert "command -v caffeinate" in source
+        assert 'exec caffeinate -dimsu "$_dir/run-with-subscription.sh"' in source
+        assert 'exec "$_dir/run-with-subscription.sh" "${_run_args[@]}"' in source
 
 
 class TestJudgeRouting:
