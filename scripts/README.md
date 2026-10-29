@@ -84,6 +84,12 @@ on macOS. The assertion lasts only for the run and prevents host sleep from
 severing long-lived Bedrock and judge connections. Non-macOS systems continue
 to execute the wrapper directly.
 
+When parallel runs share an output root, pending-bundle finalization sweeps are
+serialized with an advisory lock in that root. A concurrent wrapper skips its
+sweep while another live process holds the lock; stale locks are reclaimed.
+This prevents multiple wrappers from rewriting or judging the same historical
+bundle while leaving the actual Harbor runs independent.
+
 ### Rubric judging on the subscription
 
 For tasks whose verifier runs [`rewardkit`](../packages/rewardkit/),
