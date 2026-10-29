@@ -89,8 +89,11 @@ serialized with an advisory lock in that root. A concurrent wrapper skips its
 sweep while another live process holds the lock; stale locks are reclaimed.
 This prevents multiple wrappers from rewriting or judging the same historical
 bundle while leaving the actual Harbor runs independent.
-Set `ANUBIS_SKIP_PRE_SWEEP=1` for explicitly managed parallel lanes to bypass
-the historical catch-up pass; the locked post-run sweep still executes.
+Set `ANUBIS_SKIP_PRE_SWEEP=1` for explicitly managed lanes to bypass the
+historical catch-up pass. A queue that validates and packages its own task can
+also set `ANUBIS_SKIP_POST_SWEEP=1`; this prevents an infrastructure failure
+from scanning every preserved historical job before the queue rotates to the
+next task. The defaults keep both locked sweeps enabled for standalone runs.
 
 ### Rubric judging on the subscription
 
@@ -320,6 +323,8 @@ scripts/anubis-auth add account_b   # after signing in as the second account
 | `ANUBIS_CODEX_BRIDGE_HOST_ALIAS` | container-tested | Hostname or IP containers use to reach the Codex bridge |
 | `ANUBIS_CODEX_BRIDGE_BIND` | route-dependent | Codex bridge bind address; defaults to `0.0.0.0` when the route uses a host IP |
 | `ANUBIS_CODEX_KEEPALIVE_SEC` | `5` | Seconds between response-body keepalives while a slow Codex judge call is pending |
+| `ANUBIS_SKIP_PRE_SWEEP` | `0` | Set to `1` only when an external queue manages historical pre-run finalization |
+| `ANUBIS_SKIP_POST_SWEEP` | `0` | Set to `1` only when an external queue validates and packages the current task itself |
 
 ### Tests
 
