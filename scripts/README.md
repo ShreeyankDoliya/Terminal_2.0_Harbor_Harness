@@ -89,6 +89,8 @@ serialized with an advisory lock in that root. A concurrent wrapper skips its
 sweep while another live process holds the lock; stale locks are reclaimed.
 This prevents multiple wrappers from rewriting or judging the same historical
 bundle while leaving the actual Harbor runs independent.
+Set `ANUBIS_SKIP_PRE_SWEEP=1` for explicitly managed parallel lanes to bypass
+the historical catch-up pass; the locked post-run sweep still executes.
 
 ### Rubric judging on the subscription
 
