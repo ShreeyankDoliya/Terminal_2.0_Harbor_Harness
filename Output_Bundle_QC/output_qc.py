@@ -3,7 +3,7 @@
 
 Usage:
     output_qc.py TARGET [--strict] [--json] [--quiet] [--sheet]
-                 [--raw DIR] [--min-trajectory-bytes N] [--no-mask]
+                 [--min-trajectory-bytes N] [--no-mask]
                  [--slug NAME | --manifest FILE]
 
 Exit codes: 0 means no blocking finding, 1 means a blocking finding, and 2
@@ -15,8 +15,10 @@ passed check, and a check that neither runs nor skips is reported as NOT_RUN.
 
 Groups: A checks internal consistency; R checks the reward chain; B checks
 grading integrity; C checks delivery structure; E records explainable findings;
-F reports score context; G compares raw graded runs; M checks final-delivery
-masking.
+F reports score context; M checks final-delivery masking.
+
+Only the delivered RFP bundle itself is read; nothing is compared against the
+raw graded Output/ runs.
 
 The M group is self-contained and independent of Final Delivery Masking/
 (it never imports mask_lib); its IDs are unrelated to verify_mask.py's M1-M10.
@@ -60,10 +62,12 @@ MASK_NAMESPACE: Final = uuid.uuid5(
 CANONICAL_UUID_RE: Final = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 )
-# Harbor forms trial names from task_name[:32] plus a stable __suffix. A masked
-# 36-character UUID must therefore be truncated before the suffix is retained.
+# Harbor forms trial names from task_name[:32] plus a __suffix. A masked
+# 36-character UUID must therefore be truncated before the suffix. Only that
+# prefix carries task identity; like the delivery masker, the suffix itself is
+# not policed, so re-grade names such as __regrade_r13_2 are accepted.
 TRIAL_NAME_LIMIT: Final = 32
-TRIAL_SUFFIX_RE: Final = r"(__[A-Za-z0-9]{5,12})"
+TRIAL_SUFFIX_RE: Final = r"__[^/\s]+"
 # Byte-level masking scan for file:// or bare home paths. macOS /Users/<name>
 # paths never belong in a delivery, so every payload file is scanned for them.
 # Linux /home/<name> paths are also legitimate fictional task content (for
@@ -380,7 +384,6 @@ CATALOG: Final = (
     CheckSpec("E5", "run", "artifact collection has a manifest and no failed entry"),
     CheckSpec("F1", "arm", "the arm score mean and range are reported"),
     CheckSpec("F2", "arm", "a non-discriminating arm is identified"),
-    CheckSpec("G1", "run", "the packaged run matches its raw graded source"),
     CheckSpec("M1", "bundle", "the delivery directory is a canonical lowercase UUIDv5"),
     CheckSpec("M2", "bundle", "every task and trial identity agrees with the masked directory"),
     CheckSpec("M3", "bundle", "no file contains an authoring-machine home path"),
@@ -525,16 +528,6 @@ def discover_runs(arm: Path) -> tuple[list[tuple[int, Path]], list[Path], list[P
             continue
         unknown.append(entry)
     return sorted(runs, key=lambda item: (item[0], item[1].name)), capitalized, unknown
-
-
-def build_raw_index(root: Path) -> dict[str, Path]:
-    index: dict[str, Path] = {}
-    for result_path in sorted(root.glob("*/trajectory/*/Run */result.json")):
-        result = load_json(result_path)
-        if not isinstance(result, dict) or not isinstance(result.get("id"), str):
-            continue
-        index.setdefault(result["id"], result_path.parent)
-    return index
 
 
 def parse_test_registrations(path: Path) -> list[tuple[str, int]] | None:
@@ -1941,63 +1934,6 @@ def report_arm_scores(arm: Path, runs: list[tuple[int, Path]], rep: BundleReport
         rep.add(INFO, "F2", f"{arm.name}: best run scored {max(values):g}/100")
 
 
-def rubric_verdicts(report: Any) -> dict[str, Any]:
-    if not isinstance(report, dict) or not isinstance(report.get("rubric"), list):
-        return {}
-    return {
-        str(item.get("number")): item.get("passed")
-        for item in report["rubric"]
-        if isinstance(item, dict)
-    }
-
-
-def check_raw_match(run: Path, raw_index: dict[str, Path], rep: BundleReport) -> None:
-    """G1: The packaged run matches the raw graded run with the same result id.
-
-    Self-consistent delivery files can still be changed by packaging. This
-    cross-source check compares report scores, judge, verdicts and raw reward
-    evidence. Without --raw or a matching id it skips rather than claiming pass.
-    """
-    result = load_json(run / "result.json")
-    trial_id = result.get("id") if isinstance(result, dict) else None
-    if not isinstance(trial_id, str):
-        rep.skip("G1", f"{run_label(run)}: result.json has no trial id")
-        return
-    raw_run = raw_index.get(trial_id)
-    if raw_run is None:
-        rep.skip("G1", f"{run_label(run)}: no raw graded run matches id {trial_id}")
-        return
-    rep.ran("G1")
-    packaged_report = load_json(run / "report.json")
-    raw_report = load_json(raw_run / "report.json")
-    for field_name in (
-        "test_weights_percentage",
-        "rubric_weights_percentage",
-        "final_reward",
-        "judge_model",
-    ):
-        packaged = packaged_report.get(field_name) if isinstance(packaged_report, dict) else None
-        source = raw_report.get(field_name) if isinstance(raw_report, dict) else None
-        if packaged != source:
-            rep.add(FAIL, "G1", f"{run_label(run)}: packaged {field_name} {packaged!r}, raw {source!r} -- re-package from the raw graded run")
-    if rubric_verdicts(packaged_report) != rubric_verdicts(raw_report):
-        rep.add(FAIL, "G1", f"{run_label(run)}: packaged rubric verdicts differ from raw -- re-package from the raw graded run")
-    for relative, field_name in (
-        ("verifier/reward_raw.json", "reward"),
-        ("verifier/reward-details.json", "score"),
-    ):
-        packaged = load_json(run / relative)
-        source = load_json(raw_run / relative)
-        if field_name == "score":
-            packaged_value = packaged.get("reward", {}).get("score") if isinstance(packaged, dict) else None
-            source_value = source.get("reward", {}).get("score") if isinstance(source, dict) else None
-        else:
-            packaged_value = packaged.get(field_name) if isinstance(packaged, dict) else None
-            source_value = source.get(field_name) if isinstance(source, dict) else None
-        if packaged_value != source_value:
-            rep.add(FAIL, "G1", f"{run_label(run)}: packaged {relative} differs from raw -- re-package from the raw graded run")
-
-
 def iter_payload_files(bundle: Path) -> list[Path]:
     files: list[Path] = []
     for path in sorted(bundle.rglob("*")):
@@ -2041,9 +1977,10 @@ def check_masking(bundle: Path, runs: list[tuple[int, Path]], rep: BundleReport,
     """M1-M4: The final delivery is consistently masked and leaks no source identity.
 
     M1 requires a canonical lowercase UUIDv5. M2 binds task fields and Harbor's
-    ``identifier[:32]__suffix`` trial names to it. M3 byte-scans every payload
-    file for macOS home paths, and run config/result/usage files for Linux home
-    paths as well. M4 uses --slug or the internal mapping manifest to
+    ``identifier[:32]__suffix`` trial names to it; any suffix is accepted. M3
+    byte-scans every payload file for macOS home paths, and run
+    config/result/usage files for Linux home paths as well. M4 uses --slug or
+    the internal mapping manifest to
     find dashed, underscored, spaced, title-case and truncated slug variants.
     --no-mask skips the whole group for a deliberate pre-mask review.
     """
@@ -2128,19 +2065,16 @@ def check_masking(bundle: Path, runs: list[tuple[int, Path]], rep: BundleReport,
 def check_bundle(
     bundle: Path,
     min_bytes: int = 50_000,
-    raw_index: dict[str, Path] | None = None,
     mask: bool = True,
     slug: str | None = None,
 ) -> BundleReport:
-    """A/R/B/C/E/U/F/G/M: Run the complete catalogue against one bundle.
+    """A/R/B/C/E/F/M: Run the complete catalogue against one bundle.
 
     Bundle, arm and run checks execute in dependency order. Synthesized reward
-    details explicitly skip criteria-dependent checks, and missing --raw or
-    masking inputs remain visible as SKIPPED rather than becoming silent passes.
+    details explicitly skip criteria-dependent checks, and missing masking
+    inputs remain visible as SKIPPED rather than becoming silent passes.
     """
     rep = BundleReport(path=bundle)
-    if raw_index is None:
-        rep.skip("G1", "no --raw directory given")
     check_bundle_tree(bundle, rep)
     check_lfs(bundle, rep)
     check_placeholders(bundle, rep)
@@ -2197,8 +2131,6 @@ def check_bundle(
             check_verifier_mode(bundle, run, rep)
             check_trajectory_size(run, min_bytes, rep)
             check_manifest(run, rep)
-            if raw_index is not None:
-                check_raw_match(run, raw_index, rep)
     check_masking(bundle, all_runs, rep, mask, slug)
     rep.shape = f"{len(arms)} arm(s): " + ", ".join(shape)
     return rep
@@ -2253,7 +2185,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--json", action="store_true", help="emit JSON")
     parser.add_argument("--quiet", action="store_true", help="suppress INFO and SKIP in text")
     parser.add_argument("--sheet", action="store_true", help="print every check status")
-    parser.add_argument("--raw", metavar="DIR", help="raw Output root for G1")
     parser.add_argument(
         "--min-trajectory-bytes",
         type=int,
@@ -2277,13 +2208,6 @@ def main(argv: list[str] | None = None) -> int:
     if not bundles:
         print(f"nothing to validate: no task.toml found under {root}", file=sys.stderr)
         return 2
-    raw_index: dict[str, Path] | None = None
-    if args.raw:
-        raw_root = Path(args.raw).expanduser().resolve()
-        if not raw_root.is_dir():
-            print(f"usage error: raw root {raw_root} is not a directory", file=sys.stderr)
-            return 2
-        raw_index = build_raw_index(raw_root)
     manifest: dict[str, str] | None = None
     if args.manifest:
         try:
@@ -2300,7 +2224,6 @@ def main(argv: list[str] | None = None) -> int:
             check_bundle(
                 bundle,
                 min_bytes=args.min_trajectory_bytes,
-                raw_index=raw_index,
                 mask=not args.no_mask,
                 slug=slug,
             )

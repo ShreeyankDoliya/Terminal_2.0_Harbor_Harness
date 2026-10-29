@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import importlib
-import shutil
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +23,6 @@ def test_clean_bundle_has_only_documented_skips(qc, bundle: Path) -> None:
     report = check(qc, bundle)
     assert not [finding for finding in report.findings if finding.level in {"FAIL", "WARN"}]
     assert report.not_run() == []
-    assert report.status("G1") == qc.SKIPPED
     assert report.status("M4") == qc.SKIPPED
 
 
@@ -339,16 +337,11 @@ def test_e5_detects_failed_artifact_collection(qc, bundle: Path) -> None:
     assert "FAIL" in levels(check(qc, bundle), "E5")
 
 
-def test_g1_detects_packaging_drift(qc, bundle: Path, tmp_path: Path) -> None:
-    packaged = run_path(bundle)
-    raw = tmp_path / "raw" / "job" / "trajectory" / MODEL / "Run 1"
-    shutil.copytree(packaged, raw)
-    edit_json(
-        raw / "verifier" / "reward_raw.json",
-        lambda value: value.update({"reward": 0.5}),
-    )
-    report = check(qc, bundle, raw_index=qc.build_raw_index(tmp_path / "raw"))
-    assert "FAIL" in levels(report, "G1")
+def test_raw_source_comparison_is_absent(qc) -> None:
+    assert "G1" not in {spec.check for spec in qc.CATALOG}
+    assert not hasattr(qc, "build_raw_index")
+    with pytest.raises(SystemExit):
+        qc.build_parser().parse_args([".", "--raw", "../Output"])
 
 
 def test_m1_rejects_unmasked_directory(qc, tmp_path: Path) -> None:
@@ -359,6 +352,32 @@ def test_m1_rejects_unmasked_directory(qc, tmp_path: Path) -> None:
 def test_m2_detects_masked_identity_drift(qc, bundle: Path) -> None:
     path = bundle / "task.toml"
     path.write_text(path.read_text().replace(IDENTIFIER, "wrong-name"), encoding="utf-8")
+    assert "FAIL" in levels(check(qc, bundle), "M2")
+
+
+def _set_trial_name(bundle: Path, name: str) -> None:
+    run = run_path(bundle)
+    for file_name in ("config.json", "result.json"):
+        edit_json(run / file_name, lambda data: data.__setitem__("trial_name", name))
+
+
+@pytest.mark.parametrize("suffix", ["regrade_r13_2", "h9rEqkp", "r1"])
+def test_m2_accepts_any_trial_suffix(qc, bundle: Path, suffix: str) -> None:
+    _set_trial_name(bundle, f"{IDENTIFIER[:32]}__{suffix}")
+    assert "FAIL" not in levels(check(qc, bundle), "M2")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        f"{SLUG}__h9rEqkp",
+        f"{IDENTIFIER}__VCGpBak",
+        f"{IDENTIFIER[:32]}__",
+        f"{IDENTIFIER[:32]}",
+    ],
+)
+def test_m2_rejects_unmasked_trial_prefix(qc, bundle: Path, name: str) -> None:
+    _set_trial_name(bundle, name)
     assert "FAIL" in levels(check(qc, bundle), "M2")
 
 

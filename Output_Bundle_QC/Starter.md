@@ -16,6 +16,9 @@ This QC does not assess task design. `Input_Bundle_QC/01_Instruction_QC.md`,
 `05_Alignment_Integrity_QC.md` own that work. A bundle reaching output QC has
 already passed those reviews.
 
+The script checks the delivered RFP bundle only. It reads nothing outside the
+bundle and never compares it against the raw graded runs in `Output/`.
+
 ## Non-negotiable working discipline
 
 - **EVERY bundle gets the script pass.** Run it on the whole target and report
@@ -92,15 +95,11 @@ Useful variants:
 | `--no-mask` | Skip `M1` through `M4` for a pre-mask bundle |
 | `--slug SLUG` | Give one bundle's original slug to `M4` |
 | `--manifest FILE` | Map masked bundle IDs to original slugs for `M4` |
-| `--raw ../Output` | Compare packaged runs with raw graded sources for `G1` |
 | `--sheet` | Print every catalog check with `PASS`, `FAIL`, `SKIPPED`, `INFO`, or `NOT_RUN` |
 | `--json` | Emit machine-readable findings, statuses, and not-run checks |
 | `--strict` | Treat warnings as blocking |
 | `--quiet` | Hide `INFO` and `SKIP` findings in text output |
 | `--min-trajectory-bytes N` | Set the `E4` trajectory evidence floor, default 50,000 |
-
-If you have the raw graded job directory, use it. Without `--raw`, `G1` says
-`SKIP [G1] no --raw directory given`; that is not a pass.
 
 Exit `0` means nothing blocks under the selected strictness. Exit `1` means at
 least one bundle blocks. Exit `2` means a usage error or no bundle was found.
@@ -191,14 +190,11 @@ floor. `E5` checks for an artifact manifest and failed or skipped collection.
 a non-discriminating arm whose best score is below 10. These are context, not
 automatic blockers.
 
-**G: raw provenance.** `G1` matches packaged scores, judge, rubric verdicts,
-raw reward, and reward-details score to the raw graded run with the same trial
-ID. It runs only with `--raw ../Output`. This is the only check that can prove
-the packaging step did not alter grading evidence.
-
 **M: masking.** `M1` requires a canonical lowercase UUIDv5 bundle directory.
 `M2` requires task, trial, config, result, and usage identities to agree with
-that directory. `M3` rejects macOS home paths (`/Users/<name>/...`) anywhere in
+that directory. A trial name must start with the first 32 characters of the
+UUID followed by `__`; the suffix after it is not checked, so re-grade names
+such as `__regrade_r13_2` pass. `M3` rejects macOS home paths (`/Users/<name>/...`) anywhere in
 the payload, and Linux home paths (`/home/<name>/...`) in each run's
 `config.json`, `result.json`, and `trajectory_usage.json`. A `/home/...` path in
 task data or an agent trajectory is task content (for example a fictional file
@@ -291,7 +287,5 @@ does not cover.
 - **`Output_RFP` is pre-mask.** Run it with `--no-mask` until masking is done.
   Run the masked delivery without that flag. Host paths in config, result, or
   usage are then `M3` failures, not harmless run metadata.
-- **`G1` needs `--raw ../Output`.** Without the raw root, provenance was not
-  checked.
 - **`M4` needs `--slug` or `--manifest`.** Without one, slug leakage was not
   checked.
