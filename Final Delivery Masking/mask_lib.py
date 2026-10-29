@@ -69,7 +69,7 @@ SKIP_SUFFIXES = (".pyc", ".pyo", ".orig", ".rej", ".swp")
 # UUID is therefore truncated where a short slug was not, so a whole-slug
 # substitution would write a name Harbor could never produce.
 TRIAL_NAME_LIMIT = 32
-TRIAL_SUFFIX_RE = r"(__[A-Za-z0-9]{5,12})"
+TRIAL_SUFFIX_RE = r"(__[A-Za-z0-9_]{1,32})"
 
 # Leak tripwires planted in other bundle lineages. Masking must leave them
 # byte-identical: scripts/validate_adapter.py fails on the keyword appearing
@@ -86,13 +86,20 @@ CANARY_MARKERS = ("canary GUID", "ENGRAM-CANARY-")
 # bundle identifier mounted at the filesystem root and nothing above it.
 DELIVERY_PATH_ROOT = ""
 LEGACY_DELIVERY_ROOT = "delivery"
-HOST_PATH_RE = re.compile(r'(file://)?(/(?:Users|home)/[^/"\s,\\]+/[^"\s,\\]*)')
+HOST_PATH_RE = re.compile(
+    r'(file://)?(/(?:Users|home|(?:private/)?var/folders)/[^/"\s,\\]+/[^"\s,\\]*)'
+)
 
 # Authoring paths hold spaces ("/Users/op/Documents/17 oct qc new/..."), and a
 # space-tolerant pattern would swallow the prose after a path mentioned in a
 # sentence. Inside a JSON string the closing quote is an unambiguous terminator,
 # so the quoted form is matched separately and may contain spaces.
-HOST_PATH_IN_JSON_RE = re.compile(r'"((?:file://)?/(?:Users|home)/[^"\\]*)"')
+HOST_PATH_IN_JSON_RE = re.compile(
+    r'"((?:file://)?/(?:Users|home|(?:private/)?var/folders)/[^"\\]*)"'
+)
+HOST_PATH_PREFIX_RE = re.compile(
+    r"^(?:file://)?/(?:Users|home|(?:private/)?var/folders)/"
+)
 
 # Harbor records the run directory it happened to use, so a delivered path can
 # still name a staging root and a run-local folder ("/delivery/<uuid>-pass1")
@@ -118,6 +125,8 @@ INTEGRAL_SCORE_KEYS = frozenset({"weight", "weighted_weight", "points"})
 RUN_PATH_FILES = ("config.json", "result.json", TRAJECTORY_USAGE_NAME)
 RUN_WEIGHT_FILES = ("report.json", Path("verifier") / "ctrf.json")
 RUN_CTRF_FILE = Path("verifier") / "ctrf.json"
+RUN_TRIAL_KEYS = frozenset({"trial_name", "trajectory_id"})
+RUN_TASK_PATH_PARENTS = frozenset({"task", "task_id"})
 
 
 def derive_uuid(slug: str, namespace: uuid.UUID = MASK_NAMESPACE) -> str:
@@ -268,6 +277,24 @@ def apply_variants(text: str, variants: list[Variant]) -> tuple[str, dict[str, i
     return text, counts
 
 
+def scrub_host_path_value(raw: str, identifier: str) -> str:
+    """Collapse one absolute authoring-machine path onto the masked root."""
+    scheme = "file://" if raw.startswith("file://") else ""
+    path = raw[len(scheme):]
+    parts = [part for part in path.split("/") if part]
+    truncated = identifier[:TRIAL_NAME_LIMIT]
+    anchor = next(
+        (
+            index
+            for index, part in enumerate(parts)
+            if identifier in part or truncated in part
+        ),
+        None,
+    )
+    tail = parts[anchor:] if anchor is not None else parts[-1:]
+    return f"{scheme}{DELIVERY_PATH_ROOT}/" + "/".join(tail)
+
+
 def scrub_host_paths(text: str, identifier: str) -> tuple[str, int, list[str]]:
     """Rewrite authoring-machine paths onto the masked bundle root.
 
@@ -280,23 +307,10 @@ def scrub_host_paths(text: str, identifier: str) -> tuple[str, int, list[str]]:
     Run this after the name substitution: anchoring on the identifier only works
     once the slug has already become the identifier.
     """
-    truncated = identifier[:TRIAL_NAME_LIMIT]
     samples: list[str] = []
 
     def rewrite(raw: str) -> str:
-        scheme = "file://" if raw.startswith("file://") else ""
-        path = raw[len(scheme):]
-        parts = [part for part in path.split("/") if part]
-        anchor = next(
-            (
-                index
-                for index, part in enumerate(parts)
-                if identifier in part or truncated in part
-            ),
-            None,
-        )
-        tail = parts[anchor:] if anchor is not None else parts[-1:]
-        rewritten = f"{scheme}{DELIVERY_PATH_ROOT}/" + "/".join(tail)
+        rewritten = scrub_host_path_value(raw, identifier)
         if len(samples) < 8:
             samples.append(f"{raw} -> {rewritten}")
         return rewritten
@@ -381,6 +395,95 @@ def canonical_delivery_path(value: str, identifier: str) -> str | None:
         if truncated not in part or DELIVERY_TRIAL_RE.match(part)
     ]
     return "/".join([f"{scheme}{DELIVERY_PATH_ROOT}", identifier, *tail])
+
+
+def canonical_trial_name(value: str, identifier: str) -> str | None:
+    """Replace a recorded trial alias with Harbor's UUID-derived trial name."""
+    match = DELIVERY_TRIAL_RE.fullmatch(value)
+    if match is None:
+        return None
+    return f"{identifier[:TRIAL_NAME_LIMIT]}{match.group(1)}"
+
+
+def canonical_trial_uri(value: str, identifier: str) -> str | None:
+    """Return the rootless file URI for a recorded Harbor trial."""
+    if not value.startswith("file:///"):
+        return None
+    trial = canonical_trial_name(value.rsplit("/", 1)[-1], identifier)
+    if trial is None:
+        return None
+    return f"file:///{identifier}/{trial}"
+
+
+def canonicalize_host_paths(node: object, identifier: str) -> int:
+    """Rewrite pure JSON host-path values without touching surrounding metadata."""
+    hits = 0
+    if isinstance(node, dict):
+        for key, value in list(node.items()):
+            if isinstance(value, str) and HOST_PATH_PREFIX_RE.match(value):
+                node[key] = scrub_host_path_value(value, identifier)
+                hits += 1
+            else:
+                hits += canonicalize_host_paths(value, identifier)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            if isinstance(value, str) and HOST_PATH_PREFIX_RE.match(value):
+                node[index] = scrub_host_path_value(value, identifier)
+                hits += 1
+            else:
+                hits += canonicalize_host_paths(value, identifier)
+    return hits
+
+
+def canonicalize_run_identity(
+    node: object,
+    identifier: str,
+    *,
+    parent: str | None = None,
+    scrub_paths: bool = True,
+) -> int:
+    """Canonicalize identity-bearing run fields even when a regrade used aliases."""
+    hits = 0
+    if isinstance(node, dict):
+        for key, value in list(node.items()):
+            if isinstance(value, str):
+                canonical: str | None = None
+                if key in RUN_TRIAL_KEYS:
+                    canonical = canonical_trial_name(value, identifier)
+                elif key == "trial_uri":
+                    canonical = canonical_trial_uri(value, identifier)
+                elif (
+                    key == "trials_dir"
+                    and value.startswith("/")
+                    and (scrub_paths or HOST_PATH_PREFIX_RE.match(value) is None)
+                ):
+                    canonical = f"/{identifier}"
+                elif (
+                    key == "task_path"
+                    and value.startswith("/")
+                    and (scrub_paths or HOST_PATH_PREFIX_RE.match(value) is None)
+                ):
+                    canonical = f"/{identifier}"
+                elif (
+                    key == "path"
+                    and parent in RUN_TASK_PATH_PARENTS
+                    and value.startswith("/")
+                    and (scrub_paths or HOST_PATH_PREFIX_RE.match(value) is None)
+                ):
+                    canonical = f"/{identifier}"
+                if canonical is not None and canonical != value:
+                    node[key] = canonical
+                    hits += 1
+            else:
+                hits += canonicalize_run_identity(
+                    value, identifier, parent=key, scrub_paths=scrub_paths
+                )
+    elif isinstance(node, list):
+        for value in node:
+            hits += canonicalize_run_identity(
+                value, identifier, parent=parent, scrub_paths=scrub_paths
+            )
+    return hits
 
 
 def canonicalize_delivery_paths(node: object, identifier: str) -> int:
@@ -471,13 +574,22 @@ def _rewrite_json(path: Path, mutate, *, apply: bool) -> int:
     return hits
 
 
-def normalize_run_metadata(run: Path, identifier: str, *, apply: bool) -> dict[str, int]:
+def normalize_run_metadata(
+    run: Path, identifier: str, *, apply: bool, scrub_paths: bool = True
+) -> dict[str, int]:
     """Apply the delivery format rules to one trajectory run directory."""
     counts: dict[str, int] = {}
 
     def record(relative: Path | str, hits: int) -> None:
         if hits:
             counts[Path(relative).as_posix()] = counts.get(Path(relative).as_posix(), 0) + hits
+
+    def normalize_paths(payload: object) -> int:
+        hits = canonicalize_host_paths(payload, identifier) if scrub_paths else 0
+        hits += canonicalize_run_identity(
+            payload, identifier, scrub_paths=scrub_paths
+        )
+        return hits + canonicalize_delivery_paths(payload, identifier)
 
     for name in RUN_PATH_FILES:
         path = run / name
@@ -486,7 +598,7 @@ def normalize_run_metadata(run: Path, identifier: str, *, apply: bool) -> dict[s
                 name,
                 _rewrite_json(
                     path,
-                    lambda payload: canonicalize_delivery_paths(payload, identifier),
+                    normalize_paths,
                     apply=apply,
                 ),
             )
@@ -506,13 +618,19 @@ def normalize_run_metadata(run: Path, identifier: str, *, apply: bool) -> dict[s
 
 
 def normalize_trajectory_metadata(
-    bundle: Path, identifier: str, *, apply: bool
+    bundle: Path,
+    identifier: str,
+    *,
+    apply: bool,
+    scrub_paths: bool = True,
 ) -> dict[str, int]:
     """Normalize every trajectory run in one bundle."""
     counts: dict[str, int] = {}
     for run in trajectory_runs(bundle):
         prefix = run.relative_to(bundle)
-        for relative, hits in normalize_run_metadata(run, identifier, apply=apply).items():
+        for relative, hits in normalize_run_metadata(
+            run, identifier, apply=apply, scrub_paths=scrub_paths
+        ).items():
             counts[(prefix / relative).as_posix()] = hits
     return counts
 
@@ -938,7 +1056,7 @@ def mask_bundle(
 
     if normalize:
         report.normalizations = normalize_trajectory_metadata(
-            target_root, identifier, apply=apply
+            target_root, identifier, apply=apply, scrub_paths=scrub_paths
         )
 
     return report

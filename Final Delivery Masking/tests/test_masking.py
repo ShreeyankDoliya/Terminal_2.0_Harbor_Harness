@@ -259,6 +259,56 @@ class MaskingContract(unittest.TestCase):
         self.assertEqual(payload["staged"], f"/{uuid5}")
         self.assertEqual(payload["batch"], f"/{uuid5}")
 
+    def test_regrade_aliases_collapse_onto_the_uuid_identity(self) -> None:
+        uuid5 = "058cbab3-76e1-542a-bc4f-9d15ea7df535"
+        payload = {
+            "task": {"path": "/var/folders/xx/T/opencode/regrade-task-058"},
+            "trial_name": "regrade-task-058__YYELNDN",
+            "trials_dir": "/058cbab3-regrade-recovered-3",
+            "trial_uri": "file:///regrade-task-058__YYELNDN",
+            "task_id": {"path": "/var/folders/xx/T/opencode/regrade-task-058"},
+            "usage": [{"trajectory_id": "regrade-task-058__YYELNDN"}],
+            "source_trial": {
+                "path": f"/{uuid5}/{uuid5[:32]}__abLnnxE"
+            },
+        }
+        self.assertEqual(mask_lib.canonicalize_run_identity(payload, uuid5), 6)
+        trial = f"{uuid5[:32]}__YYELNDN"
+        self.assertEqual(payload["task"]["path"], f"/{uuid5}")
+        self.assertEqual(payload["trial_name"], trial)
+        self.assertEqual(payload["trials_dir"], f"/{uuid5}")
+        self.assertEqual(payload["trial_uri"], f"file:///{uuid5}/{trial}")
+        self.assertEqual(payload["task_id"]["path"], f"/{uuid5}")
+        self.assertEqual(payload["usage"][0]["trajectory_id"], trial)
+        self.assertEqual(
+            payload["source_trial"]["path"],
+            f"/{uuid5}/{uuid5[:32]}__abLnnxE",
+        )
+
+    def test_codex_trial_alias_and_host_source_path_are_canonicalized(self) -> None:
+        uuid5 = "072aced5-ac2b-5029-8831-e570547ce89a"
+        payload = {
+            "trial_name": "072aced5__codex_1",
+            "trial_uri": (
+                "file:///Users/apple/work/output/"
+                f"{uuid5}-pass1/072aced5__codex_1"
+            ),
+            "source_trial": {
+                "path": f"/Users/apple/work/source/{uuid5}-pass1/"
+                f"{uuid5[:32]}__QgjKTqm"
+            },
+        }
+        self.assertEqual(mask_lib.canonicalize_host_paths(payload, uuid5), 2)
+        self.assertEqual(mask_lib.canonicalize_run_identity(payload, uuid5), 2)
+        self.assertEqual(mask_lib.canonicalize_delivery_paths(payload, uuid5), 1)
+        trial = f"{uuid5[:32]}__codex_1"
+        self.assertEqual(payload["trial_name"], trial)
+        self.assertEqual(payload["trial_uri"], f"file:///{uuid5}/{trial}")
+        self.assertEqual(
+            payload["source_trial"]["path"],
+            f"/{uuid5}/{uuid5[:32]}__QgjKTqm",
+        )
+
     def test_no_host_home_path_survives_anywhere(self) -> None:
         write_bundle(self.src, SLUG)
         report = mask_lib.mask_bundle(self.src / SLUG, self.out, apply=True)

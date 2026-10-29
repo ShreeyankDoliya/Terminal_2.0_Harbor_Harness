@@ -171,7 +171,7 @@ relative paths too.
 | M6 | no `.DS_Store`, `__pycache__` or editor spill reached the delivery |
 | M7 | the provenance block carries only the masked identity |
 | M8 | all four `Input_Bundle_QC` scripts still pass (with `--qc`) |
-| M9 | no authoring-machine home path survives in any delivered file |
+| M9 | no authoring-machine home or temporary path survives in any delivered file |
 | M10 | every recorded run carries one absolute delivery path, integer check weights and no placeholder tool version |
 
 A failure exits non-zero and names the file and the count.
@@ -183,7 +183,7 @@ so every `trajectories/<model>/run_*` directory is normalized:
 
 | Field | Captured | Delivered | Why |
 |---|---|---|---|
-| `config.json` `task.path` and `trials_dir`, `result.json` `trial_uri`, `trajectory_usage.json` `_diagnostics.task_path` | `/delivery/<uuid>-pass1/...` | `/<uuid>` (plus the trial name where the path named one) | a delivery exposes one absolute path per bundle and names no folder above it, since the staging root is provenance too |
+| `config.json` `task.path`, `trial_name`, and `trials_dir`; `result.json` task paths, `trial_name`, and `trial_uri`; `trajectory_usage.json` `_diagnostics.task_path` and `trajectory_id` | `/delivery/<uuid>-pass1/...`, `/var/folders/.../regrade-task-058`, or `regrade-task-058__YYELNDN` | `/<uuid>`, with trial names rewritten as `<uuid[:32]>__<suffix>` and URIs as `file:///<uuid>/<trial>` | a delivery exposes one absolute path and one UUID-derived trial identity per bundle; local staging and regrade aliases are provenance |
 | `verifier/ctrf.json` `results.tool.version` | `"unknown"` | the key is absent | rewardkit writes the block before it can read pytest's version, and a placeholder version cannot be told apart from a real one |
 | `report.json` and `verifier/ctrf.json` `weight` | `3.0` | `3` | weights are whole numbers by contract, and a float round-trips as `3.0`, which reads as fractional |
 

@@ -117,7 +117,7 @@ def check_no_leaks(
 
 
 def check_host_paths(bundle: Path, checker: Checker) -> None:
-    """No delivered file may quote an authoring machine's home directory."""
+    """No delivered file may quote an authoring machine home or temp path."""
     hits: list[str] = []
     for path in mask_lib.iter_payload_files(bundle):
         text = mask_lib.read_text(path)
@@ -130,7 +130,7 @@ def check_host_paths(bundle: Path, checker: Checker) -> None:
         for hit in hits:
             checker.fail("M9", hit)
     else:
-        checker.ok("M9", "no authoring-machine home paths in any delivered file")
+        checker.ok("M9", "no authoring-machine home or temp paths in any delivered file")
 
 
 def check_run_metadata(bundle: Path, identifier: str, checker: Checker) -> None:
