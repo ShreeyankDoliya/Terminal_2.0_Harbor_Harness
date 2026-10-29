@@ -427,6 +427,10 @@ fi
 # same bundles.
 _sweep_pending() {
     local label="$1"
+    if [ "$label" = "pre-sweep" ] && [ "${ANUBIS_SKIP_PRE_SWEEP:-0}" = "1" ]; then
+        _ok "finalize_pending pre-sweep: disabled for this run"
+        return 0
+    fi
     [ -d "$_jobs_root" ] || return 0
     [ -x "$_script_dir/finalize_pending.sh" ] || return 0
 

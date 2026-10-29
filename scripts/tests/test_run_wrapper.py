@@ -179,6 +179,12 @@ class TestPendingSweepLock:
         assert 'kill -0 "$holder"' in source
         assert "reclaiming stale sweep lock" in source
 
+    def test_parallel_operators_can_skip_only_the_pre_sweep(self):
+        source = SCRIPT.read_text()
+        assert '"${ANUBIS_SKIP_PRE_SWEEP:-0}" = "1"' in source
+        assert '"$label" = "pre-sweep"' in source
+        assert "_sweep_pending post-sweep" in source
+
 
 class TestJudgeRouting:
     """The Anthropic judge route.
