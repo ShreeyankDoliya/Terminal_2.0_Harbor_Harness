@@ -79,6 +79,11 @@ running it. The wrapper also declares `/logs/agent/trajectory.json` as a Harbor
 artifact. This copies the ATIF transcript into isolated verifier environments,
 where RewardKit expects it, without sharing the agent log mount.
 
+Runs launched through `scripts/anubis-run` are wrapped in `caffeinate -dimsu`
+on macOS. The assertion lasts only for the run and prevents host sleep from
+severing long-lived Bedrock and judge connections. Non-macOS systems continue
+to execute the wrapper directly.
+
 ### Rubric judging on the subscription
 
 For tasks whose verifier runs [`rewardkit`](../packages/rewardkit/),
