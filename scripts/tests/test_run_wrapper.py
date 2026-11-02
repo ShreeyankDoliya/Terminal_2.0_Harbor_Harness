@@ -647,3 +647,14 @@ def test_delivery_root_is_sibling_of_selected_jobs_root():
     source = SCRIPT.read_text()
     assert '$(dirname "$_jobs_root")/Output_RFP' in source
     assert '--jobs "$_jobs_root" --out "$_rfp_root"' in source
+
+
+def test_installed_openhands_agents_record_cache_write_usage() -> None:
+    patches = (SCRIPTS_DIR.parent / "patches" / "apply.sh").read_text()
+
+    assert "anubis patch 7: cache-write usage" in patches
+    assert "total_cache_read_input_tokens" in patches
+    assert "total_cache_creation_input_tokens" in patches
+    assert "agents/installed/openhands_sdk_runner.py" in patches
+    assert "agents/installed/openhands.py" in patches
+    assert "sys.exit(9)" in patches

@@ -41,6 +41,11 @@
 #      Verify Bedrock DNS and TLS from the actual task network namespace before
 #      the first paid model request.
 #
+#   7. harbor/agents/installed/{openhands.py,openhands_sdk_runner.py}
+#      Record the cache-read/cache-write split in trajectory final metrics.
+#      Bedrock bills cache writes far above cache reads, so collapsing both
+#      into total_cached_tokens makes trajectory costs understate real spend.
+#
 # Exit codes:
 #   0  — all patches present (already applied or applied just now)
 #   1  — harbor not installed / cannot be located
@@ -51,6 +56,7 @@
 #   6  — an OpenHands runtime-model block has drifted
 #   7  — the egress-sidecar DNS policy block has drifted
 #   8  — the OpenHands SDK Bedrock readiness insertion point has drifted
+#   9  — an OpenHands cache-usage metrics block has drifted
 
 set -euo pipefail
 
@@ -422,6 +428,105 @@ else:
         sys.exit(8)
     p6.write_text(src6.replace(original6, replacement6, 1))
     print("[patches] openhands_sdk_runner.py: patched (Bedrock readiness gate)")
+
+# ---- 7. OpenHands agents: persist the cache-read/cache-write split ----------
+CACHE_ALIASES = (
+    "cache_write_tokens",
+    "cache_creation_tokens",
+    "cache_creation_input_tokens",
+    "cache_write_input_tokens",
+)
+
+sentinel7 = "anubis patch 7: cache-write usage"
+
+
+def patch7(rel: str, edits: list[tuple[str, str]], label: str) -> None:
+    path, src = load(rel, 2)
+    if sentinel7 in src:
+        print(f"[patches] {rel}: cache-write usage already patched")
+        return
+    for original, replacement in edits:
+        if src.count(original) != 1:
+            print(
+                f"[patches] {rel}: cache-usage insertion point has drifted. "
+                "Refusing to guess.",
+                file=sys.stderr,
+            )
+            sys.exit(9)
+        src = src.replace(original, replacement, 1)
+    path.write_text(src)
+    print(f"[patches] {rel}: patched ({label})")
+
+
+_helper7 = """def _anubis_cache_write_tokens(usage):
+    # anubis patch 7: cache-write usage. Bedrock bills cache writes well above
+    # cache reads, and the counter name moves between OpenHands releases.
+    getter = usage.get if hasattr(usage, "get") else lambda k: getattr(usage, k, None)
+    for key in %r:
+        value = getter(key)
+        if isinstance(value, int):
+            return value
+    return 0
+
+
+""" % (CACHE_ALIASES,)
+
+patch7(
+    "agents/installed/openhands_sdk_runner.py",
+    [
+        ("def build_trajectory(\n", _helper7 + "def build_trajectory(\n"),
+        (
+            '        "cached_tokens": token_usage.cache_read_tokens if token_usage else 0,\n',
+            '        "cached_tokens": token_usage.cache_read_tokens if token_usage else 0,\n'
+            '        "cache_write_tokens": _anubis_cache_write_tokens(token_usage),\n',
+        ),
+        (
+            '            "total_cached_tokens": llm_metrics.get("cached_tokens", 0),\n',
+            '            "total_cached_tokens": llm_metrics.get("cached_tokens", 0),\n'
+            '            "extra": {\n'
+            '                "total_cache_read_input_tokens": llm_metrics.get(\n'
+            '                    "cached_tokens", 0\n'
+            '                ),\n'
+            '                "total_cache_creation_input_tokens": llm_metrics.get(\n'
+            '                    "cache_write_tokens", 0\n'
+            '                ),\n'
+            '            },\n',
+        ),
+    ],
+    "cache-write usage",
+)
+
+patch7(
+    "agents/installed/openhands.py",
+    [
+        ("class OpenHands(BaseInstalledAgent):\n", _helper7 + "class OpenHands(BaseInstalledAgent):\n"),
+        (
+            '                total_cached_tokens = accumulated_usage.get("cache_read_tokens", 0)\n',
+            '                total_cached_tokens = accumulated_usage.get("cache_read_tokens", 0)\n'
+            '                total_cache_write_tokens = _anubis_cache_write_tokens(\n'
+            '                    accumulated_usage\n'
+            '                )\n',
+        ),
+        (
+            "                    total_cost_usd=total_cost_usd if total_cost_usd > 0 else None,\n"
+            "                )\n"
+            "                break\n",
+            "                    total_cost_usd=total_cost_usd if total_cost_usd > 0 else None,\n"
+            "                    extra={\n"
+            '                        "total_cache_read_input_tokens": total_cached_tokens,\n'
+            '                        "total_cache_creation_input_tokens": (\n'
+            "                            total_cache_write_tokens\n"
+            "                        ),\n"
+            "                    }\n"
+            "                    if (total_cached_tokens > 0)\n"
+            "                    or (total_cache_write_tokens > 0)\n"
+            "                    else None,\n"
+            "                )\n"
+            "                break\n",
+        ),
+    ],
+    "cache-write usage",
+)
 
 print("[patches] all patches applied")
 PY
