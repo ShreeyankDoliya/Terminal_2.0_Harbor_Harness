@@ -1,5 +1,6 @@
 """Unit tests for OpenHands MCP server integration."""
 
+import json
 from unittest.mock import AsyncMock
 
 import pytest
@@ -135,3 +136,104 @@ class TestCreateRunAgentCommandsMCP:
         assert "[mcp]" in setup_cmd
         assert "--config-file" in run_cmd
         assert "$HOME/.openhands/config.toml" in run_cmd
+
+
+class TestCacheUsageSplit:
+    """Cache reads and cache writes must be recorded separately."""
+
+    def test_no_cache_usage_leaves_extra_unset(self, temp_dir):
+        agent = OpenHands(logs_dir=temp_dir)
+        assert agent._cache_usage_extra(0, 0) is None
+
+    def test_cache_usage_is_split_into_read_and_write(self, temp_dir):
+        agent = OpenHands(logs_dir=temp_dir)
+        assert agent._cache_usage_extra(900, 40) == {
+            "total_cache_read_input_tokens": 900,
+            "total_cache_creation_input_tokens": 40,
+        }
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "cache_write_tokens",
+            "cache_creation_tokens",
+            "cache_creation_input_tokens",
+            "cache_write_input_tokens",
+        ],
+    )
+    def test_cache_write_counter_aliases_are_recognised(self, temp_dir, key):
+        agent = OpenHands(logs_dir=temp_dir)
+        assert agent._read_cache_write_tokens({key: 77}) == 77
+
+    def test_unknown_cache_write_counter_reads_as_zero(self, temp_dir):
+        agent = OpenHands(logs_dir=temp_dir)
+        assert agent._read_cache_write_tokens({"something_else": 5}) == 0
+
+    def test_events_trajectory_records_cache_write_tokens(self, temp_dir):
+        agent = OpenHands(logs_dir=temp_dir)
+        events_dir = temp_dir / "session" / "events"
+        events_dir.mkdir(parents=True)
+        (events_dir / "0.json").write_text(
+            json.dumps(
+                {
+                    "source": "agent",
+                    "message": "done",
+                    "timestamp": "2026-01-01T00:00:00",
+                    "llm_metrics": {
+                        "accumulated_cost": 1.25,
+                        "accumulated_token_usage": {
+                            "prompt_tokens": 1000,
+                            "completion_tokens": 50,
+                            "cache_read_tokens": 900,
+                            "cache_write_tokens": 40,
+                        },
+                    },
+                }
+            )
+        )
+
+        trajectory = agent._convert_events_to_trajectory(events_dir)
+
+        assert trajectory is not None
+        assert trajectory.final_metrics.total_cached_tokens == 900
+        assert trajectory.final_metrics.extra == {
+            "total_cache_read_input_tokens": 900,
+            "total_cache_creation_input_tokens": 40,
+        }
+
+    def test_completions_trajectory_sums_cache_write_tokens(self, temp_dir):
+        agent = OpenHands(logs_dir=temp_dir)
+        events_dir = temp_dir / "session" / "events"
+        events_dir.mkdir(parents=True)
+        completions_dir = temp_dir / "session" / "llm_completions"
+        completions_dir.mkdir(parents=True)
+
+        for index, cache_write in enumerate((15, 25)):
+            (completions_dir / f"model-17000000{index}.0.json").write_text(
+                json.dumps(
+                    {
+                        "messages": [
+                            {"role": "system", "content": [{"text": "sys"}]},
+                            {"role": "user", "content": [{"text": "task"}]},
+                        ],
+                        "response": {
+                            "choices": [{"message": {"content": "ok"}}],
+                            "usage": {
+                                "prompt_tokens": 100,
+                                "completion_tokens": 10,
+                                "cache_read_tokens": 60,
+                                "cache_creation_input_tokens": cache_write,
+                            }
+                        },
+                        "timestamp": 1700000000.0 + index,
+                        "cost": 0.5,
+                    }
+                )
+            )
+
+        trajectory = agent._convert_completions_to_trajectory(
+            completions_dir, events_dir
+        )
+
+        assert trajectory is not None
+        assert trajectory.final_metrics.extra["total_cache_creation_input_tokens"] == 40

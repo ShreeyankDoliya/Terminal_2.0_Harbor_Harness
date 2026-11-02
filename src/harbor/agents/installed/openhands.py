@@ -26,6 +26,14 @@ from harbor.models.trajectories import (
 from harbor.models.trial.paths import EnvironmentPaths
 
 
+CACHE_WRITE_KEY_NAMES_ACROSS_OPENHANDS_VERSIONS = (
+    "cache_write_tokens",
+    "cache_creation_tokens",
+    "cache_creation_input_tokens",
+    "cache_write_input_tokens",
+)
+
+
 class OpenHands(BaseInstalledAgent):
     """
     The OpenHands agent uses the All Hands AI OpenHands tool to solve tasks.
@@ -227,6 +235,23 @@ class OpenHands(BaseInstalledAgent):
                 self.logger.debug(f"Could not read event file {event_file}: {e}")
 
         return version, extra, tool_definitions
+
+    def _read_cache_write_tokens(self, usage: dict[str, Any]) -> int:
+        for key in CACHE_WRITE_KEY_NAMES_ACROSS_OPENHANDS_VERSIONS:
+            value = usage.get(key)
+            if isinstance(value, int):
+                return value
+        return 0
+
+    def _cache_usage_extra(
+        self, cache_read_tokens: int, cache_write_tokens: int
+    ) -> dict[str, Any] | None:
+        if cache_read_tokens <= 0 and cache_write_tokens <= 0:
+            return None
+        return {
+            "total_cache_read_input_tokens": cache_read_tokens,
+            "total_cache_creation_input_tokens": cache_write_tokens,
+        }
 
     def _convert_event_to_step(self, event: dict[str, Any], step_id: int) -> Step:
         """Convert an OpenHands event to ATIF trajectory step format using Pydantic models."""
@@ -470,6 +495,9 @@ class OpenHands(BaseInstalledAgent):
                 total_prompt_tokens = accumulated_usage.get("prompt_tokens", 0)
                 total_completion_tokens = accumulated_usage.get("completion_tokens", 0)
                 total_cached_tokens = accumulated_usage.get("cache_read_tokens", 0)
+                total_cache_write_tokens = self._read_cache_write_tokens(
+                    accumulated_usage
+                )
                 total_cost_usd = event["llm_metrics"].get("accumulated_cost", 0)
 
                 final_metrics = FinalMetrics(
@@ -483,6 +511,9 @@ class OpenHands(BaseInstalledAgent):
                     if total_cached_tokens > 0
                     else None,
                     total_cost_usd=total_cost_usd if total_cost_usd > 0 else None,
+                    extra=self._cache_usage_extra(
+                        total_cached_tokens, total_cache_write_tokens
+                    ),
                 )
                 break
 
@@ -580,6 +611,7 @@ class OpenHands(BaseInstalledAgent):
         total_prompt_tokens = 0
         total_completion_tokens = 0
         total_cached_tokens = 0
+        total_cache_write_tokens = 0
         total_cost_usd = 0.0
 
         for completion_idx, completion_file in enumerate(completion_files):
@@ -682,6 +714,7 @@ class OpenHands(BaseInstalledAgent):
             cached_tokens = usage.get("cache_read_tokens", 0) or usage.get(
                 "cache_read_input_tokens", 0
             )
+            total_cache_write_tokens += self._read_cache_write_tokens(usage)
 
             # Get cost from completion metadata
             cost = completion.get("cost", 0.0)
@@ -724,6 +757,9 @@ class OpenHands(BaseInstalledAgent):
             if total_cached_tokens > 0
             else None,
             total_cost_usd=total_cost_usd if total_cost_usd > 0 else None,
+            extra=self._cache_usage_extra(
+                total_cached_tokens, total_cache_write_tokens
+            ),
         )
 
         # Build trajectory

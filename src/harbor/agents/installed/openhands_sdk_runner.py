@@ -99,6 +99,22 @@ def discover_skills(skill_paths: list[str]) -> list[Skill]:
     return skills
 
 
+CACHE_WRITE_ATTRIBUTE_NAMES_ACROSS_SDK_VERSIONS = (
+    "cache_write_tokens",
+    "cache_creation_tokens",
+    "cache_creation_input_tokens",
+    "cache_write_input_tokens",
+)
+
+
+def read_cache_write_tokens(token_usage: Any) -> int:
+    for attribute in CACHE_WRITE_ATTRIBUTE_NAMES_ACROSS_SDK_VERSIONS:
+        value = getattr(token_usage, attribute, None)
+        if isinstance(value, int):
+            return value
+    return 0
+
+
 def build_trajectory(
     events: list[dict[str, Any]],
     llm_metrics: dict[str, Any],
@@ -193,6 +209,13 @@ def build_trajectory(
             "total_completion_tokens": llm_metrics.get("completion_tokens", 0),
             "total_cached_tokens": llm_metrics.get("cached_tokens", 0),
             "total_cost_usd": llm_metrics.get("cost_usd", 0.0),
+            # Billed separately: cache reads are cheap, cache writes are not.
+            "extra": {
+                "total_cache_read_input_tokens": llm_metrics.get("cached_tokens", 0),
+                "total_cache_creation_input_tokens": llm_metrics.get(
+                    "cache_write_tokens", 0
+                ),
+            },
         },
     }
 
@@ -335,6 +358,7 @@ def main():
         "prompt_tokens": token_usage.prompt_tokens if token_usage else 0,
         "completion_tokens": token_usage.completion_tokens if token_usage else 0,
         "cached_tokens": token_usage.cache_read_tokens if token_usage else 0,
+        "cache_write_tokens": read_cache_write_tokens(token_usage),
         "cost_usd": llm.metrics.accumulated_cost,
     }
 
