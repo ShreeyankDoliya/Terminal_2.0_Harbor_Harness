@@ -53,6 +53,11 @@ works.
    the actual task network namespace. A failure aborts before the conversation
    can issue its first paid model request.
 
+7. **OpenHands cache-usage split** — record cache-read and cache-write tokens
+   separately in trajectory final metrics. Bedrock bills cache writes far
+   above cache reads, so collapsing both into `total_cached_tokens` makes
+   trajectory cost estimates understate real spend.
+
 ## How it stays safe
 
 All patches are gated:
@@ -84,6 +89,7 @@ Exit codes:
 | 6 | An OpenHands runtime-model block has drifted |
 | 7 | The egress-sidecar DNS policy block has drifted |
 | 8 | The OpenHands SDK Bedrock readiness insertion point has drifted |
+| 9 | An OpenHands cache-usage metrics block has drifted |
 
 ## When these can go away
 
@@ -99,5 +105,7 @@ Exit codes:
   to reach the exact upstream resolvers from `resolv.conf`.
 - Patch 6 disappears when Harbor provides an equivalent in-container,
   pre-request Bedrock connectivity gate.
+- Patch 7 disappears when Harbor records the cache-read/cache-write split in
+  trajectory final metrics upstream.
 
 Delete the corresponding block from `apply.sh` when either lands.
