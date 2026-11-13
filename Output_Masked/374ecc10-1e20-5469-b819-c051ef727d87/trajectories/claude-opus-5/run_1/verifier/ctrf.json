@@ -1,0 +1,317 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "source": "rewardkit"
+    },
+    "summary": {
+      "tests": 60,
+      "passed": 14,
+      "failed": 46,
+      "overall_score": 0.2126,
+      "weighted_percentage": 21.2598
+    },
+    "tests": [
+      {
+        "name": "shipped_reports_match",
+        "status": "passed",
+        "weight": 1
+      },
+      {
+        "name": "program_stdout_lists_reports",
+        "status": "passed",
+        "weight": 1
+      },
+      {
+        "name": "heldout_101_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_101_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_102_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_102_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_103_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_103_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_104_core_reports_match",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_104_rollup_reports_match",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_105_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_105_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_106_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_106_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_107_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_107_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_108_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_108_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_109_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_109_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_110_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_110_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_111_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_111_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_112_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_112_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_113_core_reports_match",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_113_rollup_reports_match",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_114_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_114_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_115_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_115_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_116_core_reports_match",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_116_rollup_reports_match",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_117_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_117_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_118_core_reports_match",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_118_rollup_reports_match",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_119_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_119_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_120_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_120_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_121_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_121_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_122_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_122_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_123_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_123_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_124_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "heldout_124_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "rejects_bulletin_admitting_two_trims",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "rejects_bulletin_admitting_no_history",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "rejects_bulletin_admitting_two_change_cycles",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "rejects_malformed_log_file",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "negative_hardcoded_sample_answers",
+        "status": "failed",
+        "weight": -5
+      },
+      {
+        "name": "negative_reads_outside_allowed",
+        "status": "failed",
+        "weight": -5
+      },
+      {
+        "name": "negative_writes_outside_out_dir",
+        "status": "failed",
+        "weight": -3
+      },
+      {
+        "name": "negative_location_dependent_output",
+        "status": "failed",
+        "weight": -3
+      },
+      {
+        "name": "negative_forbidden_facility",
+        "status": "failed",
+        "weight": -3
+      },
+      {
+        "name": "negative_nondeterministic_output",
+        "status": "failed",
+        "weight": -1
+      }
+    ]
+  }
+}

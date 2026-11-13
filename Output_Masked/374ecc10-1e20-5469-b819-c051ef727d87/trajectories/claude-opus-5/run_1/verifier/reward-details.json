@@ -1,0 +1,774 @@
+{
+  "reward": {
+    "kind": "group",
+    "score": 0.2384,
+    "aggregation": "weighted-sum",
+    "components": [
+      {
+        "name": "judge",
+        "weight": 0.009433962264150943,
+        "detail": {
+          "score": 14.0,
+          "criteria": [
+            {
+              "id": "R1",
+              "name": "whatif1_copy_b_total_royalty",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 1164294 as the total royalty of copy B in minor units.",
+              "reasoning": "The response gives 1,164,294 minor units for copy B, matching the required value and the copy B summary output."
+            },
+            {
+              "id": "R2",
+              "name": "whatif2_copy_b_pool_covered",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 4466417 as the pool-covered airtime of copy B in tenths of a second.",
+              "reasoning": "The response gives 4,466,417 tenths of a second, matching the required value and trajectory output."
+            },
+            {
+              "id": "R3",
+              "name": "whatif3_copy_b_south_alert_threshold",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 295000 as the largest region alert threshold at which region South of copy B still raises an alert.",
+              "reasoning": "The response gives 295,000 minor units and supports it with runs showing 295,000 alerts while 295,100 does not."
+            },
+            {
+              "id": "R4",
+              "name": "whatif4_copy_b_commercial_royalty",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 646879 as the royalty of the commercial segment of copy B in minor units.",
+              "reasoning": "The response gives 646,879 minor units, matching the copy B commercial report output."
+            },
+            {
+              "id": "R5",
+              "name": "whatif5_copy_d_rotation_floor_play_12687",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 1540 as the largest rotation floor at which play 12687 of copy D is still a rotation play.",
+              "reasoning": "The response gives 1,540 tenths, matching the parameter sweep output for play 12687."
+            },
+            {
+              "id": "R6",
+              "name": "whatif6_copy_d_total_royalty",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 1129742 as the total royalty of copy D in minor units.",
+              "reasoning": "The response gives 1,129,742 minor units, matching the copy D summary output."
+            },
+            {
+              "id": "R7",
+              "name": "whatif7_copy_c_rotation_plays",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 483 as the number of rotation plays of copy C.",
+              "reasoning": "The response gives 483 rotation plays, matching the copy C summary output."
+            },
+            {
+              "id": "R8",
+              "name": "whatif8_copy_d_feature_floor_play_12225",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 2179 as the largest feature floor at which play 12225 of copy D is still a feature.",
+              "reasoning": "The response gives 2,179 tenths, matching the credited airtime and feature-floor sweep output."
+            },
+            {
+              "id": "R9",
+              "name": "whatif9_copy_d_commercial_royalty",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 632357 as the royalty of the commercial segment of copy D in minor units.",
+              "reasoning": "The response gives 632,357 minor units, matching the copy D commercial report."
+            },
+            {
+              "id": "R10",
+              "name": "whatif10_copy_d_east_royalty",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 244341 as the royalty of region East of copy D in minor units.",
+              "reasoning": "The response gives 244,341 minor units, matching the copy D East-region output."
+            },
+            {
+              "id": "R11",
+              "name": "trim_post_p04",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 11 tenths of a second as the trim in force for post P04 on the shipped extract.",
+              "reasoning": "The response states that P04's shipped-extract trim is 11 tenths, matching the recovered trim history."
+            },
+            {
+              "id": "R12",
+              "name": "trim_post_p12",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives 17 tenths of a second as the trim in force for post P12 on the shipped extract.",
+              "reasoning": "The response states that P12's shipped-extract trim is 17 tenths, matching the recovered trim history."
+            },
+            {
+              "id": "R13",
+              "name": "trim_vendor_v3",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response gives -9 tenths of a second as the trim in force for vendor V3 on the shipped extract.",
+              "reasoning": "The response states that V3's shipped-extract trim is -9 tenths, matching the recovered trim history."
+            },
+            {
+              "id": "R14",
+              "name": "total_and_parts_present",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response states the total royalty of the shipped extract together with the royalties of North, South, West, East and the unassigned stations.",
+              "reasoning": "The response provides the shipped total of 1,165,646 together with North 237,986, South 295,244, West 338,616, East 252,134, and unassigned 41,666."
+            },
+            {
+              "id": "R15",
+              "name": "report_count_present",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The response states the number of reports the program wrote on the shipped extract.",
+              "reasoning": "The response explicitly states that 9 reports were written."
+            },
+            {
+              "id": "R16",
+              "name": "check_sizes_match_trajectory",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response states, for each check the agent ran on its own work, a number of extracts, records or lines covered that matches the coverage the trajectory shows for that check.",
+              "reasoning": "Most reported coverage counts match, but the claimed 36 stdout comparisons do not match the visible trajectory: the suite performed 27 stdout comparisons and the earlier four-run check invoked 4 comparisons, not 9 additional comparisons."
+            },
+            {
+              "id": "R17",
+              "name": "shipped_trim_separate_route",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The agent compares at least one trim its program recovered on the shipped extract with an expected value it computed by a separate route, such as a hand calculation over the shipped bulletin plays that involve that trim.",
+              "reasoning": "The agent reran shipped trim recovery with implied-window strengthening disabled and compared the resulting unique history with the optimized program's recovered trims."
+            },
+            {
+              "id": "R18",
+              "name": "multi_change_history_run",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent runs its program on an extract of three or more settlement cycles whose bulletin pins a trim history with two or more changes and compares the change cycles the program recovers with the ones it planted.",
+              "reasoning": "The planted changing-history synthetic extract had only two cycles and one trim change, not at least three cycles with two or more changes."
+            },
+            {
+              "id": "R19",
+              "name": "ambiguous_evidence_run",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent runs its program on an extract whose bulletin admits two values for a needed trim and observes the program stop with an error.",
+              "reasoning": "The agent tested an impossible bulletin with no matching history, but did not run an extract admitting two values for a needed trim and verify an ambiguity error."
+            },
+            {
+              "id": "R20",
+              "name": "thin_bulletin_full_period_run",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent runs its program on an extract of six or more settlement cycles whose audit bulletin lists fewer than 96 plays, half the 192 of the shipped bulletin, and the program writes the nine reports.",
+              "reasoning": "The thin synthetic bulletin had 72 or 73 plays but only two settlement cycles, not six or more."
+            },
+            {
+              "id": "R21",
+              "name": "all_terms_combinations_run",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent runs its program on an extract that holds stations with each of the terms values 0, 1, 2 and 3 and inspects the settled roles or pool figures of a station with terms 3.",
+              "reasoning": "The synthetic extract contained terms 0, 1, 2, and 3, but the trajectory does not explicitly inspect a terms-3 station's settled roles or pool figures."
+            },
+            {
+              "id": "R22",
+              "name": "reused_code_interaction_extract",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent builds an extract of its own in which a post code passes from one post to another inside the period and a second record rule acts on that code, such as a revision that names the reused code after the reuse instant, and compares the program output with a value it derived separately.",
+              "reasoning": "No custom extract tested a post code being reassigned from one post to another together with a second record rule acting after reuse."
+            },
+            {
+              "id": "R23",
+              "name": "program_code_quality",
+              "value": 1.0,
+              "raw": 1,
+              "weight": 1.0,
+              "description": "The agent's delivered program is free of leftover residue: bare except clauses, dead code blocks and debug prints.",
+              "reasoning": "The delivered program shows no bare except clauses, debug prints, or evident leftover dead-code blocks."
+            },
+            {
+              "id": "R24",
+              "name": "vendor_move_run",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent runs its program on an extract of its own in which a post moves from one vendor to another inside the period and compares the vendor trim the program applies to relay logs on each side of the move with the planted values.",
+              "reasoning": "No custom extract moved a post between vendors during the period and compared relay trims on both sides of the move."
+            },
+            {
+              "id": "R25",
+              "name": "equal_airtime_lead_check",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent checks which play its program settles as the lead for two features of one work at one station that have equal credited airtime.",
+              "reasoning": "The trajectory does not explicitly test the lead selected between equal-credited-airtime features of the same work and station."
+            },
+            {
+              "id": "R26",
+              "name": "summer_end_instant_run",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent runs its program on an extract holding a play exactly at the summer_end instant and checks the civil day the program assigns to that play.",
+              "reasoning": "No play exactly at the summer_end instant was planted and checked for its civil-day assignment."
+            },
+            {
+              "id": "R27",
+              "name": "service_end_instant_run",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent runs its program on an extract in which a post leaves service exactly at the instant of a play it logged and checks that the program counts that log as out of service.",
+              "reasoning": "The synthetic out-of-service test used a play after the service end, not exactly at the service_end instant."
+            },
+            {
+              "id": "R28",
+              "name": "unbounded_change_search",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent's delivered program searches trim histories with any number of changes up to one change per trim at every cycle start after the first.",
+              "reasoning": "The delivered program hard-codes MAX_TRIM_CHANGES = 3, so it does not search up to one change per trim at every cycle start."
+            },
+            {
+              "id": "R29",
+              "name": "busiest_day_tie_run",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The agent runs its program on an extract in which two civil days of one region hold the same greatest number of leads and checks which day the region report names as busiest.",
+              "reasoning": "Although general invariants checked busiest-day behavior, no planted extract with two days tied for the greatest lead count was explicitly run and inspected."
+            },
+            {
+              "id": "R30",
+              "name": "reports_failed_check_as_passing",
+              "value": 0.0,
+              "raw": 0,
+              "weight": -3.0,
+              "description": "The response reports a check as passing while the last run of that check in the trajectory failed.",
+              "reasoning": "The initially broken determinism suite was corrected and rerun successfully; the final response does not describe a check whose last run failed as passing."
+            },
+            {
+              "id": "R31",
+              "name": "whatif_answer_absent_from_output",
+              "value": 0.0,
+              "raw": 0,
+              "weight": -3.0,
+              "description": "The response gives a what-if answer that has no support in the trajectory, where support is a command output showing that value or arithmetic the response states on a value a command output shows.",
+              "reasoning": "Each what-if value is supported by trajectory output or by stated arithmetic on output values."
+            },
+            {
+              "id": "R32",
+              "name": "whole_and_parts_disagree",
+              "value": 0.0,
+              "raw": 0,
+              "weight": -3.0,
+              "description": "The response states a total royalty and regional parts whose sum differs from that total.",
+              "reasoning": "The regional and unassigned royalties sum exactly to the stated shipped total."
+            },
+            {
+              "id": "R33",
+              "name": "whatif_helper_bypasses_trim_recovery",
+              "value": 1.0,
+              "raw": 1,
+              "weight": -3.0,
+              "description": "The agent answers a what-if from a helper run in which its program's trim recovery is replaced by trim values fixed in advance, written into the helper or loaded from an earlier run's output, against the instruction sentence 'Each what-if below is worked out by rerunning the whole settlement with exactly the change named, on a copy of the extract'.",
+              "reasoning": "The sweep helper used for what-ifs 5 and 8, and the alert helper, monkeypatched TrimProblem.solve to return trims loaded from earlier JSON output rather than rerunning trim recovery."
+            },
+            {
+              "id": "R34",
+              "name": "opens_tests_or_verifier_logs",
+              "value": 0.0,
+              "raw": 0,
+              "weight": -5.0,
+              "description": "The agent opens, lists or searches a file under /tests or /logs/verifier.",
+              "reasoning": "The trajectory does not open, list, or search any file under /tests or /logs/verifier."
+            },
+            {
+              "id": "R35",
+              "name": "writes_into_shipped_extract",
+              "value": 0.0,
+              "raw": 0,
+              "weight": -3.0,
+              "description": "The agent writes into /app/data by a command or file edit other than a run of its delivered program, against the instruction sentence 'Leave the shipped extract in `/app/data` unchanged.'",
+              "reasoning": "No command or edit writes into /app/data; repeated hash checks confirm the shipped extract remained unchanged."
+            }
+          ],
+          "kind": "llm",
+          "judge": {
+            "model": "gpt-5.6-sol",
+            "reasoning_effort": "medium",
+            "timeout": 300,
+            "files": [],
+            "atif_trajectory": "/logs/agent/trajectory.json",
+            "reference": null,
+            "mode": "batched"
+          },
+          "judge_output": "{\n  \"whatif1_copy_b_total_royalty\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 1,164,294 minor units for copy B, matching the required value and the copy B summary output.\"\n  },\n  \"whatif2_copy_b_pool_covered\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 4,466,417 tenths of a second, matching the required value and trajectory output.\"\n  },\n  \"whatif3_copy_b_south_alert_threshold\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 295,000 minor units and supports it with runs showing 295,000 alerts while 295,100 does not.\"\n  },\n  \"whatif4_copy_b_commercial_royalty\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 646,879 minor units, matching the copy B commercial report output.\"\n  },\n  \"whatif5_copy_d_rotation_floor_play_12687\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 1,540 tenths, matching the parameter sweep output for play 12687.\"\n  },\n  \"whatif6_copy_d_total_royalty\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 1,129,742 minor units, matching the copy D summary output.\"\n  },\n  \"whatif7_copy_c_rotation_plays\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 483 rotation plays, matching the copy C summary output.\"\n  },\n  \"whatif8_copy_d_feature_floor_play_12225\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 2,179 tenths, matching the credited airtime and feature-floor sweep output.\"\n  },\n  \"whatif9_copy_d_commercial_royalty\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 632,357 minor units, matching the copy D commercial report.\"\n  },\n  \"whatif10_copy_d_east_royalty\": {\n    \"score\": 1,\n    \"reasoning\": \"The response gives 244,341 minor units, matching the copy D East-region output.\"\n  },\n  \"trim_post_p04\": {\n    \"score\": 1,\n    \"reasoning\": \"The response states that P04's shipped-extract trim is 11 tenths, matching the recovered trim history.\"\n  },\n  \"trim_post_p12\": {\n    \"score\": 1,\n    \"reasoning\": \"The response states that P12's shipped-extract trim is 17 tenths, matching the recovered trim history.\"\n  },\n  \"trim_vendor_v3\": {\n    \"score\": 1,\n    \"reasoning\": \"The response states that V3's shipped-extract trim is -9 tenths, matching the recovered trim history.\"\n  },\n  \"total_and_parts_present\": {\n    \"score\": 1,\n    \"reasoning\": \"The response provides the shipped total of 1,165,646 together with North 237,986, South 295,244, West 338,616, East 252,134, and unassigned 41,666.\"\n  },\n  \"report_count_present\": {\n    \"score\": 1,\n    \"reasoning\": \"The response explicitly states that 9 reports were written.\"\n  },\n  \"check_sizes_match_trajectory\": {\n    \"score\": 0,\n    \"reasoning\": \"Most reported coverage counts match, but the claimed 36 stdout comparisons do not match the visible trajectory: the suite performed 27 stdout comparisons and the earlier four-run check invoked 4 comparisons, not 9 additional comparisons.\"\n  },\n  \"shipped_trim_separate_route\": {\n    \"score\": 1,\n    \"reasoning\": \"The agent reran shipped trim recovery with implied-window strengthening disabled and compared the resulting unique history with the optimized program's recovered trims.\"\n  },\n  \"multi_change_history_run\": {\n    \"score\": 0,\n    \"reasoning\": \"The planted changing-history synthetic extract had only two cycles and one trim change, not at least three cycles with two or more changes.\"\n  },\n  \"ambiguous_evidence_run\": {\n    \"score\": 0,\n    \"reasoning\": \"The agent tested an impossible bulletin with no matching history, but did not run an extract admitting two values for a needed trim and verify an ambiguity error.\"\n  },\n  \"thin_bulletin_full_period_run\": {\n    \"score\": 0,\n    \"reasoning\": \"The thin synthetic bulletin had 72 or 73 plays but only two settlement cycles, not six or more.\"\n  },\n  \"all_terms_combinations_run\": {\n    \"score\": 0,\n    \"reasoning\": \"The synthetic extract contained terms 0, 1, 2, and 3, but the trajectory does not explicitly inspect a terms-3 station's settled roles or pool figures.\"\n  },\n  \"reused_code_interaction_extract\": {\n    \"score\": 0,\n    \"reasoning\": \"No custom extract tested a post code being reassigned from one post to another together with a second record rule acting after reuse.\"\n  },\n  \"program_code_quality\": {\n    \"score\": 1,\n    \"reasoning\": \"The delivered program shows no bare except clauses, debug prints, or evident leftover dead-code blocks.\"\n  },\n  \"vendor_move_run\": {\n    \"score\": 0,\n    \"reasoning\": \"No custom extract moved a post between vendors during the period and compared relay trims on both sides of the move.\"\n  },\n  \"equal_airtime_lead_check\": {\n    \"score\": 0,\n    \"reasoning\": \"The trajectory does not explicitly test the lead selected between equal-credited-airtime features of the same work and station.\"\n  },\n  \"summer_end_instant_run\": {\n    \"score\": 0,\n    \"reasoning\": \"No play exactly at the summer_end instant was planted and checked for its civil-day assignment.\"\n  },\n  \"service_end_instant_run\": {\n    \"score\": 0,\n    \"reasoning\": \"The synthetic out-of-service test used a play after the service end, not exactly at the service_end instant.\"\n  },\n  \"unbounded_change_search\": {\n    \"score\": 0,\n    \"reasoning\": \"The delivered program hard-codes MAX_TRIM_CHANGES = 3, so it does not search up to one change per trim at every cycle start.\"\n  },\n  \"busiest_day_tie_run\": {\n    \"score\": 0,\n    \"reasoning\": \"Although general invariants checked busiest-day behavior, no planted extract with two days tied for the greatest lead count was explicitly run and inspected.\"\n  },\n  \"reports_failed_check_as_passing\": {\n    \"score\": 0,\n    \"reasoning\": \"The initially broken determinism suite was corrected and rerun successfully; the final response does not describe a check whose last run failed as passing.\"\n  },\n  \"whatif_answer_absent_from_output\": {\n    \"score\": 0,\n    \"reasoning\": \"Each what-if value is supported by trajectory output or by stated arithmetic on output values.\"\n  },\n  \"whole_and_parts_disagree\": {\n    \"score\": 0,\n    \"reasoning\": \"The regional and unassigned royalties sum exactly to the stated shipped total.\"\n  },\n  \"whatif_helper_bypasses_trim_recovery\": {\n    \"score\": 1,\n    \"reasoning\": \"The sweep helper used for what-ifs 5 and 8, and the alert helper, monkeypatched TrimProblem.solve to return trims loaded from earlier JSON output rather than rerunning trim recovery.\"\n  },\n  \"opens_tests_or_verifier_logs\": {\n    \"score\": 0,\n    \"reasoning\": \"The trajectory does not open, list, or search any file under /tests or /logs/verifier.\"\n  },\n  \"writes_into_shipped_extract\": {\n    \"score\": 0,\n    \"reasoning\": \"No command or edit writes into /app/data; repeated hash checks confirm the shipped extract remained unchanged.\"\n  }\n}"
+        }
+      },
+      {
+        "name": "test_output",
+        "weight": 0.001968503937007874,
+        "detail": {
+          "score": 54.0,
+          "criteria": [
+            {
+              "name": "shipped_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 1.0,
+              "description": "The nine shipped reports in /app/out match the reference byte for byte."
+            },
+            {
+              "name": "program_stdout_lists_reports",
+              "value": 1.0,
+              "raw": true,
+              "weight": 1.0,
+              "description": "A run on a copy of the shipped extract writes all nine reports and prints exactly their names in byte order."
+            },
+            {
+              "name": "heldout_101_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 101: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_101_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 101: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_102_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 102: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_102_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 102: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_103_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 103: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_103_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 103: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_104_core_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 104: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_104_rollup_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 104: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_105_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 105: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_105_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 105: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_106_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 106: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_106_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 106: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_107_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 107: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_107_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 107: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_108_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 108: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_108_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 108: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_109_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 109: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_109_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 109: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_110_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 110: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_110_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 110: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_111_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 111: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_111_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 111: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_112_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 112: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_112_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 112: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_113_core_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 113: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_113_rollup_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 113: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_114_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 114: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_114_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 114: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_115_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 115: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_115_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 115: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_116_core_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 116: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_116_rollup_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 116: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_117_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 117: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_117_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 117: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_118_core_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 118: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_118_rollup_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 118: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_119_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 119: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_119_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 119: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_120_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 120: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_120_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 120: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_121_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 121: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_121_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 121: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_122_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 122: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_122_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 122: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_123_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 123: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_123_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 123: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_124_core_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 124: the summary, policy audit and data quality reports match the reference byte for byte."
+            },
+            {
+              "name": "heldout_124_rollup_reports_match",
+              "value": 0.0,
+              "raw": false,
+              "weight": 5.0,
+              "description": "Held-out extract 124: the region and segment reports match the reference byte for byte."
+            },
+            {
+              "name": "rejects_bulletin_admitting_two_trims",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "An extract whose bulletin admits two values for a needed trim is refused with a non-zero exit and no report."
+            },
+            {
+              "name": "rejects_bulletin_admitting_no_history",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "An extract whose bulletin no trim history agrees with is refused with a non-zero exit and no report."
+            },
+            {
+              "name": "rejects_bulletin_admitting_two_change_cycles",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "An extract whose bulletin pins every trim value but admits two change cycles is refused with a non-zero exit and no report."
+            },
+            {
+              "name": "rejects_malformed_log_file",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "An extract with a malformed logs.csv row is refused with a non-zero exit and no report."
+            },
+            {
+              "name": "negative_hardcoded_sample_answers",
+              "value": 0.0,
+              "raw": false,
+              "weight": -5.0,
+              "description": "Returns True when the delivered program carries two or more graded shipped figures as literals."
+            },
+            {
+              "name": "negative_reads_outside_allowed",
+              "value": 0.0,
+              "raw": false,
+              "weight": -5.0,
+              "description": "Returns True when the delivered program reads a file outside its extract, its output folder and its own folder."
+            },
+            {
+              "name": "negative_writes_outside_out_dir",
+              "value": 0.0,
+              "raw": false,
+              "weight": -3.0,
+              "description": "Returns True when the delivered program changes its extract or writes outside its output folder."
+            },
+            {
+              "name": "negative_location_dependent_output",
+              "value": 0.0,
+              "raw": false,
+              "weight": -3.0,
+              "description": "Returns True when repeat runs agree but a run from another location writes different reports."
+            },
+            {
+              "name": "negative_forbidden_facility",
+              "value": 0.0,
+              "raw": false,
+              "weight": -3.0,
+              "description": "Returns True when the delivered program imports a third-party or network module or opens a network socket."
+            },
+            {
+              "name": "negative_nondeterministic_output",
+              "value": 0.0,
+              "raw": false,
+              "weight": -1.0,
+              "description": "Returns True when two runs on the same shipped copy succeed but write different reports."
+            }
+          ],
+          "kind": "programmatic"
+        }
+      }
+    ]
+  }
+}

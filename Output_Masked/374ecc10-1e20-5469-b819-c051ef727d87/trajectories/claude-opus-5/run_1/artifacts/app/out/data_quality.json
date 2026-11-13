@@ -1,0 +1,16 @@
+{
+  "flagged_logs": 0,
+  "input_file_count": 17,
+  "issues": [],
+  "log_rows": 22994,
+  "logs_in_force": 22994,
+  "out_of_service_logs": 0,
+  "qualifying_logs": 22994,
+  "revision_rows": {
+    "amend": 0,
+    "revert": 0,
+    "withdraw": 0
+  },
+  "short_plays": 0,
+  "unresolved_code_logs": 0
+}

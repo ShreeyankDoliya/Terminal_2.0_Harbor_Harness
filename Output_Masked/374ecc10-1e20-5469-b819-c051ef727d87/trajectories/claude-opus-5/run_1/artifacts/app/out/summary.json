@@ -1,0 +1,25 @@
+{
+  "audited_plays": 192,
+  "credited_plays": 5009,
+  "credited_tenths": 8326998,
+  "kinds": {
+    "background": 741,
+    "lead": 3874,
+    "rotation": 394
+  },
+  "longest_play": {
+    "credited_tenths": 2703,
+    "play": 10565
+  },
+  "plays": 5009,
+  "pool_covered_tenths": 4464540,
+  "report_id": "TRC-2025-W41-W46",
+  "royalty_by_region": {
+    "East": 252134,
+    "North": 237986,
+    "South": 295244,
+    "West": 338616,
+    "unassigned": 41666
+  },
+  "royalty_minor": 1165646
+}
