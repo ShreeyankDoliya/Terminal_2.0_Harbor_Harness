@@ -21,6 +21,7 @@ MASK_NAMESPACE = uuid.uuid5(
     uuid.NAMESPACE_URL, "https://ethara.ai/anubis/final-delivery-masking"
 )
 IDENTIFIER = str(uuid.uuid5(MASK_NAMESPACE, SLUG))
+INSTRUCTION = "Reconcile the ledger.\n"
 
 TEST_CRITERIA = (
     ("artifact_exists", 5, 1.0, True, "The required artifact exists."),
@@ -371,7 +372,15 @@ def build_run(run: Path, bundle_name: str, model: str, run_index: int) -> dict[s
             }
         ],
     )
-    write_json(run / "agent" / "trajectory.json", {"steps": [{"message": "x" * 51_000}]})
+    write_json(
+        run / "agent" / "trajectory.json",
+        {
+            "steps": [
+                {"step_id": 1, "source": "user", "message": INSTRUCTION},
+                {"step_id": 2, "source": "agent", "message": "x" * 51_000},
+            ]
+        },
+    )
     write_json(
         run / "artifacts" / "manifest.json",
         [
@@ -397,7 +406,7 @@ def build_bundle(
     bundle_name = IDENTIFIER if masked else SLUG
     bundle = parent / bundle_name
     bundle.mkdir(parents=True, exist_ok=True)
-    (bundle / "instruction.md").write_text("Reconcile the ledger.\n", encoding="utf-8")
+    (bundle / "instruction.md").write_text(INSTRUCTION, encoding="utf-8")
     (bundle / "task.toml").write_text(
         'schema_version = "1.4"\n'
         'artifacts = ["/app/out/report.json"]\n\n'

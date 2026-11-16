@@ -15,6 +15,7 @@ build_bundle = fixtures.build_bundle
 check = fixtures.check
 edit_json = fixtures.edit_json
 levels = fixtures.levels
+messages = fixtures.messages
 run_path = fixtures.run_path
 write_json = fixtures.write_json
 
@@ -335,6 +336,30 @@ def test_e5_detects_failed_artifact_collection(qc, bundle: Path) -> None:
         lambda value: value.append({"source": "/app/out", "status": "failed"}),
     )
     assert "FAIL" in levels(check(qc, bundle), "E5")
+
+
+def test_p1_detects_instruction_edited_after_run(qc, bundle: Path) -> None:
+    run = run_path(bundle)
+    copy = run / "artifacts" / "logs" / "agent" / "trajectory.json"
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes((run / "agent" / "trajectory.json").read_bytes())
+    (bundle / "instruction.md").write_text("Reconcile the ledger to the cent.\n", encoding="utf-8")
+    report = check(qc, bundle)
+    assert levels(report, "P1") == ["FAIL"]
+    assert "line 1 col 21" in messages(report, "P1")[0]
+
+
+def test_p1_detects_stale_artifacts_copy(qc, bundle: Path) -> None:
+    copy = run_path(bundle) / "artifacts" / "logs" / "agent" / "trajectory.json"
+    write_json(copy, {"steps": [{"step_id": 1, "source": "user", "message": "Reconcile another ledger.\n"}]})
+    report = check(qc, bundle)
+    assert levels(report, "P1") == ["FAIL"]
+    assert "artifacts/logs/agent/trajectory.json" in messages(report, "P1")[0]
+
+
+def test_p1_detects_missing_user_prompt(qc, bundle: Path) -> None:
+    write_json(run_path(bundle) / "agent" / "trajectory.json", {"steps": [{"source": "agent", "message": "done"}]})
+    assert "FAIL" in levels(check(qc, bundle), "P1")
 
 
 def test_raw_source_comparison_is_absent(qc) -> None:

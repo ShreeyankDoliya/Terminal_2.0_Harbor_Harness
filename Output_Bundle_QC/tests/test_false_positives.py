@@ -124,6 +124,16 @@ def test_placeholder_and_tbd_domain_words_are_not_markers(qc, bundle: Path) -> N
     assert not levels(check(qc, bundle), "C9")
 
 
+def test_p1_accepts_identical_artifacts_trajectory_copy(qc, bundle: Path) -> None:
+    run = run_path(bundle)
+    copy = run / "artifacts" / "logs" / "agent" / "trajectory.json"
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes((run / "agent" / "trajectory.json").read_bytes())
+    report = check(qc, bundle)
+    assert not levels(report, "P1")
+    assert report.status("P1") == "PASS"
+
+
 def test_lowercase_todo_python_identifier_is_not_a_marker(qc, bundle: Path) -> None:
     path = bundle / "tests" / "test_output.py"
     path.write_text(path.read_text() + "\ntodo = []\nwhile todo:\n    todo.pop()\n", encoding="utf-8")

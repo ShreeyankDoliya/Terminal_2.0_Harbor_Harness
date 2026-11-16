@@ -15,7 +15,8 @@ passed check, and a check that neither runs nor skips is reported as NOT_RUN.
 
 Groups: A checks internal consistency; R checks the reward chain; B checks
 grading integrity; C checks delivery structure; E records explainable findings;
-F reports score context; M checks final-delivery masking.
+F reports score context; P checks that the agent was prompted with the delivered
+instruction; M checks final-delivery masking.
 
 Only the delivered RFP bundle itself is read; nothing is compared against the
 raw graded Output/ runs.
@@ -114,6 +115,9 @@ RUN_ROOT_ENTRIES: Final = frozenset(
     }
 )
 AGENT_ENTRIES: Final = frozenset({"trajectory.json"})
+# P1 reads the prompt from the primary trajectory and, when it was collected,
+# from the artifacts copy; both must carry the delivered instruction.
+TRAJECTORY_COPIES: Final = ("agent/trajectory.json", "artifacts/logs/agent/trajectory.json")
 VERIFIER_ENTRIES: Final = frozenset(
     {
         "ctrf.json",
@@ -384,6 +388,7 @@ CATALOG: Final = (
     CheckSpec("E5", "run", "artifact collection has a manifest and no failed entry"),
     CheckSpec("F1", "arm", "the arm score mean and range are reported"),
     CheckSpec("F2", "arm", "a non-discriminating arm is identified"),
+    CheckSpec("P1", "run", "the prompt recorded in each trajectory is exactly the delivered instruction.md"),
     CheckSpec("M1", "bundle", "the delivery directory is a canonical lowercase UUIDv5"),
     CheckSpec("M2", "bundle", "every task and trial identity agrees with the masked directory"),
     CheckSpec("M3", "bundle", "no file contains an authoring-machine home path"),
@@ -1909,6 +1914,62 @@ def check_manifest(run: Path, rep: BundleReport) -> None:
             rep.add(WARN, "E5", f"{run_label(run)}: artifact {item.get('source')!r} was skipped -- resolve the collision and re-package")
 
 
+def first_difference(expected: str, actual: str) -> str:
+    """Describe where the prompt first departs from the instruction."""
+    left, right = expected.splitlines(), actual.splitlines()
+    for number, (want, got) in enumerate(zip(left, right), start=1):
+        if want != got:
+            column = next((i for i, (a, b) in enumerate(zip(want, got)) if a != b), min(len(want), len(got)))
+            start = max(0, column - 20)
+            return f"line {number} col {column + 1}: instruction {want[start:column + 60]!r}, prompt {got[start:column + 60]!r}"
+    shared = min(len(left), len(right))
+    if len(left) > shared:
+        return f"line {shared + 1}: only the instruction continues, with {left[shared][:80]!r}"
+    if len(right) > shared:
+        return f"line {shared + 1}: only the prompt continues, with {right[shared][:80]!r}"
+    return "line endings or the final newline"
+
+
+def check_prompt(bundle: Path, run: Path, rep: BundleReport) -> None:
+    """P1: The prompt recorded in each trajectory is exactly the delivered instruction.md.
+
+    The harness sends instruction.md verbatim as the trajectory's single user
+    step, and masking rewrites both files alike, so any difference means the
+    run came from another prompt: the instruction was edited after the run, or
+    the run was launched on a different task's instruction. The score then
+    grades requirements the agent never saw, which a re-grade cannot repair.
+    The comparison is exact because every delivered match is byte-identical.
+    """
+    instruction_path = bundle / "instruction.md"
+    if not instruction_path.is_file():
+        rep.skip("P1", f"{run_label(run)}: instruction.md is absent")
+        return
+    rep.ran("P1")
+    instruction = instruction_path.read_text(encoding="utf-8", errors="replace")
+    reported: set[str] = set()
+    for relative in TRAJECTORY_COPIES:
+        path = run / relative
+        if not path.is_file():
+            continue
+        trajectory = load_json(path)
+        steps = trajectory.get("steps") if isinstance(trajectory, dict) else None
+        prompts = [
+            step.get("message")
+            for step in (steps if isinstance(steps, list) else ())
+            if isinstance(step, dict) and step.get("source") == "user"
+        ]
+        label = f"{run_label(run)}: {relative}"
+        if not prompts or not isinstance(prompts[0], str):
+            rep.add(FAIL, "P1", f"{label} has no readable user prompt step -- re-package the trajectory from the run")
+        elif prompts[0] != instruction and prompts[0] not in reported:
+            reported.add(prompts[0])
+            rep.add(
+                FAIL,
+                "P1",
+                f"{label} prompt differs from instruction.md at {first_difference(instruction, prompts[0])} -- re-run the agent on the shipped instruction (a re-grade is not enough) or revert the post-run instruction edit",
+            )
+
+
 def report_arm_scores(arm: Path, runs: list[tuple[int, Path]], rep: BundleReport) -> None:
     """F1/F2: Report each arm's score spread and identify a very low ceiling.
 
@@ -2068,7 +2129,7 @@ def check_bundle(
     mask: bool = True,
     slug: str | None = None,
 ) -> BundleReport:
-    """A/R/B/C/E/F/M: Run the complete catalogue against one bundle.
+    """A/R/B/C/E/F/P/M: Run the complete catalogue against one bundle.
 
     Bundle, arm and run checks execute in dependency order. Synthesized reward
     details explicitly skip criteria-dependent checks, and missing masking
@@ -2131,6 +2192,7 @@ def check_bundle(
             check_verifier_mode(bundle, run, rep)
             check_trajectory_size(run, min_bytes, rep)
             check_manifest(run, rep)
+            check_prompt(bundle, run, rep)
     check_masking(bundle, all_runs, rep, mask, slug)
     rep.shape = f"{len(arms)} arm(s): " + ", ".join(shape)
     return rep

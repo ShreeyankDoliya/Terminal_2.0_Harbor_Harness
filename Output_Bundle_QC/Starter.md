@@ -190,6 +190,14 @@ floor. `E5` checks for an artifact manifest and failed or skipped collection.
 a non-discriminating arm whose best score is below 10. These are context, not
 automatic blockers.
 
+**P: prompt.** `P1` requires the single `source: "user"` step of every
+trajectory (`agent/trajectory.json`, and `artifacts/logs/agent/trajectory.json`
+when it was collected) to be byte-identical to the bundle's `instruction.md`.
+Masking rewrites both files the same way, so a masked bundle still matches. A
+difference means the run was not produced from the delivered prompt: the
+instruction was edited after the run, or the run was launched on another
+task's instruction. The finding names the first differing line.
+
 **M: masking.** `M1` requires a canonical lowercase UUIDv5 bundle directory.
 `M2` requires task, trial, config, result, and usage identities to agree with
 that directory. A trial name must start with the first 32 characters of the
@@ -239,7 +247,10 @@ Group by bundle. For each issue, give the check ID, run, finding exactly as the
 script phrased it, and required remedy. Use the right remedy:
 
 - **Re-judge:** `B3`, `B7`.
-- **Re-run:** `B4`, `B5`, `B6`.
+- **Re-run:** `B4`, `B5`, `B6`, `P1`. For `P1` a re-grade is not enough: the
+  agent must run again on the shipped `instruction.md`. The exception is a
+  hand edit to `instruction.md` made after masking or delivery: revert that edit
+  instead.
 - **Regenerate from `report.json`:** `A2`, `C5`, `C6`.
 - **Re-package with `scripts/package_rfp_bundles.py`:** `C0` through `C3` and
   `C7`. If `A4`, `A5`, `A8`, `R3`, or `R4` shows chain drift, the bundle's
