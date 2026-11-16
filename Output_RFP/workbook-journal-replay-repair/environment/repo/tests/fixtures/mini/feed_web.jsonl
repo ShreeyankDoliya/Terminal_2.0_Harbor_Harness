@@ -1,4 +1,0 @@
-{"op":"op-f00001","sess":"w-10001","book":"BK-100A","base":0,"type":"setCell","cell":"B4","value":"30","ts":"2026-01-15T09:00:00.100Z"}
-{"op":"op-f00002","sess":"w-10001","book":"BK-100A","base":1,"type":"insertRows","at":3,"count":1,"ts":"2026-01-15T09:01:00.100Z"}
-{"op":"op-f00003","sess":"w-10001","book":"BK-200B","base":0,"type":"setCell","cell":"C1","value":"=B1*2","ts":"2026-01-15T09:02:00.100Z"}
-{"op":"op-f00004","sess":"w-10001","book":"BK-200B","base":1,"type":"setCell","cell":"C2","value":"late","ts":"2026-01-15T13:00:00.100Z"}

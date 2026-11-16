@@ -1,4 +1,0 @@
-2026-01-15T09:00:01Z node=a rev=1 book=BK-100A op=op-f00001 sess=w-10001 kind=set status=applied
-2026-01-15T09:01:01Z node=a rev=2 book=BK-100A op=op-f00002 sess=w-10001 kind=ins_rows status=applied
-2026-01-15T09:02:01Z node=a rev=1 book=BK-200B op=op-f00003 sess=w-10001 kind=set status=applied
-2026-01-15T13:00:01Z node=a rev=2 book=BK-200B op=op-f00004 sess=w-10001 kind=set status=applied
