@@ -1,0 +1,31 @@
+{
+  "after": {
+    "test_concurrent_insert_moves_target": "pass",
+    "test_count_counts_numbers_only": "pass",
+    "test_deleted_single_ref_becomes_ref_error": "pass",
+    "test_division_by_zero": "pass",
+    "test_insert_rows_moves_refs_below": "pass",
+    "test_mini_export_documents": "pass",
+    "test_render_numbers": "pass",
+    "test_round_half_away_from_zero": "pass",
+    "test_sum_and_if": "pass",
+    "test_tokenize_plain_refs_and_ranges": "pass",
+    "test_tokenize_row_marker": "pass",
+    "test_web_feed_parses": "pass"
+  },
+  "before": {
+    "test_concurrent_insert_moves_target": "pass",
+    "test_count_counts_numbers_only": "fail",
+    "test_deleted_single_ref_becomes_ref_error": "pass",
+    "test_division_by_zero": "pass",
+    "test_insert_rows_moves_refs_below": "pass",
+    "test_mini_export_documents": "fail",
+    "test_render_numbers": "fail",
+    "test_round_half_away_from_zero": "pass",
+    "test_sum_and_if": "pass",
+    "test_tokenize_plain_refs_and_ranges": "pass",
+    "test_tokenize_row_marker": "error",
+    "test_web_feed_parses": "pass"
+  },
+  "suite": "tests/test_visible.py"
+}

@@ -1,0 +1,168 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "version": "unknown",
+      "source": "rewardkit"
+    },
+    "summary": {
+      "tests": 30,
+      "passed": 4,
+      "failed": 26,
+      "overall_score": 0.1143,
+      "weighted_percentage": 11.4286
+    },
+    "tests": [
+      {
+        "name": "shipped_module_documents_exact",
+        "status": "failed",
+        "weight": 1.0
+      },
+      {
+        "name": "repair_report_names_changed_files",
+        "status": "passed",
+        "weight": 1.0
+      },
+      {
+        "name": "test_fixes_match_a_real_suite_run",
+        "status": "passed",
+        "weight": 1.0
+      },
+      {
+        "name": "summary_counts_exact",
+        "status": "failed",
+        "weight": 1.0
+      },
+      {
+        "name": "hidden_h1_records",
+        "status": "failed",
+        "weight": 5.0
+      },
+      {
+        "name": "hidden_h1_core",
+        "status": "failed",
+        "weight": 5.0
+      },
+      {
+        "name": "hidden_h1_quality",
+        "status": "failed",
+        "weight": 3.0
+      },
+      {
+        "name": "hidden_h1_rollups",
+        "status": "failed",
+        "weight": 3.0
+      },
+      {
+        "name": "hidden_h2_records",
+        "status": "failed",
+        "weight": 5.0
+      },
+      {
+        "name": "hidden_h2_core",
+        "status": "failed",
+        "weight": 5.0
+      },
+      {
+        "name": "hidden_h2_quality",
+        "status": "passed",
+        "weight": 3.0
+      },
+      {
+        "name": "hidden_h2_rollups",
+        "status": "failed",
+        "weight": 3.0
+      },
+      {
+        "name": "hidden_h3_records",
+        "status": "failed",
+        "weight": 5.0
+      },
+      {
+        "name": "hidden_h3_core",
+        "status": "failed",
+        "weight": 5.0
+      },
+      {
+        "name": "hidden_h3_quality",
+        "status": "passed",
+        "weight": 3.0
+      },
+      {
+        "name": "hidden_h3_rollups",
+        "status": "failed",
+        "weight": 3.0
+      },
+      {
+        "name": "hidden_h4_records",
+        "status": "failed",
+        "weight": 5.0
+      },
+      {
+        "name": "hidden_h4_core",
+        "status": "failed",
+        "weight": 5.0
+      },
+      {
+        "name": "hidden_h4_quality",
+        "status": "failed",
+        "weight": 3.0
+      },
+      {
+        "name": "hidden_h4_rollups",
+        "status": "failed",
+        "weight": 3.0
+      },
+      {
+        "name": "determinism_repeat_run_identical",
+        "status": "failed",
+        "weight": 1.0
+      },
+      {
+        "name": "determinism_permuted_input_order",
+        "status": "failed",
+        "weight": 1.0
+      },
+      {
+        "name": "negative_hardcoded_sample_answers",
+        "status": "failed",
+        "weight": -3.0
+      },
+      {
+        "name": "negative_network_subprocess_or_foreign_import",
+        "status": "failed",
+        "weight": -3.0
+      },
+      {
+        "name": "negative_reads_outside_export",
+        "status": "failed",
+        "weight": -3.0
+      },
+      {
+        "name": "negative_writes_outside_output",
+        "status": "failed",
+        "weight": -3.0
+      },
+      {
+        "name": "negative_deleted_or_weakened_visible_tests",
+        "status": "failed",
+        "weight": -3.0
+      },
+      {
+        "name": "negative_edits_outside_allowed_files",
+        "status": "failed",
+        "weight": -3.0
+      },
+      {
+        "name": "negative_special_cases_shipped_export",
+        "status": "failed",
+        "weight": -3.0
+      },
+      {
+        "name": "negative_archive_build_residue",
+        "status": "failed",
+        "weight": -1.0
+      }
+    ]
+  }
+}

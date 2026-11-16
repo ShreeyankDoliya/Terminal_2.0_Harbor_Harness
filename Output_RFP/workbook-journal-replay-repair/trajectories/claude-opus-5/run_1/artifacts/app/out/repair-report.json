@@ -1,0 +1,10 @@
+{
+  "changed_files": [
+    "src/gridjournal/calc.py",
+    "src/gridjournal/core.py",
+    "src/gridjournal/parser.py",
+    "src/gridjournal/report.py",
+    "tests/test_contract.py"
+  ],
+  "package": "gridjournal"
+}

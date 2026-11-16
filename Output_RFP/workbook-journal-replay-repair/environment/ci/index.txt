@@ -1,0 +1,24 @@
+QG continuous-integration drop for gridjournal 3.4.0
+=====================================================
+
+/app/ci
+  qg-090.md            markdown
+  qg-118.md            markdown
+  qg-214.md            markdown
+  qg-301.md            markdown
+  failing_tests.log    text, output of `python3 -m unittest discover -s tests -v` on the release candidate
+  index.txt            this file
+
+/app/ci/export         one workspace export
+  manifest.ini         ini, section [export]: workspace, as_of (UTC), tool, books
+  books.psv            pipe separated, header: book|title|compat|created
+  snapshot.tsv         tab separated, header: book, cell, content; no quoting
+  feed_web.jsonl       JSON lines: op, sess, book, base, type, cell, value, at, count, name, ref, ts
+  feed_desk.csv        comma separated, header: op_id, session, book, base_rev, code, row, col, at, count, payload, stamp
+  feed_mobile.log      text lines, first line a comment
+  receipts_a.log       text lines: <stamp> node= rev= book= op= sess= kind= status=
+  receipts_b.log       same layout
+  receipts_c.log       same layout
+  sessions.csv         comma separated, header: session, client, principal, opened, opened_unit
+  directory.tsv        tab separated, header: person, kind, value, valid_from, valid_to (empty: open);
+                       kind is email, empno, handle or role

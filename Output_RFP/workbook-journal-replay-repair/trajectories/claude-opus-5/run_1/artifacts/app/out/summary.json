@@ -1,0 +1,16 @@
+{
+  "artifacts": [
+    "/app/out/patched-repo.zip",
+    "/app/out/repair-report.json",
+    "/app/out/module_core.json",
+    "/app/out/module_parser.json",
+    "/app/out/module_report.json",
+    "/app/out/test_fixes.json",
+    "/app/out/summary.json"
+  ],
+  "books": 6,
+  "error_cells": 118,
+  "ops_applied": 13303,
+  "ops_lost": 1164,
+  "visible_tests_passed": 12
+}
