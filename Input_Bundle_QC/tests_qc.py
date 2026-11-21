@@ -673,10 +673,13 @@ def check_dockerfile(bundle: Path, imports: set[str]) -> None:
              "it litellm fetches its cost map from GitHub, the verifier allowlist blocks it, and "
              "rewardkit can deadlock at shutdown before writing reward.json")
 
-    m = re.search(r"^FROM\s+(?:\S+/)?python:(\d+)\.(\d+)", text, re.M)
-    if m and (int(m.group(1)), int(m.group(2))) < (3, 12):
-        fail("K6", f"verifier base is Python {m.group(1)}.{m.group(2)}; rewardkit needs 3.12 or newer")
-    else:
+    for major, minor in re.findall(
+        r"^[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(?:[^\s/]+/)*python:(\d+)\.(\d+)",
+        joined, re.M | re.I,
+    ):
+        if (int(major), int(minor)) < (3, 12):
+            fail("K6", f"verifier base is Python {major}.{minor}; rewardkit needs 3.12 or newer")
+    if not fails_for("K6"):
         ok("K6", "verifier base Python 3.12 or newer (or not a python:X.Y image)")
 
 

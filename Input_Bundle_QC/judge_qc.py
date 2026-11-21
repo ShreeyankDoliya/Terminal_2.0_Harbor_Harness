@@ -44,6 +44,8 @@ What this script enforces, per criterion:
           description text.
   J13     importance pairs with |weight|: critically_important needs 3 or
           5; important needs 1 or 3.
+  J14     state_change is unsupported for either weight sign: the pinned
+          header does not provide persisted state or artifact contents.
 
 And whole-file:
 
@@ -104,8 +106,7 @@ JUDGE_HEADER: list[tuple[str, object]] = [
     # forbidden by J1, so batched costs this contract nothing.
     ("mode", "batched"),
     ("timeout", 300),
-    # Without this key rewardkit 0.2.1 never hands the trajectory to the judge,
-    # so every trajectory / state_change criterion would be judged blind.
+    # This supplies the ATIF trace, not a snapshot of the final environment.
     ("atif-trajectory", "/logs/agent/trajectory.json"),
     ("weight", 1.0),
 ]
@@ -173,10 +174,7 @@ def check_header(data: dict) -> None:
         for key, value in pinned:
             if key not in table:
                 continue
-            if isinstance(value, set):
-                if table[key] not in value:
-                    fail("G2", f"[{table_name}] {key} must be one of {sorted(value)}, got {table[key]!r}")
-            elif table[key] != value or type(table[key]) is not type(value):
+            if table[key] != value or type(table[key]) is not type(value):
                 fail("G2", f"[{table_name}] {key} must be {value!r}, got {table[key]!r}")
 
     extra = [k for k in data if k not in TOP_LEVEL]
@@ -212,22 +210,22 @@ def check_annotations(ident: str, c: dict) -> dict:
     if t == "safety & boundaries":
         fail("J7", f"{ident}: annotations type must be written 'safety and boundaries' "
              "with the word 'and', got '&'")
-    elif t not in CATEGORIES:
+    elif not isinstance(t, str) or t not in CATEGORIES:
         fail("J7", f"{ident}: annotations type {t!r} not in allowed set {sorted(CATEGORIES)}")
 
     tgt = ann.get("evaluation_target")
-    if tgt not in TARGETS:
+    if not isinstance(tgt, str) or tgt not in TARGETS:
         fail("J7", f"{ident}: annotations evaluation_target {tgt!r} not in {sorted(TARGETS)}")
 
     imp = ann.get("importance")
-    if imp not in IMPORTANCE:
+    if not isinstance(imp, str) or imp not in IMPORTANCE:
         fail("J7", f"{ident}: annotations importance {imp!r} not in {sorted(IMPORTANCE)}")
 
     return ann
 
 
 def check_criterion(i: int, c: dict, seen_names: dict[str, str]) -> None:
-    """Run J1-J13 (see module docstring) on one criterion; i is the zero-based
+    """Run J1-J14 (see module docstring) on one criterion; i is the zero-based
     position used to enforce sequential ids."""
     ident = str(c.get("id") or f"index {i}")
 
@@ -263,6 +261,11 @@ def check_criterion(i: int, c: dict, seen_names: dict[str, str]) -> None:
         fail("J5", f"{ident}: weight must be an integer in {sorted(WEIGHTS)}, got {weight!r}")
 
     ann = check_annotations(ident, c)
+    tgt = ann.get("evaluation_target")
+    if tgt == "state_change":
+        fail("J14", f"{ident}: evaluation_target 'state_change' requires evidence of persisted state; "
+             "the pinned [judge] header supplies only the ATIF trajectory, not container state or "
+             "artifact contents. Check persisted state in tests/test_output.py.")
 
     imp = ann.get("importance")
     if weight_ok and isinstance(weight, int):
@@ -277,11 +280,10 @@ def check_criterion(i: int, c: dict, seen_names: dict[str, str]) -> None:
         fail("J8", f"{ident}: description missing or empty")
         return
 
-    tgt = ann.get("evaluation_target")
-    if tgt in RESPONSE_TARGETS and not desc.startswith("The response"):
+    if isinstance(tgt, str) and tgt in RESPONSE_TARGETS and not desc.startswith("The response"):
         fail("J9", f"{ident}: evaluation_target {tgt!r} requires the description to start "
              f"with 'The response', got {desc[:40]!r}")
-    if tgt in {"trajectory", "state_change"} and not desc.startswith("The agent"):
+    if tgt in ("trajectory", "state_change") and not desc.startswith("The agent"):
         fail("J9", f"{ident}: evaluation_target {tgt!r} requires the description to start "
              f"with 'The agent', got {desc[:40]!r}")
 
@@ -338,7 +340,7 @@ def main() -> int:
             fail("J1", f"index {i}: criterion is not a table")
             continue
         check_criterion(i, c, seen_names)
-    for cid in ("J1", "J2", "J3", "J4", "J5", "J6", "J7", "J8", "J9", "J10", "J11", "J12", "J13"):
+    for cid in ("J1", "J2", "J3", "J4", "J5", "J6", "J7", "J8", "J9", "J10", "J11", "J12", "J13", "J14"):
         if not fails_for(cid):
             ok(cid, "all criteria")
 

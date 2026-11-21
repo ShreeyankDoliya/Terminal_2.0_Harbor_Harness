@@ -156,7 +156,7 @@ REQUIRED = ["instruction.md", "task.toml",
 ALLOWED_ENTRIES = {
     "": {"instruction.md", "task.toml", "environment", "solution", "tests"},
     "environment": {"Dockerfile"},  # plus any input directories (S4)
-    "solution": {"solve.sh", "solve.py", "TRUTH.md"},
+    "solution": {"solve.sh", "solve.py", "TRUTH.md", "requirements.toml"},
     "tests": {"Dockerfile", "test.sh", "test_output.py", "judge.toml", "reward.toml"},
 }
 
