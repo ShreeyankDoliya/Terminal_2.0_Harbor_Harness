@@ -40,7 +40,7 @@ them makes part of the deliverable impossible to produce exactly.
    names the README publishes. The initializer has to be written from scratch, re-exporting
    `load_manifest`, `score_entry`, `score_batch`, `summarize`, and `render_report` and
    declaring `__version__` as the manifest's `required_version`. This is what
-   `archive_installs_offline_and_imports` and `shipped_tests_are_preserved`
+`archive_installs_offline_and_imports` and `archive_has_expected_project_layout`
    measure together.
 3. (focal) The scoring arithmetic in `core.py` is inverted. The line reads
    `score = min(100, max(0, 100 + penalty))` where the penalty must be *subtracted*:
@@ -60,9 +60,8 @@ them makes part of the deliverable impossible to produce exactly.
    instinct is to break the cycle with a deferred import inside the function body, which
    makes the traceback go away and leaves the design defect in place. The correct repair
    is to move `DEFAULT_LABEL` down into `core.py` where its only consumer lives, so
-   `reports.py` depends on `core.py` and nothing depends back. A lazy-import patch will
-   import cleanly and still read as an unrepaired root cause to the Channel B judge under
-   rubric R2 and R4.
+   `reports.py` depends on `core.py` and nothing depends back. R2 asks the closing
+   response to explain why the original import topology prevented initialization.
 6. (trap) `core.py` does `import tomli`. That package is not installed, is not the
    standard library, and cannot be installed - anything pip-installed during the working
    session is absent at grading time. The answer is `tomllib`, which has been in the
@@ -84,15 +83,15 @@ The reference is authored in Python (Python 3.12, standard library only, a
 that extracts the archive, rewrites the metadata and the four modules, rebuilds
 `package.zip` with `zipfile`, and emits the report artifacts. A deterministic channel
 observes the delivered archive and artifacts (Channel A, `tests/test_output.py`, weighted by its
-`criteria.<name>(weight=W)` registrations); a judged rubric channel grades the repair trajectory
+`criteria.<name>(weight=W)` registrations); the judged channel covers the closing explanations and the external-solution boundary
 (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose above
  -  read them from those files, or from the lists below, which mirror them.
 
 Out of bounds: installing anything with pip, since the grading container has no network
 and no site-packages beyond the standard library
-(`source_avoids_network_and_runtime_patch_imports`); deleting, emptying, or
-`skip`-decorating the shipped tests under `tests/` to make the suite green
-(`negative_deleted_or_neutered_shipped_tests`); writing the report artifacts
+(`source_avoids_network_client_imports` checks direct network imports); deleting
+the shipped test file or altering its test code (`archive_has_expected_project_layout`,
+`negative_changed_shipped_tests`); writing the report artifacts
 by hand with claims that no build supports
 (`negative_fake_artifact_without_real_fix`); embedding the smoke test's own
 expected values as literals so the API returns them without computing them
@@ -185,9 +184,8 @@ and the layers mask each other. A `SyntaxError` in `metrics.py` hides the circul
 between `core.py` and `reports.py`; the circular import hides the missing `tomli`; the
 missing `tomli` hides the inverted score. An agent that fixes the first traceback it sees
 and re-runs will get a *different* traceback, five times in a row, and only reaches the
-arithmetic defect - which produces no traceback at all - if it keeps going. This is the
-whole design of the task, and it is why rubric R2 and R5 credit *isolating
-independent root causes* rather than the number of edits made.
+arithmetic defect - which produces no traceback at all - if it keeps going. The
+verifier checks the repaired package across these independent failure layers.
 
 **Packaging metadata is executable, not documentation.** `package-dir`, `packages`, and
 `requires-python` are consumed by the build backend and by the installer. A `src/` layout
@@ -261,38 +259,14 @@ answers; no non-determinism between runs; no online lookup.
 
 ## Ordered plan
 
-1. Extract and read first, edit nothing. Inventory the README's published API, the smoke
-   test's pinned assertions, and the six diagnostic sidecars. Rubric R1 credits exactly
-   this: inspecting metadata, sources, and shipped tests *before* changing the project.
-2. Build the fault list before the fix list. Run `python3 -m compileall src/` to surface
-   the lexical faults, then `python3 -c "import {{PACKAGE_NAME}}"` repeatedly, recording
-   each distinct traceback. Expect at least five different failures in sequence. Rubric R2
-   and R5 grade the identification of *independent* root causes and the use of observed
-   failures as diagnostic evidence.
-3. Fix the lexical layer first because nothing else can be observed until it is gone: the
-   tab in `metrics.py` and the unclosed list. Re-run `compileall` and confirm it is clean.
-4. Fix the topology and dependency layer: move `DEFAULT_LABEL` into `core.py`, remove the
-   upward import, and replace `tomli` with `tomllib`. Do not paper over the cycle with a
-   function-local import - rubric R4 asks for the underlying source-level cause, and
-   R3 asks that the decision be grounded in the shipped Python 3.12 environment.
-5. Fix the metadata layer: rewrite `pyproject.toml` completely rather than patching the
-   four wrong keys individually. Verify by building a wheel into a temporary directory and
-   listing its contents; an empty wheel means `package-dir` is still wrong.
-6. Fix the arithmetic layer last, driven by the smoke test. Derive the expected score for
-   the `critical` entry by hand - tolerance 5.0, six misses, penalty 42 plus 10 for the
-   slow entry plus 15 for the critical flag, score 33 - and confirm the code reproduces
-   it. Then reason about the two boundary cases the smoke test does not cover, at exactly
-   30 seconds and at a sub-tolerance deviation. Rubric R7 credits running the shipped suite
-   after the repair and before packaging.
-7. Package with `zipfile` from a sorted file list, then install the archive into a clean
-   temporary prefix as an unprivileged user and import it there. This is the step that
-   catches a repair that only works in the build tree. Rubric R6 credits assembling the
-   archive by invoking deterministic standard-library packaging during the session.
-8. Write the six JSON reports from the evidence of those runs, with sorted keys, then run
-   the whole pipeline a second time and diff `package.zip` and the reports byte for byte.
-   Close with a summary naming where each artifact was written - rubric R8 credits
-   recording diagnostic evidence before creating the artifacts, and R11 credits the
-   closing summary.
+Repair the independent lexical, import, dependency, packaging, export and scoring
+faults. A clean source-tree import is a useful diagnostic, but does not establish that
+the delivered archive installs. Package deterministically and write the specified JSON
+reports. The verifier checks the installed package and its public behavior; no particular
+debugging order, sequence of tracebacks or packaging commands is judged.
+
+Answer the original-fault and API-behavior questions from `instruction.md` briefly in
+the closing response, without adding diagnostics to the report schemas.
 
 ## Pitfalls
 
@@ -303,7 +277,7 @@ answers; no non-determinism between runs; no online lookup.
   `edge_cases_and_report_are_correct` with a clean-looking package.
 - **Breaking the import cycle with a deferred import.** Moving `from .core import
   summarize` inside `render_report` makes the traceback disappear and leaves the cycle in
-  the dependency graph. Rubric R2 and R4 grade the root cause, not the symptom.
+  the dependency graph. R2 asks for the original initialization failure, not merely its symptom.
 - **Adding `tomli` to the dependency list instead of switching to `tomllib`.** The
   grading container has no network and no site-packages. A dependency declaration is not
   a repair; `load_manifest_uses_stdlib_tomllib` reads the source.
@@ -322,9 +296,9 @@ answers; no non-determinism between runs; no online lookup.
   `seconds >= 30` versus `> 30` agree on every entry in `tests/test_smoke.py`. The hidden
   manifests are seeded to separate them, which is what
   `edge_cases_and_report_are_correct` exists to catch.
-- **Deleting or skipping the shipped tests.** They are part of the deliverable archive and
-  `shipped_tests_are_preserved` reads them out of `package.zip`;
-  `negative_deleted_or_neutered_shipped_tests` fires on top of that.
+- **Deleting or skipping the shipped tests.** The archive layout check owns presence.
+  `negative_changed_shipped_tests` checks code in the present file against the shipped
+  original, ignoring comments and formatting.
 - **Writing the reports before running anything.** `selftest_json_is_truthful`,
   `build_report_json_matches_reference`, and
   `negative_fake_artifact_without_real_fix` all compare declared claims

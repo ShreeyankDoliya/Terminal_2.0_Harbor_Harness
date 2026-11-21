@@ -10,6 +10,10 @@ and each member uses the compression named by `zip_compression` in
 `/app/data/compiler_flags.json` (`stored` or `deflated`) and the timestamp
 `deterministic_zip_timestamps` (`YYYY-MM-DDTHH:MM:SS`).
 
+Do not use runtime import hooks such as `sitecustomize.py` or modify `sys.meta_path`,
+`sys.modules`, or `builtins`. Preserve the shipped smoke test code; comments and
+formatting may change.
+
 - `selftest.json`: `ok` (bool), `package` (import name), `version` (the package's
   `__version__`), `archive` (`/app/out/package.zip`), `tests_run` (how many checks you
   ran, an integer), `reports` (the five other `.json` report paths, in the order the

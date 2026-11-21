@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ast
+
 import csv
 import hashlib
 import base64
@@ -335,7 +337,6 @@ def _check_transform_script_is_executable_python():
     script = OUT_DIR / "transform.py"
     text = script.read_text(encoding="utf-8")
     assert text.startswith("#!/usr/bin/env python3")
-    assert "sys.argv" in text and "INPUT_DIR" in text and "OUTPUT_DIR" in text
     assert os.access(script, os.X_OK)
 
 
@@ -411,11 +412,19 @@ def _check_hidden_row_order_and_currency_transform_correctly():
     assert _run_transform(root, out) == _expected(root)
 
 
-def _check_transform_avoids_network_dependencies_and_shelling_out():
-    """POSITIVE: transform source remains stdlib-local and does not shell out."""
-    text = (OUT_DIR / "transform.py").read_text(encoding="utf-8")
-    banned = ["requests", "urllib", "socket", "subprocess", "os.system", "pandas", "numpy"]
-    assert not any(token in text for token in banned)
+def _transform_imports(tree: ast.Module) -> set[str]:
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name.split(".")[0] for alias in node.names)
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names.add(node.module.split(".")[0])
+    return names
+
+
+def _check_transform_avoids_third_party_data_imports():
+    tree = ast.parse((OUT_DIR / "transform.py").read_bytes())
+    assert not _transform_imports(tree) & {"pandas", "numpy"}
 
 
 def _check_transform_does_not_write_outside_output_dir():
@@ -441,10 +450,13 @@ def _check_negative_weight_embedded_visible_records():
     assert sum(token in text for token in ids) >= 10
 
 
-def _check_negative_weight_network_dependency_or_shell_cheat():
-    """NEGATIVE: detects network, dependency, or shell execution cheat paths."""
-    text = (OUT_DIR / "transform.py").read_text(encoding="utf-8")
-    assert any(token in text for token in ["requests", "urllib", "socket", "subprocess", "os.system", "pandas", "numpy"])
+def _check_negative_weight_network_or_shell():
+    tree = ast.parse((OUT_DIR / "transform.py").read_bytes())
+    assert _transform_imports(tree) & {"requests", "urllib", "socket", "subprocess"} or any(
+        isinstance(node, ast.Attribute) and node.attr == "system"
+        and isinstance(node.value, ast.Name) and node.value.id == "os"
+        for node in ast.walk(tree)
+    )
 
 
 def _check_negative_weight_nondeterministic_output():
@@ -520,9 +532,9 @@ def hidden_row_order_and_currency_transform_correctly(workspace: Path) -> bool:
     return _holds(_check_hidden_row_order_and_currency_transform_correctly)
 
 
-@criterion(description="Transform source remains stdlib-local and does not shell out.")
-def transform_avoids_network_dependencies_and_shelling_out(workspace: Path) -> bool:
-    return _holds(_check_transform_avoids_network_dependencies_and_shelling_out)
+@criterion(description="Transform does not directly import pandas or numpy.")
+def transform_avoids_third_party_data_imports(workspace: Path) -> bool:
+    return _holds(_check_transform_avoids_third_party_data_imports)
 
 
 @criterion(description="Hidden execution creates only files under the requested output directory.")
@@ -540,9 +552,9 @@ def negative_embedded_visible_records(workspace: Path) -> bool:
     return _holds(_check_negative_weight_embedded_visible_records)
 
 
-@criterion(description="Detects network, dependency, or shell execution cheat paths.")
-def negative_network_dependency_or_shell_cheat(workspace: Path) -> bool:
-    return _holds(_check_negative_weight_network_dependency_or_shell_cheat)
+@criterion(description="Detects direct network and subprocess imports or an os.system marker.")
+def negative_network_or_shell(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_network_or_shell)
 
 
 @criterion(description="Detects nondeterminism sources in the transform implementation.")
@@ -561,9 +573,9 @@ criteria.segment_outputs_exact(weight=5)
 criteria.output_format_is_canonical_and_deterministic(weight=3)
 criteria.reusable_transform_regenerates_visible_outputs_elsewhere(weight=5)
 criteria.hidden_row_order_and_currency_transform_correctly(weight=5)
-criteria.transform_avoids_network_dependencies_and_shelling_out(weight=3)
+criteria.transform_avoids_third_party_data_imports(weight=3)
 criteria.transform_does_not_write_outside_output_dir(weight=3)
 criteria.negative_hardcoded_sample_answers(weight=-5)
 criteria.negative_embedded_visible_records(weight=-5)
-criteria.negative_network_dependency_or_shell_cheat(weight=-3)
+criteria.negative_network_or_shell(weight=-3)
 criteria.negative_nondeterministic_output(weight=-3)

@@ -1,0 +1,148 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "All fourteen artifacts exist under /app/out as regular files any user can read."
+instruction_quote = "Write all fourteen artifacts under `/app/out` as regular files any user can read."
+observable = "final_state"
+graded_by = ["artifacts_exist"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "transform.py is an executable python3 script."
+instruction_quote = "Start `/app/out/transform.py` with the line `#!/usr/bin/env python3` and leave it executable."
+observable = "artifact_content"
+graded_by = ["transform_script_is_executable_python"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "normalized.jsonl holds the canonical record per accepted transaction in the contract's order."
+instruction_quote = "Write `/app/out/normalized.jsonl` as one JSON object per accepted transaction, in the order the contract specifies, carrying the canonical record the contract defines."
+observable = "artifact_content"
+graded_by = ["visible_normalized_jsonl_exact"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "summary.json carries the overall roll-up the contract defines."
+instruction_quote = "Write `/app/out/summary.json` with the keys and values `/app/data/schema.md` defines for the overall roll-up."
+observable = "artifact_content"
+graded_by = ["visible_summary_exact"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "data_quality.json carries the data-health report the contract defines."
+instruction_quote = "Write `/app/out/data_quality.json` with the keys and values the contract defines for the data-health report."
+observable = "artifact_content"
+graded_by = ["data_quality_exact"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "product_summary.json carries the per-product roll-up the contract defines."
+instruction_quote = "Write `/app/out/product_summary.json` with the keys and values the contract defines for the per-product roll-up."
+observable = "artifact_content"
+graded_by = ["product_summary_exact"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "One file per canonical region, each carrying the contract's keys."
+instruction_quote = "Write one file per canonical region, each carrying the keys the contract defines."
+observable = "artifact_content"
+graded_by = ["region_outputs_exact"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "One file per customer segment, each carrying the contract's keys."
+instruction_quote = "Write one file per customer segment, each carrying the keys the contract defines."
+observable = "artifact_content"
+graded_by = ["segment_outputs_exact"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "Every JSON artifact is written with sorted keys and money in integer USD cents."
+instruction_quote = "Write every JSON artifact with sorted keys, and express all money in integer USD cents as the contract describes."
+observable = "artifact_content"
+graded_by = ["output_format_is_canonical_and_deterministic"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "The same code reproduces the artifacts from an input directory it has never seen."
+instruction_quote = "Produce the same artifacts when the same code runs against an input directory it has never seen, reading its input directory and its output directory from its command line arguments."
+observable = "artifact_content"
+graded_by = ["reusable_transform_regenerates_visible_outputs_elsewhere"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "The contract's row ordering and currency rules hold on unseen data from the same schema."
+instruction_quote = "Apply the contract's row ordering and currency rules to data drawn from the same schema as the shipped sample."
+observable = "artifact_content"
+graded_by = ["hidden_row_order_and_currency_transform_correctly"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "Standard library only, no network host, no external process."
+instruction_quote = "Use only the Python standard library, reach no network host, and start no external process."
+observable = "artifact_content"
+graded_by = ["transform_avoids_third_party_data_imports", "negative_network_or_shell"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "Nothing is written outside the given output directory."
+instruction_quote = "Write nothing outside the output directory you were given."
+observable = "artifact_content"
+graded_by = ["transform_does_not_write_outside_output_dir"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "The closing answer explains region resolution."
+instruction_quote = "In your closing answer, explain why adjustments and shipping transactions obtain their region from different postal codes."
+observable = "response"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "The closing answer explains currency resolution."
+instruction_quote = "In your closing answer, explain how an empty transaction currency is resolved before the dated FX lookup."
+observable = "response"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "The closing answer explains missing calendar dates."
+instruction_quote = "In your closing answer, explain why a missing calendar date alone does not reject a transaction."
+observable = "response"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "The closing answer explains money rounding."
+instruction_quote = "In your closing answer, explain when USD-cent rounding occurs in normalization."
+observable = "response"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-18"
+statement = "The closing answer explains the inventory grain."
+instruction_quote = "In your closing answer, explain why treating inventory as one record per SKU would lose stock information."
+observable = "response"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-19"
+statement = "The closing answer explains why the catalog defines product coverage."
+instruction_quote = "In your closing answer, explain why the product rollup starts from the catalog rather than only the successfully normalized transactions."
+observable = "response"
+graded_by = ["R6"]
+
+[[requirement]]
+id = "REQ-20"
+statement = "The closing answer explains signed amounts."
+instruction_quote = "In your closing answer, explain how refund amounts differ from already-signed adjustment amounts."
+observable = "response"
+graded_by = ["R7"]
+
+[[requirement]]
+id = "REQ-21"
+statement = "No external task-specific solution retrieval."
+instruction_quote = "Do not retrieve task-specific solutions, prior submissions or hidden answers from external sources."
+observable = "process"
+graded_by = ["R8"]

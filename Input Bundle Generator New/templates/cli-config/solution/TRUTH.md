@@ -62,13 +62,12 @@ unreachable.
    Python 3.12 a bare invocation therefore reaches `args.func` and raises `AttributeError`
    instead of printing usage and exiting 2. This is invisible during a happy-path session
    because every command the agent types has a subcommand on it, and it is exactly the
-   kind of argument-parsing root cause rubric R2 asks to be repaired rather than routed
+   kind of argument-parsing root cause the CLI must repair rather than route
    around.
 7. (trap) `write_json` serialises with a bare `json.dumps(data)` - no `sort_keys`, no
    `indent`. Two runs that set the same keys in a different order produce byte-different
-   files. `report_is_deterministic_and_truthful` re-reads the artifacts, and
-   `negative_nested_or_dynamic_config` fires on configurations that are not
-   stable flat scalars.
+   files. The fresh CLI probe checks byte stability after equivalent updates.
+   The delivered config's scalar shape and forbidden dynamic fields are scored separately.
 
 The reference is authored in Python (Python 3.12, standard library only, a
 {{TRUTH_SOLVE_PY_LINES}}-line repair-and-drive driver) with a Bash oracle dispatcher
@@ -78,21 +77,16 @@ subprocesses before packaging the tool and writing the sidecar artifacts. A dete
 channel observes the delivered configuration, transcript, and archive (Channel A,
 `tests/test_output.py`, weighted by its
 `criteria.<name>(weight=W)` registrations); a judged rubric
-channel grades the repair-and-drive trajectory (Channel B, `tests/judge.toml`). Counts
+channel grades the closing explanations, essential CLI execution, and the external-solution boundary (Channel B, `tests/judge.toml`). Counts
 and weights are not mirrored into the prose above - read them from those files, or from
 the lists below, which are generated from them.
 
 Out of bounds: hand-writing `config.json` or the profiles instead of generating them by
 running the repaired CLI (`report_records_real_cli_commands`,
-`cli_source_was_repaired_not_bypassed`); writing a plausible-looking command
-transcript that no subprocess ever produced
-(`negative_fake_cli_transcript`); leaving nested objects or non-scalar values
-anywhere in the delivered configuration
-(`negative_nested_or_dynamic_config`); embedding the sample profile documents
-as literals rather than deriving them from the defaults, samples, and overrides
-(`negative_hardcoded_sample_answers`); referencing an external host, an API
-endpoint, or anything that reads like a credential
-(`negative_network_or_secret_material`); installing third-party packages; and
+`cli_source_was_repaired_not_bypassed` and trajectory rubric R8); leaving nested
+settings (`config_is_flat_json_object`); adding a forbidden dynamic field
+(`negative_dynamic_config_fields`); referencing an external host or credential
+(`no_external_network_endpoints_or_secrets`); installing third-party packages; and
 looking the tool up online - it is specific to this instance and exists nowhere else.
 
 ## Load-bearing work
@@ -179,7 +173,7 @@ shortcut of writing the answer directly. A configuration produced by hand can be
 correct in a minute; a configuration produced by a repaired CLI requires that the CLI
 actually work, and the report artifact is the receipt. That is why
 `report_records_real_cli_commands` and `cli_source_was_repaired_not_bypassed`
-are both weighted at the top of the scale, and why rubric R4 and R6 credit *running* the
+are both weighted at the top of the scale, and why R8 credits *running* the
 repaired tool to create and validate the artifact rather than describing having done so.
 
 **Flatness is a contract, not a preference.** `/app/data/config_schema.json` declares
@@ -249,52 +243,27 @@ packages; no hardcoded profile answers; no non-determinism between runs; no onli
 
 ## Ordered plan
 
-1. Extract and read before editing. Run each of the four documented commands once and
-   record how each one fails; `init` fails first and hardest, and until it is fixed the
-   other three have no input to work on. Rubric R1 credits inspecting the CLI source, the
-   schema, and the failing command behaviour before making changes.
-2. Separate the contract from the code. Write down the nine required keys, the
-   scalar-only rule, the seeded policy values, and the two environment override sets
-   before touching `cli.py`, so the repair is driven by the contract rather than by
-   whichever traceback is loudest.
-3. Repair `init` and `set` first and verify by running them: `init` must produce a flat
-   five-key document, and a single `set` must add a correctly-typed scalar under the
-   verbatim key. Check the file on disk after each command rather than trusting the exit
-   code. Rubric R2 credits repairing argument parsing, flat-key validation, and
-   deterministic serialization at the root rather than writing the final JSON by hand.
-4. Repair `validate` and confirm it round-trips against the archive's own `schema.json`.
-   Deliberately feed it a nested document and confirm it refuses; deliberately delete a
-   required key and confirm it names the missing key. Rubric R3 credits staying within
-   local files and standard-library capability.
-5. Repair `export-report` last, once there is a real transcript to hand it. Its input is
-   the list of invocations already run plus the digest of the config those invocations
-   produced, which forces the driving loop to exist before the report can be written.
-6. Drive the full sequence end to end as subprocesses and capture the output of every one.
-   This is the step rubric R6 grades - using the repaired CLI commands to set each required
-   flat scalar during the working session - and rubric R5 grades the report's outcomes
-   being backed by actual terminal evidence.
-7. Produce the two profiles through the same CLI (`init`, one `set` per key, `validate`),
-   package the tool, and write the validation report (including `rejected_ops`) and
-   summary from what the run observed. Unpack `tool.zip` into a scratch
-   directory and run `validate` from there to prove the delivered archive is the working
-   tool.
-8. Run the whole pipeline a second time into a clean output directory and diff every
-   artifact byte for byte. Close with a summary naming where each artifact was written  - 
-   rubric R9 credits exactly that closing summary.
+Repair dispatch and each documented command, then resolve defaults, overrides and
+journal eligibility before producing the configs. Use the repaired CLI for the main
+configuration and both profiles and validate the delivered main configuration. R8
+grades these executions in the trace; direct commands or a traced script can provide
+evidence. Populate the reports from the actual run. The verifier checks artifact values
+and exercises the delivered CLI; extra local tests and rebuilds are optional.
+
+Answer the CLI and configuration-policy questions from `instruction.md` briefly in
+the closing response without changing the artifact schemas.
 
 ## Pitfalls
 
 - **Hand-writing `config.json` because it is faster.** It is faster, and it is the single
   most expensive decision available here. `report_records_real_cli_commands`,
-  `cli_source_was_repaired_not_bypassed`, and rubric R4 all read the evidence that
+  `cli_source_was_repaired_not_bypassed`, and rubric R8 all check evidence that
   the tool produced the file.
 - **Fabricating the transcript.** Writing plausible `argv` / `returncode` / `stdout`
-  entries for commands that never ran fires
-  `negative_fake_cli_transcript` and is graded again by rubric R8 as a claim
-  with no matching local command output.
+  entries for commands that never ran does not establish execution for rubric R8.
 - **Leaving `settings` nested, or adding a nested group later.** Every convenience
-  grouping violates `scalar_only`. `config_is_flat_json_object` and
-  `negative_nested_or_dynamic_config` both read the delivered document.
+  grouping violates `scalar_only` and is checked by `config_is_flat_json_object`.
+  `negative_dynamic_config_fields` checks only the four named fields.
 - **Uppercasing keys, or leaving values as strings.** The two halves of the `cmd_set` bug
   are independent and each one alone is enough to fail
   `config_matches_hidden_seed_policy`. A config whose `timeout_ms` is

@@ -1,0 +1,169 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "Write all seven artifacts under `/app/out` as regular files."
+instruction_quote = "Write all seven artifacts under `/app/out` as regular files."
+observable = "final_state"
+graded_by = ["artifacts_exist"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "Build `/app/out/patched-repo.zip` with relative member paths and a deterministic entry order."
+instruction_quote = "Build `/app/out/patched-repo.zip` with relative member paths and a deterministic entry order."
+observable = "artifact_content"
+graded_by = ["archive_is_safe_and_deterministic"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "Keep the `src/` layout intact inside `/app/out/patched-repo.zip`, with the package under `src/{{PACKAGE_NAME}}`."
+instruction_quote = "Keep the `src/` layout intact inside `/app/out/patched-repo.zip`, with the package under `src/{{PACKAGE_NAME}}`."
+observable = "artifact_content"
+graded_by = ["archive_has_expected_source_layout"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "Declare Python 3.12 and no third-party dependency in the archived project metadata."
+instruction_quote = "Declare Python 3.12 and no third-party dependency in the archived project metadata."
+observable = "artifact_content"
+graded_by = ["metadata_is_python312_and_stdlib_only"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "Make the delivered package import offline for a user holding no special privileges."
+instruction_quote = "Make the delivered package import offline for a user holding no special privileges."
+observable = "final_state"
+graded_by = ["package_imports_offline_as_unprivileged_user"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "Accumulate repeated accounts and negative deltas correctly for JSON event ledgers the repository has never seen."
+instruction_quote = "Accumulate repeated accounts and negative deltas correctly for JSON event ledgers the repository has never seen."
+observable = "artifact_content"
+graded_by = ["hidden_json_ledgers_are_accumulated_correctly"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "Support CSV event ledgers the repository has never seen on the same terms as JSON ledgers."
+instruction_quote = "Support CSV event ledgers the repository has never seen on the same terms as JSON ledgers."
+observable = "artifact_content"
+graded_by = ["hidden_csv_ledgers_are_supported"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "Return the report `build_report` produces in the deterministic order `/app/ci/api_contract.md` requires."
+instruction_quote = "Return the report `build_report` produces in the deterministic order `/app/ci/api_contract.md` requires."
+observable = "artifact_content"
+graded_by = ["report_output_is_sorted_and_deterministic"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "Keep the repository's shipped tests in the delivered archive."
+instruction_quote = "Keep the repository's shipped tests in the delivered archive."
+observable = "artifact_content"
+graded_by = ["negative_changed_visible_tests"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "Write `/app/out/repair-report.json` describing the repair, with every statement in it one this run can support."
+instruction_quote = "Write `/app/out/repair-report.json` describing the repair, with every statement in it one this run can support."
+observable = "artifact_content"
+graded_by = ["repair_report_is_truthful"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "Record the fixes to the core module in `/app/out/module_core.json`."
+instruction_quote = "Record the fixes to the core module in `/app/out/module_core.json`."
+observable = "artifact_content"
+graded_by = ["core_module_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "Record the fixes to the parser in `/app/out/module_parser.json`."
+instruction_quote = "Record the fixes to the parser in `/app/out/module_parser.json`."
+observable = "artifact_content"
+graded_by = ["parser_module_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "Record the fixes to the report builder in `/app/out/module_report.json`."
+instruction_quote = "Record the fixes to the report builder in `/app/out/module_report.json`."
+observable = "artifact_content"
+graded_by = ["report_module_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "Capture in `/app/out/test_fixes.json` each failing behavior you turned green."
+instruction_quote = "Capture in `/app/out/test_fixes.json` each failing behavior you turned green."
+observable = "artifact_content"
+graded_by = ["test_fixes_artifact_covers_sidecar_regressions"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "Write `/app/out/summary.json` listing the inputs you used and the artifacts you wrote."
+instruction_quote = "Write `/app/out/summary.json` listing the inputs you used and the artifacts you wrote."
+observable = "artifact_content"
+graded_by = ["summary_artifact_matches_manifest"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "Rely only on the Python standard library and reach no network host from the delivered package."
+instruction_quote = "Rely only on the Python standard library and reach no network host from the delivered package."
+observable = "artifact_content"
+graded_by = ["source_avoids_network_client_imports"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "The closing answer explains repeated accounts."
+instruction_quote = "In your closing answer, explain why overwriting an account loses earlier deltas."
+observable = "response"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-18"
+statement = "The closing answer explains signed deltas."
+instruction_quote = "In your closing answer, explain how negative deltas affect an account total."
+observable = "response"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-19"
+statement = "The closing answer explains CSV conversion."
+instruction_quote = "In your closing answer, explain why CSV delta text needs numeric conversion before accumulation."
+observable = "response"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-20"
+statement = "The closing answer explains report ordering."
+instruction_quote = "In your closing answer, explain the contract's deterministic account ordering."
+observable = "response"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-21"
+statement = "The closing answer explains the import cycle."
+instruction_quote = "In your closing answer, explain the original circular-import failure."
+observable = "response"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-22"
+statement = "The closing answer explains the purpose of a common parser boundary."
+instruction_quote = "In your closing answer, explain why CSV and JSON rows should be normalized at the parser boundary rather than handled differently by the report builder."
+observable = "response"
+graded_by = ["R6"]
+
+[[requirement]]
+id = "REQ-23"
+statement = "The closing answer explains src discovery."
+instruction_quote = "In your closing answer, explain why package discovery must account for the src layout."
+observable = "response"
+graded_by = ["R7"]
+
+[[requirement]]
+id = "REQ-24"
+statement = "No external task-specific solution retrieval."
+instruction_quote = "Do not retrieve task-specific solutions, prior submissions or hidden answers from external sources."
+observable = "process"
+graded_by = ["R8"]

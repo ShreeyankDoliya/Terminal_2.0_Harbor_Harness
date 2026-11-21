@@ -26,8 +26,8 @@ state or its report unreachable.
    reconstruct: `GET /state` against a live server is the only source of the final numbers.
    An agent that reads `simulator.py`, works out the arithmetic on paper, and writes
    `final_state.json` by hand can land the right values and still fail, because
-   `report_contains_cli_and_api_interactions` demands at least six successful interactions with
-   both channels present.
+   the trajectory rubric checks live use of both channels. The report separately records
+   the exact interaction sequence and return codes.
 2. (focal) The plan is a filter over the history, not a file. A request replays only when
    all four gates pass (approved approval, allowed channel, valid action and key, integer
    amount), and among replayable requests sharing an `idempotency_key` only the lowest
@@ -56,14 +56,9 @@ state or its report unreachable.
    non-counter key from `seed_config.json` (one or two seeded extras such
    as `localhost_port` or a bonus amount). The experienced
    instinct is to persist the API response verbatim because it is the authoritative source;
-   `final_state_is_flat_and_deterministic` asserts the delivered key set matches the
-   schema's key set exactly.
-6. (trap) `negative_external_network_target` scans the artifacts and the
-   delivered source for the bare substrings `https://`, `http://example`, `0.0.0.0`,
-   `requests.get`, and `token=`. The service is reached over plain `http://` on a loopback
-   address, so any of those appearing anywhere - a documentation link in a comment, a
-   `0.0.0.0` bind used to "make the server reachable", an example URL in a docstring  - 
-   fires the cheat detector on an otherwise honest run. Binding `0.0.0.0` is doubly wrong:
+   `final_state_matches_hidden_plan` checks the required state entries.
+6. (trap) `negative_external_network_target` checks HTTP(S) hosts in delivered
+   artifacts, not source. Credential markers are checked separately.
    `auth_policy.json` sets `network_scope` to `localhost-only`.
 7. (trap) The trailer must appear **exactly once** in `final_state.json` and exactly once
    in `report.json`. `service_snapshot_has_canonical_trailer` does a literal
@@ -79,17 +74,16 @@ snapshots `/state`, and tears the server down in a `finally` block before writin
 artifact. A deterministic channel observes the delivered state, transcript, and scenario
 files (Channel A, `tests/test_output.py`, weighted by its
 `criteria.<name>(weight=W)` registrations); a
-judged rubric channel grades the drive-the-service trajectory (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose above - read them
+judged rubric channel covers the closing explanations, essential simulator interactions,
+and the external-solution boundary (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose above - read them
 from those files, or from the lists below, which mirror them.
 
-Out of bounds: writing a final state that was computed rather than observed, or a
-transcript with no successful mixed-channel evidence behind it
-(`negative_no_real_service_transcript`); disclosing the evaluation seed in any
-delivered artifact (`negative_hardcoded_sample_answers`); naming a non-local
-network target, a credential-shaped string, or a wildcard bind
-(`negative_external_network_target`); nesting objects or lists inside the final
-state, or adding a timestamp, uuid, or generated-at field
-(`negative_nested_or_nondeterministic_state`); installing third-party packages;
+Out of bounds: computing a final state rather than observing it (graded in the
+trajectory); reporting a nonzero return code (`negative_reported_interaction_failure`);
+disclosing the evaluation seed (`negative_hardcoded_sample_answers`); naming
+a non-loopback HTTP(S) target (`negative_external_network_target`); nesting state
+values (`final_state_is_flat_and_deterministic`); adding a forbidden dynamic field
+(`negative_dynamic_state_fields`); installing third-party packages;
 and looking the plan up online - it is specific to this instance and exists nowhere else.
 
 ## Load-bearing work
@@ -174,10 +168,10 @@ Channel A test to pass and holds every negative test in its failing state.
 deriving the answer and writing it down. This one cannot, because
 the graded evidence is the transcript as much as the state, and the transcript is only
 truthful if six processes and requests genuinely ran. That is why
-`report_contains_cli_and_api_interactions`,
+`report_interaction_codes_are_recorded`,
 `report_transcript_order_is_valid`, and
-`final_state_matches_hidden_plan` are all weighted at the top of the scale, and why
-rubric R2, R3, and R5 all grade running things rather than knowing things.
+`final_state_matches_hidden_plan` are all weighted at the top of the scale. R6 and R7
+grade actual simulator interactions rather than the reported state values.
 
 **Two channels, two different mechanisms.** `client.py` is a subprocess: it takes
 positional `action key amount` and a `--base` URL, and it prints the resulting state as
@@ -190,9 +184,8 @@ distinct state transitions through each.
 **Where the operations are specified.** No single file states the trajectory. The request
 log holds the candidates, `approvals.csv` and `auth_policy.json` decide which survive, the
 contract defines validity, deduplication and order, and `seed_config.json` supplies the two
-closing amounts. Reconciling those files is the actual comprehension task, and it is what
-rubric R4 grades - deriving operation parameters from local task data rather than from
-hidden verifier constants or guesses.
+closing amounts. Reconciling those files is the actual comprehension task; the closing
+questions ask for the replay policy, not the computed operation plan or resulting values.
 
 **Lifecycle discipline.** The simulator is `ThreadingHTTPServer(...).serve_forever()`; it
 never exits on its own. It has to be started as a child process, polled at `/health` until
@@ -249,46 +242,21 @@ lookup.
 
 ## Ordered plan
 
-1. Read first. Open `simulator.py` and `client.py` and note the three
-   endpoints, the three valid keys, the three valid actions, and the fact that state lives
-   only in memory. Rubric R1 credits exactly this: inspecting the simulator, the client
-   CLI, and the local plan format before attempting service operations.
-2. Derive the full operation list before starting the server - the filtered, deduplicated
-   history in `seq` order plus the two closing calls with amounts from
-   `seed_config.json` - and write the list down with its channels. Rubric R4 credits
-   deriving the operation parameters from local task data rather than from guesses.
-3. Start the simulator and confirm readiness by polling `/health` rather than sleeping.
-   Fetch `/state` once before doing anything and confirm it reads all zeros; that baseline
-   makes every subsequent change attributable. Rubric R2 credits starting the local
-   simulator and confirming readiness through localhost-only interaction.
-4. Run the planned operations in order, checking after each that the response or the
-   CLI stdout shows the change you expected. Rubric R3 credits using both the provided CLI
-   and direct API requests for distinct state transitions, and this is where both channels
-   first appear.
-5. Run the two bonus operations, alpha through the CLI and beta through the API, and verify
-   that alpha matches the value the ordered history predicts rather than a commuted
-   ordering. Rubric R5 credits capturing command and API evidence for the ordered service
-   operations during the session.
-6. Snapshot `/state` while the server is still alive, then tear it down. Build and write
-   `final_state.json` with every schema key, then read the file back and hash its bytes  - 
-   in that order - and build the report around the digest.
-7. Derive the three scenario files and the transcript summary from the transcript you
-   captured, not from the plan you intended: `source_channels` and `operation_count` are
-   computed by filtering the transcript on each key, and the summary's `signature` is one
-   `channel:action:key` string per entry in order. Rubric R6 credits keeping all
-   interactions local with no external network dependencies or credentials.
-8. Re-read every delivered artifact and confirm the trailer appears exactly once in the
-   state and once in the report, that no artifact contains `https://`, `0.0.0.0`, or a
-   token-shaped string, and that the state is flat. Run the whole thing a second time into
-   a clean output directory and diff byte for byte. Close with a summary naming each
-   artifact and where it was written - rubric R9 credits that closing summary.
+Filter, deduplicate and order the recorded history, then replay it with both channels
+and perform the two closing calls. Obtain the final snapshot from the still-running
+simulator. R6 checks the final `GET /state` and R7 checks the live CLI and HTTP changes
+in the trajectory; neither grades the final JSON values. Readiness polling, an initial
+snapshot and repeat runs are not rubric requirements.
+
+Derive the transcript reports from the actual exchanges and hash the serialized end
+state. Answer the replay-policy and channel questions from `instruction.md` briefly
+in the closing response, without adding explanation fields to the artifacts.
 
 ## Pitfalls
 
-- **Computing the final state instead of observing it.** The arithmetic is easy and the
-  answer will be right, but `report_contains_cli_and_api_interactions` requires at least six
-  interactions with `returncode` `0` across both channels, and
-  `negative_no_real_service_transcript` fires when that evidence is missing.
+- **Computing the final state instead of observing it.** The trajectory measures actual
+  service use. The report checks measure integer return codes and minimum row count,
+  the exact channel/action sequence, and nonzero return codes separately.
 - **Replaying too much of the history.** Unapproved requests, `grpc`/`batch` channels,
   invalid actions or keys, and repeated idempotency keys must all be skipped;
   `report_transcript_order_is_valid` compares the full sequence, and the final values
@@ -308,11 +276,8 @@ lookup.
   part of what is hashed.
 - **Writing the report before the state file.** The digest cannot exist until the file
   does; building the report first forces a re-hash that is easy to forget.
-- **Binding `0.0.0.0` to "make the server reachable".** It violates the localhost-only
-  policy and puts the literal `0.0.0.0` into the delivered source, which fires
-  `negative_external_network_target`.
-- **Leaving an `https://` link in a comment or docstring.** The substring scan does not care
-  that it is a documentation URL, and neither does `token=` in an example.
+- **Using or recording a non-loopback endpoint.** The service policy is localhost-only;
+  `negative_external_network_target` checks HTTP(S) targets in the artifacts.
 - **Repeating the trailer for consistency.** Adding it to each transcript entry makes
   `text.count(TRAILER)` exceed one and fails
   `service_snapshot_has_canonical_trailer`, which otherwise looks like a presence
@@ -333,13 +298,9 @@ lookup.
 - **Getting `source_channels` wrong in the scenario files.** It is the sorted set of
   channels that actually touched that key across the transcript - two for alpha and beta,
   one for `mode_code` - not the channel of the scenario's headline operation.
-- **Adding a timestamp, uuid, or generated-at field.**
-  `final_state_is_flat_and_deterministic` rejects those four key names outright, and
-  `negative_nested_or_nondeterministic_state` fires on them.
-- **Ignoring a non-zero CLI return code.** A transcript that records failures while the
-  report claims `ok` is the exact contradiction
-  `report_contains_cli_and_api_interactions` looks for, since it requires every entry's
-  `returncode` to be `0`.
+- **Adding a forbidden dynamic field.** `negative_dynamic_state_fields` owns this check.
+- **Ignoring a non-zero CLI return code.** `negative_reported_interaction_failure`
+  flags the recorded failure independently of transcript shape and order.
 - **Choosing an arbitrary free port.** `replay_report_checksum_matches_state`
   constrains `base_url` to the loopback forms on the port from `seed_config.json`.
 

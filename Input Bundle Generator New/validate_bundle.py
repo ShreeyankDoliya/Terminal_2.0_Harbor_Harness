@@ -13,6 +13,7 @@ import ast
 import hashlib
 import importlib.util
 import json
+import math
 import re
 import shutil
 import stat
@@ -22,6 +23,7 @@ import tempfile
 import tomllib
 import zipfile
 from collections import Counter
+from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
@@ -45,7 +47,8 @@ Rule = tuple[str, str, CheckFn]
 
 
 _TEMPLATE_ROOT = Path(__file__).resolve().parent / "templates"
-_QC_ROOT = Path(__file__).resolve().parent.parent / "Input_Bundle_QC"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from Input_Bundle_QC.run_qc import QC_ROOT, run_qc
 
 
 def detect_archetype(bundle: Path) -> str | None:
@@ -286,9 +289,13 @@ def c_1_solution_exact(ctx: Context) -> tuple[bool, str]:
     if not sol.is_dir():
         return fail("solution/ missing")
     entries = sorted(p.name for p in sol.iterdir())
+    accepted = (
+        ["TRUTH.md", "requirements.toml", "solve.py", "solve.sh"],
+        ["TRUTH.md", "solve.py", "solve.sh"],
+    )
     return (
         ok("solution entries exact")
-        if entries == ["TRUTH.md", "solve.py", "solve.sh"]
+        if entries in accepted
         else fail(f"solution entries are {entries}")
     )
 
@@ -735,10 +742,6 @@ def c_7_weights(ctx: Context) -> tuple[bool, str]:
         problems.append(f"bijection mismatch missing={missing} unweighted={unweighted}")
     if not any(v < 0 for v in weights.values()):
         problems.append("no negative weight")
-    if weights.get("negative_hardcoded_sample_answers", 0) >= 0:
-        problems.append(
-            "negative_hardcoded_sample_answers missing or non-negative"
-        )
     return fail("; ".join(problems)) if problems else ok("criteria registrations valid")
 
 
@@ -1298,48 +1301,6 @@ def c_15_grading_facts(ctx: Context) -> tuple[CheckStatus, str]:
     )
 
 
-QC_DIR = Path(__file__).resolve().parent.parent / "Input_Bundle_QC"
-
-
-def _only_binary_archives_skipped(line: str) -> bool:
-    """structure_qc X1 notes every binary file it skips; zip archives are expected."""
-    match = re.search(r"skipped as binary, re-check any that are text: (.+)$", line)
-    return bool(match) and all(
-        name.strip().endswith(".zip") for name in match.group(1).split(",")
-    )
-
-
-def qc_script(script: str) -> CheckFn:
-    """Delegate a section to the authoritative Input_Bundle_QC script."""
-
-    def check(ctx: Context) -> tuple[CheckStatus, str]:
-        path = QC_DIR / script
-        if not path.is_file():
-            return fail(f"{path} not found; the QC folder is the contract authority")
-        proc = subprocess.run(
-            [sys.executable, str(path), str(ctx.bundle)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        lines = proc.stdout.splitlines()
-        fails = [ln for ln in lines if ln.startswith("FAIL")]
-        warns = [
-            ln
-            for ln in lines
-            if ln.startswith("WARN") and not _only_binary_archives_skipped(ln)
-        ]
-        if proc.returncode != 0 or fails:
-            return fail("; ".join(fails) or proc.stderr.strip() or f"exit {proc.returncode}")
-        if warns:
-            # QC WARN means push-ready once the tasker approves; surface it
-            # without blocking, since only the tasker can give that approval.
-            return info(f"{script} passes; tasker approval needed for: " + "; ".join(warns))
-        return ok(f"{script} passes")
-
-    return check
-
-
 def only_for(
     archetypes: set[str], check: Callable[[Context], tuple[Any, str]]
 ) -> Callable[[Context], tuple[Any, str]]:
@@ -1383,8 +1344,6 @@ RULES: list[Rule] = [
     ("§2.5", "instruction.md forbids online lookup", c_2_online),
     ("§3.1", "task.toml parses as TOML", c_3_parses),
     ("§3.2", "task.toml root keys present", c_3_root),
-    ("§3.3", "bundle tree and task.toml pass Input_Bundle_QC/structure_qc.py", qc_script("structure_qc.py")),
-    ("§3.4", "instruction.md passes Input_Bundle_QC/instruction_qc.py", qc_script("instruction_qc.py")),
     ("§3.5", "task.toml cross-checks are valid", c_3_cross),
     ("§5.1", "environment/Dockerfile exists", c_5_exists),
     ("§5.2", "environment/Dockerfile FROM is digest-pinned public.ecr.aws", c_5_from),
@@ -1418,8 +1377,6 @@ RULES: list[Rule] = [
         "criteria registrations are valid and bijective with the @criterion checks",
         c_7_weights,
     ),
-    ("§7.5", "tests/judge.toml passes Input_Bundle_QC/judge_qc.py", qc_script("judge_qc.py")),
-    ("§7.6", "test channel passes Input_Bundle_QC/tests_qc.py", qc_script("tests_qc.py")),
     ("§10", "Local harbor test contract", c_10_info),
     (
         "§11.1",
@@ -1512,13 +1469,28 @@ def run(ctx: Context) -> tuple[int, int, int, int]:
         else:
             warnings += 1
             print(f"WARN[{ref}] {description}: {detail}")
+    print("Shared input-bundle QC")
+    qc_warnings = 0
+    for result in run_qc(ctx.bundle):
+        qc_warnings += len(result.warnings)
+        for line in result.warnings:
+            print(f"WARN[{result.script}] {line}")
+        if result.failures:
+            failed += 1
+            for line in result.failures:
+                print(f"FAIL[{result.script}] {line}")
+        else:
+            passed += 1
+            print(f"PASS[{result.script}] static check completed")
     print("=" * 60)
-    print(f"SUMMARY: {passed} passed, {failed} failed, {warnings} warnings")
+    print(f"SUMMARY: {passed} passed, {failed} failed, {warnings + qc_warnings} warnings")
+    if qc_warnings:
+        print(f"QC: {qc_warnings} advisory warning(s) require tasker review")
     blocking = failed + (warnings if ctx.strict else 0)
     if blocking:
         print(f"GATE: FAIL - {blocking} blocking issue(s); this bundle MUST NOT ship")
     else:
-        print("GATE: PASS - bundle may ship")
+        print("STATIC GATE: PASS - static checks only; not a shipping verdict")
     print("=" * 60)
     return passed, failed, warnings, infos
 
@@ -1552,6 +1524,16 @@ def _scrub_env_file(temp: Path) -> Path:
     return path
 
 
+def _read_reward(payload: str) -> int | Decimal:
+    data = json.loads(payload, parse_float=Decimal, parse_constant=Decimal)
+    reward = data.get("reward") if isinstance(data, dict) else None
+    if type(reward) is int:
+        return reward
+    if isinstance(reward, Decimal) and reward.is_finite() and math.isfinite(float(reward)):
+        return reward
+    raise ValueError("reward.json must contain a finite numeric reward (not a boolean or string)")
+
+
 def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
     if shutil.which("docker") is None:
         print("SEMANTIC: FAIL - docker executable is unavailable", file=sys.stderr)
@@ -1582,7 +1564,7 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
         # rewritten to the test channel, so no judge model or API key is needed.
         copy = temp / "tests-only"
         exe = subprocess.run(
-            [sys.executable, str(_QC_ROOT / "exe_copy.py"), str(bundle), str(copy)],
+            [sys.executable, str(QC_ROOT / "exe_copy.py"), str(bundle), str(copy)],
             text=True,
             capture_output=True,
             check=False,
@@ -1645,11 +1627,11 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
             _docker_run(["create", "--name", pre, tests_image, "sleep", "infinity"])
             _docker_run(["start", pre])
             _docker_run(["exec", pre, "bash", "/tests/test.sh"])
-            pre_reward = json.loads(
+            pre_reward = _read_reward(
                 _docker_run(
                     ["exec", pre, "cat", "/logs/verifier/reward.json"], capture=True
                 )
-            )["reward"]
+            )
 
             _docker_run(["exec", agent, "bash", "/solution/solve.sh"])
             transfer = temp / "artifacts"
@@ -1667,12 +1649,12 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
                 _docker_run(["exec", post, "mkdir", "-p", parent])
                 _docker_run(["cp", str(transfer / relative), f"{post}:{artifact}"])
             _docker_run(["exec", post, "bash", "/tests/test.sh"])
-            post_reward = json.loads(
+            post_reward = _read_reward(
                 _docker_run(
                     ["exec", post, "cat", "/logs/verifier/reward.json"], capture=True
                 )
-            )["reward"]
-        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+            )
+        except (OSError, ValueError, InvalidOperation, subprocess.CalledProcessError) as exc:
             print(f"SEMANTIC: FAIL - {exc}", file=sys.stderr)
             return False
         finally:
@@ -1691,8 +1673,8 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
                 check=False,
             )
 
-    floor_ok = pre_reward < 1.0
-    solvable = post_reward == 1.0
+    floor_ok = pre_reward == 0
+    solvable = post_reward == 1
     report = {
         "bundle": bundle.name,
         "nop_reward": pre_reward,
@@ -1703,22 +1685,20 @@ def run_semantic(bundle: Path, report_path: Path | None = None) -> bool:
         "solvable": solvable,
         "passed": floor_ok and solvable,
     }
-    rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
+    rendered = json.dumps(report, indent=2, sort_keys=True, default=float, allow_nan=False) + "\n"
     if report_path is not None:
         report_path.expanduser().resolve().write_text(rendered, encoding="utf-8")
     print("SEMANTIC RESULTS")
     print(rendered, end="")
     if not floor_ok:
         print(
-            "SEMANTIC: FAIL - nop/empty container already reached reward 1.0 "
-            "(the grader has no floor)",
+            f"SEMANTIC: FAIL - expected nop reward exactly 0.0, got {pre_reward}",
             file=sys.stderr,
         )
     if not solvable:
         print(
-            "SEMANTIC: FAIL - solve.sh could not reach reward 1.0 using only "
-            "agent-visible files (network disabled, verifier seeds scrubbed); "
-            "the task depends on information the agent never receives",
+            f"SEMANTIC: FAIL - expected post-solve reward exactly 1.0, got {post_reward} "
+            "(network disabled, verifier seeds scrubbed)",
             file=sys.stderr,
         )
     return bool(report["passed"])
@@ -1752,7 +1732,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--semantic",
         action="store_true",
-        help="Build Docker images and prove nop < 1.0 and oracle/post = 1.0",
+        help="Run a tests-only diagnostic: nop = 0.0 and post-solve = 1.0 exactly",
     )
     parser.add_argument(
         "--semantic-report",

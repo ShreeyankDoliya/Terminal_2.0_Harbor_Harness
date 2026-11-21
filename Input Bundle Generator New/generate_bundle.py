@@ -25,8 +25,8 @@ v2.0 changes over v1:
       ``{{CATEGORY_CANONICAL}}``, ``{{SUBCATEGORY}}``,
       ``{{CATEGORY_HUMAN}}``, ``{{SEED_HEX}}``.
 
-The generator remains dependency-free (stdlib only) and never touches paths
-outside ``<out>/<name>/``.  It preserves executable bits on
+The generator remains dependency-free (stdlib only) and stages output under
+``<out>`` before publishing ``<out>/<name>/``. It preserves executable bits on
 ``solution/solve.sh`` and ``tests/test.sh``.
 """
 
@@ -47,6 +47,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import textwrap
 import tomllib
 import zipfile
@@ -55,6 +56,9 @@ from pathlib import Path
 from typing import Any, Iterable, NoReturn, NotRequired, TypedDict, cast
 
 _REPO_ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(_REPO_ROOT.parent))
+from Input_Bundle_QC.run_qc import run_qc
+
 _TEMPLATE_ROOT = _REPO_ROOT / "templates"
 _ARCHETYPE_MANIFEST = "archetype.toml"
 _DEFAULT_ARCHETYPE = "format-recovery"
@@ -2322,22 +2326,56 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
         known = ", ".join(_discover_archetypes()) or "<none>"
         _die(f"unknown archetype '{args.archetype}'; available: {known}")
 
-    subs = _build_substitutions(args)
-
     out_root = Path(args.out).expanduser().resolve()
     if not out_root.is_dir():
         _die(f"--out '{out_root}' is not an existing directory")
 
     target = out_root / args.name
-    if target.exists():
-        if not args.force:
-            _die(
-                f"target '{target}' already exists; use --force to overwrite",
-                code=1,
-            )
-        shutil.rmtree(target)
+    if not args.force and (target.exists() or target.is_symlink()):
+        _die(f"target '{target}' already exists; use --force to overwrite", code=1)
 
-    target.mkdir(parents=True)
+    with tempfile.TemporaryDirectory(dir=out_root, prefix=".ibg-stage-") as staging:
+        candidate = Path(staging) / target.name
+        _render_bundle(template_dir, candidate, args)
+        failures = []
+        for result in run_qc(candidate):
+            for warning in result.warnings:
+                print(f"[generate_bundle] WARNING: {result.script}: {warning}", file=sys.stderr)
+            failures.extend(f"{result.script}: {finding}" for finding in result.failures)
+        if failures:
+            _die("generated bundle failed static QC:\n" + "\n".join(failures))
+        _publish_bundle(candidate, target, args.force)
+    return target
+
+
+def _publish_bundle(candidate: Path, target: Path, force: bool) -> None:
+    if not target.exists() and not target.is_symlink():
+        candidate.rename(target)
+        return
+    if not force:
+        _die(f"target '{target}' already exists; use --force to overwrite", code=1)
+    if target.is_symlink() or not target.is_dir():
+        _die(f"target '{target}' is not a regular directory", code=1)
+
+    backup_dir = Path(tempfile.mkdtemp(dir=target.parent, prefix=".ibg-backup-"))
+    backup = backup_dir / target.name
+    try:
+        target.rename(backup)
+    except OSError:
+        backup_dir.rmdir()
+        raise
+    try:
+        candidate.rename(target)
+    except (OSError, KeyboardInterrupt):
+        backup.rename(target)
+        backup_dir.rmdir()
+        raise
+    shutil.rmtree(backup_dir)
+
+
+def _render_bundle(template_dir: Path, target: Path, args: argparse.Namespace) -> None:
+    subs = _build_substitutions(args)
+    target.mkdir()
 
     source_archives = args.archetype_manifest.get("source_archives", [])
     archive_sources = {
@@ -2404,8 +2442,6 @@ def scaffold_bundle(args: argparse.Namespace) -> Path:
     _embed_shipped_data(target, args.archetype_manifest)
     _write_reward_toml(target)
     _write_truth_md(target, args)
-
-    return target
 
 
 def _run_datagen(

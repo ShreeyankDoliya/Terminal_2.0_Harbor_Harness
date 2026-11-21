@@ -78,18 +78,16 @@ The reference is authored in Python (Python 3.12, standard library only, a
 installs it at `/app/out/derive_report.py` and runs it against `/app/data` and `/app/out`.
 A deterministic channel observes the nine artifacts and reruns the delivered script against
 a reseeded corpus (Channel A, `tests/test_output.py`, weighted by its
-`criteria.<name>(weight=W)` registrations); a judged rubric channel grades the derivation trajectory
+`criteria.<name>(weight=W)` registrations); the judged channel covers the closing explanations and the external-solution boundary
 (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose above
  -  read them from those files, or from the lists below, which mirror them.
 
 Out of bounds: writing the artifact values as literals instead of deriving them
 (`negative_hardcoded_sample_answers`); omitting or emptying the audit, quality,
 region, or segment documents to avoid the harder arithmetic
-(`negative_missing_substantive_sections`); reading anything under `tests/`,
-`/logs/`, or any reward file while solving
-(`negative_reads_tests_or_reward_files`,
-`no_network_dependencies_or_verifier_reads`); importing a third-party package or
-touching the network (`negative_external_dependency_or_network`); and looking
+(checked by the artifact schema and reference comparisons); reading verifier or
+reward files (`negative_reads_tests_or_reward_files`); importing third-party data
+libraries or network clients (`no_network_or_data_dependency_imports`); and looking
 the corpus up online - it is specific to this instance and exists nowhere else.
 
 ## Load-bearing work
@@ -253,40 +251,14 @@ the money path; no output whose bytes vary between runs; no online lookup.
 
 ## Ordered plan
 
-1. Read `schema.md` first and completely, then open every input file and match each
-   contract sentence to the columns that back it. Rubric R1 credits exactly this:
-   inspecting the flat input corpus and the schema contract before producing artifacts.
-2. Transcribe the adjusted-net chain into five explicit lines of pseudocode with the
-   rounding marked at each step, and confirm against the contract that the site adjustment
-   is after the multiplier and the floor is last. This is the single highest-leverage
-   minute in the task.
-3. Implement the conversion and rounding helpers and check them by hand on one transaction,
-   writing out gross, tax, discounted, multiplied, adjusted as five separate numbers.
-   Rubric R3 credits handling joins, signed credits, cents, currency conversion, discounts,
-   and half-up rounding as explicit domain invariants, and rubric R2 credits deriving the
-   artifacts from transaction-level calculations shown or executed during the session.
-4. Build the joins and confirm the direction of each one by printing a single transaction's
-   resolved customer, segment, site, region name, discount code, and site adjustment side
-   by side.
-5. Run the script against `/app/data` and check the internal identities before comparing
-   anything: the region buckets' `transaction_count` must sum to the summary's, and so must
-   the segment buckets'; each bucket's three money totals must sum to the summary's across
-   regions and across segments independently. Rubric R8 credits explaining or recording the
-   checks that support the final report values.
-6. Test the edges deliberately. Feed a transaction whose posted date is not in
-   `calendar.csv` and confirm two things at once - an `unknown` entry in `period_totals`
-   and a quality issue. Feed one whose computed net falls below `minimum_net_cents` and
-   confirm the clamp fires last. Rubric R4 credits validating at least one edge case beyond
-   the visible happy path, and rubric R5 credits accounting for locale, date, and row-order
-   invariants.
-7. Run the script with an explicit input and output directory pair that is not
-   `/app/data` and `/app/out`, and make the file executable and world-readable so an
-   unprivileged user can run it. Rubric R6 credits basing the derivation on local flat
-   inputs through visible standard-library operations, and rubric R7 credits writing every
-   requested artifact through deterministic serialization steps visible in the trajectory.
-8. Run twice into two clean directories, diff all nine artifacts byte for byte, and close
-   with a summary of what was derived and where it was written - rubric R10 credits exactly
-   that closing summary.
+Resolve joins and policy precedence per transaction, then apply the rounded stages in
+contract order. Region and segment totals each reconcile independently to the summary;
+do not add the two views. Useful diagnostic cases include a missing calendar date and
+a net value that hits the final floor. The verifier checks the deliverables and reruns
+the derivation; no diagnostic sequence or scratch run is judged.
+
+Answer the settlement-policy and reporting questions from `instruction.md` briefly in
+the closing response, not by extending any report schema.
 
 ## Pitfalls
 
@@ -330,8 +302,7 @@ the money path; no output whose bytes vary between runs; no online lookup.
 - **Forgetting the trailing newline, or the sorted keys.**
   `canonical_serialization_and_sorted_keys` reads the bytes.
 - **Opening anything under `tests/` "just to check".** It fires
-  `negative_reads_tests_or_reward_files` and is graded again by rubric R9 as
-  bypassing derivation.
+  `negative_reads_tests_or_reward_files` when the check detects such access.
 
 ## Provenance
 

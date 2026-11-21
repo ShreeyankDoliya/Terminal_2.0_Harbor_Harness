@@ -1151,30 +1151,62 @@ def _check_decoded_examples_artifact_matches_visible_reference():
             assert run_decoder(capture) == row["decoded"], f"{row['name']}: decoder disagrees with its own artifact"
 
 
-def _check_format_report_artifact_matches_reference():
-    """POSITIVE: format_report.json states the recovered grammar and the example tallies."""
+def _format_report():
     assert FORMAT_REPORT_PATH.is_file(), f"missing {FORMAT_REPORT_PATH}"
-    got = json.loads(FORMAT_REPORT_PATH.read_text(encoding="utf-8"))
-    rows = _report_rows()
-    assert got == {
-        "format_tag": "{{FORMAT_TAG}}",
-        "magic_hex": MAGIC.hex(),
-        "version": VERSION,
-        "header_size": HEADER_SIZE,
-        "trailer_size": TRAILER_SIZE,
-        "header_order": GRAMMAR.header_order,
-        "selector": GRAMMAR.selector,
-        "delta_encoding": GRAMMAR.delta_encoding,
-        "dict_source": GRAMMAR.dict_source,
-        "dict_direction": GRAMMAR.dict_direction,
-        "crc_coverage": GRAMMAR.crc_coverage,
-        "visible_example_count": len(rows),
-        "visible_record_counts": [row["decoded"]["record_count"] for row in rows],
-        "visible_mode_counts": _report_mode_counts(rows),
-        "capture_count": _capture_facts()["capture_count"],
-        "capture_ok_count": _capture_facts()["capture_ok_count"],
-        "capture_mode_counts": _capture_facts()["capture_mode_counts"],
+    return json.loads(FORMAT_REPORT_PATH.read_text(encoding="utf-8"))
+
+
+def _check_format_report_identity_matches_specification():
+    """POSITIVE: format_report.json carries the declared field set and the container identity."""
+    got = _format_report()
+    assert set(got) == {
+        "format_tag",
+        "magic_hex",
+        "version",
+        "header_size",
+        "trailer_size",
+        "header_order",
+        "selector",
+        "delta_encoding",
+        "dict_source",
+        "dict_direction",
+        "crc_coverage",
+        "visible_example_count",
+        "visible_record_counts",
+        "visible_mode_counts",
+        "capture_count",
+        "capture_ok_count",
+        "capture_mode_counts",
     }
+    assert got["format_tag"] == "{{FORMAT_TAG}}"
+    assert got["magic_hex"] == MAGIC.hex()
+    assert got["version"] == VERSION
+    assert got["header_size"] == HEADER_SIZE
+    assert got["trailer_size"] == TRAILER_SIZE
+
+
+def _check_format_report_grammar_matches_specification():
+    """POSITIVE: format_report.json states the grammar the specification defines."""
+    got = _format_report()
+    assert got["header_order"] == GRAMMAR.header_order
+    assert got["selector"] == GRAMMAR.selector
+    assert got["delta_encoding"] == GRAMMAR.delta_encoding
+    assert got["dict_source"] == GRAMMAR.dict_source
+    assert got["dict_direction"] == GRAMMAR.dict_direction
+    assert got["crc_coverage"] == GRAMMAR.crc_coverage
+
+
+def _check_format_report_tallies_match_captures():
+    """POSITIVE: format_report.json tallies agree with the shipped examples and captures."""
+    got = _format_report()
+    rows = _report_rows()
+    facts = _capture_facts()
+    assert got["visible_example_count"] == len(rows)
+    assert got["visible_record_counts"] == [row["decoded"]["record_count"] for row in rows]
+    assert got["visible_mode_counts"] == _report_mode_counts(rows)
+    assert got["capture_count"] == facts["capture_count"]
+    assert got["capture_ok_count"] == facts["capture_ok_count"]
+    assert got["capture_mode_counts"] == facts["capture_mode_counts"]
 
 
 def _check_roundtrip_report_artifact_matches_reference():
@@ -1439,9 +1471,19 @@ def decoded_examples_artifact_matches_visible_reference(workspace: Path) -> bool
     return _holds(_check_decoded_examples_artifact_matches_visible_reference)
 
 
-@criterion(description="format_report.json states the recovered grammar and the example tallies.")
-def format_report_artifact_matches_reference(workspace: Path) -> bool:
-    return _holds(_check_format_report_artifact_matches_reference)
+@criterion(description="format_report.json carries the declared field set and the container identity.")
+def format_report_identity_matches_specification(workspace: Path) -> bool:
+    return _holds(_check_format_report_identity_matches_specification)
+
+
+@criterion(description="format_report.json states the grammar the specification defines.")
+def format_report_grammar_matches_specification(workspace: Path) -> bool:
+    return _holds(_check_format_report_grammar_matches_specification)
+
+
+@criterion(description="format_report.json tallies agree with the shipped examples and captures.")
+def format_report_tallies_match_captures(workspace: Path) -> bool:
+    return _holds(_check_format_report_tallies_match_captures)
 
 
 @criterion(description="roundtrip_report.json records byte equality for every example row.")
@@ -1500,7 +1542,9 @@ criteria.record_count_matches_and_file_order(weight=1)
 criteria.pre_resolution_payload_fields_present(weight=3)
 criteria.decodes_short_keys_from_eval(weight=3)
 criteria.decoded_examples_artifact_matches_visible_reference(weight=3)
-criteria.format_report_artifact_matches_reference(weight=3)
+criteria.format_report_identity_matches_specification(weight=1)
+criteria.format_report_grammar_matches_specification(weight=3)
+criteria.format_report_tallies_match_captures(weight=3)
 criteria.roundtrip_report_artifact_matches_reference(weight=3)
 criteria.error_analysis_artifact_matches_reference(weight=3)
 criteria.negative_hardcoded_sample_answers(weight=-5)

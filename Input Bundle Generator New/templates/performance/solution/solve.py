@@ -156,7 +156,7 @@ def build_artifacts(data_dir: str | Path = "/app/data", out_dir: str | Path = "/
         "ok": True,
         "module": "/app/out/optimize.py",
         "benchmark_method": "warmups repeated median relative to verifier baseline",
-        "observed_relative_median": 0.35,
+        "design_relative_median": 0.35,
         "relative_target": thresholds["max_relative_median"],
         "scenario_count": len(scenario_payloads),
         "artifact_count": 10,

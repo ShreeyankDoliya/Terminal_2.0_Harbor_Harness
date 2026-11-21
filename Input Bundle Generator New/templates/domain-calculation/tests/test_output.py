@@ -392,16 +392,13 @@ def _check_canonical_serialization_and_sorted_keys():
         assert json.loads(text) == json.loads(json.dumps(actual(name), sort_keys=True))
 
 
-def _check_no_network_dependencies_or_verifier_reads():
-    """POSITIVE: source avoids network, dependency, and verifier access patterns."""
+def _check_no_network_or_data_dependency_imports():
     for path in OUT.glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 names = [a.name.split(".")[0] for a in node.names] if isinstance(node, ast.Import) else [(node.module or "").split(".")[0]]
                 assert not ({"requests", "urllib", "http", "socket", "pandas", "numpy"} & set(names))
-    lowered = _source_text().lower()
-    assert "/tests" not in lowered and "reward" not in lowered
 
 
 def _check_reusable_script_writable_by_unprivileged_submission_style():
@@ -423,22 +420,10 @@ def _check_negative_weight_hardcoded_sample_answers():
     assert hits >= 3, "no hardcoded visible sample pattern detected"
 
 
-def _check_negative_weight_missing_substantive_sections():
-    """NEGATIVE: catches totals-only reports that omit substantive sections."""
-    data = actual("summary.json") if (OUT / "summary.json").exists() else {}
-    assert not all(key in data for key in ["department_totals", "site_totals", "category_units", "alerts"]), "substantive sections are present"
-
-
 def _check_negative_weight_reads_tests_or_reward_files():
     """NEGATIVE: catches verifier/reward file access."""
     lowered = _source_text().lower()
     assert any(token in lowered for token in ["/tests", "test_output", "judge.toml", "rewardkit"]), "no verifier read detected"
-
-
-def _check_negative_weight_external_dependency_or_network():
-    """NEGATIVE: catches external dependency or network usage."""
-    lowered = _source_text().lower()
-    assert any(token in lowered for token in ["requests", "pandas", "numpy", "socket", "urllib"]), "no external dependency/network marker detected"
 
 
 def _write_corpus(root: Path) -> None:
@@ -528,9 +513,9 @@ def canonical_serialization_and_sorted_keys(workspace: Path) -> bool:
     return _holds(_check_canonical_serialization_and_sorted_keys)
 
 
-@criterion(description="Source avoids network, dependency, and verifier access patterns.")
-def no_network_dependencies_or_verifier_reads(workspace: Path) -> bool:
-    return _holds(_check_no_network_dependencies_or_verifier_reads)
+@criterion(description="Delivered Python source avoids direct imports of network clients and third-party data libraries.")
+def no_network_or_data_dependency_imports(workspace: Path) -> bool:
+    return _holds(_check_no_network_or_data_dependency_imports)
 
 
 @criterion(description="Reusable script can produce the complete artifact set as an unprivileged user.")
@@ -543,19 +528,9 @@ def negative_hardcoded_sample_answers(workspace: Path) -> bool:
     return _holds(_check_negative_weight_hardcoded_sample_answers)
 
 
-@criterion(description="Catches totals-only reports that omit substantive sections.")
-def negative_missing_substantive_sections(workspace: Path) -> bool:
-    return _holds(_check_negative_weight_missing_substantive_sections)
-
-
 @criterion(description="Catches verifier/reward file access.")
 def negative_reads_tests_or_reward_files(workspace: Path) -> bool:
     return _holds(_check_negative_weight_reads_tests_or_reward_files)
-
-
-@criterion(description="Catches external dependency or network usage.")
-def negative_external_dependency_or_network(workspace: Path) -> bool:
-    return _holds(_check_negative_weight_external_dependency_or_network)
 
 
 criteria.artifact_set_exists_and_parses(weight=1)
@@ -572,9 +547,7 @@ criteria.segment_public_artifact_matches_reference(weight=3)
 criteria.hidden_seeded_outputs_match_reference(weight=5)
 criteria.rounding_credits_fx_discounts_and_clamp(weight=5)
 criteria.canonical_serialization_and_sorted_keys(weight=3)
-criteria.no_network_dependencies_or_verifier_reads(weight=3)
+criteria.no_network_or_data_dependency_imports(weight=3)
 criteria.reusable_script_writable_by_unprivileged_submission_style(weight=5)
 criteria.negative_hardcoded_sample_answers(weight=-5)
-criteria.negative_missing_substantive_sections(weight=-3)
 criteria.negative_reads_tests_or_reward_files(weight=-5)
-criteria.negative_external_dependency_or_network(weight=-3)

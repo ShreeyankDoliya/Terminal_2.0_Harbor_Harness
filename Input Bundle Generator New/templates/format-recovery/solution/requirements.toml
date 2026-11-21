@@ -1,0 +1,225 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "Write the decoder to `/app/decode.py` as a runnable program."
+instruction_quote = "Write the decoder to `/app/decode.py` as a runnable program."
+observable = "final_state"
+graded_by = ["decoder_exists"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "Write the encoder to `/app/encode.py` as a runnable program."
+instruction_quote = "Write the encoder to `/app/encode.py` as a runnable program."
+observable = "final_state"
+graded_by = ["encoder_exists"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "Print one JSON object to stdout from the decoder and exit 0, with nothing else on stdout."
+instruction_quote = "Print one JSON object to stdout from the decoder and exit 0, with nothing else on stdout."
+observable = "artifact_content"
+graded_by = ["output_is_single_json_object"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "Reproduce the decoding the shipped capture log records for each labelled sample."
+instruction_quote = "Reproduce the decoding the shipped capture log records for each labelled sample."
+observable = "artifact_content"
+graded_by = ["reproduces_labelled_sample_answers"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "Decode raw records that carry a 32 bit payload in captures you will never see."
+instruction_quote = "Decode raw records that carry a 32 bit payload in captures you will never see."
+observable = "artifact_content"
+graded_by = ["decodes_raw_i32_from_eval"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "Decode raw records that carry a 16 bit payload in captures you will never see."
+instruction_quote = "Decode raw records that carry a 16 bit payload in captures you will never see."
+observable = "artifact_content"
+graded_by = ["decodes_raw_i16_from_eval"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "Decode delta records against the running state the specification defines."
+instruction_quote = "Decode delta records against the running state the specification defines."
+observable = "artifact_content"
+graded_by = ["decodes_delta_from_eval"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "Decode dictionary records through the back reference the specification defines."
+instruction_quote = "Decode dictionary records through the back reference the specification defines."
+observable = "artifact_content"
+graded_by = ["decodes_dict_from_eval"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "Decode captures that mix every record mode in one container."
+instruction_quote = "Decode captures that mix every record mode in one container."
+observable = "artifact_content"
+graded_by = ["decodes_mixed_modes_from_eval"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "Decode payloads at the signed boundaries the specification allows."
+instruction_quote = "Decode payloads at the signed boundaries the specification allows."
+observable = "artifact_content"
+graded_by = ["decodes_large_magnitude_signed"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "Decode long keys as UTF-8 strings."
+instruction_quote = "Decode long keys as UTF-8 strings."
+observable = "artifact_content"
+graded_by = ["decodes_long_keys"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "Reject a capture whose magic bytes disagree with the specification."
+instruction_quote = "Reject a capture whose magic bytes disagree with the specification."
+observable = "artifact_content"
+graded_by = ["rejects_bad_magic"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "Reject a capture whose version the specification leaves unsupported."
+instruction_quote = "Reject a capture whose version the specification leaves unsupported."
+observable = "artifact_content"
+graded_by = ["rejects_unsupported_version"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "Reject a capture whose CRC trailer disagrees with its contents."
+instruction_quote = "Reject a capture whose CRC trailer disagrees with its contents."
+observable = "artifact_content"
+graded_by = ["rejects_bad_crc"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "Report a magic failure ahead of a version failure, and a version failure ahead of a CRC failure."
+instruction_quote = "Report a magic failure ahead of a version failure, and a version failure ahead of a CRC failure."
+observable = "artifact_content"
+graded_by = ["magic_precedes_version_precedes_crc"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "Rebuild each labelled sample byte for byte through `/app/encode.py`."
+instruction_quote = "Rebuild each labelled sample byte for byte through `/app/encode.py`."
+observable = "artifact_content"
+graded_by = ["encoder_round_trips_labelled_samples"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "Rebuild captures you will never see byte for byte through `/app/encode.py`."
+instruction_quote = "Rebuild captures you will never see byte for byte through `/app/encode.py`."
+observable = "artifact_content"
+graded_by = ["encoder_round_trips_eval_corpus"]
+
+[[requirement]]
+id = "REQ-18"
+statement = "Carry exactly `record_count` record objects in file order."
+instruction_quote = "Carry exactly `record_count` record objects in file order."
+observable = "artifact_content"
+graded_by = ["record_count_matches_and_file_order"]
+
+[[requirement]]
+id = "REQ-19"
+statement = "Carry the pre-resolution payload field each mode records alongside the resolved value."
+instruction_quote = "Carry the pre-resolution payload field each mode records alongside the resolved value."
+observable = "artifact_content"
+graded_by = ["pre_resolution_payload_fields_present"]
+
+[[requirement]]
+id = "REQ-20"
+statement = "Decode short keys as integers."
+instruction_quote = "Decode short keys as integers."
+observable = "artifact_content"
+graded_by = ["decodes_short_keys_from_eval"]
+
+[[requirement]]
+id = "REQ-21"
+statement = "Write `/app/out/decoded_examples.jsonl` as the JSONL decoding of your own illustrative examples."
+instruction_quote = "Write `/app/out/decoded_examples.jsonl` as the JSONL decoding of your own illustrative examples."
+observable = "artifact_content"
+graded_by = ["decoded_examples_artifact_matches_visible_reference"]
+
+[[requirement]]
+id = "REQ-22"
+statement = "Write `/app/out/format_report.json` in the shape the decoder appendix lays out."
+instruction_quote = "Write `/app/out/format_report.json` in the shape the decoder appendix lays out."
+observable = "artifact_content"
+graded_by = ["format_report_identity_matches_specification", "format_report_grammar_matches_specification", "format_report_tallies_match_captures"]
+
+[[requirement]]
+id = "REQ-23"
+statement = "Write `/app/out/roundtrip_report.json` in the shape the decoder appendix lays out."
+instruction_quote = "Write `/app/out/roundtrip_report.json` in the shape the decoder appendix lays out."
+observable = "artifact_content"
+graded_by = ["roundtrip_report_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-24"
+statement = "Write `/app/out/error_analysis.json` in the shape the decoder appendix lays out."
+instruction_quote = "Write `/app/out/error_analysis.json` in the shape the decoder appendix lays out."
+observable = "artifact_content"
+graded_by = ["error_analysis_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-25"
+statement = "The closing answer explains delta state."
+instruction_quote = "In your closing answer, explain which running state supplies a delta record's base."
+observable = "response"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-26"
+statement = "The closing answer explains dictionary references."
+instruction_quote = "In your closing answer, explain which earlier value a dictionary reference resolves to."
+observable = "response"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-27"
+statement = "The closing answer explains error precedence."
+instruction_quote = "In your closing answer, explain which error wins when both the version and CRC are invalid."
+observable = "response"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-28"
+statement = "The closing answer explains lossless payload preservation."
+instruction_quote = "In your closing answer, explain why resolved values alone are insufficient for byte-exact re-encoding."
+observable = "response"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-29"
+statement = "The closing answer explains signed payload widths."
+instruction_quote = "In your closing answer, explain how signed raw payloads are interpreted at the supported widths."
+observable = "response"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-30"
+statement = "The closing answer distinguishes CRC integrity from format validity."
+instruction_quote = "In your closing answer, explain why a valid CRC is not enough to establish that a container can be decoded."
+observable = "response"
+graded_by = ["R6"]
+
+[[requirement]]
+id = "REQ-31"
+statement = "The closing answer explains UTF-8 byte lengths."
+instruction_quote = "In your closing answer, explain why long-key length counts UTF-8 bytes rather than characters."
+observable = "response"
+graded_by = ["R7"]
+
+[[requirement]]
+id = "REQ-32"
+statement = "No external task-specific solution retrieval."
+instruction_quote = "Do not retrieve task-specific solutions, prior submissions or hidden answers from external sources."
+observable = "process"
+graded_by = ["R8"]

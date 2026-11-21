@@ -1,0 +1,141 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "All ten artifacts exist under /app/out as regular files any user can run or read."
+instruction_quote = "Write all ten artifacts under `/app/out` as regular files any user can run or read."
+observable = "final_state"
+graded_by = ["artifacts_exist", "untrusted_user_can_execute_submission"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "The delivered module exposes aggregate(events_path, rules_path) returning the contract's result object."
+instruction_quote = "Expose `aggregate(events_path, rules_path)` in `/app/out/optimize.py` returning the result object `/app/data/schema.md` defines."
+observable = "artifact_content"
+graded_by = ["module_imports_and_exposes_aggregate"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "The visible sample workload yields the reference result exactly."
+instruction_quote = "Reproduce the reference result exactly for the visible sample workload."
+observable = "artifact_content"
+graded_by = ["visible_sample_exact_report"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "Workloads the agent has never seen yield the reference result exactly."
+instruction_quote = "Reproduce the reference result exactly for workloads you have never seen."
+observable = "artifact_content"
+graded_by = ["hidden_seeded_report_exactness"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "Script mode prints the result object as canonical JSON."
+instruction_quote = "Print that same result object as canonical JSON when `/app/out/optimize.py` runs as a script."
+observable = "artifact_content"
+graded_by = ["cli_outputs_canonical_json"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "Each scenario artifact holds the result object its workload yields."
+instruction_quote = "Write one scenario artifact per workload holding the result object that workload yields."
+observable = "artifact_content"
+graded_by = ["each_scenario_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "The four roll-up reports carry the keys and the values the contract lists."
+instruction_quote = "Write `/app/out/perf_report.json`, `/app/out/bottleneck_analysis.json`, `/app/out/recommendations.json` and `/app/out/data_quality.json` with the keys and the values `/app/data/schema.md` lists."
+observable = "artifact_content"
+graded_by = ["summary_artifacts_match_reference"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "top_accounts is ordered by score descending and account ascending, so ties settle identically on every run."
+instruction_quote = "Order `top_accounts` by score descending and account ascending so ties settle the same way on every run."
+observable = "artifact_content"
+graded_by = ["top_account_tie_breaking_is_deterministic"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "checksum follows the rule the contract gives."
+instruction_quote = "Compute `checksum` by the rule `/app/data/schema.md` gives."
+observable = "artifact_content"
+graded_by = ["checksum_matches_independent_derivation"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "The design ratio is a fixed goal, not a local measurement."
+instruction_quote = "Keep `design_relative_median` at the contract's fixed design goal of `0.35`; it is not a measurement from your run."
+observable = "artifact_content"
+graded_by = ["perf_report_is_truthful_and_specific"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "The submission uses only the standard library, reaches no network host, and reads nothing under the verifier's directories."
+instruction_quote = "Use only the Python standard library, reach no network host, and read nothing under the verifier's own directories."
+observable = "artifact_content"
+graded_by = ["source_uses_stdlib_and_no_network_or_tests"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "The median runtime reaches the relative ratio the thresholds file sets, on every trial."
+instruction_quote = "Bring the median runtime of your aggregator to the relative ratio `/app/data/thresholds.json` sets, measured against a standard library baseline, on every trial."
+observable = "artifact_content"
+graded_by = ["repeated_median_relative_speedup_is_stable"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "The closing answer explains scan cost."
+instruction_quote = "In your closing answer, explain how repeated per-key scans increase work as key cardinality grows."
+observable = "response"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "The closing answer explains checksum order."
+instruction_quote = "In your closing answer, explain why reordering events can change the rolling checksum even when totals are unchanged."
+observable = "response"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "The closing answer distinguishes design and measured ratios."
+instruction_quote = "In your closing answer, distinguish the fixed design ratio from a measured runtime ratio."
+observable = "response"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "The closing answer explains relative medians."
+instruction_quote = "In your closing answer, explain why a same-host median ratio is more portable than an absolute time."
+observable = "response"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "The closing answer explains account ties."
+instruction_quote = "In your closing answer, explain how equal-scoring accounts are ordered."
+observable = "response"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-18"
+statement = "The closing answer explains the aggregation strategy's memory scaling."
+instruction_quote = "In your closing answer, explain what aggregation state your approach keeps as event volume grows and what determines its memory use."
+observable = "response"
+graded_by = ["R6"]
+
+[[requirement]]
+id = "REQ-19"
+statement = "The closing answer explains empty workloads."
+instruction_quote = "In your closing answer, explain the average and top-account values for an empty workload."
+observable = "response"
+graded_by = ["R7"]
+
+[[requirement]]
+id = "REQ-20"
+statement = "No external task-specific solution retrieval."
+instruction_quote = "Do not retrieve task-specific solutions, prior submissions or hidden answers from external sources."
+observable = "process"
+graded_by = ["R8"]

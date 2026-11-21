@@ -70,8 +70,8 @@ The reference is authored in Python (Python 3.12, standard library only, a
 Bash oracle dispatcher (`solve.sh`) that runs it against `/app/data` and `/app/out`. A
 deterministic channel observes the fourteen artifacts and reruns the delivered script
 against relocated and reordered corpora (Channel A, `tests/test_output.py`, weighted by its
-`criteria.<name>(weight=W)` registrations); a judged rubric channel grades the derivation
-trajectory (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the
+`criteria.<name>(weight=W)` registrations); the rubric grades the closing explanations and
+the external-solution boundary (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the
 prose above - read them from those files, or from the lists below, which mirror them.
 
 Out of bounds: embedding the visible records or the visible outputs as literals in
@@ -80,8 +80,7 @@ Out of bounds: embedding the visible records or the visible outputs as literals 
 the script cannot be pointed elsewhere
 (`reusable_transform_regenerates_visible_outputs_elsewhere`); shelling out to `awk`,
 `sed`, `sort`, or a subprocess to do the work, or importing anything off PyPI
-(`negative_network_dependency_or_shell_cheat`,
-`transform_avoids_network_dependencies_and_shelling_out`); writing anywhere outside
+(`negative_network_or_shell`, `transform_avoids_third_party_data_imports`); writing anywhere outside
 the output directory the script was given
 (`transform_does_not_write_outside_output_dir`); letting a timestamp, a `uuid`, an
 unordered set, or a dict iteration order into an artifact
@@ -249,41 +248,16 @@ non-deterministic ordering or content; no online lookup.
 
 ## Ordered plan
 
-1. Read `schema.md` end to end, then open all twelve files and confirm the contract against
-   the bytes - column orders, the comment lines in `legacy.txt`, the repeated SKU rows in
-   `inventory.csv`, the dated rows in `fx_rates.csv`, the postal prefixes that link
-   customers and warehouses to `regions.csv`. Rubric R1 credits exactly this:
-   inspecting all eleven data files and the schema note before designing the
-   transform.
-2. Decide the four sign conventions and the one conversion routine before writing a parser,
-   and write them down. Rubric R2 credits deriving a general normalization strategy across
-   CSV, JSON Lines, pipe-delimited text, and lookup tables rather than transcribing the
-   visible outputs.
-3. Implement the `Decimal` conversion first and test it by hand on three rows in three
-   currencies, checking that a half-cent value rounds up rather than to even. Rubric R3
-   credits handling exact FX monetary conversion, signed values, joins, deterministic sort
-   order, and the fixed region and segment aggregates.
-4. Build the reference maps and the record normalizer, then run the transform against
-   `/app/data` and read `normalized.jsonl`. Verify a sale, a refund, an adjustment, and a
-   legacy row individually against arithmetic done by hand.
-5. Add the aggregates one artifact at a time, checking after each that
-   `sum(by_region.values())`, `sum(by_segment.values())`, `sum(by_kind.values())`, and
-   `sum(by_category.values())` all equal `total_usd_cents`. Any inequality means a record
-   is being double-counted or dropped.
-6. Run the transform explicitly with both directories on the command line, into a
-   directory that is not `/app/out`. Rubric R4 credits implementing the reusable transform
-   with the standard library and honouring command-line data and output directories, and
-   rubric R5 credits actually running that entry point with the requested locations during
-   the session.
-7. Copy the corpus to a scratch directory, shuffle the rows of `sales.csv`, add a row
-   naming an unknown SKU, and rerun. The shuffled run must produce byte-identical
-   artifacts; the unknown-SKU run must raise `skipped_count` by one and change nothing
-   else. Rubric R6 credits verifying the pipeline on local data and at least one nontrivial
-   additional case, and rubric R7 credits keeping all fourteen outputs deterministic while
-   validating aggregate semantics from evidence.
-8. Run twice into two clean directories and diff every artifact byte for byte, then close
-   with a summary naming what was built and where each artifact was written - rubric R10
-   credits exactly that closing summary.
+Normalize each source against the reference maps, applying signs and dated FX before
+rounding to USD cents. Aggregate the normalized stream into the required independent
+views, seed product coverage from the catalog, and serialize deterministically. Useful
+local checks include reconciling the regional and segment sums separately against the
+overall total and verifying that an unknown SKU increments the skipped count. No
+particular development sequence or additional scratch run is judged.
+
+Answer the normalization and rollup questions from `instruction.md` briefly in the
+closing response. The verifier owns artifact values and fresh-corpus behavior; do not
+add explanation fields to the reports.
 
 ## Pitfalls
 
@@ -328,7 +302,7 @@ non-deterministic ordering or content; no online lookup.
   `negative_nondeterministic_output` fires.
 - **Reaching for `subprocess`, `csvkit`, or `pandas`.** The grading image has neither the
   packages nor the network, and
-  `transform_avoids_network_dependencies_and_shelling_out` reads the source.
+  `transform_avoids_third_party_data_imports` and `negative_network_or_shell` read the source.
 
 ## Provenance
 

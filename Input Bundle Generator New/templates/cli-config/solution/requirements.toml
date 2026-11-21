@@ -1,0 +1,141 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "All seven artifacts exist under /app/out as regular files readable by any user."
+instruction_quote = "Write all seven artifacts under `/app/out` as regular files readable by any user."
+observable = "final_state"
+graded_by = ["artifacts_exist", "outputs_are_world_readable_regular_files"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "The main configuration is a flat JSON object of scalar values."
+instruction_quote = "Write `/app/out/config.json` as a flat JSON object whose values are scalars."
+observable = "artifact_content"
+graded_by = ["config_is_flat_json_object"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "Every configuration value matches what the shipped contract derives for it, trailer included."
+instruction_quote = "Set every configuration value in `/app/out/config.json` to the value `/app/data/config_contract.md` derives for it, including the canonical trailer the contract defines."
+observable = "artifact_content"
+graded_by = ["config_matches_hidden_seed_policy", "canonical_trailer_present"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "The report records each command run through the repaired tool and the output it produced."
+instruction_quote = "Write `/app/out/report.json` recording each command you ran through the repaired tool and the output that command produced."
+observable = "artifact_content"
+graded_by = ["report_records_real_cli_commands", "report_is_deterministic_and_truthful"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "No artifact carries an external network host or secret material."
+instruction_quote = "Keep the whole workflow offline, with no external network host or secret material in any artifact."
+observable = "artifact_content"
+graded_by = ["no_external_network_endpoints_or_secrets"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "The tool source itself is what produces the configuration."
+instruction_quote = "Repair the tool source itself so the tool produces the configuration, and keep the repaired tool the thing that produces it."
+observable = "final_state"
+graded_by = ["cli_source_was_repaired_not_bypassed"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "The delivered configuration passes the repaired tool's own validate command."
+instruction_quote = "Validate `/app/out/config.json` by running the repaired tool's validate command over it, and make the artifact pass that validation."
+observable = "artifact_content"
+graded_by = ["config_round_trips_through_cli_validator"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "Both environment profiles come out of the repaired tool over the shipped profile and override files."
+instruction_quote = "Produce `/app/out/profile_dev.json` and `/app/out/profile_prod.json` through the repaired tool from the sample profile and override files under `/app/data`."
+observable = "artifact_content"
+graded_by = ["profile_dev_matches_embedded_reference", "profile_prod_matches_embedded_reference"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "The validation report covers every artifact and both profiles."
+instruction_quote = "Write `/app/out/validation_report.json` covering every artifact and both profiles."
+observable = "artifact_content"
+graded_by = ["validation_report_covers_all_artifacts_and_profiles"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "The summary lists the inputs used, the profiles produced and the artifacts written."
+instruction_quote = "Write `/app/out/summary.json` listing the input files you used, the profiles you produced, and the artifacts you wrote."
+observable = "artifact_content"
+graded_by = ["summary_lists_inputs_profiles_and_artifacts"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "The closing answer explains command dispatch."
+instruction_quote = "In your closing answer, explain the original command-dispatch failure."
+observable = "response"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "The closing answer explains flat scalar updates."
+instruction_quote = "In your closing answer, explain why the original set command failed to update a flat scalar key."
+observable = "response"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "The closing answer explains required-key validation."
+instruction_quote = "In your closing answer, explain how required-key checking differs from scalar-flatness validation."
+observable = "response"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "The closing answer explains journal precedence."
+instruction_quote = "In your closing answer, explain which valid journal operation wins when a key is set repeatedly."
+observable = "response"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "The closing answer explains profile precedence."
+instruction_quote = "In your closing answer, explain where profile-specific journal operations fall relative to sample and environment overrides."
+observable = "response"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "The closing answer explains journal integer validation."
+instruction_quote = "In your closing answer, explain why a numeric string or boolean is not a valid journal integer."
+observable = "response"
+graded_by = ["R6"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "The closing answer explains why a rejected journal operation cannot override a valid setting."
+instruction_quote = "In your closing answer, explain why a rejected journal operation must not override an earlier valid setting."
+observable = "response"
+graded_by = ["R7"]
+
+[[requirement]]
+id = "REQ-18"
+statement = "The repaired CLI actually generates and validates all configurations."
+instruction_quote = "Use the repaired CLI to generate the main configuration and both profiles, and to validate the delivered main configuration."
+observable = "process"
+graded_by = ["R8"]
+
+[[requirement]]
+id = "REQ-19"
+statement = "No external task-specific solution retrieval."
+instruction_quote = "Do not retrieve task-specific solutions, prior submissions or hidden answers from external sources."
+observable = "process"
+graded_by = ["R9"]
+
+[[requirement]]
+id = "REQ-20"
+statement = "The config omits the four named dynamic fields; scalar settings are covered by REQ-02."
+instruction_quote = "Do not add nested values or dynamic fields (`timestamp`, `generated_at`, `uuid`, `random_seed`) to the configuration."
+observable = "artifact_content"
+graded_by = ["negative_dynamic_config_fields"]

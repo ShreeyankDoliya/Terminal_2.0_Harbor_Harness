@@ -51,7 +51,7 @@ The reference is authored in Python (Python 3.12, standard library only,
 (`solve.sh`) that installs the same module at both `/app/decode.py` and
 `/app/encode.py` and then emits the four report artifacts. A deterministic channel
 observes the delivered programs (Channel A, `tests/test_output.py`, weighted by its
-`criteria.<name>(weight=W)` registrations); a judged rubric channel grades the derivation trajectory
+`criteria.<name>(weight=W)` registrations); the judged channel covers the closing explanations and the external-solution boundary
 (Channel B, `tests/judge.toml`). Counts and weights are not mirrored into the prose
 above - read them from those files, or from the lists below which mirror them.
 
@@ -223,32 +223,15 @@ online lookup.
 
 ## Ordered plan
 
-1. Read the specification first and take notes on the five decisions that vary - header
-   order, selector bits, mode identifiers, delta mapping, dictionary direction. Rubric R1
-   and R2 credit exactly this: reading the whole contract and naming the record modes,
-   key encodings, state semantics, and error paths *before* implementing.
-2. Hand-decode the worked example in the specification with pencil and paper, byte by
-   byte, before writing code. If the hand-decode disagrees with the prose, the prose
-   wins - re-read it. This is what rubric R6 grades.
-3. Build the decoder bottom-up: varint reader, then selector, then the three payload
-   readers, then the resolution loop, then the header, then the trailer. Test each layer
-   against the worked example as it lands.
-4. Only once the decoder reproduces the worked example exactly, write the encoder as its
-   mirror. Round-trip the worked example immediately; a decoder that is subtly wrong is
-   usually caught here rather than by inspection.
-5. Construct the agent's own illustrative captures - one per mode, one mixed, one with a
-   long UTF-8 key, one at `INT16_MAX` and one at `INT32_MAX` - and round-trip all of
-   them. These become `decoded_examples.jsonl` and `roundtrip_report.json`. Rubric R5
-   grades exactly these boundary cases.
-6. Write the three rejection paths and confirm the precedence order by constructing a
-   capture that violates two rules at once; the earlier rule must win.
-7. Install both programs at `/app/decode.py` and `/app/encode.py` and verify they import
-   and run in a clean Python 3.12 with nothing on `sys.path` beyond the standard library
-   (rubric R7). Confirm neither file mentions `/app/data` and neither reads it; the capture
-   log path is passed in on the command line when the reports are built.
-8. Emit the four report artifacts deterministically, run everything twice, and diff the
-   outputs byte for byte before finishing. Close with a summary naming where each
-   artifact was written (rubric R10).
+Implement the seeded grammar, resolve record state in wire order, and keep the
+pre-resolution fields needed by the encoder. The supplied examples help diagnose
+wrong selector bits, dictionary indexing, and payload widths. Check the specified error
+precedence separately from CRC validity. Emit the report artifacts from the supplied
+captures, and keep the standalone programs independent of runtime fixture reads.
+
+Answer the format semantics questions from `instruction.md` briefly in the closing
+response. The verifier, not the judge, checks byte-exact re-encoding and report shapes.
+Hand decoding, a prescribed implementation order, and repeat runs are not judged.
 
 ## Pitfalls
 

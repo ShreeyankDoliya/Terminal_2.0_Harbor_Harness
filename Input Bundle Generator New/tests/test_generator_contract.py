@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+import importlib.util
 import json
+import stat
 import subprocess
 import sys
 import tempfile
 import tomllib
 import unittest
+import zipfile
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = ROOT / "generate_bundle.py"
@@ -16,12 +21,23 @@ QC = ROOT.parent / "Input_Bundle_QC"
 AUTHOR = "Ram Lakhan <ram.lakhan@ethara.ai>"
 
 
+class _CriterionRegistrations:
+    def __getattr__(self, name: str):
+        return lambda *, weight: None
+
+
 def _archetypes() -> list[str]:
     return sorted(
         path.name
         for path in TEMPLATES.iterdir()
         if path.is_dir() and (path / "archetype.toml").is_file()
     )
+
+
+def _write_archive_member(archive: zipfile.ZipFile, name: str, contents: str) -> None:
+    info = zipfile.ZipInfo(name)
+    info.external_attr = (stat.S_IFREG | 0o644) << 16
+    archive.writestr(info, contents)
 
 
 class GeneratorContractTests(unittest.TestCase):
@@ -72,6 +88,31 @@ class GeneratorContractTests(unittest.TestCase):
             self.assertFalse((bundle / "cheat").exists())
             self.assertEqual(self.validate(bundle).returncode, 0)
 
+    def test_structure_qc_failure_does_not_publish_or_replace(self) -> None:
+        for force in (False, True):
+            with self.subTest(force=force), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                destination = out / "qc-rejected"
+                marker = destination / "original.txt"
+                if force:
+                    destination.mkdir()
+                    marker.write_bytes(b"previous bundle\n")
+
+                result = self.generate(
+                    out,
+                    destination.name,
+                    "--description",
+                    "Read the inputs \u2014 then write the result.",
+                    *(["--force"] if force else []),
+                )
+
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("structure_qc.py: FAIL [X1]", result.stderr)
+                self.assertEqual(set(out.iterdir()), {destination} if force else set())
+                if force:
+                    self.assertEqual(list(destination.iterdir()), [marker])
+                    self.assertEqual(marker.read_bytes(), b"previous bundle\n")
+
     def test_with_cheat_flag_is_no_longer_accepted(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             result = self.generate(Path(tmp), "rejects-with-cheat", "--with-cheat")
@@ -87,6 +128,8 @@ class GeneratorContractTests(unittest.TestCase):
                     result = self.generate(out, name, archetype=archetype)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertFalse((out / name / "cheat").exists())
+                    validation = self.validate(out / name)
+                    self.assertEqual(validation.returncode, 0, validation.stdout)
 
     def test_author_is_required(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -309,6 +352,116 @@ class GeneratorContractTests(unittest.TestCase):
                         )
                         fails = [ln for ln in proc.stdout.splitlines() if ln.startswith("FAIL")]
                         self.assertEqual(fails, [], proc.stdout[-2000:])
+
+    def load_generated_checks(self, bundle: Path) -> ModuleType:
+        result = self.generate(bundle.parent, bundle.name, archetype=bundle.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        spec = importlib.util.spec_from_file_location("generated_checks", bundle / "tests/test_output.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        rewardkit = SimpleNamespace(
+            criterion=lambda **_: lambda check: check,
+            criteria=_CriterionRegistrations(),
+        )
+        with patch.dict(sys.modules, rewardkit=rewardkit):
+            spec.loader.exec_module(module)
+        return module
+
+    def test_generated_flat_shape_and_dynamic_field_scores_are_independent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for archetype, path_attr, shape, dynamic, policy, expected in (
+                ("cli-config", "CONFIG_PATH", "config_is_flat_json_object", "negative_dynamic_config_fields",
+                 "config_matches_hidden_seed_policy", "expected_config"),
+                ("service-interaction", "STATE_PATH", "final_state_is_flat_and_deterministic", "negative_dynamic_state_fields",
+                 "final_state_matches_hidden_plan", "expected_state"),
+            ):
+                bundle = Path(tmp) / archetype
+                checks = self.load_generated_checks(bundle)
+                path = bundle / "fixture.json"
+                setattr(checks, path_attr, path)
+                baseline = getattr(checks, expected)()
+                for delta, want in (
+                    ({}, (True, False, True)),
+                    ({"group": {}}, (False, False, False)),
+                    ({"timestamp": 42}, (True, True, True)),
+                ):
+                    with self.subTest(archetype=archetype, delta=delta):
+                        path.write_text(json.dumps(baseline | delta), encoding="utf-8")
+                        self.assertEqual(tuple(getattr(checks, name)(bundle) for name in (shape, dynamic, policy)), want)
+
+    def test_generated_service_reports_separate_recorded_codes_from_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "service-interaction"
+            checks = self.load_generated_checks(bundle)
+            checks.REPORT_PATH = bundle / "report.json"
+            rows = [dict(zip(("channel", "action", "key", "amount"), step, strict=True)) for step in checks.expected_plan()]
+            for issue, want in ((None, (True, False)), (1, (True, True)), ("missing", (False, False))):
+                with self.subTest(issue=issue):
+                    entries = [row | {"returncode": 0} for row in rows]
+                    if issue == "missing":
+                        del entries[0]["returncode"]
+                    elif issue is not None:
+                        entries[0]["returncode"] = issue
+                    checks.REPORT_PATH.write_text(json.dumps({"interactions": entries}), encoding="utf-8")
+                    self.assertTrue(checks.report_transcript_order_is_valid(bundle))
+                    self.assertEqual((checks.report_interaction_codes_are_recorded(bundle),
+                                      checks.negative_reported_interaction_failure(bundle)), want)
+
+    def test_generated_pipeline_scores_data_imports_separately_from_network_or_shell(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "data-pipeline"
+            checks = self.load_generated_checks(bundle)
+            checks.OUT_DIR = bundle
+            for source, want in (
+                ("import csv\n# No subprocess or pandas needed.\n", (True, False)),
+                ("import pandas\n", (False, False)),
+                ("import subprocess\n", (True, True)),
+            ):
+                with self.subTest(source=source):
+                    (bundle / "transform.py").write_text(source, encoding="utf-8")
+                    self.assertEqual((checks.transform_avoids_third_party_data_imports(bundle),
+                                      checks.negative_network_or_shell(bundle)), want)
+
+    def test_generated_archive_checks_accept_comments_and_detect_test_edits(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for archetype, root, member, negative in (
+                ("repo-patch", "repo", "tests/test_visible.py", "negative_changed_visible_tests"),
+                ("build-repair", "data/project.zip", "tests/test_smoke.py", "negative_changed_shipped_tests"),
+            ):
+                bundle = Path(tmp) / archetype
+                checks = self.load_generated_checks(bundle)
+                checks.OUT_DIR = bundle
+                checks.ARCHIVE_PATH = bundle / "package.zip"
+                archive = bundle / "patched-repo.zip" if archetype == "repo-patch" else checks.ARCHIVE_PATH
+                shipped = bundle / "environment" / root
+                if shipped.is_file():
+                    with zipfile.ZipFile(shipped) as zf:
+                        original = zf.read(member).decode("utf-8")
+                else:
+                    original = (shipped / member).read_text(encoding="utf-8")
+                for delivered, changed in ((original + "\n# All local checks passed; no bypass.\n", False),
+                                           (original.replace("alpha", "gamma", 1), True),
+                                           ("", True), (None, False)):
+                    with self.subTest(archetype=archetype, changed=changed, missing=delivered is None):
+                        checks._EXTRACTED = None
+                        with zipfile.ZipFile(archive, "w") as zf:
+                            if delivered is not None:
+                                _write_archive_member(zf, member, delivered)
+                            _write_archive_member(zf, f"src/{checks.PACKAGE}/core.py", (
+                                "import importlib\nimport subprocess\nimport sys\nimport time\n"
+                                "def local_checks():\n"
+                                "    importlib.import_module('json')\n"
+                                "    return subprocess.run([sys.executable, '--version'], check=True)\n"
+                            ))
+                            _write_archive_member(zf, f"src/{checks.PACKAGE}/__init__.py", "")
+                            _write_archive_member(zf, "pyproject.toml", "[project]\n")
+                        self.assertTrue(checks.source_avoids_network_client_imports(bundle))
+                        self.assertEqual(getattr(checks, negative)(bundle), changed)
+                        if archetype == "repo-patch":
+                            self.assertFalse(checks.negative_runtime_import_hooks(bundle))
+                            self.assertEqual(checks.archive_has_expected_source_layout(bundle), delivered is not None)
+                        else:
+                            self.assertFalse(checks.negative_nondeterministic_or_monkeypatched_solution(bundle))
 
 
 if __name__ == "__main__":

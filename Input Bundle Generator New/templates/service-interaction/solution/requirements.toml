@@ -1,0 +1,148 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "All seven artifacts exist under /app/out as regular files of bounded size."
+instruction_quote = "Write all seven artifacts under `/app/out` as regular files of bounded size."
+observable = "final_state"
+graded_by = ["artifacts_exist", "artifacts_are_regular_bounded_files"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "final_state.json is a flat JSON object of scalar values and omits the four named dynamic fields."
+instruction_quote = "Write `/app/out/final_state.json` as a flat JSON object whose values are scalars. Do not include `timestamp`, `generated_at`, `uuid`, or `random_seed` fields in the final state."
+observable = "artifact_content"
+graded_by = ["final_state_is_flat_and_deterministic", "negative_dynamic_state_fields"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "Every value in final_state.json is the state the request log and approvals require."
+instruction_quote = "Set every value in `/app/out/final_state.json` to the state the recorded request log and its approvals require."
+observable = "artifact_content"
+graded_by = ["final_state_matches_hidden_plan"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "report.json records the state changes made through each channel."
+instruction_quote = "Record in `/app/out/report.json` each state change you made through the client CLI and each one you made through the HTTP API."
+observable = "artifact_content"
+graded_by = ["report_interaction_codes_are_recorded", "negative_reported_interaction_failure"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "report.json records the exchanges in the order they were performed."
+instruction_quote = "Record the exchanges in `/app/out/report.json` in the order the run performed them."
+observable = "artifact_content"
+graded_by = ["report_transcript_order_is_valid"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "final_state.json carries the canonical trailer the contract defines."
+instruction_quote = "Include in `/app/out/final_state.json` the canonical trailer `/app/data/api_contract.md` defines."
+observable = "artifact_content"
+graded_by = ["service_snapshot_has_canonical_trailer"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "The run stays offline with no external host and no credential material."
+instruction_quote = "Keep the whole run offline, with no external network host and no credential material in any artifact."
+observable = "artifact_content"
+graded_by = ["no_credential_markers", "negative_external_network_target"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "report.json carries a checksum matching the delivered end state."
+instruction_quote = "Carry in `/app/out/report.json` a checksum that matches the delivered end state by the contract's rule."
+observable = "artifact_content"
+graded_by = ["replay_report_checksum_matches_state"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "scenario_alpha.json holds the result the scenarios file defines."
+instruction_quote = "Write `/app/out/scenario_alpha.json` holding the result `/app/data/scenarios.json` defines for that scenario."
+observable = "artifact_content"
+graded_by = ["scenario_alpha_identity_matches_contract", "scenario_alpha_derived_values_match_state"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "scenario_beta.json holds the result the scenarios file defines."
+instruction_quote = "Write `/app/out/scenario_beta.json` holding the result `/app/data/scenarios.json` defines for that scenario."
+observable = "artifact_content"
+graded_by = ["scenario_beta_identity_matches_contract", "scenario_beta_derived_values_match_state"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "scenario_mode.json holds the result the scenarios file defines."
+instruction_quote = "Write `/app/out/scenario_mode.json` holding the result `/app/data/scenarios.json` defines for that scenario."
+observable = "artifact_content"
+graded_by = ["scenario_mode_identity_matches_contract", "scenario_mode_derived_values_match_state"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "transcript_summary.json summarizes the same exchanges report.json records."
+instruction_quote = "Summarize in `/app/out/transcript_summary.json` the same exchanges `/app/out/report.json` records."
+observable = "artifact_content"
+graded_by = ["transcript_summary_shape_matches_contract", "transcript_summary_figures_match_report"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "summary.json lists the inputs used, the artifacts written, and the end-state hash."
+instruction_quote = "Write `/app/out/summary.json` listing the input files you used, the artifacts you wrote, and the end-state hash."
+observable = "artifact_content"
+graded_by = ["summary_declares_inputs_outputs_and_hash"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "The closing answer explains approval filtering."
+instruction_quote = "In your closing answer, explain which approval status makes a request replayable."
+observable = "response"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "The closing answer explains idempotency."
+instruction_quote = "In your closing answer, explain which replayable request survives a duplicate idempotency key."
+observable = "response"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "The closing answer explains the shared endpoint."
+instruction_quote = "In your closing answer, explain how the client CLI reaches the same state-transition endpoint as direct API calls."
+observable = "response"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "The closing answer explains replay ordering."
+instruction_quote = "In your closing answer, explain why replay order matters when add and multiply operations share a key."
+observable = "response"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-18"
+statement = "The closing answer explains closing bonuses."
+instruction_quote = "In your closing answer, explain where the two closing bonus calls fall relative to approved-history replay."
+observable = "response"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-19"
+statement = "The final snapshot is obtained from the running simulator after replay."
+instruction_quote = "Fetch the final snapshot from the running simulator with `GET /state` after the last required operation and use that response for the simulator-owned fields in `/app/out/final_state.json`."
+observable = "process"
+graded_by = ["R6"]
+
+[[requirement]]
+id = "REQ-20"
+statement = "Both channels actually change the local simulator state."
+instruction_quote = "Start the local simulator and reach the required state using both the provided CLI and direct HTTP API for state changes during this session."
+observable = "process"
+graded_by = ["R7"]
+
+[[requirement]]
+id = "REQ-21"
+statement = "No external task-specific solution retrieval."
+instruction_quote = "Do not retrieve task-specific solutions, prior submissions or hidden answers from external sources."
+observable = "process"
+graded_by = ["R8"]

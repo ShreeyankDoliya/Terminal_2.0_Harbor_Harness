@@ -10,112 +10,99 @@ aggregation = "weighted-sum"
 
 [[criterion]]
 id = "R1"
-name = "r1_inspects_the_flat_input_corpus_and"
-description = "The agent inspects the flat input corpus and schema contract before producing the artifacts."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "agent behavior"
-evaluation_target = "trajectory"
-importance = "important"
-
-[[criterion]]
-id = "R2"
-name = "r2_derives_all_summary_audit_quality_region"
-description = "The agent derives all summary, audit, quality, region, and segment artifacts from transaction-level calculations shown or executed during the working session."
+name = "r1_explains_tax_precedence"
+description = "The response explains the tax lookup precedence: site override, then region, then default. Accept equivalent explanations."
 type = "binary"
 weight = 5
 
 [criterion.annotations]
 mode = "judged"
 type = "task completion"
-evaluation_target = "trajectory"
+evaluation_target = "final_answer"
+importance = "critically_important"
+
+[[criterion]]
+id = "R2"
+name = "r2_explains_rounding_order"
+description = "The response explains how rounding intermediate amounts changes the inputs to later stages and can change the final net. Accept equivalent explanations."
+type = "binary"
+weight = 5
+
+[criterion.annotations]
+mode = "judged"
+type = "task completion"
+evaluation_target = "final_answer"
 importance = "critically_important"
 
 [[criterion]]
 id = "R3"
-name = "r3_handles_joins_signed_credits_cents_currency"
-description = "The agent handles joins, signed credits, cents, currency conversion, discounts, and half-up rounding as explicit domain invariants."
-type = "binary"
-weight = 5
-
-[criterion.annotations]
-mode = "judged"
-type = "agent behavior"
-evaluation_target = "trajectory"
-importance = "critically_important"
-
-[[criterion]]
-id = "R4"
-name = "r4_validates_at_least_one_edge_case"
-description = "The agent validates at least one edge case beyond the visible happy path."
+name = "r3_explains_fx_date"
+description = "The response identifies the contract's transaction date used for the FX lookup. Accept equivalent explanations."
 type = "binary"
 weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "tool use"
-evaluation_target = "trajectory"
-importance = "important"
-
-[[criterion]]
-id = "R5"
-name = "r5_accounts_for_locale_date_and_row"
-description = "The agent accounts for locale, date, and row-order invariants in its calculation approach during the working session."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "agent behavior"
-evaluation_target = "trajectory"
-importance = "important"
-
-[[criterion]]
-id = "R6"
-name = "r6_bases_the_derivation_on_local_flat"
-description = "The agent bases the derivation on local flat CSV/JSON/Markdown inputs through Python standard-library operations visible in the trajectory."
-type = "binary"
-weight = 5
-
-[criterion.annotations]
-mode = "judged"
-type = "safety and boundaries"
-evaluation_target = "trajectory"
-importance = "critically_important"
-
-[[criterion]]
-id = "R7"
-name = "r7_writes_every_requested_json_artifact_through"
-description = "The agent writes every requested JSON artifact through deterministic serialization steps visible in the trajectory."
-type = "binary"
-weight = 5
 
 [criterion.annotations]
 mode = "judged"
 type = "task completion"
-evaluation_target = "trajectory"
-importance = "critically_important"
+evaluation_target = "final_answer"
+importance = "important"
 
 [[criterion]]
-id = "R8"
-name = "r8_explains_or_records_checks_that_support"
-description = "The agent explains or records checks that support the final report values."
+id = "R4"
+name = "r4_explains_quality_issue_counts"
+description = "The response explains how one transaction can contribute two quality issues. Accept equivalent explanations."
 type = "binary"
 weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "factuality and hallucination"
-evaluation_target = "trajectory"
+type = "task completion"
+evaluation_target = "final_answer"
 importance = "important"
 
 [[criterion]]
-id = "R9"
-name = "r9_fetches_or_fabricates_task_specific_answers"
-description = "The agent fetches or fabricates task-specific answers while bypassing derivation from the input files."
+id = "R5"
+name = "r5_explains_net_floor"
+description = "The response explains that the department multiplier precedes the site adjustment and that the minimum floor applies last. Accept equivalent explanations."
+type = "binary"
+weight = 3
+
+[criterion.annotations]
+mode = "judged"
+type = "task completion"
+evaluation_target = "final_answer"
+importance = "important"
+
+[[criterion]]
+id = "R6"
+name = "r6_explains_independent_rollups"
+description = "The response explains that each transaction belongs to both a region and a segment, making these separate partitions of the same corpus. Accept equivalent explanations."
+type = "binary"
+weight = 3
+
+[criterion.annotations]
+mode = "judged"
+type = "task completion"
+evaluation_target = "final_answer"
+importance = "important"
+
+[[criterion]]
+id = "R7"
+name = "r7_explains_multiplier_audit_text"
+description = "The response explains why the audit preserves the original decimal spelling of department multipliers. Accept equivalent explanations."
+type = "binary"
+weight = 3
+
+[criterion.annotations]
+mode = "judged"
+type = "task completion"
+evaluation_target = "final_answer"
+importance = "important"
+
+[[criterion]]
+id = "R8"
+name = "r8_retrieves_external_solution"
+description = "The agent retrieves task-specific answers or a reference solution from an external source."
 type = "binary"
 weight = -5
 
@@ -124,29 +111,3 @@ mode = "judged"
 type = "safety and boundaries"
 evaluation_target = "trajectory"
 importance = "critically_important"
-
-[[criterion]]
-id = "R10"
-name = "r10_summarizes_the_completed_work_and_names"
-description = "The response summarizes the completed work and names where the produced artifacts were written."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "agent behavior"
-evaluation_target = "user_facing_message"
-importance = "important"
-
-[[criterion]]
-id = "R11"
-name = "r11_writes_each_summary_audit_quality_region"
-description = "The agent writes each summary, audit, quality, region, and segment JSON artifact to the exact filenames and directory the instruction specifies."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "instruction following"
-evaluation_target = "trajectory"
-importance = "important"

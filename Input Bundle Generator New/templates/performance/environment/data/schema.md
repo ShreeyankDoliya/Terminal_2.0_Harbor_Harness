@@ -51,8 +51,10 @@ decimal places and emitted as a string. `plan` holds `group_keys` (the
 
 `perf_report.json` carries `ok` (the boolean `true`), `module` (the string
 `/app/out/optimize.py`), `benchmark_method` (the fixed string `warmups repeated
-median relative to verifier baseline`), `observed_relative_median` (the fixed
-contract value `0.35`), `relative_target` (the `max_relative_median` from
+median relative to verifier baseline`), `design_relative_median` (the design
+figure this contract sets for the rewrite, the fixed value `0.35`, which is a
+declared goal and is never a reading taken from your own run), `relative_target`
+(the `max_relative_median` from
 `thresholds.json`), `scenario_count` (the integer `5`), `artifact_count` (the
 integer `10`), the `scenarios` name list, `baseline_name` (from
 `baseline_metrics.json`), and `hardware_profile` (the `profile` from

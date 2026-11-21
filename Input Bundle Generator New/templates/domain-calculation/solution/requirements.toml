@@ -1,0 +1,169 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "All ten artifacts exist under /app/out as readable regular files holding valid JSON or runnable Python."
+instruction_quote = "Write all ten artifacts under `/app/out` as regular files readable by any user, each holding valid JSON or runnable Python."
+observable = "final_state"
+graded_by = ["artifact_set_exists_and_parses"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "The whole-corpus report carries the key set the data contract defines."
+instruction_quote = "Give `/app/out/summary.json` the keys `/app/data/schema.md` defines for the whole-corpus report."
+observable = "artifact_content"
+graded_by = ["summary_schema_is_exact"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "Every figure in the whole-corpus report is the value the contract derives from the shipped extract."
+instruction_quote = "Set every figure in `/app/out/summary.json` to the value the contract derives from the shipped extract."
+observable = "artifact_content"
+graded_by = ["visible_summary_matches_reference"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "The applied-rule audit matches the contract."
+instruction_quote = "Write `/app/out/policy_audit.json` as the contract defines the applied-rule audit."
+observable = "artifact_content"
+graded_by = ["policy_audit_matches_reference"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "The input-count and lag checks match the contract."
+instruction_quote = "Write `/app/out/data_quality.json` as the contract defines the input-count and lag checks."
+observable = "artifact_content"
+graded_by = ["data_quality_matches_reference"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "The North regional rollup matches the contract."
+instruction_quote = "Write `/app/out/region_North.json` as the contract defines that regional rollup."
+observable = "artifact_content"
+graded_by = ["region_north_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "The South regional rollup matches the contract."
+instruction_quote = "Write `/app/out/region_South.json` as the contract defines that regional rollup."
+observable = "artifact_content"
+graded_by = ["region_south_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "The West regional rollup matches the contract."
+instruction_quote = "Write `/app/out/region_West.json` as the contract defines that regional rollup."
+observable = "artifact_content"
+graded_by = ["region_west_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "The East regional rollup matches the contract."
+instruction_quote = "Write `/app/out/region_East.json` as the contract defines that regional rollup."
+observable = "artifact_content"
+graded_by = ["region_east_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "The commercial segment rollup matches the contract."
+instruction_quote = "Write `/app/out/segment_commercial.json` as the contract defines that segment rollup."
+observable = "artifact_content"
+graded_by = ["segment_commercial_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "The public segment rollup matches the contract."
+instruction_quote = "Write `/app/out/segment_public.json` as the contract defines that segment rollup."
+observable = "artifact_content"
+graded_by = ["segment_public_artifact_matches_reference"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "The delivered script produces the same reports from an extract in this schema it has never seen."
+instruction_quote = "Produce the same reports when `/app/out/derive_report.py` runs against an extract in this schema it has never seen."
+observable = "artifact_content"
+graded_by = ["hidden_seeded_outputs_match_reference"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "The reported figures follow the contract's rounding, signed credit, currency, discount precedence and clamping rules."
+instruction_quote = "Apply the contract's rounding, signed credits, currency conversion, discount precedence and clamping rules."
+observable = "artifact_content"
+graded_by = ["rounding_credits_fx_discounts_and_clamp"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "Every JSON artifact is serialized with sorted keys and a trailing newline, in integer cents."
+instruction_quote = "Serialize all JSON with sorted keys and a trailing newline, using integer cents throughout."
+observable = "artifact_content"
+graded_by = ["canonical_serialization_and_sorted_keys"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "The delivered source uses only the standard library, reaches no network host and reads nothing under the verifier's directories."
+instruction_quote = "Use only the Python standard library, reach no network host, and read nothing under the verifier's own directories."
+observable = "artifact_content"
+graded_by = ["no_network_or_data_dependency_imports", "negative_reads_tests_or_reward_files"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "The delivered script runs in its documented two-argument form for an unprivileged user."
+instruction_quote = "Leave `/app/out/derive_report.py` runnable as `python3 /app/out/derive_report.py DATA_DIR OUT_DIR` by a user holding no special privileges."
+observable = "final_state"
+graded_by = ["reusable_script_writable_by_unprivileged_submission_style"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "The closing answer explains tax precedence."
+instruction_quote = "In your closing answer, explain how site, region and default tax rates take precedence."
+observable = "response"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-18"
+statement = "The closing answer explains stepwise rounding."
+instruction_quote = "In your closing answer, explain why rounding only the final net figure can differ from stepwise rounding."
+observable = "response"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-19"
+statement = "The closing answer explains FX date selection."
+instruction_quote = "In your closing answer, explain which transaction date selects the FX rate."
+observable = "response"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-20"
+statement = "The closing answer explains quality issue counts."
+instruction_quote = "In your closing answer, explain how one transaction can contribute two quality issues."
+observable = "response"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-21"
+statement = "The closing answer explains the net floor."
+instruction_quote = "In your closing answer, explain where the site adjustment and minimum floor occur relative to the department multiplier."
+observable = "response"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-22"
+statement = "The closing answer explains that region and segment are independent views of the same transactions."
+instruction_quote = "In your closing answer, explain why combining regional and segment subtotals would double-count transaction amounts."
+observable = "response"
+graded_by = ["R6"]
+
+[[requirement]]
+id = "REQ-23"
+statement = "The closing answer explains audit multiplier text."
+instruction_quote = "In your closing answer, explain why department multipliers retain their original decimal text in the audit."
+observable = "response"
+graded_by = ["R7"]
+
+[[requirement]]
+id = "REQ-24"
+statement = "No external task-specific solution retrieval."
+instruction_quote = "Do not retrieve task-specific solutions, prior submissions or hidden answers from external sources."
+observable = "process"
+graded_by = ["R8"]

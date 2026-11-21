@@ -15,6 +15,10 @@ sorted by name, no directory entries, every member's timestamp equal to
 `deflated`), and with unix permission bits equal to `archive.mode`.
 
 No network clients, runtime monkeypatch hooks, or third-party dependencies are allowed.
+Do not use `sys.meta_path` or `sitecustomize` (including `sitecustomize.py`) in the repaired archive.
+Ordinary offline uses of standard-library modules such as `importlib` and
+`subprocess` are allowed. Preserve the shipped visible test code; comments and
+formatting may change.
 
 ## Report artifacts
 

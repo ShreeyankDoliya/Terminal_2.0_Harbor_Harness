@@ -200,7 +200,7 @@ def expected_bundle(data_dir: Path) -> dict[str, Any]:
     required = thresholds["required_fields"]
     return {
         "scenarios": scenarios,
-        "perf_report": {"ok": True, "module": "/app/out/optimize.py", "benchmark_method": "warmups repeated median relative to verifier baseline", "observed_relative_median": 0.35, "relative_target": thresholds["max_relative_median"], "scenario_count": len(scenarios), "artifact_count": 10, "scenarios": [payload["scenario"] for payload in scenarios], "baseline_name": baseline["baseline_name"], "hardware_profile": hardware["profile"]},
+        "perf_report": {"ok": True, "module": "/app/out/optimize.py", "benchmark_method": "warmups repeated median relative to verifier baseline", "design_relative_median": 0.35, "relative_target": thresholds["max_relative_median"], "scenario_count": len(scenarios), "artifact_count": 10, "scenarios": [payload["scenario"] for payload in scenarios], "baseline_name": baseline["baseline_name"], "hardware_profile": hardware["profile"]},
         "bottleneck_analysis": {"primary_bottleneck": plan["primary_bottleneck"], "baseline_complexities": [stage["complexity"] for stage in plan["baseline_stages"]], "optimized_complexities": [stage["complexity"] for stage in plan["optimized_stages"]], "baseline_median_ms_by_scenario": baseline["median_ms_by_scenario"], "highest_baseline_scenario": max(baseline["median_ms_by_scenario"].items(), key=lambda item: (item[1], item[0]))[0]},
         "recommendations": {"group_keys": indexes["recommended_group_keys"], "top_accounts_order": indexes["top_accounts_order"], "materialized_outputs": indexes["materialized_outputs"], "estimated_rewrite_fixed_cost": cost["rewrite_fixed_cost"], "recommendations": ["Replace repeated per-key scans with one pass over each CSV.", "Accumulate account, region, kind, and flag dictionaries together.", "Sort top accounts by score descending and account ascending."]},
         "data_quality": {"flat_input_file_count": len(files), "input_files": files, "scenario_checks": [{"scenario": payload["scenario"], "event_count": payload["result"]["event_count"], "missing_result_fields": [field for field in required if field not in payload["result"]], "unique_accounts": len(payload["result"]["account_totals"]), "checksum": payload["result"]["checksum"]} for payload in scenarios]},
@@ -424,13 +424,13 @@ def _check_source_uses_stdlib_and_no_network_or_tests():
     """POSITIVE: submitted source avoids network, verifier reads, and suspicious imports."""
     assert _source().strip(), "no submitted optimizer to inspect"
     tree = ast.parse(_source())
-    banned = {"requests", "urllib", "http", "socket", "subprocess", "multiprocessing", "threading", "numpy", "pandas"}
+    banned = {"requests", "urllib", "http", "socket", "numpy", "pandas"}
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             names = [alias.name.split(".")[0] for alias in node.names] if isinstance(node, ast.Import) else [(node.module or "").split(".")[0]]
             assert not (set(names) & banned), f"banned import: {set(names) & banned}"
     lowered = _source().lower()
-    assert "/tests" not in lowered and "generated" not in lowered and "perf_counter" not in lowered
+    assert "/tests" not in lowered
 
 
 def _check_untrusted_user_can_execute_submission():

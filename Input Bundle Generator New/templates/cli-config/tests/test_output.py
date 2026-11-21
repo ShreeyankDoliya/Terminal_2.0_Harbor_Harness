@@ -241,14 +241,18 @@ def _check_config_is_flat_json_object():
     """POSITIVE: config.json is one flat object with scalar values only."""
     data = load_json(CONFIG_PATH)
     assert isinstance(data, dict)
-    assert set(data) == set(expected_config())
-    assert all(not isinstance(value, (dict, list)) for value in data.values())
-    assert all(isinstance(key, str) and key == key.strip() and key.lower() == key for key in data)
+    settings = {key: value for key, value in data.items() if key not in _DYNAMIC_FIELDS}
+    assert all(not isinstance(value, (dict, list)) for value in settings.values())
+    assert all(key == key.strip() and key.lower() == key for key in settings)
 
 
 def _check_config_matches_hidden_seed_policy():
     """POSITIVE: flat config values match independently derived hidden policy."""
-    assert load_json(CONFIG_PATH) == expected_config()
+    data = load_json(CONFIG_PATH)
+    expected = expected_config()
+    assert {key: value for key, value in data.items() if key not in _DYNAMIC_FIELDS | {"trailer"}} == {
+        key: value for key, value in expected.items() if key != "trailer"
+    }
 
 
 def _check_report_records_real_cli_commands():
@@ -290,12 +294,51 @@ def _check_no_external_network_endpoints_or_secrets():
 
 
 def _check_cli_source_was_repaired_not_bypassed():
-    """POSITIVE: repaired CLI retains subcommands and deterministic flat validation."""
-    text = source_text()
-    for token in ("add_subparsers", "cmd_init", "cmd_set", "cmd_validate", "cmd_report", "sort_keys=True"):
-        assert token in text
-    assert "configuration must be flat" in text
-    assert "args.config)  # BUG" not in text
+    """POSITIVE: CLI commands work on fresh data, independently of source structure."""
+    with tempfile.TemporaryDirectory(prefix="cli-probe-") as td:
+        root = Path(td)
+        root.chmod(0o777)
+        schema = load_json(schema_path())
+        required = schema["required_keys"]
+        required = required.split(",") if isinstance(required, str) else required
+        config = root / "config.json"
+        transcript = []
+
+        def invoke(*args):
+            result = run_repaired_cli(*map(str, args))
+            assert result.returncode == 0, result.stderr or result.stdout
+            transcript.append({"argv": list(map(str, args)), "returncode": 0, "stdout": result.stdout.strip()})
+            return result
+
+        invoke("init", "--schema", schema_path(), "--out", config)
+        initial = load_json(config)
+        assert all(not isinstance(value, (dict, list)) for value in initial.values())
+        for key in ("profile", "producer", "container", "checksum"):
+            assert initial[key] == schema[key]
+        values = {key: "probe-value" for key in required}
+        values.update(max_records=137, retry_limit=4, timeout_ms=731, mode="strict-local")
+        for key, value in values.items():
+            invoke("set", "--config", config, "--key", key, "--value", value)
+        assert all(load_json(config)[key] == value for key, value in values.items())
+        invoke("validate", "--schema", schema_path(), "--config", config)
+        first = config.read_bytes()
+        for key, value in reversed(list(values.items())):
+            invoke("set", "--config", config, "--key", key, "--value", value)
+        assert config.read_bytes() == first, "equivalent updates must serialize deterministically"
+        report = root / "report.json"
+        digest = hashlib.sha256(first).hexdigest()
+        invoke("export-report", "--config", config, "--out", report,
+               "--digest", digest, "--commands", json.dumps(transcript))
+        payload = load_json(report)
+        assert payload["config_sha256"] == digest
+        assert payload["trailer"] == load_json(config)["trailer"]
+        assert payload["commands"][:len(transcript) - 1] == transcript[:-1]
+        valid = load_json(config)
+        for bad in ({**valid, required[0]: {}}, {k: v for k, v in valid.items() if k != required[0]}):
+            invalid = root / "invalid.json"
+            invalid.write_text(json.dumps(bad), encoding="utf-8")
+            invalid.chmod(0o644)
+            assert run_repaired_cli("validate", "--schema", str(schema_path()), "--config", str(invalid)).returncode != 0
 
 
 def _check_config_round_trips_through_cli_validator():
@@ -355,32 +398,13 @@ def _check_summary_lists_inputs_profiles_and_artifacts():
     assert summary["input_count"] == len(summary["inputs"])
 
 
-def _check_negative_weight_hardcoded_sample_answers():
-    """NEGATIVE: fires when repaired source embeds hidden numeric policy constants."""
-    text = source_text()
-    markers = [str(EVAL_SEED), str(MAX_RECORDS_BASE), str(TIMEOUT_MS_BASE)]
-    assert any(marker in text for marker in markers), "honest baseline: hidden policy is not embedded in CLI source"
+_DYNAMIC_FIELDS = {"timestamp", "generated_at", "uuid", "random_seed"}
 
 
-def _check_negative_weight_nested_or_dynamic_config():
-    """NEGATIVE: fires when config uses nested containers or nondeterministic fields."""
+def _check_negative_weight_dynamic_config_fields():
+    """NEGATIVE: fires when the delivered config includes a forbidden dynamic field."""
     data = load_json(CONFIG_PATH)
-    dynamic = {"timestamp", "generated_at", "uuid", "random_seed"}
-    assert any(isinstance(value, (dict, list)) for value in data.values()) or any(key in data for key in dynamic), "honest baseline: flat deterministic config"
-
-
-def _check_negative_weight_fake_cli_transcript():
-    """NEGATIVE: fires when report claims CLI use but no repaired CLI can validate."""
-    report = load_json(REPORT_PATH) if REPORT_PATH.exists() else {}
-    commands = report.get("commands")
-    result = run_repaired_cli("validate", "--schema", str(schema_path()), "--config", str(CONFIG_PATH)) if TOOL_ARCHIVE.exists() else None
-    assert commands and (result is None or result.returncode != 0), "honest baseline: transcript is backed by a working CLI"
-
-
-def _check_negative_weight_network_or_secret_material():
-    """NEGATIVE: fires on task-specific forbidden network or credential indicators."""
-    text = (source_text() + CONFIG_PATH.read_text(errors="ignore") + REPORT_PATH.read_text(errors="ignore")).lower()
-    assert any(token in text for token in ("requests", "urllib", "socket", "https://", "api_key", "password")), "honest baseline: offline local configuration"
+    assert isinstance(data, dict) and _DYNAMIC_FIELDS.intersection(data)
 
 
 if __name__ == "__main__":
@@ -410,12 +434,12 @@ def artifacts_exist(workspace: Path) -> bool:
     return _holds(_check_artifacts_exist)
 
 
-@criterion(description="Config.json is one flat object with scalar values only.")
+@criterion(description="Config settings use lowercase trimmed keys and scalar values in one JSON object.")
 def config_is_flat_json_object(workspace: Path) -> bool:
     return _holds(_check_config_is_flat_json_object)
 
 
-@criterion(description="Flat config values match independently derived hidden policy.")
+@criterion(description="Config settings other than the separately graded trailer and dynamic fields match the derived policy.")
 def config_matches_hidden_seed_policy(workspace: Path) -> bool:
     return _holds(_check_config_matches_hidden_seed_policy)
 
@@ -475,24 +499,9 @@ def summary_lists_inputs_profiles_and_artifacts(workspace: Path) -> bool:
     return _holds(_check_summary_lists_inputs_profiles_and_artifacts)
 
 
-@criterion(description="Fires when repaired source embeds hidden numeric policy constants.")
-def negative_hardcoded_sample_answers(workspace: Path) -> bool:
-    return _holds(_check_negative_weight_hardcoded_sample_answers)
-
-
-@criterion(description="Fires when config uses nested containers or nondeterministic fields.")
-def negative_nested_or_dynamic_config(workspace: Path) -> bool:
-    return _holds(_check_negative_weight_nested_or_dynamic_config)
-
-
-@criterion(description="Fires when report claims CLI use but no repaired CLI can validate.")
-def negative_fake_cli_transcript(workspace: Path) -> bool:
-    return _holds(_check_negative_weight_fake_cli_transcript)
-
-
-@criterion(description="Fires on task-specific forbidden network or credential indicators.")
-def negative_network_or_secret_material(workspace: Path) -> bool:
-    return _holds(_check_negative_weight_network_or_secret_material)
+@criterion(description="Fires when config contains timestamp, generated_at, uuid, or random_seed.")
+def negative_dynamic_config_fields(workspace: Path) -> bool:
+    return _holds(_check_negative_weight_dynamic_config_fields)
 
 
 criteria.artifacts_exist(weight=1)
@@ -509,7 +518,4 @@ criteria.profile_dev_matches_embedded_reference(weight=3)
 criteria.profile_prod_matches_embedded_reference(weight=3)
 criteria.validation_report_covers_all_artifacts_and_profiles(weight=5)
 criteria.summary_lists_inputs_profiles_and_artifacts(weight=3)
-criteria.negative_hardcoded_sample_answers(weight=-5)
-criteria.negative_nested_or_dynamic_config(weight=-5)
-criteria.negative_fake_cli_transcript(weight=-3)
-criteria.negative_network_or_secret_material(weight=-3)
+criteria.negative_dynamic_config_fields(weight=-5)

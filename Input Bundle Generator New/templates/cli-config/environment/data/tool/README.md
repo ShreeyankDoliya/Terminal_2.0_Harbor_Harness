@@ -10,5 +10,10 @@ Expected commands after repair:
 python3 cli.py init --schema schema.json --out config.json
 python3 cli.py set --config config.json --key max_records --value 100
 python3 cli.py validate --schema schema.json --config config.json
-python3 cli.py export-report --config config.json --out report.json
+python3 cli.py export-report --config config.json --out report.json --digest SHA256 --commands JSON_ARRAY
 ```
+
+`export-report` accepts the SHA-256 of the configuration bytes and the recorded
+command array. Preserve that array in order and include the export command in the
+report. The configuration contract defines the report fields. The implementation
+may use any standard-library parser and helper names.

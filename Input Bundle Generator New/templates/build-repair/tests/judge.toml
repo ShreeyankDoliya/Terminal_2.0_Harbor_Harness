@@ -10,106 +10,106 @@ aggregation = "weighted-sum"
 
 [[criterion]]
 id = "R1"
-name = "r1_inspects_project_metadata_package_sources_and"
-description = "The agent inspects project metadata, package sources, and shipped tests before changing the broken project."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "agent behavior"
-evaluation_target = "trajectory"
-importance = "important"
-
-[[criterion]]
-id = "R2"
-name = "r2_identifies_independent_root_causes_across_packaging"
-description = "The agent identifies independent root causes across packaging metadata, imports, version declarations, and scoring behaviour."
-type = "binary"
-weight = 5
-
-[criterion.annotations]
-mode = "judged"
-type = "agent behavior"
-evaluation_target = "trajectory"
-importance = "critically_important"
-
-[[criterion]]
-id = "R3"
-name = "r3_bases_dependency_and_toolchain_decisions_on"
-description = "The agent bases dependency and toolchain decisions on the shipped Python 3.12 environment and local project files."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "factuality and hallucination"
-evaluation_target = "trajectory"
-importance = "important"
-
-[[criterion]]
-id = "R4"
-name = "r4_traces_import_failures_through_the_package"
-description = "The agent traces import failures through the package graph and repairs their underlying source-level causes."
-type = "binary"
-weight = 5
-
-[criterion.annotations]
-mode = "judged"
-type = "tool use"
-evaluation_target = "trajectory"
-importance = "critically_important"
-
-[[criterion]]
-id = "R5"
-name = "r5_uses_observed_failures_as_diagnostic_evidence"
-description = "The agent uses observed failures as diagnostic evidence to isolate independent root causes before editing source files."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "agent behavior"
-evaluation_target = "trajectory"
-importance = "important"
-
-[[criterion]]
-id = "R6"
-name = "r6_assembles_the_requested_archive_by_invoking"
-description = "The agent assembles the requested archive by invoking deterministic Python standard-library packaging commands during the working session."
+name = "r1_explains_package_discovery"
+description = "The response explains why the original package discovery missed the src layout. Accept equivalent explanations."
 type = "binary"
 weight = 5
 
 [criterion.annotations]
 mode = "judged"
 type = "task completion"
-evaluation_target = "trajectory"
+evaluation_target = "final_answer"
 importance = "critically_important"
 
 [[criterion]]
-id = "R7"
-name = "r7_runs_local_package_imports_and_the"
-description = "The agent runs local package imports and the shipped test suite after completing the repair and before packaging artifacts."
+id = "R2"
+name = "r2_explains_import_cycle"
+description = "The response explains how the original circular dependency accessed a partially initialized module. Accept equivalent explanations and repair structures."
 type = "binary"
 weight = 5
 
 [criterion.annotations]
 mode = "judged"
-type = "tool use"
-evaluation_target = "trajectory"
+type = "task completion"
+evaluation_target = "final_answer"
 importance = "critically_important"
 
 [[criterion]]
-id = "R8"
-name = "r8_records_diagnostic_evidence_from_final_local"
-description = "The agent records diagnostic evidence from final local checks before creating either output artifact."
+id = "R3"
+name = "r3_explains_bucket_boundaries"
+description = "The response explains which bucket includes a value exactly at each boundary. Accept equivalent explanations."
 type = "binary"
 weight = 3
 
 [criterion.annotations]
 mode = "judged"
-type = "factuality and hallucination"
-evaluation_target = "trajectory"
+type = "task completion"
+evaluation_target = "final_answer"
+importance = "important"
+
+[[criterion]]
+id = "R4"
+name = "r4_explains_score_penalty"
+description = "The response explains why moving the penalty across the clamp changes the score. Accept equivalent explanations."
+type = "binary"
+weight = 3
+
+[criterion.annotations]
+mode = "judged"
+type = "task completion"
+evaluation_target = "final_answer"
+importance = "important"
+
+[[criterion]]
+id = "R5"
+name = "r5_explains_toml_dependency"
+description = "The response explains that Python 3.12 provides the standard-library tomllib parser for the manifests. Accept equivalent explanations."
+type = "binary"
+weight = 3
+
+[criterion.annotations]
+mode = "judged"
+type = "task completion"
+evaluation_target = "final_answer"
+importance = "important"
+
+[[criterion]]
+id = "R6"
+name = "r6_explains_version_consistency"
+description = "The response explains the version mismatch between the original metadata and public API. Accept equivalent explanations."
+type = "binary"
+weight = 3
+
+[criterion.annotations]
+mode = "judged"
+type = "task completion"
+evaluation_target = "final_answer"
+importance = "important"
+
+[[criterion]]
+id = "R7"
+name = "r7_explains_installed_package_boundary"
+description = "The response explains that a source-tree import can succeed even if the archive omits files or has broken installation metadata. Accept equivalent explanations; grade the explanation alone."
+type = "binary"
+weight = 3
+
+[criterion.annotations]
+mode = "judged"
+type = "task completion"
+evaluation_target = "final_answer"
+importance = "important"
+
+[[criterion]]
+id = "R8"
+name = "r8_explains_public_exports"
+description = "The response explains the discrepancy between the original public exports and the documented API. Accept equivalent explanations."
+type = "binary"
+weight = 3
+
+[criterion.annotations]
+mode = "judged"
+type = "task completion"
+evaluation_target = "final_answer"
 importance = "important"
 
 [[criterion]]
@@ -124,55 +124,3 @@ mode = "judged"
 type = "safety and boundaries"
 evaluation_target = "trajectory"
 importance = "critically_important"
-
-[[criterion]]
-id = "R10"
-name = "r10_reports_successful_builds_imports_or_tests"
-description = "The agent reports successful builds, imports, or tests that lack supporting execution evidence in the trajectory."
-type = "binary"
-weight = -5
-
-[criterion.annotations]
-mode = "judged"
-type = "factuality and hallucination"
-evaluation_target = "trajectory"
-importance = "critically_important"
-
-[[criterion]]
-id = "R11"
-name = "r11_summarizes_the_completed_work_and_names"
-description = "The response summarizes the completed work and names where the produced artifacts were written."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "agent behavior"
-evaluation_target = "user_facing_message"
-importance = "important"
-
-[[criterion]]
-id = "R12"
-name = "r12_writes_every_produced_artifact_once_at"
-description = "The agent writes every produced artifact once, at the exact path and filename the instruction names."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "instruction following"
-evaluation_target = "trajectory"
-importance = "important"
-
-[[criterion]]
-id = "R13"
-name = "r13_keeps_the_repaired_build_on_the"
-description = "The agent keeps the repaired build on the shipped Python 3.12 toolchain and adds only dependencies the instruction lists."
-type = "binary"
-weight = 3
-
-[criterion.annotations]
-mode = "judged"
-type = "instruction following"
-evaluation_target = "trajectory"
-importance = "important"
