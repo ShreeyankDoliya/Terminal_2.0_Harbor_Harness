@@ -420,16 +420,26 @@ class MaskingContract(unittest.TestCase):
         self.assertEqual(preview.replacements, applied.replacements)
         self.assertEqual(preview.rewritten_files, applied.rewritten_files)
 
-    def test_local_spill_is_dropped(self) -> None:
+    def test_copy_bundle_drops_local_spill_and_author_manifest(self) -> None:
         bundle = write_bundle(self.src, SLUG)
         (bundle / ".DS_Store").write_bytes(b"\x00junk")
         (bundle / "tests" / "__pycache__").mkdir()
         (bundle / "tests" / "__pycache__" / "x.pyc").write_bytes(b"\x00")
-        report = mask_lib.mask_bundle(bundle, self.out, apply=True)
-        masked = Path(report.destination)
-        self.assertFalse((masked / ".DS_Store").exists())
-        self.assertFalse((masked / "tests" / "__pycache__").exists())
-        self.assertIn(".DS_Store", report.skipped)
+        manifest_path = "solution/requirements.toml"
+        manifest = b'version = "1"\n'
+        (bundle / manifest_path).write_bytes(manifest)
+        solve_path = "solution/solve.sh"
+        solve = (bundle / solve_path).read_bytes()
+
+        skipped = mask_lib.copy_bundle(bundle, self.out)
+
+        self.assertFalse((self.out / ".DS_Store").exists())
+        self.assertFalse((self.out / "tests" / "__pycache__").exists())
+        self.assertIn(".DS_Store", skipped)
+        self.assertFalse((self.out / manifest_path).exists())
+        self.assertIn(manifest_path, skipped)
+        self.assertEqual((self.out / solve_path).read_bytes(), solve)
+        self.assertEqual((bundle / manifest_path).read_bytes(), manifest)
 
     def test_unknown_root_directory_is_dropped(self) -> None:
         bundle = write_bundle(self.src, SLUG)

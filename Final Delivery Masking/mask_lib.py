@@ -51,6 +51,12 @@ CANONICAL_UUID_RE = re.compile(
 # The five entries structure_qc.py allows at a bundle root, plus the recorded
 # runs directory it accepts by delivery policy.
 REQUIRED_ROOT_ENTRIES = ("environment", "instruction.md", "solution", "task.toml", "tests")
+
+# Review evidence that Harbor never reads and the client's accepted bundles do
+# not carry. requirements.toml is the specificity manifest traceability_qc.py
+# checks before delivery; it is dropped here so a delivered bundle keeps the
+# same shape as the 21 the client accepted.
+AUTHOR_SIDE_SOLUTION_ENTRIES = frozenset({"requirements.toml"})
 TRAJECTORY_DIR = "trajectories"
 ROOT_DELIVERY_ENTRIES = frozenset((*REQUIRED_ROOT_ENTRIES, TRAJECTORY_DIR))
 
@@ -726,6 +732,8 @@ def copy_bundle(source: Path, destination: Path) -> list[str]:
         }
         if Path(directory).resolve() == source.resolve():
             dropped.update(name for name in names if name not in ROOT_DELIVERY_ENTRIES)
+        if Path(directory).resolve() == (source / "solution").resolve():
+            dropped.update(name for name in names if name in AUTHOR_SIDE_SOLUTION_ENTRIES)
         for name in sorted(dropped):
             skipped.append(str(Path(directory, name).relative_to(source)))
         return dropped
