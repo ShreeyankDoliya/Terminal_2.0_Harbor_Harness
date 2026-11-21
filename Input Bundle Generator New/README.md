@@ -18,8 +18,10 @@ This folder ships:
 | `CHEAT_VECTORS.md` | Matrix of known agent cheats and the concrete mitigation the format requires. |
 | `AUDIT_NOTES.md` | Where this format sits relative to the upstream `README (2).md` guide and Harbor's binary-reward memo. |
 | `ARCHETYPE_SELECTION.md` | How the generator auto-selects an archetype per domain (`auto`/`random`/explicit) so bundles vary in shape. |
+| `HARDNESS.md` | Outcome-based design patterns, proposed tiers, and evidence eligibility. Client defect flags and historical rates are not authoring evidence. |
+| `GENERATOR_TRAP_RECIPE.md` | How to build and review solvable complexity while preserving meaningful partial credit. |
 | `generate_bundle.py` | Scaffolds a seeded bundle from a selected archetype and its manifest. |
-| `validate_bundle.py` | Lints an existing bundle against `FORMAT_SPEC.md`. Zero-warning pass is required before a bundle ships. |
+| `validate_bundle.py` | Generator-local lint. It does not grant static or release approval. |
 | `templates/` | Per-archetype template trees. Each contains `archetype.toml`, instructions, environment data, oracle, tests, and judge criteria. |
 
 The generator currently provides eight independent archetypes:
@@ -69,7 +71,7 @@ tooling to keep new bundles in line.
 ### Author a new bundle
 
 ```bash
-cd "/path/to/Terminal_2.0_Harbor_Harness/Input Bundle Generator"
+cd "/path/to/Terminal_2.0_Harbor_Harness/Input Bundle Generator New"
 
 # Scaffold a bundle. With --archetype omitted the generator auto-selects a
 # domain-appropriate archetype at random (see ARCHETYPE_SELECTION.md), so a
@@ -97,10 +99,17 @@ python3 generate_bundle.py \
     --name my-new-task \
     --author "Ram Lakhan <ram.lakhan@ethara.ai>"
 
-# Lint: runs the generator's own checks plus the four Input_Bundle_QC scripts:
-python3 validate_bundle.py ../Tasks_INPUT/my-new-task/
+# Static approval (from Terminal_2.0_Harbor_Harness):
+cd ..
+python Input_Bundle_QC/run_qc.py Tasks_INPUT/my-new-task/
+```
 
-# Step 10 (Final_checklist.md): build the tests-only copies, then run harbor 0.24 on them.
+After static QC, follow [Final checklist](../Input_Bundle_QC/Final_checklist.md).
+Confirm the intended Harbor version and `linux/amd64` before running Step 10.
+The tests-only commands below are diagnostics:
+
+```bash
+cd "Input Bundle Generator New"
 python3 ../Input_Bundle_QC/exe_copy.py ../Tasks_INPUT/my-new-task/ /tmp/step10run
 python3 ../Input_Bundle_QC/exe_copy.py ../Tasks_INPUT/my-new-task/ /tmp/stubrun --stub
 python3 ../Input_Bundle_QC/exe_copy.py ../Tasks_INPUT/my-new-task/ /tmp/ownerrun --owner-only
@@ -111,10 +120,11 @@ harbor run --path /tmp/stubrun   --agent oracle --env docker -y   # judge the sc
 ```
 
 The contract is `Input_Bundle_QC/Final_checklist.md`; where this README or
-`FORMAT_SPEC.md` disagree with it, the checklist wins. A bundle is ready for the
-model gates when `validate_bundle.py` reports no FAIL, the five tests-only oracle
-runs read exactly `1.000`, nop reads exactly `0.000`, and the owner-only run
-reads exactly `1.000` as well.
+`FORMAT_SPEC.md` disagree with it, the checklist wins. Static approval doesn't
+establish semantic correctness or runtime success. Release requires manual Step 10
+runtime evidence with both scoring channels enabled and Step 11 alignment sign-off
+on the exact shipping revision. Address client Items 2 through 8 and verify partial
+credit for near-correct work; tests-only scores can't substitute for release evidence.
 
 The owner-only run matters because `solve.sh` installs its program with `cp`
 (mode 0644) while a real agent writes it through an editor that renames a temp
@@ -185,9 +195,8 @@ inside `_untrusted_command`; keep that helper if you edit a template's checks
 python3 validate_bundle.py ../Tasks_INPUT/archive-index-recovery/
 ```
 
-Exit code `0` means every rule in `FORMAT_SPEC.md` passes. Any non-zero exit
-means at least one rule failed; the failing rule is printed with its
-`FORMAT_SPEC.md` section reference.
+This is generator-local lint. Use the shared command above for static approval.
+If the shared runner is absent, record static QC as not run and block release.
 
 ---
 
@@ -201,6 +210,8 @@ Input Bundle Generator/
 ├── AUDIT_NOTES.md
 ├── ARCHETYPE_SELECTION.md
 ├── CATEGORIES.md
+├── HARDNESS.md
+├── GENERATOR_TRAP_RECIPE.md
 ├── generate_bundle.py
 ├── validate_bundle.py
 └── templates/
