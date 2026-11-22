@@ -146,9 +146,8 @@ signed weights, annotations, prefixes/phrasing, counts/balance, and reward arith
 Retain their actual findings. These checks cannot prove semantic grounding, proper
 judge access, valid alternate acceptance, or correct judging on a real trajectory.
 
-Use evidence from the exact shipping revision on the intended Harbor version and
-`linux/amd64`, with both channels enabled. Confirm
-the reported 0.23 target versus local 0.24 explicitly; do not upgrade automatically.
+Use evidence from the exact shipping revision on the target Harbor 0.24.0 and
+`linux/amd64`, with both channels enabled; do not upgrade automatically.
 Tests-only diagnostics omit this channel and cannot supply its runtime sign-off.
 
 ## Checklist

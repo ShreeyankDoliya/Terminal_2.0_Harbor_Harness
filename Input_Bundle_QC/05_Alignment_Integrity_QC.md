@@ -152,5 +152,5 @@ uid 1000; the verifier may run as root and must isolate submitted code according
 Use Final_checklist.md's report model. Static output and semantic reading alone do
 not permit release PASS. Manually sign off Steps 10 and 11 on the exact shipping
 revision with both channels enabled on `linux/amd64`. Missing evidence blocks release.
-Confirm the reported 0.23 target versus local
-0.24 rather than automatically upgrading or treating a local run as compatible.
+The target is Harbor 0.24.0; do not upgrade automatically or treat a run on another
+version as compatible.

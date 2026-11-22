@@ -63,10 +63,9 @@ Resolve known relevant feedback before treating observations as clean calibratio
 
 ## 3. Runtime evidence (Final checklist Step 10)
 
-Confirm the intended Harbor version, `linux/amd64`, and shipping configuration explicitly.
-The reported client target is 0.23 while local documentation describes 0.24. Do not
-automatically upgrade, assume newer is compatible, or count an unconfirmed local
-version as target evidence.
+The target is Harbor 0.24.0 (which pins `harbor-rewardkit==0.2.1`), `linux/amd64`,
+and the shipping configuration. Do not automatically upgrade, assume a newer Harbor is
+compatible, or count a run on another version as target evidence.
 
 Run and retain tests-only diagnostics as described in Final_checklist.md. They may
 remove the judge and change networks/runtime setup; label them diagnostic. Also

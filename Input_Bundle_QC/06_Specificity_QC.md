@@ -101,8 +101,8 @@ fields to a manifest schema just to express this evidence.
 - **RW-2 Documentation:** stated weights, totals, and score claims match the files
   and their evidence. Distinguish diagnostic, composite, and calibrated observations.
 - **RW-3 Reproducible target:** verify image digest, declared platform, dependencies,
-  and intended Harbor version against the actual runtime evidence. Pins alone are
-  not execution evidence. Confirm reported 0.23 versus local 0.24 explicitly.
+  and the target Harbor 0.24.0 (rewardkit 0.2.1) against the actual runtime evidence.
+  Pins alone are not execution evidence.
 - **RW-4 Attainability:** show why compliant work, including a valid alternate
   implementation, can earn full reward. Tests-only oracle success does not validate
   the judged channel. No observed composite maximum is not proof of impossibility.

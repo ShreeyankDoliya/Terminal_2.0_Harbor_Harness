@@ -45,10 +45,10 @@ files can change rewardkit's scoring inputs.
 ## Harness target and local format
 
 This document retains the local schema 1.4 format and signed rewardkit contract.
-The reported client Harbor target is 0.23; local harness documentation describes
-0.24. Verify the intended version, platform, and configuration explicitly before
-accepting runtime evidence. Neither local installation nor a newer version establishes
-client compatibility. Do not automatically upgrade Harbor during QC.
+The target is Harbor 0.24.0, which pins `harbor-rewardkit==0.2.1` (TS-2, K5).
+Verify the version, platform, and configuration explicitly before accepting runtime
+evidence. A run on another Harbor version is not target evidence. Do not
+automatically upgrade Harbor during QC.
 
 Confirm these assumptions against the selected target and its run evidence:
 
@@ -274,7 +274,7 @@ exec rewardkit /tests --workspace /app --output /logs/verifier/reward.json
 retain it as runtime evidence. Do not substitute a fabricated score.
 
 ```dockerfile
-FROM python:3.12-slim
+FROM --platform=linux/amd64 public.ecr.aws/docker/library/python:3.12-slim@sha256:646fb0bca3dd3ea1bcc6feb72c17ed16eed6e10cffc732fcc1478bd3e7f02d7b
 RUN apt-get update \
  && apt-get install -y --no-install-recommends util-linux \
  && rm -rf /var/lib/apt/lists/*
@@ -285,9 +285,8 @@ RUN mkdir -p /app
 WORKDIR /app
 ```
 
-This Dockerfile excerpt shows dependency and directory layout. For release, resolve
-the base to the required digest and declared target platform (RW-3), and install all
-check dependencies. Preserve the package pins and local cost-map setting. Test the
+The base is digest- and platform-pinned as RW-3 requires (same line as the generator
+templates). Install all check dependencies. Preserve the package pins and local cost-map setting. Test the
 actual image under the shipping network policy; a public-network diagnostic cannot
 verify that policy or the judge endpoint access.
 
@@ -346,8 +345,9 @@ local format, not universal Harbor requirements or evidence of difficulty:
 ### Preflight and target confirmation
 
 Record the intended Harbor version, platform(s), image identities, runtime/provider,
-agent configuration, judge configuration, and network policy. Resolve the reported
-0.23 target versus local 0.24 before claiming target compatibility. Record the actual
+agent configuration, judge configuration, and network policy. Confirm
+`harbor --version` reports the target 0.24.0 before claiming target compatibility.
+Record the actual
 `harbor --version`, Docker availability, and bundle identity. Do not install, upgrade,
 or reconfigure tools automatically to make the review pass.
 
@@ -432,16 +432,22 @@ alternate implementations. Report Coverage and Overlap with evidence for each en
 These checks address defect mechanisms, not measured difficulty. Run every applicable
 check with quoted or computed evidence; record why any case is inapplicable. Do not
 substitute historical client counts or an automatic pass assumption for review.
+A confirmed CL violation is a FAIL; these checks have no warn or minor level. Script
+warnings that point at a client item (traceability EX-1..EX-4) are leads: resolve each
+under its CL check with evidence, as dismissed or FAIL; tasker approval does not clear them.
 
 | Client item | Defect to rule out | Review checks |
 |---|---|---|
+| 1 | Tests call names, flags, or files only the reference defines | 06 OC-5, 06 EX-2, TS-24 |
 | 2 | Tests enforce unstated behavior | CL-11, CL-18 |
 | 3 | Tests are unrelated or contradict this task | CL-12, CL-18 |
 | 4 | Rubric pays for reference wording or unrequested work | CL-13 |
 | 5 | Tests require incidental reference choices | CL-5, CL-14 |
-| 6 | Grader, judge, or environment mis-scores or writes no valid reward | CL-15, Step 10 |
-| 7 | Undisclosed process prevents a correct solution from earning full credit | CL-13, CL-16 |
+| 6 | Grader, judge, or environment mis-scores or writes no valid reward | CL-15, 06 EX-4, Step 10 |
+| 7 | Undisclosed process or time limit prevents a correct solution from earning full credit | CL-13, CL-16, AL-17 |
 | 8 | Answer key is wrong or depends on invisible data | CL-7, CL-10, CL-17 |
+| 10 | Grader waits with no time limit, or a test fails after a calendar date | TS-11, TS-24, Step 10 |
+| 11 | Answer is readable in the agent's workspace | CL-3, DS-4, DS-26 |
 
 Also run CL-4 for partial credit: retain independent correct credit and explain any
 real dependencies. A single localized error shouldn't erase unrelated outcomes.
@@ -471,8 +477,11 @@ real dependencies. A single localized error shouldn't erase unrelated outcomes.
       only when stated; otherwise accept valid alternatives.
 - [ ] CL-15 Runtime writes a valid reward on the target configuration, and the grader's
       parsing/normalization implements the contract rather than silently changing it.
+      Trimming (`.strip()`, configparser) a field the contract treats as significant
+      is a defect even when the reference trims the same way: feed the grader one input
+      the contract rejects (for example a padded field) and confirm it scores it as stated.
 - [ ] CL-16 Recompute weights and the attainable maximum for compliant work. No undisclosed
-      criterion caps a correct submission; documentation matches the shipped weights.
+      criterion or time limit caps a correct submission; documentation matches the shipped weights.
 - [ ] CL-17 Independently recompute the answer key, including units, precedence and rounding.
 - [ ] CL-18 Diagnosis may be left to the solver; graded acceptance requirements may not.
       Check coverage in both directions and resolve known feedback before release.

@@ -20,9 +20,9 @@ def gate_status(script: str, bundle: Path, check: str) -> list[str]:
 
 
 @pytest.mark.parametrize(("location", "expected"), [
-    ("dockerfile", "FAIL"),
-    ("uncopied-sibling", "FAIL"),
-    ("build-stage", "FAIL"),
+    ("dockerfile", "WARN"),
+    ("uncopied-sibling", "WARN"),
+    ("build-stage", "WARN"),
     ("text", "pass"),
     ("zip", "pass"),
 ])
@@ -56,6 +56,26 @@ def test_ex_token_requires_agent_visible_input(tmp_path: Path, location: str, ex
     )
 
     assert gate_status("traceability_qc.py", tmp_path, "EX-2") == [expected]
+
+
+@pytest.mark.parametrize(("contract", "expected"), [
+    ("A field with surrounding spaces fails the row.", "WARN"),
+    ("Trim surrounding whitespace from every field.", "pass"),
+    ("Fields are comma separated.", "pass"),
+])
+def test_ex4_flags_trimming_a_whitespace_rule(tmp_path: Path, contract: str, expected: str) -> None:
+    env = tmp_path / "environment"
+    (env / "docs").mkdir(parents=True)
+    (env / "docs" / "contract.md").write_text(contract, encoding="utf-8")
+    (env / "Dockerfile").write_text("FROM python:3.12-slim\nCOPY docs/ /app/docs/\n", encoding="utf-8")
+    (tmp_path / "instruction.md").write_text("Follow the contract.", encoding="utf-8")
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_output.py").write_text(
+        "def field(raw):\n    return raw.strip()\n", encoding="utf-8",
+    )
+
+    assert gate_status("traceability_qc.py", tmp_path, "EX-4") == [expected]
 
 
 @pytest.mark.parametrize(("minor", "expected"), [(10, "FAIL"), (12, "pass")])

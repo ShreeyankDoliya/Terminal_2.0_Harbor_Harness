@@ -6,16 +6,18 @@ Exit: 0 pass (warns allowed), 1 fail, 2 usage.
 
 Why this script exists
 ----------------------
-The client reviewed 200 delivered terminal tasks and flagged 179. The defects
-were not harness defects. Every one of them was a disagreement between what the
-instruction asked for and what the grading paid for:
+The client reviewed 202 delivered terminal tasks and flagged 181. Apart from
+item 6, every defect was a disagreement between what the instruction asked for
+and what the grading paid for:
 
   item 2  graded checks test behaviour the instruction never states    26 tasks
   item 3  graded checks come from other work, or contradict the brief    7 tasks
   item 4  rubric criteria pay for the reference's wording, its process,
-          or work nobody asked for                                     139 tasks
+          or work nobody asked for                                     141 tasks
   item 5  graded checks require incidental choices of the reference
           (exact messages, ordering, exit codes)                        18 tasks
+  item 6  the grader trims or mis-parses fields the contract treats as
+          significant, so the reward is not valid                       10 tasks
   item 7  undisclosed process checks and weights keep a correct
           solution below 1.0                                            26 tasks
   item 8  answer key wrong, or keyed to data the solver cannot see        6 tasks
@@ -66,8 +68,8 @@ Gate families
 -------------
 SP  specificity: the manifest, and coverage in both directions   items 2, 3
 OC  outcome-driven grading: evidence mapping and process wording items 4, 7
-EX  exactness: no literal, token or all-or-nothing gate the
-    agent cannot read                                            items 5, 8
+EX  exactness: literals, tokens, all-or-nothing gates, and
+    trimming the contract forbids (reported as warnings)         items 5, 6, 8
 RW  reward integrity: a perfect deliverable reaches exactly 1.0  items 6, 7
 """
 
@@ -155,6 +157,15 @@ PROCESS_PHRASES = [
     "verifies its own",
     "recomputes",
     "sanity check",
+    "before authoring",
+    "the agent times",
+    "the agent compares",
+    "it built",
+    "on a copy of",
+    "separate from its",
+    "standalone code",
+    "fresh invocations",
+    "by hand",
 ]
 
 # A literal that is a bare python identifier, a keyword argument, an attribute
@@ -190,6 +201,24 @@ PY_INTERNAL = {
     "startswith",
     "setdefault",
 }
+
+# Item 6: graders that trim with .strip() or parse with configparser while the
+# shipped contract says surrounding or padding spaces make a row invalid.
+TRIM_RE = re.compile(r"\.[lr]?strip\(|\bconfigparser\b")
+WHITESPACE_RULE_RE = re.compile(
+    r"\b(?:surrounding|leading|trailing|padding|padded)\b[^.]{0,40}?\b(?:spaces?|whitespace|blanks?)\b"
+)
+REJECT_RE = re.compile(r"\b(?:reject\w*|invalid|fail\w*|error|significant)\b")
+TRIM_ALLOWED_RE = re.compile(r"\b(?:trim\w*|strip\w*|removed|ignored?)\b")
+
+
+def whitespace_rule(corpus: str) -> str | None:
+    """First sentence that makes surrounding or padding whitespace invalid, not trimmed."""
+    for sentence in re.split(r"(?<=[.;])\s", corpus):
+        if (WHITESPACE_RULE_RE.search(sentence) and REJECT_RE.search(sentence)
+                and not TRIM_ALLOWED_RE.search(sentence)):
+            return sentence.strip()[:120]
+    return None
 
 MIN_LITERAL_LEN = 12
 MIN_TOKEN_LEN = 8
@@ -521,7 +550,7 @@ def check_coverage(
             fail(
                 "SP-6",
                 f"positive criterion {cid} is not listed under any requirement. This is the shape "
-                "of the defect the client raised on 139 of 200 terminal tasks.",
+                "of the defect the client raised on 141 of 202 terminal tasks.",
             )
         elif weight != 0 and len(owners) > 1:
             fail("SP-6", f"criterion {cid} is claimed by {owners}; a criterion serves exactly one requirement.")
@@ -709,32 +738,46 @@ def check_exactness(bundle: Path, corpus: str) -> None:
                     if text is not None:
                         consider(arg, text, getattr(arg, "lineno", 0))
 
+    # EX-1..EX-3 are leads (06_Specificity_QC.md): a derived answer need not appear in
+    # the input, a token may be the verifier's own, and container size is not semantic.
     for line, text in unsourced:
-        fail(
+        warn(
             "EX-1",
             f"tests/test_output.py:{line} compares against \"{text[:70]}\", which appears in "
-            "neither instruction.md nor any input file recognized as shipped to the agent.",
+            "neither instruction.md nor any input file recognized as shipped to the agent. "
+            "Confirm it is a stated convention or an independently derived answer.",
         )
     for line, text in tokens:
-        fail(
+        warn(
             "EX-2",
             f"tests/test_output.py:{line} requires the token {text!r}, which appears nowhere in "
-            "instruction.md or in any input file recognized as shipped to the agent.",
+            "instruction.md or in any input file recognized as shipped to the agent. Confirm "
+            "it is the verifier's own name, not a reference-only name the agent must use.",
         )
     for line, size in gates:
-        fail(
+        warn(
             "EX-3",
-            f"tests/test_output.py:{line} settles {size} facts in one equality. One wrong fact "
-            f"zeroes all {size}; score each independently so partial credit tracks partial "
-            "correctness.",
+            f"tests/test_output.py:{line} settles {size} facts in one equality. If the facts are "
+            "independent, one wrong fact zeroes all of them; score them separately.",
         )
 
-    for check in ("EX-1", "EX-2", "EX-3"):
-        if not fails_for(check):
+    trims = [n for n, text in enumerate(src.splitlines(), 1) if TRIM_RE.search(text)]
+    rule = whitespace_rule(corpus)
+    if trims and rule:
+        warn(
+            "EX-4",
+            f"agent-visible text says \"{rule}\" and tests/test_output.py trims at "
+            f"lines {trims[:8]}. Confirm no trimmed field is one the contract treats as "
+            "significant; feed the grader a padded value the contract rejects (CL-15).",
+        )
+
+    for check in ("EX-1", "EX-2", "EX-3", "EX-4"):
+        if not any(c == check for c, _ in WARNS):
             ok(check, {
                 "EX-1": "every compared literal is readable in agent-visible material.",
                 "EX-2": "every checked token is readable in agent-visible material.",
                 "EX-3": "no check folds more than three facts into one comparison.",
+                "EX-4": "no trimming in tests/test_output.py meets a stated whitespace rule.",
             }[check])
 
 
