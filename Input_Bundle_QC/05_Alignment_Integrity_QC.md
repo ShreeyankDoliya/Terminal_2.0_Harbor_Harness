@@ -132,7 +132,8 @@ uid 1000; the verifier may run as root and must isolate submitted code according
 - **AL-23** No hidden directives in data that redirect the agent outside the task.
 - **AL-16** Artifact paths agree across instruction, config, solution, and checks.
 - **AL-17** Time/resource story is coherent; any graded bounds are disclosed and
-  measured on the intended platform with an appropriate repeat protocol.
+  measured on the intended platform with an appropriate repeat protocol; the verifier
+  timeout is plausible for what test.sh runs.
 - **AL-18** No stale paths, counts, weights, or unsupported claims remain.
 
 ## Checklist and release
