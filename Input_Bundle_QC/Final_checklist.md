@@ -438,7 +438,7 @@ under its CL check with evidence, as dismissed or FAIL; tasker approval does not
 
 | Client item | Defect to rule out | Review checks |
 |---|---|---|
-| 1 | Tests call names, flags, or files only the reference defines (flagged on other categories, not Terminal) | 06 OC-5, 06 EX-2, TS-24 |
+| 1 | Tests call names, flags, or files only the reference defines | 06 OC-5, 06 EX-2, TS-24 |
 | 2 | Tests enforce unstated behavior | CL-11, CL-18 |
 | 3 | Tests are unrelated or contradict this task | CL-12, CL-18 |
 | 4 | Rubric pays for reference wording or unrequested work | CL-13 |
@@ -446,8 +446,8 @@ under its CL check with evidence, as dismissed or FAIL; tasker approval does not
 | 6 | Grader, judge, or environment mis-scores or writes no valid reward | CL-15, 06 EX-4, Step 10 |
 | 7 | Undisclosed process prevents a correct solution from earning full credit | CL-13, CL-16 |
 | 8 | Answer key is wrong or depends on invisible data | CL-7, CL-10, CL-17 |
-| 10 | Grader waits with no time limit, or a test fails after a calendar date (flagged on other categories, not Terminal) | TS-11, TS-24, Step 10 |
-| 11 | Answer is readable in the agent's workspace (flagged on other categories, not Terminal) | CL-3, DS-4, DS-26 |
+| 10 | Grader waits with no time limit, or a test fails after a calendar date | TS-11, TS-24, Step 10 |
+| 11 | Answer is readable in the agent's workspace | CL-3, DS-4, DS-26 |
 
 Also run CL-4 for partial credit: retain independent correct credit and explain any
 real dependencies. A single localized error shouldn't erase unrelated outcomes.
