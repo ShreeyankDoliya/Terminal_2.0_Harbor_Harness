@@ -131,6 +131,68 @@ HELDOUT_DISCLOSURE: Final = re.compile(
     re.I,
 )
 
+# Instruction phrases that promise the loop body runs on every iteration: when a
+# test or reference enforces one of these promises, an early ``return`` /
+# ``continue`` / ``break`` guard inside the loop body is an Item 2 risk because
+# the invariant can silently fail to hold on a skipped iteration. Pattern
+# derived from client-flagged task 4e2f6925 (every pass of all three phases).
+INVARIANT_LOOP: Final = re.compile(
+    r"\b(?:"
+    r"every (?:pass|phase|iteration|step|record|row|entry|item|cycle|loop|batch|window)|"
+    r"each (?:pass|phase|iteration|step|record|row|entry|item|cycle|loop|batch|window)|"
+    r"on each|on every|for each (?:pass|phase|iteration|step|record|row|entry|item)|"
+    r"regardless of|without exception|no matter (?:what|whether|if|the)|"
+    r"always (?:runs?|executes?|increments?|advances?|updates?|records?)|"
+    r"in all cases|unconditional(?:ly)?|every time"
+    r")\b",
+    re.I,
+)
+
+# Concrete stdlib or diagnostic mechanism names that imply the rubric is paying
+# for a specific implementation rather than for observable behaviour. When one
+# of these tokens appears in a positive judge criterion description but is
+# absent from the instruction corpus, the criterion is an Item 4 risk. Pattern
+# derived from client-flagged task 4987872f (R11 required ``sys.addaudithook``
+# with a forbidden-prefix list while the instruction only stated the outcome).
+MECHANISM_API: Final = re.compile(
+    r"(?:"
+    r"\bsys\.(?:addaudithook|settrace|setprofile|audit|monitoring|exc_info|_getframe|"
+    r"set_coroutine_origin_tracking_depth)\b|"
+    r"\bctypes(?:\.[a-zA-Z_]+)*\b|"
+    r"\bimportlib(?:\.[a-zA-Z_]+)*\b|"
+    r"\b__import__\b|"
+    r"\b(?:audit|trace|profile) hooks?\b|"
+    r"\bstack frames?\b|"
+    r"\batexit\.[a-zA-Z_]+\b|\bsignal\.[a-zA-Z_]+\b|"
+    r"\bsubprocess\.(?:Popen|run|call|check_[a-z_]+)\b|"
+    r"\bos\.(?:open|fork|execv[ep]?|execl[ep]?|spawn[lv]p?e?|dup2?|pipe|setuid|setgid)\b|"
+    r"\blinecache\b|\bgc\.(?:get_objects|get_referrers|get_referents)\b|"
+    r"\b(?:forbidden|allow|allowed|deny|banned|block|blocked)[- ]?(?:prefix|list|set)\b|"
+    r"\btracemalloc\b|\bfaulthandler\b|"
+    r"\bptrace\b|\bstrace\b|\bltrace\b"
+    r")",
+    re.I,
+)
+
+# Instruction phrases that authorise ASCII escaping of non-ASCII characters.
+# When neither this pattern nor an EXACT phrase is present but a test compares
+# agent output byte-for-byte against ``json.dumps(..., ensure_ascii=True)`` (the
+# default), valid UTF-8 output is rejected. Pattern derived from client-flagged
+# task b625f36e (U+00C5 emitted as raw UTF-8 bytes rejected by ASCII-escaped
+# expected output).
+ASCII_ESCAPE: Final = re.compile(
+    r"\b(?:"
+    r"ascii[- ]escape(?:d|s|ing)?|"
+    r"\\u[- ]?escape(?:d|s|ing)?|"
+    r"ensure[- ]ascii|"
+    r"ascii[- ]only (?:output|bytes|json|text|encoding)|"
+    r"non[- ]ascii (?:must be |is )?escaped|"
+    r"escape non[- ]ascii|"
+    r"json escape sequences?"
+    r")\b",
+    re.I,
+)
+
 TARGET_OBSERVABLES: Final[dict[str, frozenset[str]]] = {
     "state_change": frozenset({"final_state", "artifact_content"}),
     "final_answer": frozenset({"response", "artifact_content"}),

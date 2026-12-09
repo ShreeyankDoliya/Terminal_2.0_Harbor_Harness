@@ -24,6 +24,14 @@ The reference implementation must not read its own answer out of a private file 
 
 - **I8-4 Numeric figures recomputed:** Every numeric figure a positive judge criterion enforces - integers with four or more digits, or any decimal (`\b\d{4,}\b|\b\d+\.\d+\b`) - must appear in `solution/TRUTH.md` either verbatim or with commas removed. A missing figure draws a WARN under CL-17, and a bundle without `solution/TRUTH.md` draws a WARN because CL-17's recomputation step cannot be documented at all.
 
+## Window-row integrity
+
+- **I8-5 CSV window rows not inverted:** every `*.csv` under `environment/data/` is parsed row by row. The checker inspects column pairs matching `valid_from/valid_to`, `effective_from/effective_to`, `start_date/end_date`, `start/end`, `from_date/to_date`, `from/to`, `begin/end`, `begin_date/end_date`, `active_from/active_to`, `open/close`, and `opens/closes`, and FAILs every row where the `from` cell parses to a value greater than the `to` cell. Comparison is numeric when both cells parse as floats and falls back to a lexicographic compare that keeps ISO-8601 safe. An inverted window ships a row that the gold derivation may land on but which a linear or bisect scan will skip or hit in the wrong order, so the two oracles can disagree on edge cases. Client case `7c2e77a1` shipped `environment/data/rate_families.csv` with inverted `valid_from`/`valid_to` rows for `FM0089`, `FM0160`, `FM0302`, and `FM0373`; the gold `solve.py` used `bisect` and silently landed on the inverted row, while the test oracle's linear scan skipped it.
+
+## Two-oracle disagreement
+
+- **I8-6 Single oracle per decision:** parse `solution/solve.py` into an AST and compare its function table to the test's. The checker flags when both files define a function under the `_ORACLE_PREFIXES` set (`_window_`, `_pick_`, `_lookup_`, `_find_`, `_match_`, `_select_`, `_choose_`, `_resolve_`) and when at least one of those bodies contains an `_ORACLE_SIGNALS` name (`bisect`, `bisect_left`, `bisect_right`, `insort`, `searchsorted`) while the other walks the table in linear order. Two implementations of the same selection decision cannot agree on edge cases such as inverted or tied windows, so the reviewer picks one implementation and reuses it across both channels. Client case `7c2e77a1` shipped a gold `_window_value` that called `bisect` while the test's own `_pick` scanned the table linearly; the two oracles then disagreed on the inverted rows surfaced by I8-5.
+
 ## Checklist
 
 - [ ] I8-1 Every `/app/...` path in the instruction and in positive criteria is shipped, declared as an artifact, or under an input mount that a COPY/ADD step fills.
@@ -32,5 +40,7 @@ The reference implementation must not read its own answer out of a private file 
 - [ ] I8-3 The reference solution does not read `/solution` material (other than its own code) or anything under `/tests` or `/logs/verifier`, and does not load `TRUTH.md`.
 - [ ] I8-3 Any file in `solution/` beyond `solve.py`, `solve.sh`, `TRUTH.md`, and `requirements.toml` has been reviewed as derivation code, not as a shadow answer source.
 - [ ] I8-4 Every numeric figure a positive criterion enforces appears in `TRUTH.md` with units, precedence, and rounding stated, and a recomputation has been recorded.
+- [ ] I8-5 Every CSV under `environment/data/` has every `from`/`to` column pair non-inverted; rows where the from-value exceeds the to-value are fixed before release.
+- [ ] I8-6 The gold solution and the test grader call the same lookup or selection helper (or recompute from the same primitive); a `bisect`-based solver and a linear-scan grader never ship together.
 
 Report established mismatches as defects and missing evidence as unverified or blocking. Use the [Final_checklist.md](Final_checklist.md) verdict model. Do not accept an invisible path or an unrecomputed figure because the judge happens to pass on the shipped solution; confirm the agent can see every input and that each graded figure traces to `TRUTH.md`.

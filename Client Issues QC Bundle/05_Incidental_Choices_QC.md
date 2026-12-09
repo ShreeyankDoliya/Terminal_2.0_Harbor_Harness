@@ -32,6 +32,10 @@ The rule applies to both scoring channels and to positive and negative weights t
 
 - **I5-6 Dictionary and list key order:** `list(x.keys()) == [str, ...]` and `list(x) == [str, ...]` comparisons insist on a particular ordering of structured data. The checker WARNs when the compared sequence is a list of string constants and the corpus contains no ordering phrase from the `ORDER` set (`in this order`, `ordered by`, `sorted by`, `in order of`, `key/column/field order`, and related phrasings). Check whether the instruction actually fixes the order; if it does not, the test must accept any permutation.
 
+## ASCII escaping
+
+- **I5-7 json.dumps ensure_ascii default:** every `json.dumps(...)` call in `tests/test_output.py` that is compared byte-for-byte against agent output is inspected for an `ensure_ascii=False` keyword. A missing keyword or an explicit `ensure_ascii=True` is FAIL when the enclosing function also touches a byte-comparison context (a read of `.read_bytes`, `.read_text`, `.hexdigest`, or `.digest`, or a call into `hashlib`, `zlib`, `hmac`, or `binascii`) and the corpus contains no `ASCII_ESCAPE` phrase (`ASCII-escape(d)`, `\u-escape`, `ensure-ascii`, `ASCII-only output`, `non-ASCII escaped`, `escape non-ASCII`, `JSON escape sequences`) and no `EXACT`-set exactness phrase. Without a byte-comparison context the finding becomes a WARN so the reviewer can confirm the test does not constrain how non-ASCII is serialised. Client case `b625f36e` used `json.dumps` with the default `ensure_ascii=True` at `tests/test_output.py:3069`, rejecting valid UTF-8 output like U+00C5; the agent's raw bytes were correct but the test only accepted `\u00c5`.
+
 ## Checklist
 
 - [ ] Every message-like string literal compared in a test appears in the visible corpus, or is exempted for a documented reason (I5-1).
@@ -40,5 +44,6 @@ The rule applies to both scoring channels and to positive and negative weights t
 - [ ] Every non-zero `returncode` comparison is backed by instruction language assigning that status to the tested condition (I5-4).
 - [ ] Every whole-output byte or text equality is licensed by an `EXACT`-set phrase in the corpus; otherwise the facts are scored independently (I5-5).
 - [ ] Every ordered key or column assertion is licensed by an `ORDER`-set phrase; otherwise the order must be accepted in any permutation (I5-6).
+- [ ] Every `json.dumps(...)` whose result is compared against agent output passes `ensure_ascii=False`, or the corpus explicitly states ASCII escaping (I5-7).
 
 Report established mismatches as defects and missing evidence as unverified or blocking. Use the [Final_checklist.md](Final_checklist.md) verdict model. Do not downgrade a finding because the wrong exception class, unstated exit code, or incidental key order carries a small weight: the client's 5e503abd finding shows how a single incidental choice can cap reward well below the attainable maximum of a compliant run.

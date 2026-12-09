@@ -26,6 +26,10 @@ Time limits follow the same rule. An elapsed-time or duration threshold in the t
 
 - **I7-6 Elapsed thresholds and subprocess timeouts:** `timing_limits.threshold_findings(bundle)` and `timing_limits.timeout_call_findings(bundle)` emit the automated leads. A threshold comparison that reads an `elapsed`, `duration`, `runtime`, `wall_?time`, `wall_?clock`, `took`, `time_taken` or `latency` identifier, or `monotonic()`, `perf_counter()`, `time.time()`, against a numeric constant must be supported by a stated limit at least as strict in the instruction; stated limits come from phrases like `within N seconds`, `at most N seconds`, `no more than N`, `inside N minutes`, `N-second limit` and so on. A subprocess `run/call/check_call/check_output`, `communicate(timeout=...)` or `wait(timeout=...)` with a `timeout=` value below the smallest stated per-call limit fails per call. When no per-call limit is stated the checker aggregates a WARN listing distinct `(line, timeout)` pairs; the reviewer confirms the task genuinely has no per-call budget. Timeout values inside an `except subprocess.TimeoutExpired:` handler are ignored.
 
+## Trajectory share threshold
+
+- **I7-7 Trajectory weight share bounded:** compute `sum(float(c.weight) for c in positive trajectory criteria) / bundle.judge_positive_total`. A share at or above 0.35 is FAIL, a share between 0.20 and 0.35 is WARN, and the WARN is noted even when the corpus contains a `PROCESS_DISCLOSURE` phrase so the reviewer still confirms each trajectory criterion in Gate 07's earlier checks. The threshold formalises CL-13's intent: when a large share of the judge is paid for route demonstrations, an outcome-only compliant run drops well below 1.0 even if every single trajectory criterion looks reasonable on its own. Client case `a710b00e` shipped `judge.toml` R12-R15 at weight 3 each, so 12 of 31 positive judge points (~39%) graded trajectory demonstrations and capped the attainable outcome-only reward around 0.61.
+
 ## Checklist
 
 - [ ] I7-1 Every positive trajectory criterion resolves to an instruction quote with `observable = "process"`, or to a disclosed route sentence confirmed in context.
@@ -34,5 +38,6 @@ Time limits follow the same rule. An elapsed-time or duration threshold in the t
 - [ ] I7-4 Reward arithmetic `w_t * test_positive_total + w_j * judge_positive_total` equals 1.0 within 1e-9; both channel weights are documented and parseable.
 - [ ] I7-5 TRUTH.md claims, `reward.toml` comments and instruction outcome-only language agree with the shipped totals and rubric.
 - [ ] I7-6 Every elapsed threshold and subprocess timeout is backed by a stated per-call limit, or carries a reviewer-confirmed WARN when no such limit exists.
+- [ ] I7-7 Positive trajectory weight share stays below 0.35 of the positive judge total; shares between 0.20 and 0.35 carry a reviewer-confirmed WARN with the trajectory rationale, even when a `PROCESS_DISCLOSURE` phrase is present in the instruction.
 
 Report established mismatches as defects and missing evidence as unverified or blocking. Use the [Final_checklist.md](Final_checklist.md) verdict model. Do not downgrade a route-grounding failure because its criterion resembles the instruction: CL-13 requires an explicit quote, and the 4ee38691 and 3def42a3 defects both arose from resemblance without such a quote.

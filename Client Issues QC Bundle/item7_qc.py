@@ -16,7 +16,7 @@ from typing import Final
 
 from bundle_files import read_text
 from bundle_model import Bundle
-from grading_terms import OUTCOME_ONLY
+from grading_terms import OUTCOME_ONLY, PROCESS_DISCLOSURE
 from qc_report import Finding, fail, ok, run_checker, warn
 from rubric_audit import Concern, Grounding, Ruling, finding_for, reward_cap, rulings
 from timing_limits import threshold_findings, timeout_call_findings
@@ -30,6 +30,8 @@ _PROCESS_WEIGHT_ZERO: Final = re.compile(
     re.IGNORECASE,
 )
 _ATTAINABLE_TOL: Final = 1e-9
+_TRAJECTORY_FAIL_SHARE: Final = 0.35
+_TRAJECTORY_WARN_SHARE: Final = 0.20
 
 
 def _route_findings(bundle: Bundle) -> Iterable[Finding]:
@@ -168,6 +170,43 @@ def _timing_findings(bundle: Bundle) -> Iterable[Finding]:
     yield from timeout_call_findings(bundle)
 
 
+def _trajectory_share_findings(bundle: Bundle) -> Iterable[Finding]:
+    # a710b00e shipped R12-R15 at weight 3 each, 12 of 31 positive judge points
+    # (~39%) grading trajectory demonstrations rather than program outcomes.
+    # Any share over 35% is a FAIL because the resulting reward rewards agents
+    # for performing a specific demo even when the deliverable is correct;
+    # 20-35% is a WARN when the instruction never tells the agent to surface
+    # that process. The PROCESS_DISCLOSURE gate lets tasks that do ask for the
+    # trajectory pass without noise.
+    judge_total = bundle.judge_positive_total
+    if judge_total <= 0:
+        return
+    trajectory = _positive_trajectory(bundle)
+    if not trajectory:
+        return
+    trajectory_weight = sum(float(c.weight) for c in trajectory)
+    share = trajectory_weight / judge_total
+    if share < _TRAJECTORY_WARN_SHARE:
+        return
+    disclosed = bool(PROCESS_DISCLOSURE.search(bundle.corpus))
+    labels = ", ".join(c.label for c in trajectory[:4])
+    extra = "" if len(trajectory) <= 4 else f" and {len(trajectory) - 4} more"
+    message = (
+        f"positive trajectory criteria carry {trajectory_weight:g} of {judge_total:g} judge weight "
+        f"({share * 100:.1f}%); criteria: {labels}{extra} (see a710b00e)."
+    )
+    if disclosed:
+        yield warn(
+            "I7-7",
+            message + " Instruction discloses process grading, but confirm the share is intentional.",
+        )
+        return
+    if share >= _TRAJECTORY_FAIL_SHARE:
+        yield fail("I7-7", message)
+    else:
+        yield warn("I7-7", message)
+
+
 CHECKS = (
     _route_findings,
     _worklog_findings,
@@ -177,6 +216,7 @@ CHECKS = (
     _reward_comment_findings,
     _outcome_only_findings,
     _timing_findings,
+    _trajectory_share_findings,
 )
 
 

@@ -113,6 +113,23 @@ behaviour the check reads.
   normalised corpus or is a declared artifact; a name that fails both lookups
   is a FAIL.
 
+## Invariant loops
+
+- **I2-8 Invariant loops short-circuited:** scan every `for` and `while` in
+  `tests/test_output.py` for an early `return`, `continue`, or `break` guarded
+  by an `if` body, and FAIL when a subsequent `AugAssign` or `Assign` mutates
+  state the invariant was supposed to accumulate. The instruction trigger is an
+  `INVARIANT_LOOP` phrase (`every pass`, `each phase`, `on each iteration`,
+  `regardless of`, `without exception`, `always runs/increments/records`,
+  `in all cases`, `unconditional(ly)`, `every time`, and the parallel
+  `step/record/row/entry/item/cycle/loop/batch/window` variants). When the loop
+  carries an early exit but no later mutation, WARN so the reviewer can confirm
+  the exit does not skip state the instruction promises. Client case
+  `4e2f6925` shipped a carry-count loop at `tests/test_output.py:1514-1523`
+  that returned early on zero residue before incrementing the counter, so
+  every pass through the three phases silently skipped a stage the spec
+  required; the early exit is now the first signal we flag on this class.
+
 ## Checklist
 
 - [ ] `solution/requirements.toml` parses, declares at least one requirement,
@@ -134,6 +151,9 @@ behaviour the check reads.
 - [ ] Every `.md` document referenced by a test string constant or a judge
       criterion description is named in the instruction or shipped as a
       declared artifact (I2-7).
+- [ ] Every `for`/`while` loop in `tests/test_output.py` governed by an
+      invariant phrase runs its state mutation on every iteration; early
+      `return`/`continue`/`break` guards do not skip the mutation (I2-8).
 
 Report established mismatches as defects and missing evidence as unverified
 or blocking. Use the [Final_checklist.md](Final_checklist.md) verdict model.

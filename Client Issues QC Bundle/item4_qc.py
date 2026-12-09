@@ -10,7 +10,8 @@ from collections.abc import Iterable
 from typing import Final
 
 from bundle_model import Bundle
-from qc_report import Finding, ok, run_checker
+from grading_terms import MECHANISM_API
+from qc_report import Finding, fail, ok, run_checker
 from rubric_audit import Concern, finding_for, rulings
 
 _ITEM4: Final = {
@@ -51,7 +52,30 @@ def _weight_summary(bundle: Bundle) -> Iterable[Finding]:
     )
 
 
-CHECKS = (_item4_rulings, _weight_summary)
+def _mechanism_findings(bundle: Bundle) -> Iterable[Finding]:
+    for criterion in bundle.judge.criteria:
+        if not criterion.positive:
+            continue
+        seen: set[str] = set()
+        unstated: list[str] = []
+        for match in MECHANISM_API.finditer(criterion.description):
+            token = match.group(0).strip()
+            key = token.lower()
+            if not token or key in seen:
+                continue
+            seen.add(key)
+            if bundle.in_corpus(token):
+                continue
+            unstated.append(token)
+        if unstated:
+            quoted = ", ".join(repr(token) for token in unstated)
+            yield fail(
+                "I4-6",
+                f"positive judge criterion {criterion.label!r} description names mechanism(s) {quoted} absent from instruction.md and shipped docs; rubric pays for an unrequested implementation route (see 4987872f).",
+            )
+
+
+CHECKS = (_item4_rulings, _weight_summary, _mechanism_findings)
 
 
 if __name__ == "__main__":

@@ -28,6 +28,10 @@ The defect is not that a criterion is wrong in isolation; a judged criterion may
 
 - **I4-5 Rubric arithmetic:** an informational pass line reports the positive judge weight total and the share that goes to trajectory criteria, computed as `sum(c.weight for c in bundle.judge.criteria if c.positive and c.target == 'trajectory') / bundle.judge_positive_total`. A high trajectory share is not a defect by itself; it becomes one only when Gate 07 cannot ground those criteria. I4-5 is a diagnostic hand-off: the reviewer records the share for alignment review and expects Gate 07 to confirm whether the trajectory criteria are disclosed and attainable.
 
+## Mechanism names
+
+- **I4-6 Stated outcome, unstated mechanism:** scan positive judge criterion descriptions with the `MECHANISM_API` pattern for stdlib names (`sys.addaudithook`, `sys.settrace`, `sys.setprofile`, `sys.audit`, `sys.monitoring`, `ctypes.*`, `importlib.*`, `__import__`, `audit/trace/profile hooks`, `stack frames`, `atexit.*`, `signal.*`, `subprocess.Popen/run/call/check_*`, `os.open/fork/exec*/spawn*/dup*/pipe/setuid/setgid`, `linecache`, `gc.get_objects/get_referrers/get_referents`, `tracemalloc`, `faulthandler`, `ptrace/strace/ltrace`) and for implementation-route language (`forbidden/allow(ed)/deny/banned/block(ed)` plus `prefix/list/set`). A token present in the description but absent from the corpus is FAIL: the rubric nominates one route to the outcome, when the instruction described only the outcome. Client case `4987872f` graded `conduct_records_file_opens` (`judge.toml` R11 weight 3 at lines 142-144) via `sys.addaudithook` and a forbidden-prefix list, but the instruction said only that the program must not open files outside `/app`; a compliant solution using any other mechanism was scored down.
+
 ## Checklist
 
 - [ ] I4-1 - every positive VERIFY-pattern criterion is STATED (grounded in a requirement.toml quote or in the instruction); RESEMBLES becomes WARN, UNSTATED becomes FAIL.
@@ -35,5 +39,6 @@ The defect is not that a criterion is wrong in isolation; a judged criterion may
 - [ ] I4-3 - every quoted span and call-like token in a positive criterion appears in the corpus; no judge-only wording.
 - [ ] I4-4 - every positive `final_answer` or `user_facing_message` criterion is grounded in a FINAL_MESSAGE sentence of the instruction.
 - [ ] I4-5 - positive judge total and trajectory share recorded; forward the trajectory share to Gate 07 for process-disclosure review.
+- [ ] I4-6 - no positive criterion names a stdlib mechanism (`sys.addaudithook`, `settrace`, `ctypes.*`, audit/trace hooks, forbidden-prefix lists, etc.) that the instruction does not require by name.
 
 Report established mismatches as defects and missing evidence as unverified or blocking. Use the [Final_checklist.md](Final_checklist.md) verdict model. A judged criterion that the reviewer cannot ground is a candidate for either deletion or an explicit instruction change; do not downgrade a RESEMBLES ruling to STATED on the strength of a shared keyword alone, because that is how 0024bce9 and 3def42a3 lost their reward.

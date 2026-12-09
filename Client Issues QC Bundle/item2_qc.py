@@ -6,13 +6,14 @@ Exit: 0 pass (warnings allowed), 1 fail, 2 usage.
 """
 from __future__ import annotations
 
+import ast
 import re
 from collections.abc import Iterable
 from typing import Final, assert_never
 
 from bundle_files import normalise
 from bundle_model import Bundle, ManifestInvalid, ManifestMissing, ManifestParsed
-from grading_terms import TARGET_OBSERVABLES
+from grading_terms import INVARIANT_LOOP, TARGET_OBSERVABLES
 from qc_report import Finding, fail, ok, run_checker, warn
 from source_scan import string_constants
 
@@ -205,6 +206,47 @@ def _target_sanity(bundle: Bundle) -> Iterable[Finding]:
                 )
 
 
+def _invariant_loop_findings(bundle: Bundle) -> Iterable[Finding]:
+    hit = INVARIANT_LOOP.search(bundle.instruction)
+    if hit is None:
+        return
+    promise = hit.group(0).strip()
+    for node in ast.walk(bundle.test_tree):
+        if not isinstance(node, (ast.For, ast.While)):
+            continue
+        early_exits: list[ast.stmt] = []
+        mutations_after: list[ast.stmt] = []
+        saw_early_exit = False
+        for stmt in node.body:
+            if isinstance(stmt, ast.If):
+                for sub in ast.walk(stmt):
+                    if sub is stmt:
+                        continue
+                    if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.For, ast.While)):
+                        continue
+                    if isinstance(sub, (ast.Return, ast.Continue, ast.Break)):
+                        early_exits.append(sub)
+                        saw_early_exit = True
+                        break
+            elif saw_early_exit and isinstance(stmt, (ast.AugAssign, ast.Assign)):
+                mutations_after.append(stmt)
+        if not early_exits:
+            continue
+        first_exit = early_exits[0]
+        exit_kind = type(first_exit).__name__.lower()
+        where = f"tests/test_output.py:{node.lineno}"
+        if mutations_after:
+            yield fail(
+                "I2-8",
+                f"{where} loop uses early {exit_kind} at line {first_exit.lineno} before state mutation at line {mutations_after[0].lineno}; instruction invariant {promise!r} promises every iteration runs through the loop (see 4e2f6925).",
+            )
+        else:
+            yield warn(
+                "I2-8",
+                f"{where} loop uses early {exit_kind} at line {first_exit.lineno}; confirm it does not skip iterations the instruction invariant {promise!r} promises (see 4e2f6925).",
+            )
+
+
 CHECKS = (
     _manifest_status,
     _check_quotes,
@@ -214,6 +256,7 @@ CHECKS = (
     _check_graded_by_resolves,
     _open_case_phrases,
     _check_md_references,
+    _invariant_loop_findings,
 )
 
 

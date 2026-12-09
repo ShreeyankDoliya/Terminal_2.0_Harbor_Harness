@@ -15,13 +15,13 @@ Every finding this bundle emits points to a test the client's Quality Assessment
 
 | Client item | Defect to rule out | Review checks | Automated IDs |
 | --- | --- | --- | --- |
-| 2 | Tests enforce unstated behaviour | CL-11, CL-18 | I2-1..I2-7 |
+| 2 | Tests enforce unstated behaviour | CL-11, CL-18 | I2-1..I2-8 |
 | 3 | Tests are unrelated or contradict this task | CL-12, CL-18 | I3-1..I3-4 |
-| 4 | Rubric pays for the reference's wording or unrequested work | CL-13 | I4-1..I4-5 |
-| 5 | Tests require incidental reference choices | CL-5, CL-14 | I5-1..I5-6 |
+| 4 | Rubric pays for the reference's wording or unrequested work | CL-13 | I4-1..I4-6 |
+| 5 | Tests require incidental reference choices | CL-5, CL-14 | I5-1..I5-7 |
 | 6 | Grader, judge or environment mis-scores | CL-15, Step 10 | I6-1..I6-10 |
-| 7 | Undisclosed process holds a correct solution below 1.0 | CL-13, CL-16 | I7-1..I7-6 |
-| 8 | Answer key is wrong or depends on invisible data | CL-7, CL-10, CL-17 | I8-1..I8-4 |
+| 7 | Undisclosed process holds a correct solution below 1.0 | CL-13, CL-16 | I7-1..I7-7 |
+| 8 | Answer key is wrong or depends on invisible data | CL-7, CL-10, CL-17 | I8-1..I8-6 |
 
 Plus partial credit:
 
@@ -66,6 +66,7 @@ Every item's gate document links back to the hand-confirmed tasks the client cit
 - I2-5 every graded_by name resolves to a registered test, a criterion id or a criterion name.
 - I2-6 instruction.md does not declare a graded case open. Strong phrases FAIL (cites 4ef4340d and 11750b7a); soft discretion phrases WARN.
 - I2-7 every `*.md` document named in test string constants or judge descriptions is in the visible corpus or declared as an artifact.
+- I2-8 when instruction.md states an invariant such as 'every pass', 'each iteration', 'on each', 'regardless of' or 'without exception', graded loops in tests/test_output.py must not short-circuit before state is updated. Early `return`/`continue`/`break` before a mutating statement FAILs; an early exit with no detected mutation after it WARNs. Cites 4e2f6925 (test_output.py:1514-1523 returned on zero residue before the carry counter incremented; one-line patch made all 27 files byte-identical).
 
 ### I3 - Task mismatch
 
@@ -81,6 +82,7 @@ Every item's gate document links back to the hand-confirmed tasks the client cit
 - I4-3 positive criteria whose description quotes wording absent from the instruction and inputs. Always FAIL.
 - I4-4 positive final-answer and user-facing-message criteria that pay for content the instruction never requests. Unstated FAIL, resembles-only WARN.
 - I4-5 reports the positive judge weight total and the trajectory share for context.
+- I4-6 positive judge criterion descriptions must not name a specific stdlib mechanism (`sys.addaudithook`, `sys.settrace`, audit/trace/profile hooks, `ctypes`, `importlib`, `atexit`, `signal`, `subprocess.Popen`, `os.open`/`fork`/`exec*`, `tracemalloc`, `faulthandler`, forbidden-prefix/allow-list language, etc.) unless that mechanism is in instruction.md or a shipped doc. Cites 4987872f (R11 `conduct_records_file_opens` weight 3 required `sys.addaudithook` with a forbidden-prefix list; instruction only stated the outcome).
 
 ### I5 - Incidental choices
 
@@ -90,6 +92,7 @@ Every item's gate document links back to the hand-confirmed tasks the client cit
 - I5-4 any `returncode == N` for N other than 0 needs a stated exit status for that command in the corpus.
 - I5-5 whole-output byte or text equality against `.read_bytes()`, `.read_text()`, `.hexdigest()` or `open(...).read()` needs an EXACT phrase in the corpus ('byte for byte', 'exactly as shown', 'verbatim', ...).
 - I5-6 `list(x.keys()) == [...]` or `list(x) == [...]` of strings WARNs unless an ORDER phrase is stated.
+- I5-7 `json.dumps(...)` calls without an explicit `ensure_ascii=False` keyword FAIL when the containing test function also compares bytes, calls a hash digest or touches `hashlib`/`zlib`/`hmac`/`binascii`; otherwise WARN. Skipped when the instruction corpus states ASCII-escaping or byte-for-byte exactness. Cites b625f36e (`_ledger_structure` at test_output.py:3069 used default `ensure_ascii=True` and rejected valid UTF-8 like U+00C5 that agents correctly emitted as raw bytes).
 
 ### I6 - Reward validity
 
@@ -112,6 +115,7 @@ Every item's gate document links back to the hand-confirmed tasks the client cit
 - I7-4 attainable maximum (`w_test * test_pos + w_judge * judge_pos`) must be 1.0 within 1e-9. Channel weight != 0.5/positive_total WARN; unreadable weights WARN.
 - I7-5 TRUTH.md positive-total claims, reward.toml comment claims that process or trajectory weight is 0, and OUTCOME_ONLY phrases in instruction.md all FAIL when positive trajectory criteria exist. Cites 36d4fae7 and 67f4edf5.
 - I7-6 timing comparisons (`elapsed`, `duration`, `runtime`, `wall_time`, `perf_counter()`, etc.) and subprocess `timeout=` values are reconciled against stated per-call limits in instruction.md.
+- I7-7 positive trajectory criteria carry no more than 35 percent of the positive judge weight (FAIL at >=35%, WARN at 20-35%); silenced to a WARN when the instruction corpus matches a PROCESS_DISCLOSURE phrase. Cites a710b00e (R12-R15 weight 3 each = 12 of 31 positive judge points, ~39 percent, graded trajectory demonstrations not program outcomes).
 
 ### I8 - Answer key
 
@@ -119,6 +123,8 @@ Every item's gate document links back to the hand-confirmed tasks the client cit
 - I8-2 any `heldout_*`, `hidden_*` or similar identifier in test source needs an instruction phrase disclosing that the program is run again on other data. Disclosed WARN (cite 053293ae bits 4 and 64); undisclosed FAIL.
 - I8-3 solve.py string constants do not read anything under `/solution` (non `.py`/`.sh`), `/tests`, `/logs/verifier`, or `TRUTH.md`; solve.sh does not source non-script files from `/solution`; extra files under solution/ WARN.
 - I8-4 any numeric figure (four or more digits, or decimal) in a positive judge description must appear in TRUTH.md (or its comma-free form). Missing WARN; no TRUTH.md WARN.
+- I8-5 any CSV under environment/data/ with recognised window-column pairs (`valid_from`/`valid_to`, `effective_from`/`effective_to`, `start_date`/`end_date`, `start`/`end`, `from`/`to`, `begin`/`end`, `active_from`/`active_to`, `opens`/`closes`, etc.) FAILs when any data row has `from` greater than `to`. Numeric cells compare as floats; others compare lexicographically (ISO-8601 safe). Cites 7c2e77a1 (rate_families.csv had inverted rows for FM0089/FM0160/FM0302/FM0373).
+- I8-6 WARNs when solution/solve.py and tests/test_output.py both define lookup-shaped helpers (shared names, or shared prefixes `_window_`, `_pick_`, `_lookup_`, `_find_`, `_match_`, `_select_`, `_choose_`, `_resolve_`) where at least one side touches a binary-search primitive (`bisect`, `bisect_left`, `bisect_right`, `insort`, `searchsorted`). Two oracles for the same lookup can disagree on edge rows. Cites 7c2e77a1 (gold solve.py used bisect; test oracle used linear scan; the two disagreed on the inverted rows I8-5 catches).
 
 ### CL4 - Partial credit
 

@@ -12,9 +12,9 @@ from collections.abc import Iterable
 from typing import Final
 
 from bundle_model import Bundle
-from grading_terms import EXACT
+from grading_terms import ASCII_ESCAPE, EXACT
 from item5_literals import CHECKS as _LITERAL_CHECKS
-from qc_report import Finding, fail, run_checker
+from qc_report import Finding, fail, run_checker, warn
 from source_scan import except_classes, function_owners, tail
 
 _EXIT_CODE_TEMPLATE: Final = r"\b(?:exit|exits|exiting|status|code)\b[^.\n]{0,40}\b{n}\b"
@@ -22,6 +22,8 @@ _READ_TAILS: Final = frozenset({"read_bytes", "read_text", "hexdigest"})
 _RAISES_TAILS: Final = frozenset({"raises", "assertRaises", "assertRaisesRegex"})
 _SKIP_EXC: Final = frozenset({"Exception", "BaseException"})
 _RETURNCODE: Final = "returncode"
+_BYTE_CONTEXT_ATTRS: Final = frozenset({"read_bytes", "read_text", "hexdigest", "digest"})
+_BYTE_CONTEXT_MODULES: Final = frozenset({"hashlib", "zlib", "hmac", "binascii"})
 
 
 def _raises_class(call: ast.Call) -> str | None:
@@ -207,10 +209,95 @@ def _exact_findings(bundle: Bundle) -> Iterable[Finding]:
     )
 
 
+def _is_json_dumps(call: ast.Call) -> bool:
+    # json.dumps(...) or module-aliased alternatives are flagged by matching the
+    # terminal attribute; naked dumps() without json. prefix is ignored because
+    # it is routinely overridden with a bespoke serializer that does the right
+    # thing for the local project.
+    func = call.func
+    if isinstance(func, ast.Attribute):
+        if func.attr != "dumps":
+            return False
+        base = func.value
+        if isinstance(base, ast.Name) and base.id == "json":
+            return True
+        if isinstance(base, ast.Attribute) and base.attr == "json":
+            return True
+    return False
+
+
+def _ensure_ascii_kw(call: ast.Call) -> ast.keyword | None:
+    for kw in call.keywords:
+        if kw.arg == "ensure_ascii":
+            return kw
+    return None
+
+
+def _kw_is_false(kw: ast.keyword) -> bool:
+    return isinstance(kw.value, ast.Constant) and kw.value.value is False
+
+
+def _function_hits_bytes(func: ast.AST) -> bool:
+    # A dumps() result inside a function that also compares bytes, calls a hash
+    # digest, or opens files in binary mode is the b625f36e failure mode: the
+    # dumped string with ascii escapes never matches the raw UTF-8 bytes the
+    # agent legitimately wrote. Looser call-site matches issue WARN not FAIL.
+    for node in ast.walk(func):
+        if isinstance(node, ast.Attribute) and node.attr in _BYTE_CONTEXT_ATTRS:
+            return True
+        if isinstance(node, ast.Call):
+            callee = node.func
+            if isinstance(callee, ast.Attribute):
+                base = callee.value
+                if isinstance(base, ast.Name) and base.id in _BYTE_CONTEXT_MODULES:
+                    return True
+    return False
+
+
+def _ascii_escape_findings(bundle: Bundle) -> Iterable[Finding]:
+    # Skip when the instruction or shipped docs explicitly ask for ASCII-only
+    # output, backslash-u escapes, or byte-for-byte equality against a reference
+    # that itself was produced with ensure_ascii=True.
+    if ASCII_ESCAPE.search(bundle.corpus) or EXACT.search(bundle.instruction_norm):
+        return
+    tree = bundle.test_tree
+    owners = function_owners(tree)
+    seen: set[tuple[int, int]] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not _is_json_dumps(node):
+            continue
+        key = (getattr(node, "lineno", 0), getattr(node, "col_offset", 0))
+        if key in seen:
+            continue
+        seen.add(key)
+        kw = _ensure_ascii_kw(node)
+        if kw is not None and _kw_is_false(kw):
+            continue
+        owner = owners.get(id(node))
+        hits_bytes = bool(owner and _function_hits_bytes(owner))
+        where = f"tests/test_output.py:{getattr(node, 'lineno', 0)}"
+        owner_name = owner.name if owner else "<module>"
+        if hits_bytes:
+            yield fail(
+                "I5-7",
+                f"{where} calls json.dumps without ensure_ascii=False inside "
+                f"{owner_name!r} which compares byte-level output; non-ASCII "
+                "UTF-8 the agent emits correctly will be rejected (see b625f36e).",
+            )
+        else:
+            yield warn(
+                "I5-7",
+                f"{where} calls json.dumps without ensure_ascii=False; confirm "
+                "the comparison does not reject valid UTF-8 the agent may emit "
+                "as raw bytes (see b625f36e).",
+            )
+
+
 CHECKS = _LITERAL_CHECKS + (
     _exception_findings,
     _exit_code_findings,
     _exact_findings,
+    _ascii_escape_findings,
 )
 
 

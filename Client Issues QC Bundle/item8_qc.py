@@ -15,6 +15,7 @@ Exit: 0 pass (warnings allowed), 1 fail, 2 usage.
 from __future__ import annotations
 
 import ast
+import csv
 import re
 from collections.abc import Iterable
 from typing import Final
@@ -31,6 +32,21 @@ _NUMERIC: Final = re.compile(r"\b\d{4,}\b|\b\d+\.\d+\b")
 _GLOB_CHARS: Final = frozenset("*?[{<")
 _ALLOWED_SOLUTION: Final = frozenset({"solve.py", "solve.sh", "TRUTH.md", "requirements.toml"})
 _INSTRUCTION_NAME: Final = "instruction.md"
+_WINDOW_COLUMN_PAIRS: Final = (
+    ("valid_from", "valid_to"),
+    ("effective_from", "effective_to"),
+    ("start_date", "end_date"),
+    ("start", "end"),
+    ("from_date", "to_date"),
+    ("from", "to"),
+    ("begin", "end"),
+    ("begin_date", "end_date"),
+    ("active_from", "active_to"),
+    ("open", "close"),
+    ("opens", "closes"),
+)
+_ORACLE_PREFIXES: Final = ("_window_", "_pick_", "_lookup_", "_find_", "_match_", "_select_", "_choose_", "_resolve_")
+_ORACLE_SIGNALS: Final = frozenset({"bisect", "bisect_left", "bisect_right", "insort", "searchsorted"})
 
 
 def _clean_path(raw: str) -> str:
@@ -262,6 +278,159 @@ def _figure_findings(bundle: Bundle) -> Iterable[Finding]:
                 )
 
 
+def _parse_window_cell(value: str) -> tuple[bool, str]:
+    stripped = value.strip()
+    if not stripped:
+        return False, stripped
+    return True, stripped
+
+
+def _window_row_inverted(from_value: str, to_value: str) -> bool:
+    # 7c2e77a1 shipped rate_families.csv rows where valid_from > valid_to; the
+    # gold solve.py landed on those rows via bisect while the test oracle used
+    # a linear scan, so the two oracles returned different cells and the agent
+    # could not know which answer the grader would accept. A plain lexicographic
+    # comparison catches ISO-8601 dates (2024-01-01 vs 2023-12-31), fixed-width
+    # numeric strings, and alphabetically ordered codes; numeric strings of
+    # different widths fall back to int() so "100" > "20" is not a false hit.
+    from_ok, from_val = _parse_window_cell(from_value)
+    to_ok, to_val = _parse_window_cell(to_value)
+    if not from_ok or not to_ok:
+        return False
+    try:
+        return float(from_val) > float(to_val)
+    except ValueError:
+        pass
+    return from_val > to_val
+
+
+def _csv_rows(path):
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            reader = csv.reader(handle)
+            header = next(reader, None)
+            if not header:
+                return None, []
+            return [col.strip().lower() for col in header], list(reader)
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return None, []
+
+
+def _window_column_indexes(header: list[str]) -> list[tuple[str, str, int, int]]:
+    pairs: list[tuple[str, str, int, int]] = []
+    for from_name, to_name in _WINDOW_COLUMN_PAIRS:
+        if from_name in header and to_name in header:
+            pairs.append((from_name, to_name, header.index(from_name), header.index(to_name)))
+    return pairs
+
+
+def _window_inversion_findings(bundle: Bundle) -> Iterable[Finding]:
+    data_root = bundle.root / "environment" / "data"
+    if not data_root.is_dir():
+        return
+    for csv_path in sorted(data_root.rglob("*.csv")):
+        header, rows = _csv_rows(csv_path)
+        if not header:
+            continue
+        pairs = _window_column_indexes(header)
+        if not pairs:
+            continue
+        rel = csv_path.relative_to(bundle.root)
+        for from_name, to_name, from_idx, to_idx in pairs:
+            inversions: list[tuple[int, str, str]] = []
+            for row_number, row in enumerate(rows, start=2):
+                if from_idx >= len(row) or to_idx >= len(row):
+                    continue
+                if _window_row_inverted(row[from_idx], row[to_idx]):
+                    inversions.append((row_number, row[from_idx].strip(), row[to_idx].strip()))
+            if not inversions:
+                continue
+            preview = "; ".join(f"row {num} ({a} > {b})" for num, a, b in inversions[:3])
+            extra = "" if len(inversions) <= 3 else f" and {len(inversions) - 3} more"
+            yield fail(
+                "I8-5",
+                f"{rel} has {len(inversions)} row(s) where {from_name} > {to_name}: "
+                f"{preview}{extra}; a bisect oracle and a linear-scan oracle will "
+                "disagree on edge rows (see 7c2e77a1).",
+            )
+
+
+def _function_body_signals(func: ast.AST) -> frozenset[str]:
+    signals: set[str] = set()
+    for node in ast.walk(func):
+        if isinstance(node, ast.Name) and node.id in _ORACLE_SIGNALS:
+            signals.add(node.id)
+        if isinstance(node, ast.Attribute):
+            if node.attr in _ORACLE_SIGNALS:
+                signals.add(node.attr)
+            base = node.value
+            if isinstance(base, ast.Name) and base.id == "bisect":
+                signals.add("bisect")
+    return frozenset(signals)
+
+
+def _function_table(tree: ast.AST) -> dict[str, frozenset[str]]:
+    table: dict[str, frozenset[str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            signals = _function_body_signals(node)
+            if signals:
+                table[node.name] = signals
+    return table
+
+
+def _oracle_disagreement_findings(bundle: Bundle) -> Iterable[Finding]:
+    # 7c2e77a1 shipped a reference solve.py that used bisect to look up window
+    # values and a test file that used a linear scan for the same lookup. Both
+    # are correct on sorted data; neither is correct on the inverted rows I8-5
+    # catches. If both files contain a lookup-shaped function that reaches for
+    # bisect (or an equivalent binary-search primitive), the task has two
+    # oracles that can disagree the moment data drifts out of sort order.
+    solve = bundle.root / "solution" / "solve.py"
+    if not solve.is_file():
+        return
+    solve_source = read_text(solve)
+    try:
+        solve_tree = ast.parse(solve_source)
+    except SyntaxError:
+        return
+    solve_funcs = _function_table(solve_tree)
+    if not solve_funcs:
+        return
+    test_funcs = _function_table(bundle.test_tree)
+    if not test_funcs:
+        return
+    shared_names = set(solve_funcs) & set(test_funcs)
+    for name in sorted(shared_names):
+        yield warn(
+            "I8-6",
+            f"solution/solve.py and tests/test_output.py both define {name!r} using "
+            f"{sorted(solve_funcs[name] | test_funcs[name])}; two oracles with the same "
+            "name can disagree on edge-row lookups (see 7c2e77a1).",
+        )
+    reported_pairs: set[tuple[str, str]] = set()
+    for solve_name, solve_signals in solve_funcs.items():
+        if not any(solve_name.startswith(prefix) for prefix in _ORACLE_PREFIXES):
+            continue
+        for test_name, test_signals in test_funcs.items():
+            if test_name == solve_name or test_name in shared_names:
+                continue
+            if not any(test_name.startswith(prefix) for prefix in _ORACLE_PREFIXES):
+                continue
+            if solve_signals.isdisjoint(_ORACLE_SIGNALS) and test_signals.isdisjoint(_ORACLE_SIGNALS):
+                continue
+            pair = tuple(sorted((solve_name, test_name)))
+            if pair in reported_pairs:
+                continue
+            reported_pairs.add(pair)
+            yield warn(
+                "I8-6",
+                f"solution/solve.py defines {solve_name!r} and tests/test_output.py defines "
+                f"{test_name!r}; lookup helpers with different algorithms can return different "
+                "rows at window boundaries (see 7c2e77a1).",
+            )
+
+
 CHECKS = (
     _instruction_app_paths,
     _criterion_app_paths,
@@ -271,6 +440,8 @@ CHECKS = (
     _solve_sh_findings,
     _solution_extras,
     _figure_findings,
+    _window_inversion_findings,
+    _oracle_disagreement_findings,
 )
 
 
