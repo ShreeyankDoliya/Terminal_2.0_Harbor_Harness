@@ -7,7 +7,7 @@ Review one supplied input bundle for client-reported defects only. Do not modify
 - Read instruction.md, every file it names, environment/Dockerfile, tests/test_output.py, tests/judge.toml, tests/reward.toml, tests/test.sh, tests/Dockerfile, and solution/ end to end. Search locates evidence, not validity.
 - Quote the sentence or compute the figure that makes each finding true; mark missing evidence as unverified, not as pass.
 - The instruction and the named agent-visible contracts define required behavior. Data can determine answers, but no arbitrary process, wording, or style requirement may be graded unless the instruction states it.
-- Ground both positive checks and negative penalties. Exactness is legitimate when stated; accept alternates the contract permits. Do not double-count the same observation across items.
+- Ground every check. Grading is acceptance-only: no negative weights and no `negate` keys. Exactness is legitimate when stated; accept alternates the contract permits. Do not double-count the same observation across items.
 - `solution/requirements.toml` is an internal audit aid, not a Harbor requirement. A matching substring in instruction.md does not establish that a graded behavior is actually required there.
 - No process or outcome quota establishes fairness. Do not add a requirement to satisfy a weight percentage, and do not accept an unstated conduct check because the judge channel share is small.
 - This bundle covers only the client-reported defect items 2, 3, 4, 5, 6, 7, 8 plus CL-4 partial credit. It is not a substitute for the full [Input_Bundle_QC](../Input_Bundle_QC/Final_checklist.md) review.

@@ -60,33 +60,40 @@ def dockerfile_instructions(path: Path) -> list[Instruction]:
     return out
 
 
-def _load_dockerignore(environment: Path) -> tuple[str, ...]:
-    patterns: list[str] = []
+type IgnoreRules = tuple[tuple[str, bool], ...]
+
+
+def _load_dockerignore(environment: Path) -> IgnoreRules:
+    """Patterns in file order; True marks a '!' line that re-includes what it matches."""
+    patterns: list[tuple[str, bool]] = []
     for name in (".dockerignore", "Dockerfile.dockerignore"):
         text = read_text(environment / name)
         if not text:
             continue
         for raw in text.splitlines():
             line = raw.strip()
-            if not line or line.startswith("#") or line.startswith("!"):
+            if not line or line.startswith("#"):
                 continue
-            cleaned = line.strip("/").removeprefix("./")
+            keep = line.startswith("!")
+            cleaned = line.removeprefix("!").strip().strip("/").removeprefix("./")
             if cleaned:
-                patterns.append(cleaned)
+                patterns.append((cleaned, keep))
     return tuple(patterns)
 
 
-def _ignored(patterns: tuple[str, ...], relative: str) -> bool:
-    for pattern in patterns:
+def _ignored(patterns: IgnoreRules, relative: str) -> bool:
+    # Docker semantics: the last pattern that matches decides.
+    ignored = False
+    for pattern, keep in patterns:
         if fnmatch.fnmatch(relative, pattern) or fnmatch.fnmatch(relative, pattern + "/*"):
-            return True
-    return False
+            ignored = not keep
+    return ignored
 
 
 _GLOB_CHARS = frozenset("*?[")
 
 
-def _resolve(environment: Path, pattern: str, ignored: tuple[str, ...]) -> list[Path]:
+def _resolve(environment: Path, pattern: str, ignored: IgnoreRules) -> list[Path]:
     if pattern.startswith("/") or ".." in Path(pattern).parts:
         return []
     if any(ch in pattern for ch in _GLOB_CHARS):
@@ -97,7 +104,7 @@ def _resolve(environment: Path, pattern: str, ignored: tuple[str, ...]) -> list[
     return [p for p in matches if not _ignored(ignored, p.relative_to(environment).as_posix())]
 
 
-def _walk(root: Path, environment: Path, ignored: tuple[str, ...]) -> list[Path]:
+def _walk(root: Path, environment: Path, ignored: IgnoreRules) -> list[Path]:
     collected: list[Path] = []
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.is_symlink():
@@ -116,7 +123,7 @@ class _Copied:
 
 
 def _copy_step(
-    environment: Path, instruction: Instruction, workdir: str, ignored: tuple[str, ...]
+    environment: Path, instruction: Instruction, workdir: str, ignored: IgnoreRules
 ) -> list[_Copied]:
     text = instruction.args
     if text.startswith("[") or "<<" in text:

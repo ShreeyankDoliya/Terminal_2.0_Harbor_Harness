@@ -13,13 +13,12 @@ context and confirm it imposes the requirement the check reads.
 The instruction and the named agent-visible contracts define what the agent
 must do. A check may compare an answer against a value computed from data, but
 it cannot grade a convention, extra step, or style choice the agent was never
-told. The rule applies to both scoring channels (`test_output` and `judge`) and
-to both weight signs: a positive check without instruction grounding grades
-unstated behaviour, and a negative check without grounding penalises conduct
-the agent could not avoid.
+told. The rule applies to both scoring channels (`test_output` and `judge`).
+Grading is acceptance-only: every check and criterion has a positive weight,
+so a check without instruction grounding grades unstated behaviour.
 
 Read instruction coverage in both directions. Forward, every graded behaviour
-and every penalty must trace to an instruction clause or a named contract the
+must trace to an instruction clause or a named contract the
 instruction references. Backward, every acceptance the instruction promises
 must be either checked or recorded as verified by inspection; the solver may
 be left to make a diagnosis, but the graded acceptance requirements cannot be
@@ -80,12 +79,11 @@ behaviour the check reads.
   an instruction clause. A positive check without a claim grades unstated
   behaviour until proven otherwise; record the clause in the manifest or
   classify the check as a reference-only diagnostic.
-- **I2-4 Penalty grounds:** every negative-weight test and every negative
-  judge criterion is claimed. CL-11 covers penalty grounds explicitly, so a
-  negative check without a disclosed requirement is treated the same as an
-  unstated positive check: the agent is held responsible for behaviour that
-  was not described. Review the instruction for the specific conduct the
-  penalty names, and either ground it or remove it.
+- **I2-4 No negative checks:** no test in `tests/test_output.py` and no
+  criterion in `tests/judge.toml` has a negative weight, and no criterion
+  carries a `negate` key (`true` or `false`). A removed negative check is
+  best replaced by a positive check on the same requirement; removing it
+  outright is also acceptable.
 
 ## Instruction clarity
 
@@ -141,8 +139,8 @@ behaviour the check reads.
 - [ ] Every positive-weight test and every positive judge criterion is
       claimed by a requirement; targets match the observable allowed for each
       criterion kind (I2-3).
-- [ ] Every negative-weight test and every negative judge criterion is
-      claimed, with the penalty grounded in an instruction clause (I2-4).
+- [ ] No test or judge criterion has a negative weight and no criterion
+      carries a `negate` key (I2-4).
 - [ ] Every `graded_by` name resolves to a registered test or a judge
       criterion by id or name (I2-5).
 - [ ] The instruction contains no OPEN_STRONG phrase that leaves a graded

@@ -15,7 +15,7 @@ from typing import Final
 
 from bundle_files import read_text
 from bundle_model import Bundle
-from qc_report import Finding, fail, warn
+from qc_report import Finding, fail, ok, warn
 from source_scan import (
     docstring_ids,
     dotted,
@@ -42,6 +42,9 @@ _FROM: Final = re.compile(
     r"^\s*FROM\s+(.+?)(?:\s+AS\s+\S+)?\s*$", re.MULTILINE | re.IGNORECASE
 )
 _PYTHON_BASE: Final = re.compile(r"python[:\-](\d+)\.(\d+)")
+_USER: Final = re.compile(r"^\s*USER\s+(\S+)\s*$", re.MULTILINE | re.IGNORECASE)
+_RUN_AS: Final = "1000:1000"
+_PLATFORMS: Final = ("linux/amd64", "linux/arm64")
 _LITELLM_COST: Final = re.compile(
     r"^ENV\s+LITELLM_LOCAL_MODEL_COST_MAP=(?:True|true|1)\s*$", re.MULTILINE
 )
@@ -129,8 +132,6 @@ def _from_findings(text: str) -> Iterable[Finding]:
                 "I6-5",
                 f"tests/Dockerfile base is python:{major}.{minor}; CL-15 requires 3.12 or newer (client 26a9a5dd).",
             )
-    if "--platform=linux/amd64" not in source:
-        yield warn("I6-5", "tests/Dockerfile FROM has no --platform=linux/amd64; verifier arch may mismatch.")
     if "@sha256:" not in source:
         yield warn("I6-5", "tests/Dockerfile FROM has no @sha256: digest pin; image may drift.")
 
@@ -188,11 +189,45 @@ def _dockerfile_findings(bundle: Bundle) -> Iterable[Finding]:
         return
     text = read_text(path)
     yield from _from_findings(text)
+    final_stage = re.split(r"^\s*FROM\s", text, flags=re.MULTILINE | re.IGNORECASE)[-1]
+    users = _USER.findall(final_stage)
+    if not users or users[-1] != _RUN_AS:
+        found = users[-1] if users else "no USER"
+        yield fail("I6-5", f"tests/Dockerfile final stage ends with {found!r}; it must end with 'USER {_RUN_AS}'.")
     if not any(_COPY_TESTS.match(line) for line in text.splitlines()):
         yield fail("I6-5", "tests/Dockerfile has no 'COPY . /tests/'; test files not shipped to verifier.")
     judge_present = (bundle.root / "tests" / "judge.toml").is_file()
     yield from _pin_findings(text, judge_present)
     yield from _import_findings(bundle, text)
+
+
+def _task_toml_findings(bundle: Bundle) -> Iterable[Finding]:
+    task = bundle.task
+    if task.agent_user != _RUN_AS:
+        yield fail("I6-11", f"task.toml [agent].user is {task.agent_user or 'unset'!r}; it must be {_RUN_AS!r}.")
+    if task.verifier_user != "root":
+        yield fail("I6-11", f"task.toml [verifier].user is {task.verifier_user or 'unset'!r}; it must be 'root'.")
+    missing = [platform for platform in _PLATFORMS if platform not in task.platforms]
+    if missing:
+        yield fail("I6-11", f"task.toml [metadata].platforms lacks {', '.join(missing)}; both arches ship.")
+
+
+def _pin_status(bundle: Bundle) -> Iterable[Finding]:
+    images = [("[environment]", bundle.task.env_image)]
+    if bundle.task.verifier_mode == "separate":
+        images.append(("[verifier.environment]", bundle.task.tests_image))
+    for table, image in images:
+        if "@sha256:" not in image:
+            yield warn(
+                "I6-12",
+                f"task.toml {table}.docker_image is not pinned by digest yet; pin it once the image is pushed.",
+            )
+        else:
+            yield ok(
+                "I6-12",
+                f"task.toml {table}.docker_image is digest-pinned; confirm the digest with"
+                " 'aws ecr batch-get-image', not the build output.",
+            )
 
 
 def _match_mount(value: str, mounts: tuple[str, ...]) -> str:
@@ -268,6 +303,8 @@ def _timeout_findings(bundle: Bundle) -> Iterable[Finding]:
 CHECKS = (
     _test_sh_findings,
     _dockerfile_findings,
+    _task_toml_findings,
+    _pin_status,
     _separate_mode_findings,
     _timeout_findings,
 )

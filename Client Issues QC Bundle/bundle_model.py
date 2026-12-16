@@ -24,6 +24,7 @@ from bundle_files import (
     tables_at,
     text_at,
 )
+from grading_terms import judged_target
 from shipped_image import ShippedImage, shipped_image
 from source_scan import criterion_call, criterion_description, dotted, number_value
 
@@ -61,6 +62,11 @@ class TaskSpec:
     artifacts: tuple[str, ...]
     verifier_mode: str
     agent_timeout: float | None
+    agent_user: str
+    verifier_user: str
+    platforms: tuple[str, ...]
+    env_image: str
+    tests_image: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,15 +101,21 @@ def _criterion(entry: TomlTable) -> Criterion:
     annotations_map = annotations if isinstance(annotations, dict) else {}
     weight_raw = entry.get("weight", 1.0)
     weight = float(weight_raw) if isinstance(weight_raw, int | float) and not isinstance(weight_raw, bool) else 1.0
+    description = str(entry.get("description", ""))
     return Criterion(
         ident=str(entry.get("id", "")),
         name=str(entry.get("name", "")),
-        description=str(entry.get("description", "")),
+        description=description,
         weight=weight,
-        target=str(annotations_map.get("evaluation_target", "")),
+        target=str(annotations_map.get("evaluation_target") or judged_target(description)),
         kind=str(annotations_map.get("type", "")),
         keys=frozenset(entry.keys()),
     )
+
+
+def _user(table: TomlTable) -> str:
+    value = table.get("user")
+    return "" if value is None or isinstance(value, bool) else str(value)
 
 
 def _artifacts(table: TomlTable) -> tuple[str, ...]:
@@ -168,6 +180,11 @@ class Bundle:
             artifacts=_artifacts(table),
             verifier_mode=text_at(verifier, "environment_mode"),
             agent_timeout=number_at(agent, "timeout_sec"),
+            agent_user=_user(agent),
+            verifier_user=_user(verifier),
+            platforms=strings_at(table_at(table, "metadata"), "platforms"),
+            env_image=text_at(table_at(table, "environment"), "docker_image"),
+            tests_image=text_at(table_at(verifier, "environment"), "docker_image"),
         )
 
     @cached_property

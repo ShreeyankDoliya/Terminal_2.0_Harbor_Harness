@@ -19,7 +19,7 @@ Every finding this bundle emits points to a test the client's Quality Assessment
 | 3 | Tests are unrelated or contradict this task | CL-12, CL-18 | I3-1..I3-4 |
 | 4 | Rubric pays for the reference's wording or unrequested work | CL-13 | I4-1..I4-6 |
 | 5 | Tests require incidental reference choices | CL-5, CL-14 | I5-1..I5-7 |
-| 6 | Grader, judge or environment mis-scores | CL-15, Step 10 | I6-1..I6-10 |
+| 6 | Grader, judge or environment mis-scores | CL-15, Step 10 | I6-1..I6-12 |
 | 7 | Undisclosed process holds a correct solution below 1.0 | CL-13, CL-16 | I7-1..I7-7 |
 | 8 | Answer key is wrong or depends on invisible data | CL-7, CL-10, CL-17 | I8-1..I8-6 |
 
@@ -35,7 +35,7 @@ Plus partial credit:
 - **CL-5** Exact conventions are stated in the instruction or named contracts, or comparisons accept all permitted alternatives. Data values alone do not impose output style.
 - **CL-7** Referenced inputs exist at the stage and in the corpus where they are needed.
 - **CL-10** Trace each expected answer to visible inputs and a valid derivation under the contract; no load-bearing private constant, threshold or convention remains.
-- **CL-11** Every graded behaviour, including penalty grounds, maps to an actual requirement; a matching manifest quote alone does not establish that mapping.
+- **CL-11** Every graded behaviour maps to an actual requirement; grading is acceptance-only, with no negative checks. A matching manifest quote alone does not establish that mapping.
 - **CL-12** Tests implement this task's interfaces and rules, not a different revision.
 - **CL-13** No unrequested process, wording, verification habit or extra work is graded. Check for a valid alternate route; no process-weight quota excuses a mismatch.
 - **CL-14** Exact messages, exception classes, ordering, exit codes and keys are enforced only when stated; otherwise accept valid alternatives.
@@ -62,7 +62,7 @@ Every item's gate document links back to the hand-confirmed tasks the client cit
 - I2-1 solution/requirements.toml status. Missing WARN, parse error FAIL, parsed with count pass.
 - I2-2 every requirement's instruction_quote is a normalised substring of instruction.md.
 - I2-3 every positive test (weight > 0) and every positive judge criterion is claimed by at least one requirement.graded_by.
-- I2-4 every negative test and every negative judge criterion is claimed (CL-11 requires penalty grounds to map to a requirement).
+- I2-4 no test and no judge criterion has a negative weight, and no criterion carries a `negate` key (`true` or `false`). FAIL otherwise. A removed negative check is best replaced by a positive check on the same requirement; removing it is also acceptable.
 - I2-5 every graded_by name resolves to a registered test, a criterion id or a criterion name.
 - I2-6 instruction.md does not declare a graded case open. Strong phrases FAIL (cites 4ef4340d and 11750b7a); soft discretion phrases WARN.
 - I2-7 every `*.md` document named in test string constants or judge descriptions is in the visible corpus or declared as an artifact.
@@ -77,11 +77,11 @@ Every item's gate document links back to the hand-confirmed tasks the client cit
 
 ### I4 - Rubric payment
 
-- I4-1 positive trajectory criteria that pay for verification or extra work. Unstated FAIL, resembles-only WARN.
+- I4-1 positive criteria on the agent's work ("The agent ...") that pay for verification or extra work. Unstated FAIL, resembles-only WARN.
 - I4-2 positive criteria that pay for code style or structure. Unstated FAIL, resembles-only WARN.
 - I4-3 positive criteria whose description quotes wording absent from the instruction and inputs. Always FAIL.
-- I4-4 positive final-answer and user-facing-message criteria that pay for content the instruction never requests. Unstated FAIL, resembles-only WARN.
-- I4-5 reports the positive judge weight total and the trajectory share for context.
+- I4-4 positive criteria on the reply ("The response ...", or naming the final message) that pay for content the instruction never requests. Unstated FAIL, resembles-only WARN.
+- I4-5 reports the positive judge weight total and the share on the agent's work for context. `judge.toml` has no `evaluation_target`; the criterion's subject decides what it grades.
 - I4-6 positive judge criterion descriptions must not name a specific stdlib mechanism (`sys.addaudithook`, `sys.settrace`, audit/trace/profile hooks, `ctypes`, `importlib`, `atexit`, `signal`, `subprocess.Popen`, `os.open`/`fork`/`exec*`, `tracemalloc`, `faulthandler`, forbidden-prefix/allow-list language, etc.) unless that mechanism is in instruction.md or a shipped doc. Cites 4987872f (R11 `conduct_records_file_opens` weight 3 required `sys.addaudithook` with a forbidden-prefix list; instruction only stated the outcome).
 
 ### I5 - Incidental choices
@@ -100,22 +100,24 @@ Every item's gate document links back to the hand-confirmed tasks the client cit
 - I6-2 `@criterion(description=...)` descriptions have no leftover `{...}` placeholders after removing `{{`, `}}` and named params (rewardkit runs `str.format`; stray braces KeyError at import and no reward is written).
 - I6-3 check functions do not return a string, None or a bare `return`. Numeric/bool returns are fine; missing `return` WARNs.
 - I6-4 unguarded reads of files, archives or subprocess directly in a check body WARN as a single aggregated finding (an exception aborts the rewardkit run and writes no reward).
-- I6-5 tests/Dockerfile ships `COPY . /tests/`, a base image with Python 3.12 or newer, `harbor-rewardkit==0.2.1`, `litellm==1.105.0` (or at least a pin that is not the quarantined `1.107.0`), `ENV LITELLM_LOCAL_MODEL_COST_MAP=True` when a judge.toml is present, and all third-party imports installed.
+- I6-5 tests/Dockerfile ships `COPY . /tests/`, a base image with Python 3.12 or newer, `harbor-rewardkit==0.2.1`, `litellm==1.105.0` (or at least a pin that is not the quarantined `1.107.0`), `ENV LITELLM_LOCAL_MODEL_COST_MAP=True` when a judge.toml is present, all third-party imports installed, and a last stage ending with `USER 1000:1000` (FAIL otherwise). A FROM without an `@sha256:` pin WARNs.
 - I6-6 in separate-verifier mode, test code never reads an agent input mount unguarded (no `exists`, `is_dir`, `is_file`, `os.path.*`, `os.environ` or `environ.get` in the enclosing function).
 - I6-7 every `subprocess.run/call/check_call/check_output` has a `timeout=` keyword; `.communicate()` or `.wait()` without `timeout=` WARN. Calls inside `except subprocess.TimeoutExpired` cleanup are ignored.
-- I6-8 reward.toml has one `[[reward]]` named `reward` with `aggregation = "weighted-sum"`, numeric weights for every channel the bundle actually uses, and `[scoring.test_output].aggregation = "weighted-sum"`.
-- I6-9 judge.toml loads, every `[judge]` and `[[criterion]]` key is on the allowed set, every trajectory criterion has `atif-trajectory`, every batched judge has no per-criterion `files`, every `prompt_template` exists and contains `{criteria}`, and every criterion has a description.
+- I6-8 reward.toml has one `[[reward]]` named `reward` with `aggregation = "weighted-mean"`, weights exactly `test_output = 0.9` and `judge = 0.1`, and `[scoring.test_output].aggregation = "weighted-mean"`. FAIL otherwise.
+- I6-9 judge.toml loads, `[scoring].aggregation = "weighted-mean"`, no criterion carries `annotations.evaluation_target` (FAIL), every `[judge]` and `[[criterion]]` key is on the allowed set, criteria on the agent's work have `atif-trajectory`, every batched judge has no per-criterion `files`, every `prompt_template` exists and contains `{criteria}`, and every criterion has a description.
 - I6-10 the corpus declares strict whitespace (STRICT_WS phrases) AND tests use `.strip()`, `.lower()`, `.casefold()` or `configparser`. WARN with up to five example lines. Cites 4ee62df1.
+- I6-11 task.toml sets `[agent] user = "1000:1000"`, `[verifier] user = "root"` and `[metadata] platforms` with both `linux/amd64` and `linux/arm64`. FAIL otherwise.
+- I6-12 `[environment]` and, in separate mode, `[verifier.environment]` `docker_image` are pinned by `@sha256:`. Missing or unpinned only WARNs, since images are usually built later. Read the digest back with `aws ecr batch-get-image`, not from the build output; after a regrade, update every recorded score field.
 
 ### I7 - Undisclosed process
 
-- I7-1 positive trajectory criteria whose role is route/process disclosure. Unstated FAIL with the first 110 characters of the description; resembles-only WARN.
+- I7-1 positive criteria on the agent's work whose role is route/process disclosure; a step spelled out in an instruction sentence WARNs instead. Unstated FAIL with the first 110 characters of the description; resembles-only WARN.
 - I7-2 positive criteria that pay for a work log or narrative. Unstated FAIL.
-- I7-3 attainable reward when a correct solution skips every undisclosed trajectory criterion. Below 1.0 FAIL. Cites 3def42a3 (145 of 145 test points, reward 0.55).
-- I7-4 attainable maximum (`w_test * test_pos + w_judge * judge_pos`) must be 1.0 within 1e-9. Channel weight != 0.5/positive_total WARN; unreadable weights WARN.
-- I7-5 TRUTH.md positive-total claims, reward.toml comment claims that process or trajectory weight is 0, and OUTCOME_ONLY phrases in instruction.md all FAIL when positive trajectory criteria exist. Cites 36d4fae7 and 67f4edf5.
+- I7-3 attainable reward when a correct solution skips every undisclosed criterion on its work (`1 - 0.1 x at-risk judge weight / judge positive total`). Below 1.0 FAIL. Cites 3def42a3 (145 of 145 test points, reward 0.55).
+- I7-4 under the weighted mean a perfect run reaches 1.0 only when the channel weights add to 1.0 within 1e-9 and every paid channel has a positive check. FAIL otherwise; unreadable weights WARN.
+- I7-5 TRUTH.md positive-total claims, reward.toml comment claims that process or trajectory weight is 0, and OUTCOME_ONLY phrases in instruction.md all FAIL when positive criteria on the agent's work exist. Cites 36d4fae7 and 67f4edf5.
 - I7-6 timing comparisons (`elapsed`, `duration`, `runtime`, `wall_time`, `perf_counter()`, etc.) and subprocess `timeout=` values are reconciled against stated per-call limits in instruction.md.
-- I7-7 positive trajectory criteria carry no more than 35 percent of the positive judge weight (FAIL at >=35%, WARN at 20-35%); silenced to a WARN when the instruction corpus matches a PROCESS_DISCLOSURE phrase. Cites a710b00e (R12-R15 weight 3 each = 12 of 31 positive judge points, ~39 percent, graded trajectory demonstrations not program outcomes).
+- I7-7 positive criteria on the agent's work carry no more than 35 percent of the positive judge weight (FAIL at >=35%, WARN at 20-35%); silenced to a WARN when the instruction corpus matches a PROCESS_DISCLOSURE phrase. Cites a710b00e (R12-R15 weight 3 each = 12 of 31 positive judge points, ~39 percent, graded trajectory demonstrations not program outcomes).
 
 ### I8 - Answer key
 

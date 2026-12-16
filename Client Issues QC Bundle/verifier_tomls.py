@@ -23,7 +23,10 @@ _JUDGE_KEYS: Final = frozenset({
 })
 _CRITERION_KEYS: Final = frozenset({
     "id", "name", "description", "type", "weight", "annotations", "files",
+    "negate",  # item 2 (I2-4) fails every negate key; not repeated here
 })
+_AGGREGATION: Final = "weighted-mean"
+_CHANNEL_WEIGHTS: Final = {"test_output": 0.9, "judge": 0.1}
 _JUDGE_MODES: Final = frozenset({"batched", "individual"})
 
 
@@ -55,23 +58,21 @@ def _reward_findings(bundle: Bundle) -> Iterable[Finding]:
     if not isinstance(weights, dict):
         yield fail("I6-8", "tests/reward.toml [[reward]].weights is missing or not a table.")
         return
-    for channel, label in (("test_output", "test"), ("judge", "judge")):
+    for channel, expected in _CHANNEL_WEIGHTS.items():
         value = _as_number(weights.get(channel))
         if value is None:
             yield fail(
                 "I6-8",
                 f"tests/reward.toml weights.{channel} is missing or non-numeric.",
             )
-            continue
-        total = bundle.test_positive_total if channel == "test_output" else bundle.judge_positive_total
-        if total > 0 and value <= 0:
+        elif abs(value - expected) > 1e-9:
             yield fail(
                 "I6-8",
-                f"tests/reward.toml weights.{channel} is {value:g} but the bundle has"
-                f" positive {label} weight total {total:g}.",
+                f"tests/reward.toml weights.{channel} is {value:g}; it must be {expected:g}"
+                " (test_output 0.9, judge 0.1).",
             )
-    if first.get("aggregation") != "weighted-sum":
-        yield warn("I6-8", "tests/reward.toml [[reward]].aggregation is not 'weighted-sum'.")
+    if first.get("aggregation") != _AGGREGATION:
+        yield fail("I6-8", f"tests/reward.toml [[reward]].aggregation is not {_AGGREGATION!r}.")
     if first.get("name") != "reward":
         yield warn("I6-8", "tests/reward.toml [[reward]].name is not 'reward'.")
     extras = set(weights) - {"test_output", "judge"}
@@ -81,13 +82,12 @@ def _reward_findings(bundle: Bundle) -> Iterable[Finding]:
             f"tests/reward.toml weights includes unexpected channel(s): {sorted(extras)}.",
         )
     scoring = reward.table.get("scoring")
-    if isinstance(scoring, dict):
-        test_scoring = scoring.get("test_output")
-        if isinstance(test_scoring, dict) and test_scoring.get("aggregation") != "weighted-sum":
-            yield warn(
-                "I6-8",
-                "tests/reward.toml [scoring.test_output].aggregation is not 'weighted-sum'.",
-            )
+    test_scoring = scoring.get("test_output") if isinstance(scoring, dict) else None
+    if not isinstance(test_scoring, dict) or test_scoring.get("aggregation") != _AGGREGATION:
+        yield fail(
+            "I6-8",
+            f"tests/reward.toml [scoring.test_output].aggregation is not {_AGGREGATION!r}.",
+        )
     tests_dir = bundle.root / "tests"
     for path in tests_dir.glob("*.toml"):
         if path.name in {"reward.toml", "judge.toml"}:
@@ -139,9 +139,8 @@ def _judge_findings(bundle: Bundle) -> Iterable[Finding]:
                     "I6-9",
                     f"tests/judge.toml [judge].prompt_template {template!r} does not contain '{{criteria}}'.",
                 )
-    scoring = judge.scoring
-    if scoring and scoring.get("aggregation", "") != "weighted-sum":
-        yield warn("I6-9", "tests/judge.toml [scoring].aggregation is not 'weighted-sum'.")
+    if judge.scoring.get("aggregation", "") != _AGGREGATION:
+        yield fail("I6-9", f"tests/judge.toml [scoring].aggregation is not {_AGGREGATION!r}.")
     if weights_judge and bundle.judge_positive_total <= 0:
         yield fail(
             "I6-9",
@@ -166,6 +165,13 @@ def _judge_findings(bundle: Bundle) -> Iterable[Finding]:
                 " rewardkit rejects criterion files in batched mode.",
             )
         raw = raw_criteria[index] if index < len(raw_criteria) and isinstance(raw_criteria[index], dict) else {}
+        annotations = raw.get("annotations")
+        if isinstance(annotations, dict) and "evaluation_target" in annotations:
+            yield fail(
+                "I6-9",
+                f"tests/judge.toml criterion {criterion.label!r} still carries annotations.evaluation_target;"
+                " remove it.",
+            )
         raw_type = raw.get("type")
         if isinstance(raw_type, str) and raw_type and raw_type != "binary":
             yield warn(

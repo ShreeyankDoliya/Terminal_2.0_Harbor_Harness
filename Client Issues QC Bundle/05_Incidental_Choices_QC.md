@@ -6,7 +6,7 @@ Read `instruction.md`, every named contract the instruction references, `environ
 
 The instruction together with every agent-visible named contract defines the exact conventions a solution must satisfy. Data values supplied under those contracts determine the answers a correct solution computes, but data cannot impose an output convention the agent was never told to follow. A graded test may compare against a value computed nowhere verbatim in the corpus, yet it may not require a specific message, exception class, exit code, container order, or whole-output byte match unless the exactness is stated. Checks that demand an incidental choice of the reference implementation are the Item 5 defect.
 
-The rule applies to both scoring channels and to positive and negative weights together. A valid alternate solution that respects every stated convention must earn full credit; a check that penalises a correct run because it chose a different message, class name, exit code or key order is a defect regardless of how small the weight is. No percentage allowance for incidental choices forgives a mismatch: one unstated exact string, one undocumented exception class, one surprise exit code is enough to establish the defect.
+The rule applies to both scoring channels. A valid alternate solution that respects every stated convention must earn full credit; a check that fails a correct run because it chose a different message, class name, exit code or key order is a defect regardless of how small the weight is. No percentage allowance for incidental choices forgives a mismatch: one unstated exact string, one undocumented exception class, one surprise exit code is enough to establish the defect.
 
 ## Messages and literals
 

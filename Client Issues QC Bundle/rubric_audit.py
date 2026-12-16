@@ -137,6 +137,8 @@ def _ground_without_manifest(
         case Concern.ROUTE:
             if PROCESS_DISCLOSURE.search(bundle.instruction_norm):
                 return Grounding.RESEMBLES
+            if best_sentence(criterion.description, bundle.instruction):
+                return Grounding.RESEMBLES
             return Grounding.UNSTATED
         case Concern.MESSAGE:
             if not FINAL_MESSAGE.search(bundle.instruction_norm):
@@ -228,7 +230,9 @@ def reward_cap(bundle: Bundle, verdicts: Iterable[Ruling]) -> float:
     if not at_risk:
         return 1.0
     judge_pos = bundle.judge_positive_total
-    channel = bundle.channel_weights.get("judge")
-    if channel is None:
-        channel = 0.5 / judge_pos if judge_pos > 0 else 0.0
-    return 1.0 - channel * sum(at_risk.values())
+    weights = bundle.channel_weights
+    paid = sum(weight for weight in weights.values() if weight > 0)
+    if judge_pos <= 0 or paid <= 0:
+        return 1.0
+    judge_share = weights.get("judge", 0.0) / paid
+    return 1.0 - judge_share * sum(at_risk.values()) / judge_pos

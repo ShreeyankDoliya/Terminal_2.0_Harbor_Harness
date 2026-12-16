@@ -26,23 +26,29 @@ INSTRUCTION = (
     "You have 7200 seconds to complete this task.\n"
     "The program will also be run on other extracts in the same layout.\n"
 )
+IMAGE = "registry.example/anubis:foo"
+PIN = "@sha256:" + "a" * 64
 TASK_TOML = (
     'schema_version = "1.4"\n'
     'artifacts = ["/app/out/transform.py"]\n\n'
     '[task]\nname = "terminal-bench/foo"\n\n'
-    '[verifier]\nenvironment_mode = "separate"\n\n'
-    '[agent]\ntimeout_sec = 7200.0\n'
+    '[metadata]\nplatforms = ["linux/amd64", "linux/arm64"]\n\n'
+    '[verifier]\nuser = "root"\nenvironment_mode = "separate"\n\n'
+    f'[verifier.environment]\ndocker_image = "{IMAGE}-tests{PIN}"\n\n'
+    '[agent]\nuser = "1000:1000"\ntimeout_sec = 7200.0\n\n'
+    f'[environment]\ndocker_image = "{IMAGE}-env{PIN}"\n'
 )
 ENV_DOCKERFILE = (
     "FROM --platform=linux/amd64 python:3.12-slim@sha256:abc\n"
     "COPY data /app/data\n"
 )
 TESTS_DOCKERFILE = (
-    "FROM --platform=linux/amd64 python:3.12-slim@sha256:abc\n"
+    "FROM python:3.12-slim@sha256:abc\n"
     "RUN pip install --no-cache-dir harbor-rewardkit==0.2.1 litellm==1.105.0\n"
     "ENV LITELLM_LOCAL_MODEL_COST_MAP=True\n"
     "COPY . /tests/\n"
     "WORKDIR /app\n"
+    "USER 1000:1000\n"
 )
 TEST_SH = (
     "#!/bin/bash\nset -euo pipefail\n\n"
@@ -61,18 +67,18 @@ JUDGE_TOML = (
     '[judge]\njudge = "openai/gpt-5.6-sol"\nmode = "batched"\n'
     'timeout = 300\n'
     'atif-trajectory = "/logs/agent/trajectory.json"\nweight = 1.0\n\n'
-    '[scoring]\naggregation = "weighted-sum"\n\n'
+    '[scoring]\naggregation = "weighted-mean"\n\n'
     '[[criterion]]\nid = "R1"\nname = "response_path"\n'
     'description = "the response gives the report path"\n'
     'type = "binary"\nweight = 1\n\n'
     '[criterion.annotations]\nmode = "judged"\n'
-    'type = "task completion"\nevaluation_target = "final_answer"\n'
+    'type = "task completion"\n'
     'importance = "important"\n'
 )
 REWARD_TOML = (
-    '[[reward]]\nname = "reward"\naggregation = "weighted-sum"\n'
-    "weights = { test_output = 0.5, judge = 0.5 }\n\n"
-    '[scoring.test_output]\naggregation = "weighted-sum"\n'
+    '[[reward]]\nname = "reward"\naggregation = "weighted-mean"\n'
+    "weights = { test_output = 0.9, judge = 0.1 }\n\n"
+    '[scoring.test_output]\naggregation = "weighted-mean"\n'
 )
 MANIFEST = (
     'schema_version = "1.0"\n\n'
@@ -98,6 +104,9 @@ def build_bundle(tmp_path: Path, overrides: dict | None = None) -> Path:
     env_df = data.get("env_dockerfile", ENV_DOCKERFILE)
     if env_df is not _OMIT:
         (env / "Dockerfile").write_text(env_df)
+    ignore = data.get("env_dockerignore", _OMIT)
+    if ignore is not _OMIT:
+        (env / ".dockerignore").write_text(ignore)
     (env / "data").mkdir()
     (env / "data" / "README.md").write_text("input data\n")
     tests_dir = bundle / "tests"
@@ -145,12 +154,12 @@ JUDGE_VERIFY = JUDGE_TOML.replace(
     'description = "the response gives the report path"\n'
     'type = "binary"\nweight = 1\n\n'
     '[criterion.annotations]\nmode = "judged"\n'
-    'type = "task completion"\nevaluation_target = "final_answer"\n'
+    'type = "task completion"\n'
     'importance = "important"\n',
     'description = "the agent re-runs the completed transform on an unmodified copy of the input corpus"\n'
     'type = "binary"\nweight = 1\n\n'
     '[criterion.annotations]\nmode = "judged"\n'
-    'type = "tool use"\nevaluation_target = "trajectory"\n'
+    'type = "tool use"\n'
     'importance = "important"\n',
 )
 
@@ -158,12 +167,12 @@ JUDGE_STYLE = JUDGE_TOML.replace(
     'description = "the response gives the report path"\n'
     'type = "binary"\nweight = 1\n\n'
     '[criterion.annotations]\nmode = "judged"\n'
-    'type = "task completion"\nevaluation_target = "final_answer"\n'
+    'type = "task completion"\n'
     'importance = "important"\n',
     'description = "the code uses focused functions with descriptive names and avoids duplication"\n'
     'type = "binary"\nweight = 1\n\n'
     '[criterion.annotations]\nmode = "judged"\n'
-    'type = "agent behavior"\nevaluation_target = "trajectory"\n'
+    'type = "agent behavior"\n'
     'importance = "important"\n',
 )
 
@@ -212,11 +221,7 @@ NO_TIMEOUT_PY = TEST_PY + (
     "criteria.check_run(weight=1)\n"
 )
 
-BAD_MAX_REWARD = (
-    '[[reward]]\nname = "reward"\naggregation = "weighted-sum"\n'
-    "weights = { test_output = 0.9, judge = 0.9 }\n\n"
-    '[scoring.test_output]\naggregation = "weighted-sum"\n'
-)
+BAD_MAX_REWARD = REWARD_TOML.replace("judge = 0.1", "judge = 0.9")
 
 ELAPSED_PY_42 = TEST_PY + (
     '\n\n@criterion(description="run finishes quickly")\n'
@@ -252,12 +257,43 @@ UNDISCLOSED_INSTRUCTION = (
     "You have 7200 seconds to complete this task.\n"
 )
 
+NEGATIVE_TEST_PY = TEST_PY + (
+    '\n\n@criterion(description="the program leaves the input untouched")\n'
+    "def check_untouched(workspace):\n"
+    "    return False\n\n\n"
+    "criteria.check_untouched(weight=-1)\n"
+)
+
+NEGATE_JUDGE = JUDGE_TOML.replace("weight = 1\n\n", "weight = 1\nnegate = false\n\n")
+
+NEGATIVE_JUDGE = JUDGE_TOML.replace("weight = 1\n\n", "weight = -1\n\n")
+
+SUM_REWARD = REWARD_TOML.replace('"weighted-mean"', '"weighted-sum"')
+
+SUM_JUDGE = JUDGE_TOML.replace('aggregation = "weighted-mean"', 'aggregation = "weighted-sum"')
+
+TARGET_JUDGE = JUDGE_TOML.replace(
+    'type = "task completion"\n', 'type = "task completion"\nevaluation_target = "final_answer"\n'
+)
+
+VERIFIER_USER_TASK = TASK_TOML.replace('user = "root"', 'user = "1000"')
+
+UNPINNED_TASK = TASK_TOML.replace(PIN, "")
+
+ROOT_TESTS_DOCKERFILE = TESTS_DOCKERFILE.replace("USER 1000:1000\n", "")
+
+DATA_PATH_INSTRUCTION = INSTRUCTION + "Read /app/data/README.md before running.\n"
+
 
 CASES = [
     ("i2_baseline", "item2_qc.py", {}, "I2-2", "pass"),
     ("i2_bad_quote", "item2_qc.py", {"manifest": BAD_QUOTE_MANIFEST}, "I2-2", "FAIL"),
     ("i2_open_strong", "item2_qc.py", {"instruction.md": INSTRUCTION + "Eight cases are settled by neither the specification nor its companion notes.\n"}, "I2-6", "FAIL"),
     ("i2_open_soft", "item2_qc.py", {"instruction.md": INSTRUCTION + "The exact format is up to you.\n"}, "I2-6", "WARN"),
+    ("i2_no_negatives", "item2_qc.py", {}, "I2-4", "pass"),
+    ("i2_negative_test", "item2_qc.py", {"test_py": NEGATIVE_TEST_PY}, "I2-4", "FAIL"),
+    ("i2_negative_judge", "item2_qc.py", {"judge_toml": NEGATIVE_JUDGE}, "I2-4", "FAIL"),
+    ("i2_negate_key", "item2_qc.py", {"judge_toml": NEGATE_JUDGE}, "I2-4", "FAIL"),
     ("i4_verify_unstated", "item4_qc.py", {"judge_toml": JUDGE_VERIFY, "manifest": _OMIT}, "I4-1", "FAIL"),
     ("i4_style_unstated", "item4_qc.py", {"judge_toml": JUDGE_STYLE, "manifest": _OMIT}, "I4-2", "FAIL"),
     ("i5_type_name", "item5_qc.py", {"test_py": TYPE_NAME_PY}, "I5-3", "FAIL"),
@@ -267,11 +303,25 @@ CASES = [
     ("i6_brace", "item6_qc.py", {"test_py": BRACE_PY}, "I6-2", "FAIL"),
     ("i6_strict_ws", "item6_qc.py", {"instruction.md": STRICT_WS_INSTRUCTION, "test_py": STRIP_PY}, "I6-10", "WARN"),
     ("i6_no_timeout", "item6_qc.py", {"test_py": NO_TIMEOUT_PY}, "I6-7", "FAIL"),
+    ("i6_tests_user", "item6_qc.py", {}, "I6-5", "pass"),
+    ("i6_tests_root", "item6_qc.py", {"tests_dockerfile": ROOT_TESTS_DOCKERFILE}, "I6-5", "FAIL"),
+    ("i6_reward_mean", "item6_qc.py", {}, "I6-8", "pass"),
+    ("i6_reward_sum", "item6_qc.py", {"reward_toml": SUM_REWARD}, "I6-8", "FAIL"),
+    ("i6_reward_weights", "item6_qc.py", {"reward_toml": BAD_MAX_REWARD}, "I6-8", "FAIL"),
+    ("i6_judge_mean", "item6_qc.py", {}, "I6-9", "pass"),
+    ("i6_judge_sum", "item6_qc.py", {"judge_toml": SUM_JUDGE}, "I6-9", "FAIL"),
+    ("i6_judge_target", "item6_qc.py", {"judge_toml": TARGET_JUDGE}, "I6-9", "FAIL"),
+    ("i6_users", "item6_qc.py", {}, "I6-11", "pass"),
+    ("i6_verifier_user", "item6_qc.py", {"task.toml": VERIFIER_USER_TASK}, "I6-11", "FAIL"),
+    ("i6_pinned", "item6_qc.py", {}, "I6-12", "pass"),
+    ("i6_unpinned", "item6_qc.py", {"task.toml": UNPINNED_TASK}, "I6-12", "WARN"),
     ("i7_cap_lt_one", "item7_qc.py", {"judge_toml": JUDGE_VERIFY, "manifest": _OMIT}, "I7-3", "FAIL"),
     ("i7_bad_max", "item7_qc.py", {"reward_toml": BAD_MAX_REWARD}, "I7-4", "FAIL"),
     ("i7_timing_unstated", "item7_qc.py", {"test_py": ELAPSED_PY_42, "instruction.md": NO_CALL_LIMIT_INSTRUCTION}, "I7-6", "FAIL"),
     ("i7_timing_ok", "item7_qc.py", {"test_py": ELAPSED_PY_60}, "I7-6", "pass"),
     ("i8_missing_path", "item8_qc.py", {"instruction.md": MISSING_PATH_INSTRUCTION}, "I8-1", "FAIL"),
+    ("i8_reincluded", "item8_qc.py", {"instruction.md": DATA_PATH_INSTRUCTION, "env_dockerignore": "*\n!data\n"}, "I8-1", "pass"),
+    ("i8_ignored", "item8_qc.py", {"instruction.md": DATA_PATH_INSTRUCTION, "env_dockerignore": "*\n"}, "I8-1", "FAIL"),
     ("i8_heldout_disclosed", "item8_qc.py", {"test_py": HELDOUT_PY}, "I8-2", "WARN"),
     ("i8_heldout_undisclosed", "item8_qc.py", {"test_py": HELDOUT_PY, "instruction.md": UNDISCLOSED_INSTRUCTION}, "I8-2", "FAIL"),
 ]

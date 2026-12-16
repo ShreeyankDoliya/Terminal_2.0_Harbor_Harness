@@ -94,24 +94,24 @@ def _check_positive_coverage(bundle: Bundle) -> Iterable[Finding]:
             )
 
 
-def _check_negative_coverage(bundle: Bundle) -> Iterable[Finding]:
-    if not isinstance(bundle.manifest, ManifestParsed):
-        return
-    claimed = _claimed_names(bundle)
+def _check_no_negatives(bundle: Bundle) -> Iterable[Finding]:
+    found = False
     for name, weight in bundle.registrations.items():
-        if weight < 0 and name not in claimed:
-            yield fail(
-                "I2-4",
-                f"negative test {name!r} (weight {weight:g}) is not claimed; CL-11 requires penalty grounds to map to a requirement.",
-            )
+        if weight < 0:
+            found = True
+            yield fail("I2-4", f"test {name!r} has negative weight {weight:g}; grading is acceptance-only.")
     for criterion in bundle.judge.criteria:
-        if criterion.weight >= 0:
-            continue
-        if criterion.ident not in claimed and criterion.name not in claimed:
+        if criterion.weight < 0:
+            found = True
             yield fail(
                 "I2-4",
-                f"negative judge criterion {criterion.label!r} (weight {criterion.weight:g}) is not claimed; penalty grounds must be bound to a requirement.",
+                f"judge criterion {criterion.label!r} has negative weight {criterion.weight:g}; grading is acceptance-only.",
             )
+        if "negate" in criterion.keys:
+            found = True
+            yield fail("I2-4", f"judge criterion {criterion.label!r} carries a negate key; remove it.")
+    if not found:
+        yield ok("I2-4", "no negative weights and no negate keys.")
 
 
 def _check_graded_by_resolves(bundle: Bundle) -> Iterable[Finding]:
@@ -252,7 +252,7 @@ CHECKS = (
     _check_quotes,
     _check_positive_coverage,
     _target_sanity,
-    _check_negative_coverage,
+    _check_no_negatives,
     _check_graded_by_resolves,
     _open_case_phrases,
     _check_md_references,

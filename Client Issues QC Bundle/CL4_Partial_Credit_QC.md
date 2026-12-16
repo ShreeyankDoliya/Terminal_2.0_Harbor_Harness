@@ -20,9 +20,8 @@ instruction and named contracts decide which facts belong together: a gate that
 compares many distinct outputs in one `==` is a partial-credit risk unless the
 contract explicitly treats them as one unit.
 
-Both weight signs and both scoring channels are in scope. A negative check that
-fires only when every element differs is just as brittle as a positive check
-that passes only when every element matches. CL-4 is a warning class, not a
+Both scoring channels are in scope. A check that passes only when every
+element matches is brittle. CL-4 is a warning class, not a
 hard failure: a flagged comparison is a scoring risk the reviewer records and
 either splits before release or accepts after reading the contract. If a
 membership view is already in use, or the gate compares at most three facts,

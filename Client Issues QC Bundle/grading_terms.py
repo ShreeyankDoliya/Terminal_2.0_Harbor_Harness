@@ -67,6 +67,23 @@ FINAL_MESSAGE: Final = re.compile(
     re.I,
 )
 
+# judge.toml carries no evaluation_target, so what a criterion reads comes from
+# its subject: "The response ..." grades the final message, "The agent ..." the work.
+RESPONSE_SUBJECT: Final = re.compile(
+    r"^\s*(?:the|its|their)\s+(?:agent's\s+)?(?:final\s+|closing\s+|last\s+)?"
+    r"(?:response|reply|answer|message|report|summary|brief)\b",
+    re.I,
+)
+AGENT_SUBJECT: Final = re.compile(r"^\s*the\s+agent\b(?!'s)", re.I)
+
+
+def judged_target(description: str) -> str:
+    if RESPONSE_SUBJECT.search(description) or FINAL_MESSAGE.search(description):
+        return "final_answer"
+    if AGENT_SUBJECT.search(description):
+        return "trajectory"
+    return ""
+
 WORKLOG: Final = re.compile(
     r"\b(?:"
     r"work ?log|worklog|notes file|lab notebook|narrative|"

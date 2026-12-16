@@ -72,16 +72,6 @@ def _reward_cap_findings(bundle: Bundle) -> Iterable[Finding]:
     )
 
 
-def _attainable_max(bundle: Bundle) -> tuple[float, float, float]:
-    test_pos = bundle.test_positive_total
-    judge_pos = bundle.judge_positive_total
-    weights = bundle.channel_weights
-    w_test = float(weights.get("test_output", 0.0))
-    w_judge = float(weights.get("judge", 0.0))
-    attainable = w_test * test_pos + w_judge * judge_pos
-    return attainable, w_test, w_judge
-
-
 def _attainable_findings(bundle: Bundle) -> Iterable[Finding]:
     if not bundle.reward.loaded:
         yield warn(
@@ -89,31 +79,26 @@ def _attainable_findings(bundle: Bundle) -> Iterable[Finding]:
             "tests/reward.toml did not load; attainable maximum cannot be computed.",
         )
         return
-    test_pos = bundle.test_positive_total
-    judge_pos = bundle.judge_positive_total
-    attainable, w_test, w_judge = _attainable_max(bundle)
-    if math.isclose(attainable, 1.0, abs_tol=_ATTAINABLE_TOL):
-        yield ok(
-            "I7-4",
-            f"attainable maximum = 1.0 (test {w_test:g}*{test_pos:g} + judge {w_judge:g}*{judge_pos:g}).",
-        )
-    else:
+    weights = bundle.channel_weights
+    w_test = float(weights.get("test_output", 0.0))
+    w_judge = float(weights.get("judge", 0.0))
+    problems: list[str] = []
+    if not math.isclose(w_test + w_judge, 1.0, abs_tol=_ATTAINABLE_TOL):
+        problems.append(f"the channel weights add to {w_test + w_judge:g}, not 1")
+    if w_test > 0 and bundle.test_positive_total <= 0:
+        problems.append("the test channel is paid but has no positive checks")
+    if w_judge > 0 and bundle.judge_positive_total <= 0:
+        problems.append("the judge channel is paid but has no positive criteria")
+    if problems:
         yield fail(
             "I7-4",
-            f"attainable maximum {attainable:.6f} != 1.0 "
-            f"(test {w_test:g}*{test_pos:g} + judge {w_judge:g}*{judge_pos:g}); "
-            "a perfect compliant run cannot reach 1.0 (CL-16).",
+            f"a perfect compliant run cannot reach 1.0: {'; '.join(problems)} (CL-16).",
         )
-    if test_pos > 0 and not math.isclose(w_test, 0.5 / test_pos, rel_tol=1e-6):
-        yield warn(
-            "I7-4",
-            f"weights.test_output={w_test:g} is not 0.5 / positive test total ({0.5 / test_pos:g}).",
-        )
-    if judge_pos > 0 and not math.isclose(w_judge, 0.5 / judge_pos, rel_tol=1e-6):
-        yield warn(
-            "I7-4",
-            f"weights.judge={w_judge:g} is not 0.5 / positive judge total ({0.5 / judge_pos:g}).",
-        )
+        return
+    yield ok(
+        "I7-4",
+        f"attainable maximum = 1.0 (weighted mean of test {w_test:g} and judge {w_judge:g}).",
+    )
 
 
 def _positive_trajectory(bundle: Bundle) -> list:
