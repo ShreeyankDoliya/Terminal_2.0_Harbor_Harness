@@ -141,7 +141,8 @@ projection of `report.json`. `A3` matches recorded indices to `run_N`. `A4`
 matches each report rubric item to `tests/judge.toml`. `A5` matches test names
 and weights across `test_output.py`, reward details, CTRF, and the report. `A6`
 requires distinct trial IDs within an arm. `A7` recomputes report percentages,
-final reward, and channel scores from verdicts. `A8` matches report verdicts and
+the 90% test / 10% rubric report score, and verifier channel scores from
+verdicts. `A8` matches report verdicts and
 polarity to the judge values.
 
 **R: reward chain.** `R1` checks that `reward.json` is bounded
@@ -150,8 +151,10 @@ polarity to the judge values.
 the positive totals in `test_output.py` and `judge.toml`, checks `reward.toml`,
 and reproduces the raw reward. `R4` matches reward-detail judge criteria to
 `judge.toml` in order. `R5` proves `ctrf.json` exactly represents the
-programmatic reward channel. `R6` warns only when customer-facing
-`report.final_reward` differs from `reward.json` by more than 0.01.
+programmatic reward channel. `R6` warns when customer-facing
+`report.final_reward` differs from `reward.json` by more than 0.01. The report
+and verifier can differ because the signed-weight verifier still uses its
+legacy weights.
 
 **B: grading integrity.** `B1` pins all judge records to `gpt-5.6-sol`, with
 `tests/judge.toml` using `openai/gpt-5.6-sol`. `B2` requires one judge across

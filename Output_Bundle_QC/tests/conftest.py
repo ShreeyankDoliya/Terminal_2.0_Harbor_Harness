@@ -232,7 +232,7 @@ def build_run(run: Path, bundle_name: str, model: str, run_index: int) -> dict[s
         if bool(item["is_positive"]) == bool(item["passed"])
     )
     rubric_percentage = round(judge_earned / judge_positive * 100.0, 2)
-    final_reward = round((round(test_percentage, 2) + rubric_percentage) / 2.0, 2)
+    final_reward = round(0.9 * round(test_percentage, 2) + 0.1 * rubric_percentage, 2)
     tests = [
         {"name": name, "weight": float(weight), "passed": passed}
         for name, weight, _value, passed, _description in TEST_CRITERIA

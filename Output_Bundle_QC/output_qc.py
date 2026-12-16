@@ -41,6 +41,8 @@ from typing import Any, Final
 # A1 comparisons and R6 producer drift use rounded percentages. 0.011 admits
 # the measured one-cent difference while rejecting the next representable cent.
 TOL: Final = 0.011
+TEST_WEIGHT: Final = 0.9
+JUDGE_WEIGHT: Final = 0.1
 # Partial-credit criterion values are recorded to four decimals while the
 # component score is summed from the unrounded values, so each fractional value
 # can contribute up to half a unit in the fourth decimal of error.
@@ -1093,7 +1095,7 @@ def check_pass_summary(arm: Path, runs: list[tuple[int, Path]], rep: BundleRepor
         rubric_value = fnum(report.get("rubric_weights_percentage"))
         if test_value is None or rubric_value is None:
             continue
-        expected_combined = round((test_value + rubric_value) / 2.0, 2)
+        expected_combined = round(TEST_WEIGHT * test_value + JUDGE_WEIGHT * rubric_value, 2)
         if not close(fnum(item.get("combined_score")), expected_combined):
             rep.add(FAIL, "A1", f"{label}: run_{index} combined score is stale -- regenerate pass_summary.json from report.json")
         tests.append(test_value)
@@ -1238,7 +1240,8 @@ def check_recomputed_scores(run: Path, details: Any, rep: BundleReport) -> None:
     each test with its recorded reward-details value so partial-credit tests
     are not collapsed to their >= 0.5 pass flag; rubric
     percentages apply positive credit and triggered negative penalties; final
-    reward averages the rounded halves. Each detail score is its weighted sum.
+    reward blends the rounded channel percentages at 90% test and 10% rubric.
+    Each legacy verifier detail score is its weighted sum.
     """
     rep.ran("A7")
     report = load_json(run / "report.json")
@@ -1286,7 +1289,7 @@ def check_recomputed_scores(run: Path, details: Any, rep: BundleReport) -> None:
     rubric_percentage = fnum(report.get("rubric_weights_percentage"))
     final = fnum(report.get("final_reward"))
     if test_percentage is not None and rubric_percentage is not None:
-        expected = round((test_percentage + rubric_percentage) / 2.0, 2)
+        expected = round(TEST_WEIGHT * test_percentage + JUDGE_WEIGHT * rubric_percentage, 2)
         if not close(final, expected):
             rep.add(FAIL, "A7", f"{label}: final_reward does not recompute to {expected} -- re-grade from the recorded verdicts, do not hand-edit")
     for name, component in components_by_name(details).items():
@@ -1533,10 +1536,9 @@ def check_ctrf(run: Path, details: Any, rep: BundleReport) -> None:
 def check_customer_reward(run: Path, rep: BundleReport) -> None:
     """R6: The customer-facing report score agrees with reward.json.
 
-    Report halves are rounded before averaging while rewardkit rounds the final
-    weighted sum, producing at most 0.01 drift across the measured 51 runs; TOL
-    admits that. Larger divergence warns, especially when CTRF's max(0) clamp
-    makes the displayed test half differ materially from the raw reward.
+    Reports blend rounded channel percentages at 90/10. The legacy verifier
+    reward uses the signed-weight config instead, so even without rounding
+    or CTRF's max(0) clamp, the two scores can differ and trigger this warning.
     """
     rep.ran("R6")
     report = load_json(run / "report.json")

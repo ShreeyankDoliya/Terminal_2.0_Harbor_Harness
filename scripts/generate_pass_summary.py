@@ -14,8 +14,11 @@ import json
 import logging
 import sys
 from pathlib import Path
+from typing import Final
 
 logger = logging.getLogger("generate_pass_summary")
+TEST_WEIGHT: Final = 0.9
+JUDGE_WEIGHT: Final = 0.1
 
 
 def _load_reports(jobs_dir: Path) -> list[tuple[Path, dict]]:
@@ -84,7 +87,7 @@ def main() -> int:
     for _, r in reports:
         test_pct = float(r.get("test_weights_percentage", 0.0))
         rubric_pct = float(r.get("rubric_weights_percentage", 0.0))
-        combined = round((test_pct + rubric_pct) / 2.0, 2)
+        combined = round(TEST_WEIGHT * test_pct + JUDGE_WEIGHT * rubric_pct, 2)
         per_run.append(
             {
                 "run_index": r.get("run_index"),

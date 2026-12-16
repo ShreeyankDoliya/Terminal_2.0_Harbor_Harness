@@ -11,7 +11,12 @@ import json
 import os
 import subprocess
 import sys
+from copy import deepcopy
 from pathlib import Path
+
+import pytest
+
+from scripts.finalize_task_output import run_scores
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 PY = sys.executable
@@ -116,7 +121,42 @@ def test_finalize_chain_produces_report_and_pass_summary(tmp_path):
     run("generate_pass_summary.py", str(job), env=env)
     ps = json.loads((job / "pass_summary.json").read_text())
     assert ps["runs"] == 1 and ps["model"] == "claude-opus-5"
-    assert ps["average_combined_score"] == round((100.0 + round(5 / 6 * 100, 2)) / 2, 2)
+    assert ps["average_combined_score"] == 98.33
+
+
+@pytest.mark.parametrize(("test_pct", "rubric_pct", "expected"), [(100, 0, 90), (0, 100, 10)])
+def test_reporting_blends_asymmetric_channels(
+    tmp_path: Path, test_pct: int, rubric_pct: int, expected: int,
+) -> None:
+    job, env = make_job(tmp_path)
+    trial = job / "task__abc"
+    details = deepcopy(DETAILS)
+    for component in details["reward"]["components"]:
+        detail = component["detail"]
+        channel_pct = test_pct if component["name"] == "test_output" else rubric_pct
+        for criterion in detail["criteria"]:
+            criterion["value"] = channel_pct / 100 if criterion["weight"] > 0 else 0.0
+        detail["score"] = sum(criterion["weight"] * criterion["value"] for criterion in detail["criteria"])
+    details["reward"]["score"] = 0.5
+    (trial / "verifier" / "reward-details.json").write_text(json.dumps(details))
+    (trial / "verifier" / "reward.json").write_text(json.dumps({"reward": 0.5}))
+
+    run("normalize_ctrf.py", str(job), env=env)
+    run("judge_trajectory.py", "--provider", "openai", str(job), env=env)
+    run("generate_pass_summary.py", str(job), env=env)
+
+    report = json.loads((trial / "report.json").read_text())
+    summary = json.loads((job / "pass_summary.json").read_text())
+    assert (report["test_weights_percentage"], report["rubric_weights_percentage"]) == (test_pct, rubric_pct)
+    assert report["final_reward"] == expected
+    assert summary["per_run"][0]["combined_score"] == expected
+    assert run_scores(trial, {})["combined_score"] == expected
+
+
+def test_finalizer_leaves_combined_score_null_without_judge(tmp_path: Path) -> None:
+    (tmp_path / "report.json").write_text(json.dumps({"test_weights_percentage": 100.0}))
+
+    assert run_scores(tmp_path, {})["combined_score"] is None
 
 
 def test_judge_usage_empty_without_ledger(tmp_path):

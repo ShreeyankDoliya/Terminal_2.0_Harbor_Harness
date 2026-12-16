@@ -175,13 +175,14 @@ Output/<task-name>/                                  # renamed from <task>-pass1
 Output_RFP/<task-name>/trajectories/<model>/          # delivery-ready task + run evidence
 ```
 
-Scores live in `pass_summary.json`:
+Scores live in `pass_summary.json`. Each run's combined score is 90% of its
+test percentage plus 10% of its rubric percentage:
 
 ```json
 {
   "average_test_weights_percentage": 41.94,
   "average_rubric_weights_percentage": 100.0,
-  "average_combined_score": 70.97
+  "average_combined_score": 47.75
 }
 ```
 

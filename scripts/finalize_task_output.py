@@ -30,12 +30,15 @@ import shutil
 import statistics
 import sys
 from pathlib import Path
+from typing import Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bundle_layout as layout  # noqa: E402
 
 NOT_MEASURED = "judge pass not run for this trial; no report.json emitted"
+TEST_WEIGHT: Final = 0.9
+JUDGE_WEIGHT: Final = 0.1
 
 
 def trial_dirs(job: Path):
@@ -101,13 +104,10 @@ def run_scores(run_dir: Path, result: dict):
         rec["include_multimodal"] = d.get("include_multimodal")
         rec["test_weights_percentage"] = d.get("test_weights_percentage")
         rec["rubric_weights_percentage"] = d.get("rubric_weights_percentage")
-        have = [
-            v
-            for v in (rec["test_weights_percentage"], rec["rubric_weights_percentage"])
-            if v is not None
-        ]
-        if len(have) == 2:
-            rec["combined_score"] = round(statistics.fmean(have), 2)
+        test_pct = rec["test_weights_percentage"]
+        rubric_pct = rec["rubric_weights_percentage"]
+        if test_pct is not None and rubric_pct is not None:
+            rec["combined_score"] = round(TEST_WEIGHT * test_pct + JUDGE_WEIGHT * rubric_pct, 2)
     else:
         r = reward_of(result)
         rec["test_weights_percentage"] = None if r is None else round(r * 100, 2)

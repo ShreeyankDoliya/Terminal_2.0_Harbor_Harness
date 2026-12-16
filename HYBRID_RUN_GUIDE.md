@@ -266,8 +266,8 @@ tokens, post usage to Odoo, aggregate logs, reshape trials into
 cat jobs/<job>/trajectory/claude-opus-5/pass_summary.json
 ```
 
-`average_combined_score` is the average of the test percentage and the rubric
-percentage.
+`average_combined_score` averages the per-run combined scores. Each combines
+90% of the test percentage and 10% of the rubric percentage.
 
 ### Reading the test numbers
 

@@ -23,7 +23,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import httpx
 
@@ -33,6 +33,9 @@ try:
     import tomllib
 except ImportError:
     import tomli as tomllib  # type: ignore
+
+TEST_WEIGHT: Final = 0.9
+JUDGE_WEIGHT: Final = 0.1
 
 JUDGE_SYSTEM_PROMPT = (
     "You are a thorough language model serving as a grader of another language model. "
@@ -728,8 +731,13 @@ def _load_judge_toml_rubric(task_dir: Path) -> list[dict]:
             "type": crit.get("type", "binary"),
             "evaluation_target": annotations.get("evaluation_target", "trajectory"),
             "importance": annotations.get("importance", "important"),
-            "score": weight,
-            "is_positive": weight >= 0,
+            # A prohibition is marked either by an explicit negate = true (the
+            # Harbor rewardkit form, where every weight stays positive) or by a
+            # negative weight (the older form). Honour both, and carry the
+            # magnitude as the score so a respected prohibition adds credit
+            # rather than subtracting it.
+            "score": abs(weight),
+            "is_positive": not bool(crit.get("negate", weight < 0)),
         }
         rubrics.append(rubric_item)
     
@@ -862,7 +870,7 @@ def _write_report(
 
     test_pct = compute_test_percentage(pytest_section, test_weights, ctrf.get("results", {}).get("summary", {}))
     rubric_pct = compute_rubric_percentage(rubric_section)
-    final = round((test_pct + rubric_pct) / 2.0, 2)
+    final = round(TEST_WEIGHT * test_pct + JUDGE_WEIGHT * rubric_pct, 2)
 
     report = {
         "model": model_label,
