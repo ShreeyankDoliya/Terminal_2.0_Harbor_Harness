@@ -29,6 +29,12 @@ Plus partial credit:
 | --- | --- | --- |
 | CL-4 | Whole-object gates erase independent correct work | CL4-1, CL4-2 |
 
+Plus Crucible hygiene ([09_Crucible_QC.md](09_Crucible_QC.md)):
+
+| Check | Mechanism | Automated IDs |
+| --- | --- | --- |
+| Gate 09 | Bundle details the Crucible audit holds a task on | CR-2, CR-3, CR-11, CR-17..CR-20 |
+
 ## CL review checks the automated IDs implement
 
 - **CL-4** Compute a near-correct answer's score. Avoid repeated whole-object gates that erase independent correct work; distinguish genuine downstream dependencies.
@@ -132,6 +138,16 @@ Every item's gate document links back to the hand-confirmed tasks the client cit
 
 - CL4-1 `==` or `!=` compares one side to a List, Tuple, Set or Dict literal of more than three elements, with neither side a membership view (`set`, `frozenset`, `sorted` or `.keys()`). WARN.
 - CL4-2 `all(<generator with ==>)` gates many objects on one equality. WARN.
+
+### CR - Crucible hygiene
+
+- CR-2 every judge criterion has non-empty `annotations.obligation` and `annotations.dimension`. FAIL otherwise.
+- CR-3 every test registration and judge criterion weight is 1, 3 or 5. FAIL otherwise.
+- CR-11 task.toml `[metadata].harbor_release` is one exact `X.Y.Z` release. FAIL otherwise.
+- CR-17 no `.DS_Store` anywhere and no `__pycache__` or `.pyc` outside `trajectories/`. FAIL otherwise.
+- CR-18 `environment/.dockerignore` exists and excludes everything (`*`); FAIL otherwise. A `!` re-include that matches nothing, or missing `**/__pycache__`, `**/*.pyc`, `**/.DS_Store` rules, WARN.
+- CR-19 tests catch only the errors they expect: bare `except:`, `Exception` or `BaseException` inside a `test*` function, or programming-fault errors (`AttributeError`, `NameError`, `ImportError`, `AssertionError`, `SyntaxError`, ...) anywhere, WARN unless the handler re-raises; `set(...)`/`frozenset(...)` in `==`/`!=` comparisons WARN because duplicates vanish.
+- CR-20 each recorded run's score fields (`reward.json`, `reward_raw.json`, `result.json`, `report.json`, `score.json`, `ctrf.json`, `pass_summary.json`) match the weighted mean in `verifier/reward-details.json`, and the run was graded with the reward.toml channel weights. WARN otherwise.
 
 ## Verdict and reporting
 

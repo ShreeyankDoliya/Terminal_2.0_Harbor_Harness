@@ -10,7 +10,7 @@ Review one supplied input bundle for client-reported defects only. Do not modify
 - Ground every check. Grading is acceptance-only: no negative weights and no `negate` keys. Exactness is legitimate when stated; accept alternates the contract permits. Do not double-count the same observation across items.
 - `solution/requirements.toml` is an internal audit aid, not a Harbor requirement. A matching substring in instruction.md does not establish that a graded behavior is actually required there.
 - No process or outcome quota establishes fairness. Do not add a requirement to satisfy a weight percentage, and do not accept an unstated conduct check because the judge channel share is small.
-- This bundle covers only the client-reported defect items 2, 3, 4, 5, 6, 7, 8 plus CL-4 partial credit. It is not a substitute for the full [Input_Bundle_QC](../Input_Bundle_QC/Final_checklist.md) review.
+- This bundle covers only the client-reported defect items 2, 3, 4, 5, 6, 7, 8 plus CL-4 partial credit and the Gate 09 Crucible checks. It is not a substitute for the full [Input_Bundle_QC](../Input_Bundle_QC/Final_checklist.md) review.
 
 ## 1. Shared static runner
 
@@ -24,7 +24,7 @@ Capture stdout and the exit status. This is the entry point for static approval 
 
 Confirm every reported defect against the actual bundle files before you cite it, and record any checker disagreement with evidence so it can be resolved against the contract rather than the tool.
 
-## 2. Seven client-item gates
+## 2. Client-item gates
 
 Each gate checks a distinct client-reported defect. Run every gate and report the listed evidence; the runner above invokes all of them.
 
@@ -37,6 +37,7 @@ Each gate checks a distinct client-reported defect. Run every gate and report th
 | [06](06_Reward_Validity_QC.md) | Grader, rubric, or environment fails or writes no valid reward | `tests/test.sh`, `tests/Dockerfile`, `tests/reward.toml`, `tests/judge.toml`, check returns, grader normalisation, separate-mode input reads, subprocess timeouts |
 | [07](07_Undisclosed_Process_QC.md) | Undisclosed process keeps correct solutions below 1.0 | ROUTE and WORKLOG rulings; reward cap and attainable max; TRUTH.md and reward.toml comment claims; timing thresholds and subprocess timeouts |
 | [08](08_Answer_Key_QC.md) | Answer key is wrong or depends on invisible data | Instruction and positive-criterion `/app` paths are shipped; held-out inputs disclosed or held WARN; solution reads only visible material; numeric figures grounded in TRUTH.md |
+| [09](09_Crucible_QC.md) | Bundle details the Crucible audit holds a task on | Judge annotations, 1/3/5 weights, Harbor release pin, clean bundle, environment `.dockerignore`, fault-hiding test code, recorded scores matching the reward details; manual CR checks |
 
 Also run [CL4_Partial_Credit_QC.md](CL4_Partial_Credit_QC.md) for partial-credit diagnosis: whole-object container equalities and `all(...)` gates WARN so reviewers can decide whether to score pieces independently.
 

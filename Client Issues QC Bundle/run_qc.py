@@ -22,6 +22,7 @@ QC_SCRIPTS: Final = (
     "item6_qc.py",
     "item7_qc.py",
     "item8_qc.py",
+    "item9_qc.py",
     "partial_credit_qc.py",
 )
 

@@ -32,7 +32,7 @@ TASK_TOML = (
     'schema_version = "1.4"\n'
     'artifacts = ["/app/out/transform.py"]\n\n'
     '[task]\nname = "terminal-bench/foo"\n\n'
-    '[metadata]\nplatforms = ["linux/amd64", "linux/arm64"]\n\n'
+    '[metadata]\nharbor_release = "0.24.0"\nplatforms = ["linux/amd64", "linux/arm64"]\n\n'
     '[verifier]\nuser = "root"\nenvironment_mode = "separate"\n\n'
     f'[verifier.environment]\ndocker_image = "{IMAGE}-tests{PIN}"\n\n'
     '[agent]\nuser = "1000:1000"\ntimeout_sec = 7200.0\n\n'
@@ -74,7 +74,10 @@ JUDGE_TOML = (
     '[criterion.annotations]\nmode = "judged"\n'
     'type = "task completion"\n'
     'importance = "important"\n'
+    'obligation = "report path"\n'
+    'dimension = "outcome"\n'
 )
+ENV_DOCKERIGNORE = "*\n!data\n**/__pycache__\n**/*.pyc\n**/.DS_Store\n"
 REWARD_TOML = (
     '[[reward]]\nname = "reward"\naggregation = "weighted-mean"\n'
     "weights = { test_output = 0.9, judge = 0.1 }\n\n"
@@ -104,7 +107,7 @@ def build_bundle(tmp_path: Path, overrides: dict | None = None) -> Path:
     env_df = data.get("env_dockerfile", ENV_DOCKERFILE)
     if env_df is not _OMIT:
         (env / "Dockerfile").write_text(env_df)
-    ignore = data.get("env_dockerignore", _OMIT)
+    ignore = data.get("env_dockerignore", ENV_DOCKERIGNORE)
     if ignore is not _OMIT:
         (env / ".dockerignore").write_text(ignore)
     (env / "data").mkdir()
@@ -130,6 +133,10 @@ def build_bundle(tmp_path: Path, overrides: dict | None = None) -> Path:
     manifest_value = data.get("manifest", MANIFEST)
     if manifest_value is not _OMIT:
         (solution / "requirements.toml").write_text(manifest_value)
+    for relative, text in data.get("extra_files", {}).items():
+        path = bundle / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
     return bundle
 
 
@@ -284,6 +291,44 @@ ROOT_TESTS_DOCKERFILE = TESTS_DOCKERFILE.replace("USER 1000:1000\n", "")
 
 DATA_PATH_INSTRUCTION = INSTRUCTION + "Read /app/data/README.md before running.\n"
 
+OFF_SCALE_PY = TEST_PY.replace("weight=1", "weight=2")
+
+NO_OBLIGATION_JUDGE = JUDGE_TOML.replace('obligation = "report path"\n', "")
+
+NO_RELEASE_TASK = TASK_TOML.replace('harbor_release = "0.24.0"\n', "")
+
+FAULT_PY = TEST_PY + (
+    '\n\n@criterion(description="the module loads")\n'
+    "def check_loads(workspace):\n"
+    "    try:\n"
+    "        return workspace.reader is not None\n"
+    "    except AttributeError:\n"
+    "        return False\n\n\n"
+    "criteria.check_loads(weight=1)\n"
+)
+
+SET_COMPARE_PY = TEST_PY + (
+    '\n\n@criterion(description="the rows match")\n'
+    "def check_rows(workspace):\n"
+    "    return set(['a', 'a']) == set(['a'])\n\n\n"
+    "criteria.check_rows(weight=1)\n"
+)
+
+
+def recorded_run(raw: float) -> dict:
+    run = "trajectories/model/run_1"
+    details = (
+        '{"reward": {"score": 0.55, "components": ['
+        '{"name": "test_output", "weight": 0.9, "detail": {"score": 0.5}}, '
+        '{"name": "judge", "weight": 0.1, "detail": {"score": 1.0}}]}}'
+    )
+    return {
+        "extra_files": {
+            f"{run}/verifier/reward-details.json": details,
+            f"{run}/verifier/reward_raw.json": f'{{"reward": {raw}}}',
+        }
+    }
+
 
 CASES = [
     ("i2_baseline", "item2_qc.py", {}, "I2-2", "pass"),
@@ -324,6 +369,24 @@ CASES = [
     ("i8_ignored", "item8_qc.py", {"instruction.md": DATA_PATH_INSTRUCTION, "env_dockerignore": "*\n"}, "I8-1", "FAIL"),
     ("i8_heldout_disclosed", "item8_qc.py", {"test_py": HELDOUT_PY}, "I8-2", "WARN"),
     ("i8_heldout_undisclosed", "item8_qc.py", {"test_py": HELDOUT_PY, "instruction.md": UNDISCLOSED_INSTRUCTION}, "I8-2", "FAIL"),
+    ("cr_annotations", "item9_qc.py", {}, "CR-2", "pass"),
+    ("cr_no_obligation", "item9_qc.py", {"judge_toml": NO_OBLIGATION_JUDGE}, "CR-2", "FAIL"),
+    ("cr_scale", "item9_qc.py", {}, "CR-3", "pass"),
+    ("cr_off_scale", "item9_qc.py", {"test_py": OFF_SCALE_PY}, "CR-3", "FAIL"),
+    ("cr_release", "item9_qc.py", {}, "CR-11", "pass"),
+    ("cr_no_release", "item9_qc.py", {"task.toml": NO_RELEASE_TASK}, "CR-11", "FAIL"),
+    ("cr_clean", "item9_qc.py", {}, "CR-17", "pass"),
+    ("cr_ds_store", "item9_qc.py", {"extra_files": {"environment/data/.DS_Store": ""}}, "CR-17", "FAIL"),
+    ("cr_pycache", "item9_qc.py", {"extra_files": {"tests/__pycache__/x.pyc": ""}}, "CR-17", "FAIL"),
+    ("cr_dockerignore", "item9_qc.py", {}, "CR-18", "pass"),
+    ("cr_no_dockerignore", "item9_qc.py", {"env_dockerignore": _OMIT}, "CR-18", "FAIL"),
+    ("cr_no_exclude_all", "item9_qc.py", {"env_dockerignore": "**/.DS_Store\n"}, "CR-18", "FAIL"),
+    ("cr_junk_shipped", "item9_qc.py", {"env_dockerignore": "*\n!data\n"}, "CR-18", "WARN"),
+    ("cr_test_code", "item9_qc.py", {}, "CR-19", "pass"),
+    ("cr_fault_handler", "item9_qc.py", {"test_py": FAULT_PY}, "CR-19", "WARN"),
+    ("cr_set_compare", "item9_qc.py", {"test_py": SET_COMPARE_PY}, "CR-19", "WARN"),
+    ("cr_scores_match", "item9_qc.py", recorded_run(0.55), "CR-20", "pass"),
+    ("cr_scores_stale", "item9_qc.py", recorded_run(0.6), "CR-20", "WARN"),
 ]
 
 
