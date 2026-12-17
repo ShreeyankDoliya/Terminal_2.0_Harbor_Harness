@@ -1,0 +1,127 @@
+{
+    "id": "71aefde2-db39-4750-800e-8f516fe2c9d9",
+    "task_name": "terminal-bench/d02313ff-5675-5c91-b184-1cfbe96cb810",
+    "trial_name": "d02313ff-5675-5c91-b184-1cfbe96c__oGTZ8TF",
+    "trial_uri": "file:///Users/macbookpro/Anubis-Manual_Delivery/Trinity%20Anubis%20Reworks/harness/Output/qc3/d02313ff-oracle-brief/d02313ff-5675-5c91-b184-1cfbe96c__oGTZ8TF",
+    "task_id": {
+        "path": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/d02313ff-5675-5c91-b184-1cfbe96cb810"
+    },
+    "source": null,
+    "task_checksum": "d41a53c7c10e4070b79dabe80600617038348d39eee8f6f577c3ce8bf49e2a96",
+    "config": {
+        "task": {
+            "path": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/d02313ff-5675-5c91-b184-1cfbe96cb810",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "d02313ff-5675-5c91-b184-1cfbe96c__oGTZ8TF",
+        "trials_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/qc3/d02313ff-oracle-brief",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "qc3_agents:OracleWithTrajectory",
+            "import_path": null,
+            "model_name": null,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "task_dir": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/d02313ff-5675-5c91-b184-1cfbe96cb810",
+                "brief_file": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/briefs/d02313ff.md"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": [
+                "192.168.65.254"
+            ]
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "env": {
+                "REWARDKIT_JUDGE": "gpt-5.6-sol",
+                "OPENAI_API_BASE": "http://192.168.65.254:62788",
+                "OPENAI_BASE_URL": "http://192.168.65.254:62788",
+                "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+            },
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "841a29c9-ffd0-4469-80da-d5511465cf52",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "oracle-traj",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-12-14T14:39:11.050192Z",
+    "finished_at": "2026-12-14T14:44:11.209131Z",
+    "environment_setup": {
+        "started_at": "2026-12-14T14:39:11.128207Z",
+        "finished_at": "2026-12-14T14:39:15.566629Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-14T14:39:15.566816Z",
+        "finished_at": "2026-12-14T14:39:15.566926Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-14T14:39:15.567077Z",
+        "finished_at": "2026-12-14T14:39:22.766438Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-14T14:39:31.011089Z",
+        "finished_at": "2026-12-14T14:44:11.208362Z"
+    },
+    "step_results": null
+}

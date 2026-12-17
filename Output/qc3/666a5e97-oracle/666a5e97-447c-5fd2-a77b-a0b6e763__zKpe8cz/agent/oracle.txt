@@ -1,0 +1,19 @@
+reproduced the worked example byte for byte: 130 verdicts
+read 231 probes over 47 endpoints from /app/data
+set aside 9 endpoints and worked the constants out on the other 38, over 205 resolved scores, with no published figure to check any single endpoint against
+replayed the set aside block of 9 endpoints carrying 26 scores and the whole shift then matches the published verdicts digest
+built a five probe shift of my own on which two rival readings of the trailing record disagree and ran both over it: one reading gives [1200, 900, 700, 500, 1200] and the other gives [1200, 900, 700, 500, 300]
+checked the endpoint rollup over 47 endpoints and the precision rollup over 4 classes against their published digests
+recomputed total_backlog a second way, through a separate walk over the probes: 1148
+hashed all 4 of my own output files and every one matches the published digest
+closing report for the recorded shift:
+total_score = 688900
+total_backlog = 1148
+top_score_total = 296755
+flagged_score = 3500
+saturate_band_score = 685972
+high_band_score = 2199
+base_band_score = 445
+clear_score = 679698
+throttle_endpoints = 2
+budget_end_total = 7958

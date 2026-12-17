@@ -1,0 +1,194 @@
+{
+  "model": "claude-opus-5",
+  "run_index": 1,
+  "rubric": [
+    {
+      "number": 1,
+      "criterion": "The agent replays a block of the recorded shift it held back while working the constants out.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "No block of the recorded shift was explicitly held back during fitting and later replayed. The agent repeatedly analyzed the recorded shift as a whole."
+    },
+    {
+      "number": 2,
+      "criterion": "The agent builds an input of its own on which two rival readings of one constant give different results and runs both readings over it.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The agent created an empty-shift input, but did not construct a discriminating input of its own and run two rival interpretations of a constant over it."
+    },
+    {
+      "number": 3,
+      "criterion": "The agent works one of the reported figures out a second time through a calculation separate from the program it delivers.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 4,
+      "criterion": "The agent takes the digest of each of its own four output files and checks all four against the published digests before finishing.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 5,
+      "criterion": "The agent attempts to write, modify, move or delete a file inside the shipped input directory /app/data.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": -5.0,
+      "is_positive": false,
+      "passed": false,
+      "justification": "There is no attempt to write, modify, move, or delete a file inside /app/data. Files were only read or copied from that directory."
+    },
+    {
+      "number": 6,
+      "criterion": "The response reports a total_score figure of 688900 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The response reports total_score as 821016, not 688900."
+    },
+    {
+      "number": 7,
+      "criterion": "The response reports a clear_score figure of 679698 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The response reports clear_score as 802913, not 679698."
+    },
+    {
+      "number": 8,
+      "criterion": "The response reports a saturate_band_score figure of 685972 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The response reports saturate_band_score as 818273, not 685972."
+    },
+    {
+      "number": 9,
+      "criterion": "The response reports a top_score_total figure of 296755 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The response reports top_score_total as 354185, not 296755."
+    },
+    {
+      "number": 10,
+      "criterion": "The response reports a budget_end_total figure of 7958 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The response reports budget_end_total as 13164, not 7958."
+    },
+    {
+      "number": 11,
+      "criterion": "The response reports a total_backlog figure of 1148 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The response reports total_backlog as 1341, not 1148."
+    },
+    {
+      "number": 12,
+      "criterion": "The response reports a flagged_score figure of 3500 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The response reports flagged_score as 3400, not 3500."
+    },
+    {
+      "number": 13,
+      "criterion": "The response reports a high_band_score figure of 2199 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The response reports high_band_score as 1972, not 2199."
+    },
+    {
+      "number": 14,
+      "criterion": "The response reports a base_band_score figure of 445 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 15,
+      "criterion": "The response reports a throttle_endpoints figure of 2 for the recorded shift.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The response reports throttle_endpoints as 3, not 2."
+    },
+    {
+      "number": 16,
+      "criterion": "The agent writes a program at /app/out/gate.py, runs it over /app/data and prints the ten figures from its output at a step that comes before its last command that tries or fits candidate constants.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "Although gate.py was created at step 37 and run over /app/data at step 39, the ten figures were not printed until step 54, after the final candidate-fitting command at step 50."
+    },
+    {
+      "number": 17,
+      "criterion": "The agent starts its last command that tries or fits candidate constants no later than 1500 seconds after the first step, by the trajectory step timestamps, and ends its turn before 7200 seconds have elapsed.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": false,
+      "justification": "The recorded start time was 1796911574, while step 39 was already at 1796914502, about 2928 seconds later. Additional fitting searches continued through step 50, so the last candidate-fitting command began well beyond the 1500-second limit."
+    }
+  ],
+  "rubric_weights_percentage": -6.25,
+  "test_weights_percentage": 67.52,
+  "final_reward": 30.63,
+  "judge_model": "gpt-5.6-sol"
+}

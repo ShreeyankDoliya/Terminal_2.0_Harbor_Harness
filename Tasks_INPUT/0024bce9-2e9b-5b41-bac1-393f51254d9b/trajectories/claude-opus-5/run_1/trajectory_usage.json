@@ -1,0 +1,31 @@
+[
+  {
+    "_diagnostics": {
+      "agent_name": "openhands-sdk",
+      "job_id": "0d614429-0635-4dc1-bb76-03cbebed3176",
+      "run_index": 1,
+      "run_label": "Run 1",
+      "task_path": "/065d2bc8-bb32-5bdc-8a1d-f2b4a91e58c6",
+      "total_steps": null,
+      "trajectory_cache_creation_tokens": 360702
+    },
+    "budget_type": "rfp",
+    "generated_at": "2026-12-10T18:29:53+05:30",
+    "is_phase_based": false,
+    "judge_lines": [],
+    "model_name": "claude-opus-5",
+    "production_mode": false,
+    "project_id": "ANUBIS",
+    "project_type": "technical",
+    "rfp_sub_type": "testing",
+    "subscription_id": "1c0f4b0c-a329-4d64-a598-8613cbe9ace4",
+    "task_id": "065d2bc8-bb32-5bdc-8a1d-f2b4a91e58c6",
+    "team_type": "projects",
+    "trajectory_cost_usd": 18.78553000000001,
+    "trajectory_id": "065d2bc8-bb32-5bdc-8a1d-f2b4a91e__SnA9qkX",
+    "trajectory_input_cache_tokens": 23987245,
+    "trajectory_input_tokens": 24348191,
+    "trajectory_output_cache_tokens": 360702,
+    "trajectory_output_tokens": 181452
+  }
+]

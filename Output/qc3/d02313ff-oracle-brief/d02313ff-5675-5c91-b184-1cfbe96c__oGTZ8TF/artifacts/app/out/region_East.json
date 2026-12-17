@@ -1,0 +1,54 @@
+{
+  "busiest_cycle": 8,
+  "cooperatives": [
+    {
+      "closing_balance_cents": 16773004,
+      "contract_lots": 41,
+      "cooperative": "GAMELEIRA",
+      "net_cents": 213283290,
+      "pledged_lots": 0,
+      "scored_lots": 191,
+      "spot_lots": 150,
+      "value_cents": 250310286,
+      "withheld_cents": 37026996
+    },
+    {
+      "closing_balance_cents": 12042279,
+      "contract_lots": 38,
+      "cooperative": "RIBEIRAO",
+      "net_cents": 181494111,
+      "pledged_lots": 0,
+      "scored_lots": 153,
+      "spot_lots": 115,
+      "value_cents": 210851832,
+      "withheld_cents": 29357721
+    },
+    {
+      "closing_balance_cents": 11578801,
+      "contract_lots": 50,
+      "cooperative": "TABOCA",
+      "net_cents": 197011392,
+      "pledged_lots": 0,
+      "scored_lots": 172,
+      "spot_lots": 122,
+      "value_cents": 231232591,
+      "withheld_cents": 34221199
+    },
+    {
+      "closing_balance_cents": 0,
+      "contract_lots": 47,
+      "cooperative": "ZABELE",
+      "net_cents": 221077769,
+      "pledged_lots": 0,
+      "scored_lots": 188,
+      "spot_lots": 141,
+      "value_cents": 250077769,
+      "withheld_cents": 29000000
+    }
+  ],
+  "net_cents": 812866562,
+  "region": "East",
+  "value_alert": false,
+  "value_cents": 942472478,
+  "withheld_cents": 129605916
+}

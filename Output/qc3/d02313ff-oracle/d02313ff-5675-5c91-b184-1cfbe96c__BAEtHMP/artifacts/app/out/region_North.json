@@ -1,0 +1,54 @@
+{
+  "busiest_cycle": 5,
+  "cooperatives": [
+    {
+      "closing_balance_cents": 12572524,
+      "contract_lots": 45,
+      "cooperative": "ALTOVERDE",
+      "net_cents": 235201405,
+      "pledged_lots": 0,
+      "scored_lots": 196,
+      "spot_lots": 151,
+      "value_cents": 274328881,
+      "withheld_cents": 39127476
+    },
+    {
+      "closing_balance_cents": 9842442,
+      "contract_lots": 24,
+      "cooperative": "DIVISA",
+      "net_cents": 182793351,
+      "pledged_lots": 0,
+      "scored_lots": 166,
+      "spot_lots": 142,
+      "value_cents": 215050909,
+      "withheld_cents": 32257558
+    },
+    {
+      "closing_balance_cents": 0,
+      "contract_lots": 38,
+      "cooperative": "QUILOMBO",
+      "net_cents": 181627492,
+      "pledged_lots": 0,
+      "scored_lots": 166,
+      "spot_lots": 128,
+      "value_cents": 209527492,
+      "withheld_cents": 27900000
+    },
+    {
+      "closing_balance_cents": 7200655,
+      "contract_lots": 37,
+      "cooperative": "VARGEM",
+      "net_cents": 185888030,
+      "pledged_lots": 0,
+      "scored_lots": 269,
+      "spot_lots": 232,
+      "value_cents": 218287375,
+      "withheld_cents": 32399345
+    }
+  ],
+  "net_cents": 785510278,
+  "region": "North",
+  "value_alert": false,
+  "value_cents": 917194657,
+  "withheld_cents": 131684379
+}

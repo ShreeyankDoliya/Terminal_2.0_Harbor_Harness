@@ -1,0 +1,9 @@
+{
+  "certification_premium_class": "MIL",
+  "certification_premium_minor": 411,
+  "cycle_cap_cents": 6200000,
+  "moisture_max_pm": 120,
+  "moisture_penalty_cents_per_bag_pm": 47,
+  "prefinance_recovery_bps": 3300,
+  "standard_recovery_bps": 1500
+}

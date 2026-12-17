@@ -1,0 +1,29 @@
+[
+  {
+    "_diagnostics": {
+      "agent_name": "openhands-sdk",
+      "job_id": "9b90a656-afe5-4c91-84ec-1d05e1aa55ef",
+      "task_path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/0024bce9-2e9b-5b41-bac1-393f51254d9b",
+      "total_steps": null,
+      "trajectory_cache_creation_tokens": 0
+    },
+    "budget_type": "rfp",
+    "generated_at": "2026-12-08T17:12:08+05:30",
+    "is_phase_based": false,
+    "judge_lines": [],
+    "model_name": "claude-opus-5",
+    "production_mode": false,
+    "project_id": "ANUBIS",
+    "project_type": "technical",
+    "rfp_sub_type": "testing",
+    "subscription_id": "1c0f4b0c-a329-4d64-a598-8613cbe9ace4",
+    "task_id": "0024bce9-2e9b-5b41-bac1-393f51254d9b",
+    "team_type": "projects",
+    "trajectory_cost_usd": 0.0,
+    "trajectory_id": "0024bce9-2e9b-5b41-bac1-393f5125__n6jEPaC",
+    "trajectory_input_cache_tokens": 0,
+    "trajectory_input_tokens": 0,
+    "trajectory_output_cache_tokens": 0,
+    "trajectory_output_tokens": 0
+  }
+]

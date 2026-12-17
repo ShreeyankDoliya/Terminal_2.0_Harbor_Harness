@@ -1,0 +1,23 @@
+{
+  "contract_bags": 21991,
+  "contract_lots": 645,
+  "grades": {
+    "arabica": {
+      "below": 171,
+      "exchange": 622,
+      "premium": 521,
+      "specialty": 969
+    },
+    "robusta": {
+      "below": 14,
+      "exchange": 321,
+      "fine": 331,
+      "premium": 164
+    }
+  },
+  "pledged_lots": 0,
+  "scored_lots": 3113,
+  "spot_lots": 2468,
+  "unscored_lots": 198,
+  "value_cents": 3725793786
+}

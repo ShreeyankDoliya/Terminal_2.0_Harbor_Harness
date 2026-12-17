@@ -1,0 +1,32 @@
+Traceback (most recent call last):
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/single_step.py", line 76, in _run_agent
+    await self._run_agent_phase(
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py", line 651, in _run_agent_phase
+    await asyncio.wait_for(
+  File "/Users/macbookpro/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/base.py", line 186, in wrapper
+    return await fn(self, instruction, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/openhands_sdk.py", line 310, in run
+    await self.exec_as_agent(environment, command=command.strip(), env=env)
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/base.py", line 1032, in exec_as_agent
+    return await self._exec(
+           ^^^^^^^^^^^^^^^^^
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/base.py", line 999, in _exec
+    raise self._classify_exec_error(command, result)
+harbor.agents.installed.base.ApiOverloadedError: Command failed (exit 1): /opt/openhands-sdk-venv/bin/python /installed-agent/run_agent.py     --instruction-file=/installed-agent/instruction.txt     --logs-dir="$AGENT_LOGS_DIR"     --trajectory-path="$TRAJECTORY_PATH"     2>&1 | stdbuf -oL tee /logs/agent/openhands_sdk.txt
+stdout: +----------------------------------------------------------------------+
+|  OpenHands SDK v1.55.1                                               |
+|                                                                      |
+|  Report a bug: github.com/Ope ... [40394 chars truncated] ... k-venv/lib/python3.12/site-packages/openhands/sdk/observability/laminar.py", line 307, in sync_wrapper
+    return func(*args, **fkwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/openhands-sdk-venv/lib/python3.12/site-packages/openhands/sdk/conversation/impl/local_conversation.py", line 1931, in run
+    self._run()
+  File "/opt/openhands-sdk-venv/lib/python3.12/site-packages/openhands/sdk/conversation/impl/local_conversation.py", line 2097, in _run
+    raise ConversationRunError(
+openhands.sdk.conversation.exceptions.ConversationRunError: Conversation run failed for id=75ca07e5-3f76-4e26-b594-b0261d3c2c3c: litellm.InternalServerError: AnthropicException - [Errno -2] Name or service not known. Handle with `litellm.InternalServerError`.
+
+stderr: None

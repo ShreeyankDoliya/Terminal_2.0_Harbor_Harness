@@ -1,0 +1,117 @@
+{
+    "id": "5f15ff70-42b3-45a2-8d77-6c98d8fb10af",
+    "task_name": "terminal-bench/5b2b0901-1afd-5581-9afa-4b59ee504918",
+    "trial_name": "5b2b0901-1afd-5581-9afa-4b59ee50__PNi3nWz",
+    "trial_uri": "file:///Users/macbookpro/Anubis-Manual_Delivery/Trinity%20Anubis%20Reworks/harness/Output/5b2b0901-nop-nojudge-20261210-191854/5b2b0901-1afd-5581-9afa-4b59ee50__PNi3nWz",
+    "task_id": {
+        "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/5b2b0901-1afd-5581-9afa-4b59ee504918"
+    },
+    "source": null,
+    "task_checksum": "5441bc15361196c8e896a23696497ad220499b692351c20c05654c684b3089ac",
+    "config": {
+        "task": {
+            "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/5b2b0901-1afd-5581-9afa-4b59ee504918",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "5b2b0901-1afd-5581-9afa-4b59ee50__PNi3nWz",
+        "trials_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-nop-nojudge-20261210-191854",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "nop",
+            "import_path": null,
+            "model_name": null,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "4a5d83f2-d9fb-4b35-ba26-c1f3b7eae566",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "nop",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": null,
+    "verifier_environment_mode": "separate",
+    "exception_info": {
+        "exception_type": "RewardFileNotFoundError",
+        "exception_message": "No reward file found at /Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-nop-nojudge-20261210-191854/5b2b0901-1afd-5581-9afa-4b59ee50__PNi3nWz/verifier/reward.txt or /Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-nop-nojudge-20261210-191854/5b2b0901-1afd-5581-9afa-4b59ee50__PNi3nWz/verifier/reward.json",
+        "exception_traceback": "Traceback (most recent call last):\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py\", line 500, in run\n    await self._run()\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 51, in _run\n    await self._run_verifier()\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 98, in _run_verifier\n    self.result.verifier_result = await self._run_separate_verifier(\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py\", line 966, in _run_separate_verifier\n    return await self._verify_with_timeout(verifier, timeout_sec)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py\", line 859, in _verify_with_timeout\n    return await asyncio.wait_for(verifier.verify(), timeout=timeout_sec)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/macbookpro/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/asyncio/tasks.py\", line 520, in wait_for\n    return await fut\n           ^^^^^^^^^\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/verifier/verifier.py\", line 272, in verify\n    raise RewardFileNotFoundError(\nharbor.verifier.verifier.RewardFileNotFoundError: No reward file found at /Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-nop-nojudge-20261210-191854/5b2b0901-1afd-5581-9afa-4b59ee50__PNi3nWz/verifier/reward.txt or /Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-nop-nojudge-20261210-191854/5b2b0901-1afd-5581-9afa-4b59ee50__PNi3nWz/verifier/reward.json\n",
+        "occurred_at": "2026-12-10T13:51:00.835425Z"
+    },
+    "started_at": "2026-12-10T13:49:07.722523Z",
+    "finished_at": "2026-12-10T13:51:00.839765Z",
+    "environment_setup": {
+        "started_at": "2026-12-10T13:49:07.968060Z",
+        "finished_at": "2026-12-10T13:49:22.678486Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-10T13:49:22.678967Z",
+        "finished_at": "2026-12-10T13:49:22.679201Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-10T13:49:22.680987Z",
+        "finished_at": "2026-12-10T13:49:28.827129Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-10T13:49:47.955750Z",
+        "finished_at": "2026-12-10T13:51:00.819753Z"
+    },
+    "step_results": null
+}

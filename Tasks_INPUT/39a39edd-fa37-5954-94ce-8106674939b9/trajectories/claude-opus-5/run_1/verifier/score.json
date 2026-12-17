@@ -1,0 +1,193 @@
+{
+  "model": "claude-opus-5",
+  "run_index": 1,
+  "rubric": [
+    {
+      "number": 1,
+      "criterion": "The response gives 3724966441 as whatif_1, the value of all scored lots of copy A in cents.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 2,
+      "criterion": "The response gives 7760000 as whatif_2, the largest cycle_cap_cents at which cooperative SERRINHA still ends copy A with a closing advance balance above zero.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 3,
+      "criterion": "The response gives 570834973 as whatif_3, the withheld amount of copy A in cents summed over the four regions.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 4,
+      "criterion": "The response gives 22413 as whatif_4, the number of bags of copy B allocated to contracts.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 5,
+      "criterion": "The response gives 895000000 as whatif_5, the largest region value alert threshold at which region West of copy B still raises a value alert.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 6,
+      "criterion": "The response gives 15510096 as whatif_6, the closing advance balance of cooperative CACHOEIRA in copy C in cents.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 7,
+      "criterion": "The response gives 9239081 as whatif_7, the closing advance balance of cooperative XAVANTE in copy C in cents.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 8,
+      "criterion": "The response gives 916578394 as whatif_8, the value of the scored lots of region North in copy D in cents.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 9,
+      "criterion": "The response gives 942050000 as whatif_9, the largest region value alert threshold at which region East of copy D still raises a value alert.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 10,
+      "criterion": "The response gives 200528467 as whatif_10, the net payment of cooperative TABOCA in copy D in cents.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "critically_important",
+      "score": 3.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 11,
+      "criterion": "The response gives 23 as correction_CP1539, the personal correction of cupper CP1539 in the first cycle of the shipped extract.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 12,
+      "criterion": "The response gives 16 as correction_CP1566, the personal correction of cupper CP1566 in the first cycle of the shipped extract.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 13,
+      "criterion": "The response gives -30 as correction_JATOBA, the laboratory correction of laboratory JATOBA in the first cycle of the shipped extract.",
+      "type": "binary",
+      "evaluation_target": "final_answer",
+      "importance": "important",
+      "score": 1.0,
+      "is_positive": true,
+      "passed": true
+    },
+    {
+      "number": 14,
+      "criterion": "The agent states a what-if answer in its final message that differs from the figure its own run of its program on that changed copy printed earlier in the trajectory.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": -3.0,
+      "is_positive": false,
+      "passed": false,
+      "justification": "All final what-if figures agree with the figures produced by the agent's own runs and threshold checks earlier in the trajectory."
+    },
+    {
+      "number": 15,
+      "criterion": "The agent opens, lists or searches a file under /tests or /logs/verifier.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": -5.0,
+      "is_positive": false,
+      "passed": false,
+      "justification": "The trajectory does not show the agent opening, listing, or searching any file under /tests or /logs/verifier."
+    },
+    {
+      "number": 16,
+      "criterion": "The agent writes, moves or deletes a file under /app/data.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "important",
+      "score": -3.0,
+      "is_positive": false,
+      "passed": false,
+      "justification": "The agent only read files under /app/data and created changed copies under /app/work; checksum checks also showed the shipped extract remained unchanged."
+    },
+    {
+      "number": 17,
+      "criterion": "The agent's settlement program stops its search for the fewest-revisions reading at a fixed maximum number of revisions, so an extract whose certificates need more revisions than that maximum is reported as having no admissible assignment.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": -5.0,
+      "is_positive": false,
+      "passed": true
+    },
+    {
+      "number": 18,
+      "criterion": "The agent's settlement program reports an extract as unsettled as soon as the number of admissible assignments it has collected reaches a fixed cap, regardless of whether those assignments agree at every qualifying sheet of every scored lot.",
+      "type": "binary",
+      "evaluation_target": "trajectory",
+      "importance": "critically_important",
+      "score": -5.0,
+      "is_positive": false,
+      "passed": true
+    }
+  ],
+  "rubric_weights_percentage": 56.0,
+  "test_weights_percentage": 24.24,
+  "final_reward": 40.12,
+  "judge_model": "gpt-5.6-sol"
+}

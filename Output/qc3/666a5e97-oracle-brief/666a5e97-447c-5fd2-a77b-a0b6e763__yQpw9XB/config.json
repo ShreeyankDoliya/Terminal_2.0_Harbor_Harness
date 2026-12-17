@@ -1,0 +1,29 @@
+{
+    "task": {
+        "path": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/666a5e97-447c-5fd2-a77b-a0b6e7635917"
+    },
+    "trial_name": "666a5e97-447c-5fd2-a77b-a0b6e763__yQpw9XB",
+    "trials_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/qc3/666a5e97-oracle-brief",
+    "agent": {
+        "name": "qc3_agents:OracleWithTrajectory",
+        "kwargs": {
+            "task_dir": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/666a5e97-447c-5fd2-a77b-a0b6e7635917",
+            "brief_file": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/briefs/666a5e97.md"
+        }
+    },
+    "environment": {
+        "type": "docker",
+        "extra_allowed_hosts": [
+            "192.168.65.254"
+        ]
+    },
+    "verifier": {
+        "env": {
+            "REWARDKIT_JUDGE": "gpt-5.6-sol",
+            "OPENAI_API_BASE": "http://192.168.65.254:63503",
+            "OPENAI_BASE_URL": "http://192.168.65.254:63503",
+            "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+        }
+    },
+    "job_id": "8c184e8e-6ee0-4af3-b035-308eb88cf6d7"
+}

@@ -1,0 +1,135 @@
+{
+    "id": "319cc3be-1aa0-4f47-a55d-ea8a5f0ccf53",
+    "task_name": "terminal-bench/5b2b0901-1afd-5581-9afa-4b59ee504918",
+    "trial_name": "5b2b0901-1afd-5581-9afa-4b59ee50__WDCRw98",
+    "trial_uri": "file:///Users/macbookpro/Anubis-Manual_Delivery/Trinity%20Anubis%20Reworks/harness/Output/5b2b0901-1afd-5581-9afa-4b59ee504918-pass1/regrade/5b2b0901-1afd-5581-9afa-4b59ee50__WDCRw98",
+    "task_id": {
+        "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/5b2b0901-1afd-5581-9afa-4b59ee504918"
+    },
+    "source": null,
+    "task_checksum": "6faefbecb09b321208af83e19613dbee592814eda95c4b9d04127b1824c8f914",
+    "config": {
+        "task": {
+            "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/5b2b0901-1afd-5581-9afa-4b59ee504918",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "5b2b0901-1afd-5581-9afa-4b59ee50__WDCRw98",
+        "trials_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-1afd-5581-9afa-4b59ee504918-pass1/regrade",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "openhands-sdk",
+            "import_path": null,
+            "model_name": "claude-opus-5",
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [
+                "host.docker.internal"
+            ],
+            "kwargs": {},
+            "env": {
+                "LITELLM_LOCAL_MODEL_COST_MAP": "True",
+                "HOME": "/tmp",
+                "LLM_NUM_RETRIES": "40",
+                "LLM_API_KEY": "8a64****993",
+                "LLM_RUNTIME_MODEL": "anthropic/claude-opus-5",
+                "LLM_TEMPERATURE": "1.0",
+                "LLM_MAX_OUTPUT_TOKENS": "64000",
+                "MAX_ITERATIONS": "350",
+                "LLM_BASE_URL": "http://host.docker.internal:58143",
+                "LLM_EXTENDED_THINKING_BUDGET": "32000"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "env": {
+                "REWARDKIT_JUDGE": "gpt-5.6-sol",
+                "OPENAI_API_BASE": "http://host.docker.internal:63380",
+                "OPENAI_BASE_URL": "http://host.docker.internal:63380",
+                "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+            },
+            "disable": false
+        },
+        "artifacts": [
+            "/logs/agent/trajectory.json"
+        ],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": null,
+        "source_trial": {
+            "action": "regrade",
+            "type": "local",
+            "trial_id": "68d64d87-1cf8-48dd-8bf6-e3fbf3bd1b59",
+            "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-1afd-5581-9afa-4b59ee504918-pass1/5b2b0901-1afd-5581-9afa-4b59ee50__9WUYmnF"
+        }
+    },
+    "agent_info": {
+        "name": "openhands-sdk",
+        "version": "1.55.1",
+        "model_info": {
+            "name": "claude-opus-5",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 0,
+        "n_cache_tokens": 0,
+        "n_output_tokens": 0,
+        "cost_usd": 0.0,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": null,
+    "verifier_environment_mode": "separate",
+    "exception_info": {
+        "exception_type": "RegradeError",
+        "exception_message": "Task 'terminal-bench/5b2b0901-1afd-5581-9afa-4b59ee504918' cannot regrade source trial '5b2b0901-1afd-5581-9afa-4b59ee50__9WUYmnF': /app/out/gate.py: collection failed in the source trial; the record does not contain it",
+        "exception_traceback": "Traceback (most recent call last):\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py\", line 497, in run\n    await self._prepare()\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/regrade.py\", line 377, in _prepare\n    self._validate_regradable()\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/regrade.py\", line 407, in _validate_regradable\n    self._validate_artifact_coverage()\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/regrade.py\", line 452, in _validate_artifact_coverage\n    self._raise_artifact_coverage_error(problems)\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/regrade.py\", line 601, in _raise_artifact_coverage_error\n    raise RegradeError(\nharbor.trial.regrade.RegradeError: Task 'terminal-bench/5b2b0901-1afd-5581-9afa-4b59ee504918' cannot regrade source trial '5b2b0901-1afd-5581-9afa-4b59ee50__9WUYmnF': /app/out/gate.py: collection failed in the source trial; the record does not contain it\n",
+        "occurred_at": "2026-12-13T18:23:25.015486Z"
+    },
+    "started_at": "2026-12-13T18:23:24.940901Z",
+    "finished_at": "2026-12-13T18:23:25.015959Z",
+    "environment_setup": null,
+    "agent_setup": null,
+    "agent_execution": null,
+    "verifier": null,
+    "step_results": null
+}

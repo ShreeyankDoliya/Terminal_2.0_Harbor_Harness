@@ -1,0 +1,144 @@
+{
+    "id": "68d64d87-1cf8-48dd-8bf6-e3fbf3bd1b59",
+    "task_name": "terminal-bench/5b2b0901-1afd-5581-9afa-4b59ee504918",
+    "trial_name": "5b2b0901-1afd-5581-9afa-4b59ee50__9WUYmnF",
+    "trial_uri": "file:///Users/macbookpro/Anubis-Manual_Delivery/Trinity%20Anubis%20Reworks/harness/Output/5b2b0901-1afd-5581-9afa-4b59ee504918-pass1/5b2b0901-1afd-5581-9afa-4b59ee50__9WUYmnF",
+    "task_id": {
+        "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/5b2b0901-1afd-5581-9afa-4b59ee504918"
+    },
+    "source": null,
+    "task_checksum": "6faefbecb09b321208af83e19613dbee592814eda95c4b9d04127b1824c8f914",
+    "config": {
+        "task": {
+            "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/5b2b0901-1afd-5581-9afa-4b59ee504918",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "5b2b0901-1afd-5581-9afa-4b59ee50__9WUYmnF",
+        "trials_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-1afd-5581-9afa-4b59ee504918-pass1",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": 3.0,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "openhands-sdk",
+            "import_path": null,
+            "model_name": "claude-opus-5",
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [
+                "host.docker.internal"
+            ],
+            "kwargs": {},
+            "env": {
+                "LITELLM_LOCAL_MODEL_COST_MAP": "True",
+                "HOME": "/tmp",
+                "LLM_NUM_RETRIES": "40",
+                "LLM_API_KEY": "8a64****993",
+                "LLM_RUNTIME_MODEL": "anthropic/claude-opus-5",
+                "LLM_TEMPERATURE": "1.0",
+                "LLM_MAX_OUTPUT_TOKENS": "64000",
+                "MAX_ITERATIONS": "350",
+                "LLM_BASE_URL": "http://host.docker.internal:58143",
+                "LLM_EXTENDED_THINKING_BUDGET": "32000"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": [
+                "192.168.65.254"
+            ]
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "env": {
+                "REWARDKIT_JUDGE": "gpt-5.6-sol",
+                "OPENAI_API_BASE": "http://192.168.65.254:58142",
+                "OPENAI_BASE_URL": "http://192.168.65.254:58142",
+                "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+            },
+            "disable": false
+        },
+        "artifacts": [
+            "/logs/agent/trajectory.json"
+        ],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "cf7043b8-c6b5-4623-84b0-70e5ccacad4d",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "openhands-sdk",
+        "version": "1.55.1",
+        "model_info": {
+            "name": "claude-opus-5",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 0,
+        "n_cache_tokens": 0,
+        "n_output_tokens": 0,
+        "cost_usd": 0.0,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": null,
+    "verifier_environment_mode": "separate",
+    "exception_info": {
+        "exception_type": "ApiOverloadedError",
+        "exception_message": "Command failed (exit 1): /opt/openhands-sdk-venv/bin/python /installed-agent/run_agent.py     --instruction-file=/installed-agent/instruction.txt     --logs-dir=\"$AGENT_LOGS_DIR\"     --trajectory-path=\"$TRAJECTORY_PATH\"     2>&1 | stdbuf -oL tee /logs/agent/openhands_sdk.txt\nstdout: +----------------------------------------------------------------------+\n|  OpenHands SDK v1.55.1                                               |\n|                                                                      |\n|  Report a bug: github.com/Ope ... [61443 chars truncated] ... k-venv/lib/python3.12/site-packages/openhands/sdk/observability/laminar.py\", line 307, in sync_wrapper\n    return func(*args, **fkwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/openhands-sdk-venv/lib/python3.12/site-packages/openhands/sdk/conversation/impl/local_conversation.py\", line 1931, in run\n    self._run()\n  File \"/opt/openhands-sdk-venv/lib/python3.12/site-packages/openhands/sdk/conversation/impl/local_conversation.py\", line 2097, in _run\n    raise ConversationRunError(\nopenhands.sdk.conversation.exceptions.ConversationRunError: Conversation run failed for id=4b6db604-d855-4151-8d7f-7bd25c30ee0a: litellm.InternalServerError: AnthropicException - [Errno -2] Name or service not known. Handle with `litellm.InternalServerError`.\n\nstderr: None",
+        "exception_traceback": "Traceback (most recent call last):\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 76, in _run_agent\n    await self._run_agent_phase(\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py\", line 651, in _run_agent_phase\n    await asyncio.wait_for(\n  File \"/Users/macbookpro/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/asyncio/tasks.py\", line 520, in wait_for\n    return await fut\n           ^^^^^^^^^\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/base.py\", line 186, in wrapper\n    return await fn(self, instruction, *args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/openhands_sdk.py\", line 310, in run\n    await self.exec_as_agent(environment, command=command.strip(), env=env)\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/base.py\", line 1032, in exec_as_agent\n    return await self._exec(\n           ^^^^^^^^^^^^^^^^^\n  File \"/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/base.py\", line 999, in _exec\n    raise self._classify_exec_error(command, result)\nharbor.agents.installed.base.ApiOverloadedError: Command failed (exit 1): /opt/openhands-sdk-venv/bin/python /installed-agent/run_agent.py     --instruction-file=/installed-agent/instruction.txt     --logs-dir=\"$AGENT_LOGS_DIR\"     --trajectory-path=\"$TRAJECTORY_PATH\"     2>&1 | stdbuf -oL tee /logs/agent/openhands_sdk.txt\nstdout: +----------------------------------------------------------------------+\n|  OpenHands SDK v1.55.1                                               |\n|                                                                      |\n|  Report a bug: github.com/Ope ... [61443 chars truncated] ... k-venv/lib/python3.12/site-packages/openhands/sdk/observability/laminar.py\", line 307, in sync_wrapper\n    return func(*args, **fkwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/openhands-sdk-venv/lib/python3.12/site-packages/openhands/sdk/conversation/impl/local_conversation.py\", line 1931, in run\n    self._run()\n  File \"/opt/openhands-sdk-venv/lib/python3.12/site-packages/openhands/sdk/conversation/impl/local_conversation.py\", line 2097, in _run\n    raise ConversationRunError(\nopenhands.sdk.conversation.exceptions.ConversationRunError: Conversation run failed for id=4b6db604-d855-4151-8d7f-7bd25c30ee0a: litellm.InternalServerError: AnthropicException - [Errno -2] Name or service not known. Handle with `litellm.InternalServerError`.\n\nstderr: None\n",
+        "occurred_at": "2026-12-13T17:45:57.546142Z"
+    },
+    "started_at": "2026-12-13T17:04:47.823837Z",
+    "finished_at": "2026-12-13T17:47:22.073094Z",
+    "environment_setup": {
+        "started_at": "2026-12-13T17:04:47.891057Z",
+        "finished_at": "2026-12-13T17:06:17.935108Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-13T17:06:17.935514Z",
+        "finished_at": "2026-12-13T17:06:25.503727Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-13T17:06:25.504199Z",
+        "finished_at": "2026-12-13T17:45:57.537353Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-13T17:46:02.513023Z",
+        "finished_at": "2026-12-13T17:47:22.069940Z"
+    },
+    "step_results": null
+}

@@ -1,0 +1,13 @@
+{
+  "agent": {
+    "name": "oracle-traj",
+    "version": "1.0.0"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "source": "agent",
+      "message": "Traceback (most recent call last):\n  File \"/app/farm/replay.py\", line 602, in <module>\n    sys.exit(main(sys.argv))\n             ^^^^^^^^^^^^^^\n  File \"/app/farm/replay.py\", line 597, in main\n    write_reports(Scenario(Path(argv[1])), Path(argv[2]))\n                  ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/app/farm/replay.py\", line 111, in __init__\n    self.farm = json.loads((root / \"farm.json\").read_text(encoding=\"utf-8\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/json/__init__.py\", line 346, in loads\n    return _default_decoder.decode(s)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/json/decoder.py\", line 338, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/json/decoder.py\", line 356, in raw_decode\n    raise JSONDecodeError(\"Expecting value\", s, err.value) from None\njson.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)\n"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "busiest_cycle": 4,
+  "cooperatives": [
+    {
+      "closing_balance_cents": 16180862,
+      "contract_lots": 40,
+      "cooperative": "ESPERANCA",
+      "net_cents": 181887096,
+      "pledged_lots": 0,
+      "scored_lots": 282,
+      "spot_lots": 242,
+      "value_cents": 212906234,
+      "withheld_cents": 31019138
+    },
+    {
+      "closing_balance_cents": 21963782,
+      "contract_lots": 43,
+      "cooperative": "MANTIQUEIRA",
+      "net_cents": 218611849,
+      "pledged_lots": 0,
+      "scored_lots": 196,
+      "spot_lots": 153,
+      "value_cents": 256348067,
+      "withheld_cents": 37736218
+    },
+    {
+      "closing_balance_cents": 11730981,
+      "contract_lots": 31,
+      "cooperative": "PALMITAL",
+      "net_cents": 154564593,
+      "pledged_lots": 0,
+      "scored_lots": 154,
+      "spot_lots": 123,
+      "value_cents": 199933612,
+      "withheld_cents": 45369019
+    },
+    {
+      "closing_balance_cents": 7539041,
+      "contract_lots": 49,
+      "cooperative": "XAVANTE",
+      "net_cents": 193234450,
+      "pledged_lots": 0,
+      "scored_lots": 168,
+      "spot_lots": 119,
+      "value_cents": 225295409,
+      "withheld_cents": 32060959
+    }
+  ],
+  "net_cents": 748297988,
+  "region": "West",
+  "value_alert": false,
+  "value_cents": 894483322,
+  "withheld_cents": 146185334
+}

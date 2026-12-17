@@ -1,0 +1,126 @@
+{
+    "id": "f8f4d7fb-85e8-4ad7-a4a0-56684f88f5f7",
+    "task_name": "terminal-bench/d6550efe-e4dc-53da-8c0b-ce72343a407d",
+    "trial_name": "d6550efe-e4dc-53da-8c0b-ce72343a__UkNt4Gh",
+    "trial_uri": "file:///Users/macbookpro/Anubis-Manual_Delivery/Trinity%20Anubis%20Reworks/harness/Output/qc3/d6550efe-nop-amd64/d6550efe-e4dc-53da-8c0b-ce72343a__UkNt4Gh",
+    "task_id": {
+        "path": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/d6550efe-e4dc-53da-8c0b-ce72343a407d"
+    },
+    "source": null,
+    "task_checksum": "43442c78bde480ccc183c10199d2383d05b68d695f6399b3475688b1fda9f668",
+    "config": {
+        "task": {
+            "path": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/d6550efe-e4dc-53da-8c0b-ce72343a407d",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "d6550efe-e4dc-53da-8c0b-ce72343a__UkNt4Gh",
+        "trials_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/qc3/d6550efe-nop-amd64",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "qc3_agents:NopWithTrajectory",
+            "import_path": null,
+            "model_name": null,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "task_dir": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/d6550efe-e4dc-53da-8c0b-ce72343a407d"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": [
+                "192.168.65.254"
+            ]
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "env": {
+                "REWARDKIT_JUDGE": "gpt-5.6-sol",
+                "OPENAI_API_BASE": "http://192.168.65.254:63705",
+                "OPENAI_BASE_URL": "http://192.168.65.254:63705",
+                "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+            },
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "41e98b91-f8f8-418e-b3ec-7a072ed86434",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "nop-traj",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-12-14T14:46:08.818666Z",
+    "finished_at": "2026-12-14T14:46:47.572057Z",
+    "environment_setup": {
+        "started_at": "2026-12-14T14:46:08.891913Z",
+        "finished_at": "2026-12-14T14:46:13.133270Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-14T14:46:13.133587Z",
+        "finished_at": "2026-12-14T14:46:13.133807Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-14T14:46:13.134201Z",
+        "finished_at": "2026-12-14T14:46:17.702891Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-14T14:46:24.684444Z",
+        "finished_at": "2026-12-14T14:46:47.571974Z"
+    },
+    "step_results": null
+}

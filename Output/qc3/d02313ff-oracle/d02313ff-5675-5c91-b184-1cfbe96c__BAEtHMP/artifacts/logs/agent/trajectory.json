@@ -1,0 +1,13 @@
+{
+  "agent": {
+    "name": "oracle-traj",
+    "version": "1.0.0"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "source": "agent",
+      "message": "/app/out/data_quality.json\n/app/out/policy_audit.json\n/app/out/region_East.json\n/app/out/region_North.json\n/app/out/region_South.json\n/app/out/region_West.json\n/app/out/segment_commercial.json\n/app/out/segment_public.json\n/app/out/summary.json\n"
+    }
+  ]
+}

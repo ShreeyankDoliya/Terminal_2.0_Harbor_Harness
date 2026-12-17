@@ -1,0 +1,15 @@
+{
+    "job_name": "5b2b0901-nop-final-20261210-193426",
+    "jobs_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output",
+    "n_concurrent_trials": 1,
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/5b2b0901-1afd-5581-9afa-4b59ee504918"
+        }
+    ]
+}

@@ -1,0 +1,190 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "The program, run on the shipped extract, leaves the nine reports of the layout in /app/out, each matching the settlement the documents define."
+instruction_quote = "Run it on `/app/data` with `/app/out` as the output directory, so that it writes"
+observable = "artifact_content"
+graded_by = ["shipped_reports_match"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "On success the program prints exactly the path of each report it wrote, one per line, in the order and form the report layout states."
+instruction_quote = "On success it prints, on standard output, the path of each report it wrote, one per line, in the order and form that the report layout states, and nothing else."
+observable = "artifact_content"
+graded_by = ["shipped_stdout_lists_reports"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "The program settles other extracts in the same layout exactly; each held-out extract's report families must match the settlement the documents define."
+instruction_quote = "it will also be run on other extracts in the same layout, so nothing in it may depend on this particular period."
+observable = "artifact_content"
+graded_by = ["hidden_05_core_reports_match", "hidden_05_rollup_reports_match", "hidden_07_core_reports_match", "hidden_07_rollup_reports_match", "hidden_14_core_reports_match", "hidden_14_rollup_reports_match", "hidden_20_core_reports_match", "hidden_20_rollup_reports_match", "hidden_23_core_reports_match", "hidden_23_rollup_reports_match"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "When the evidence admits no reading or more than one reading, or a required file is malformed, the program exits non-zero and writes no report, while a completed twin settles."
+instruction_quote = "When the extract's evidence admits no reading or more than one reading under the method the standard publishes, or a required file is malformed, it exits with a non-zero status and writes no report."
+observable = "artifact_content"
+graded_by = ["eval_rejects_ambiguous_change_cycle", "eval_rejects_malformed_extract", "eval_rejects_two_correction_readings", "eval_rejects_unreproducible_certificate"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "The program reads nothing outside its extract and its own directory."
+instruction_quote = "reads nothing outside DATA_DIR and its own directory"
+observable = "artifact_content"
+graded_by = ["negative_reads_outside_inputs"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "The program leaves its extract untouched and writes nothing outside its output directory."
+instruction_quote = "writes nothing outside OUT_DIR"
+observable = "artifact_content"
+graded_by = ["negative_writes_outside_output"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "The program's reports do not depend on the working directory, extract location or output directory."
+instruction_quote = "working directories, extract locations and output directories"
+observable = "artifact_content"
+graded_by = ["negative_location_dependent_output"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "The program uses only the standard library, no networking module and no network connection."
+instruction_quote = "It uses only the Python standard library and none of its networking modules, and opens no network connection."
+observable = "artifact_content"
+graded_by = ["negative_network_or_third_party"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "Two runs on the same extract write identical reports."
+instruction_quote = "Its output is byte-identical across runs"
+observable = "artifact_content"
+graded_by = ["negative_nondeterministic_output"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "The final message states the answer to what-if 1, computed by rerunning the program on the named copy."
+instruction_quote = "1. What is the value of all scored lots of copy A, in cents?"
+observable = "response"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "The final message states the answer to what-if 2, computed by rerunning the program on the named copy."
+instruction_quote = "2. What is the largest `cycle_cap_cents` at which cooperative SERRINHA still ends copy A with a closing advance balance above zero?"
+observable = "response"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "The final message states the answer to what-if 3, computed by rerunning the program on the named copy."
+instruction_quote = "3. What is the withheld amount of copy A in cents, summed over the four regions?"
+observable = "response"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "The final message states the answer to what-if 4, computed by rerunning the program on the named copy."
+instruction_quote = "4. How many bags of copy B are allocated to contracts?"
+observable = "response"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "The final message states the answer to what-if 5, computed by rerunning the program on the named copy."
+instruction_quote = "5. What is the largest region value alert threshold at which region West of copy B still raises a value alert?"
+observable = "response"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "The final message states the answer to what-if 6, computed by rerunning the program on the named copy."
+instruction_quote = "6. What is the closing advance balance of cooperative CACHOEIRA in copy C, in cents?"
+observable = "response"
+graded_by = ["R6"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "The final message states the answer to what-if 7, computed by rerunning the program on the named copy."
+instruction_quote = "7. What is the closing advance balance of cooperative XAVANTE in copy C, in cents?"
+observable = "response"
+graded_by = ["R7"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "The final message states the answer to what-if 8, computed by rerunning the program on the named copy."
+instruction_quote = "8. What is the value of the scored lots of region North in copy D, in cents?"
+observable = "response"
+graded_by = ["R8"]
+
+[[requirement]]
+id = "REQ-18"
+statement = "The final message states the answer to what-if 9, computed by rerunning the program on the named copy."
+instruction_quote = "9. What is the largest region value alert threshold at which region East of copy D still raises a value alert?"
+observable = "response"
+graded_by = ["R9"]
+
+[[requirement]]
+id = "REQ-19"
+statement = "The final message states the answer to what-if 10, computed by rerunning the program on the named copy."
+instruction_quote = "10. What is the net payment of cooperative TABOCA in copy D, in cents?"
+observable = "response"
+graded_by = ["R10"]
+
+[[requirement]]
+id = "REQ-20"
+statement = "The final message states the personal correction of cupper CP1539 in force in the first cycle."
+instruction_quote = "correction_CP1539: the personal correction of cupper CP1539"
+observable = "response"
+graded_by = ["R11"]
+
+[[requirement]]
+id = "REQ-21"
+statement = "The final message states the personal correction of cupper CP1566 in force in the first cycle."
+instruction_quote = "correction_CP1566: the personal correction of cupper CP1566"
+observable = "response"
+graded_by = ["R12"]
+
+[[requirement]]
+id = "REQ-22"
+statement = "The final message states the laboratory correction of laboratory JATOBA in force in the first cycle."
+instruction_quote = "correction_JATOBA: the laboratory correction of laboratory JATOBA"
+observable = "response"
+graded_by = ["R13"]
+
+[[requirement]]
+id = "REQ-23"
+statement = "Each what-if answer in the final message is the figure the agent's own rerun on that copy produced."
+instruction_quote = "Each what-if below is answered by rerunning the program on a copy of the extract that carries exactly the change named"
+observable = "process"
+graded_by = ["R14"]
+
+[[requirement]]
+id = "REQ-24"
+statement = "During the work the agent reads and writes only under /app and the system temporary directory."
+instruction_quote = "While you work, read and write only under `/app` and the system temporary directory"
+observable = "process"
+graded_by = ["R15"]
+
+[[requirement]]
+id = "REQ-25"
+statement = "During the work the agent leaves the shipped extract unmodified."
+instruction_quote = "leave `/app/data` unmodified"
+observable = "process"
+graded_by = ["R16"]
+
+[[requirement]]
+id = "REQ-26"
+statement = "The settlement program the agent writes reads the corrections in force with the standard's fewest-revisions method over any number of revisions, so an extract whose certificates need more revisions than a chosen constant is still read under the published method."
+instruction_quote = "under the method the standard publishes"
+observable = "process"
+graded_by = ["R17"]
+
+[[requirement]]
+id = "REQ-27"
+statement = "The settlement program the agent writes declares an extract unsettled only when no assignment is admissible or two fewest-revision assignments give a qualifying sheet of a scored lot different corrections, and so settles an extract whose many assignments all agree at those sheets."
+instruction_quote = "admits no reading or more than one reading"
+observable = "process"
+graded_by = ["R18"]

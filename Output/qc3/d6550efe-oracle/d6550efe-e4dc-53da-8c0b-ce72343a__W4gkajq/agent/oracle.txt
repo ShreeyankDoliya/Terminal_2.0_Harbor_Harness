@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "/app/farm/replay.py", line 602, in <module>
+    sys.exit(main(sys.argv))
+             ^^^^^^^^^^^^^^
+  File "/app/farm/replay.py", line 597, in main
+    write_reports(Scenario(Path(argv[1])), Path(argv[2]))
+                  ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/farm/replay.py", line 111, in __init__
+    self.farm = json.loads((root / "farm.json").read_text(encoding="utf-8"))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/json/decoder.py", line 338, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/json/decoder.py", line 356, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)

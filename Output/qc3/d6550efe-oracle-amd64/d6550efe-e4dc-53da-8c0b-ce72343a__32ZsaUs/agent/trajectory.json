@@ -1,0 +1,13 @@
+{
+  "agent": {
+    "name": "oracle-traj",
+    "version": "1.0.0"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "source": "agent",
+      "message": "[the reference solution printed nothing]"
+    }
+  ]
+}

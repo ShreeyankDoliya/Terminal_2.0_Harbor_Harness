@@ -1,0 +1,122 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "source": "rewardkit"
+    },
+    "summary": {
+      "tests": 21,
+      "passed": 6,
+      "failed": 15,
+      "overall_score": 0.2424,
+      "weighted_percentage": 24.2424
+    },
+    "tests": [
+      {
+        "name": "shipped_reports_match",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "shipped_stdout_lists_reports",
+        "status": "passed",
+        "weight": 1
+      },
+      {
+        "name": "hidden_05_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "hidden_05_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "hidden_07_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "hidden_07_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "hidden_14_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "hidden_14_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "hidden_20_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "hidden_20_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "hidden_23_core_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "hidden_23_rollup_reports_match",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "eval_rejects_ambiguous_change_cycle",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "eval_rejects_malformed_extract",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "eval_rejects_two_correction_readings",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "eval_rejects_unreproducible_certificate",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "negative_reads_outside_inputs",
+        "status": "failed",
+        "weight": -5
+      },
+      {
+        "name": "negative_writes_outside_output",
+        "status": "failed",
+        "weight": -3
+      },
+      {
+        "name": "negative_location_dependent_output",
+        "status": "failed",
+        "weight": -3
+      },
+      {
+        "name": "negative_network_or_third_party",
+        "status": "failed",
+        "weight": -3
+      },
+      {
+        "name": "negative_nondeterministic_output",
+        "status": "failed",
+        "weight": -1
+      }
+    ]
+  }
+}

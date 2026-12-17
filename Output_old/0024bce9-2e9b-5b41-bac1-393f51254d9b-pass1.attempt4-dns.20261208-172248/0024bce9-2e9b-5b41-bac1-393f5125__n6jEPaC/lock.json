@@ -1,0 +1,61 @@
+{
+    "schema_version": 2,
+    "task": {
+        "name": "0024bce9-2e9b-5b41-bac1-393f51254d9b",
+        "version": "1.0.0",
+        "type": "local",
+        "digest": "sha256:cb9323957a76659171ef66b099f53d6de815a792d60f2cc50cca2dc3e479c132",
+        "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/0024bce9-2e9b-5b41-bac1-393f51254d9b"
+    },
+    "install_only": false,
+    "timeout_multiplier": 1.0,
+    "agent_setup_timeout_multiplier": 3.0,
+    "agent": {
+        "name": "openhands-sdk",
+        "model_name": "claude-opus-5",
+        "skills": [],
+        "resume_trajectory": false,
+        "extra_allowed_hosts": [
+            "host.docker.internal"
+        ],
+        "kwargs": {},
+        "env": {
+            "LITELLM_LOCAL_MODEL_COST_MAP": "True",
+            "HOME": "/tmp",
+            "LLM_NUM_RETRIES": "10",
+            "LLM_API_KEY": "8a64****993",
+            "LLM_RUNTIME_MODEL": "anthropic/claude-opus-5",
+            "LLM_TEMPERATURE": "1.0",
+            "LLM_MAX_OUTPUT_TOKENS": "64000",
+            "MAX_ITERATIONS": "350",
+            "LLM_BASE_URL": "http://host.docker.internal:60303",
+            "LLM_EXTENDED_THINKING_BUDGET": "32000"
+        },
+        "mcp_servers": []
+    },
+    "bridge_inputs": {},
+    "skills": [],
+    "environment": {
+        "type": "docker",
+        "force_build": false,
+        "delete": true,
+        "stream": false,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "extra_docker_compose": [],
+        "kwargs": {},
+        "extra_allowed_hosts": [
+            "192.168.65.254"
+        ]
+    },
+    "verifier": {
+        "env": {
+            "REWARDKIT_JUDGE": "gpt-5.6-sol",
+            "OPENAI_API_BASE": "http://192.168.65.254:60263",
+            "OPENAI_BASE_URL": "http://192.168.65.254:60263",
+            "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+        },
+        "disable": false,
+        "environment_mode": "separate"
+    }
+}

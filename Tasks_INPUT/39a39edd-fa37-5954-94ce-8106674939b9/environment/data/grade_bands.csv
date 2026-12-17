@@ -1,0 +1,9 @@
+species,grade,from_score,to_score
+arabica,specialty,84.00,101.00
+arabica,premium,80.00,84.00
+arabica,exchange,74.00,80.00
+arabica,below,0.00,74.00
+robusta,fine,82.00,101.00
+robusta,premium,78.00,82.00
+robusta,exchange,70.00,78.00
+robusta,below,0.00,70.00

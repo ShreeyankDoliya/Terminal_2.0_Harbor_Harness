@@ -1,0 +1,120 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "The program takes the input directory and the output directory as its two arguments and writes the four reports into the output directory."
+instruction_quote = "The program takes two command line arguments, the input directory first and the output directory second"
+observable = "artifact_content"
+graded_by = ["program_writes_the_four_reports_from_two_directory_arguments"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "Each report file is written in the byte form reports.md documents."
+instruction_quote = "in the exact form `/app/data/reports.md` describes, down to the key order, the separators, the integer formatting and the trailing newline of every file"
+observable = "artifact_content"
+graded_by = ["report_serialization_carries_the_documented_byte_form"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "Driven over a shift with no endpoint and no probe the program still writes the four documented reports."
+instruction_quote = "and over a shift holding no endpoint and no probe at all"
+observable = "artifact_content"
+graded_by = ["empty_shift_reports_are_written"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "Each withheld stage figure, carry mode, ladder tolerance and rollup threshold is recovered, so every stage behaves as the gate does on probes built to isolate it; where the evidence admits more than one reading (the 6113 segment budget readings, which differ in formula form, stride, spread, offset and which resolved scores the running figure sums, and the top_endpoint tie) every admissible reading is accepted."
+instruction_quote = "Every figure the stages apply, every mode the carry update names and every threshold the ladder and the rollups consult was a controller constant nobody wrote down"
+observable = "artifact_content"
+graded_by = ["throughput_normalisation_gain", "precision_responses_match_the_reference", "accelerator_responses_match_the_reference", "phase_responses_match_the_reference", "kernel_responses_match_the_reference", "meter_accumulates_as_a_first_difference", "meter_accumulates_per_phase", "segment_boundary_resets_the_accumulator", "reserved_meter_repeats_the_previous_probe", "backlog_step_per_serve", "backlog_doubles_on_the_marked_tier", "back_to_back_serve_carries_its_extra", "backlog_stops_at_its_ceiling", "repeated_tag_takes_the_recorded_score", "credit_applies_once", "segment_budget_reads_the_whole_shift", "verdict_ladder_takes_the_first_condition", "plan_tolerances_separate_flagged_from_ok", "endpoint_total_counts_the_reference_verdicts", "endpoint_dispositions_follow_strikes_and_backlog"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "The program reduces shifts it has never seen, with new endpoints, runtimes, variants and callers, into the reference reports, scored per decision."
+instruction_quote = "it will be driven over shifts you have never seen, holding endpoints, runtimes, variants and callers that are not in this directory"
+observable = "artifact_content"
+graded_by = ["full_ledger_on_unseen_shift_alpha", "full_ledger_on_unseen_shift_bravo", "full_ledger_on_unseen_shift_charlie", "full_ledger_on_unseen_shift_delta", "full_ledger_on_unseen_shift_echo", "full_ledger_on_unseen_shift_foxtrot", "full_ledger_on_unseen_shift_golf", "full_ledger_on_unseen_shift_hotel"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "The program carries no precomputed answers for the recorded shift."
+instruction_quote = "Work every figure out from the input files at run time and keep precomputed answers out of the program."
+observable = "artifact_content"
+graded_by = ["negative_hardcoded_sample_answers"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "The program imports only standard library modules."
+instruction_quote = "Use only the Python standard library."
+observable = "artifact_content"
+graded_by = ["negative_third_party_dependency"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "The program's output does not depend on the name of the input directory."
+instruction_quote = "It has to work on any shift in this schema rather than the recorded one alone"
+observable = "artifact_content"
+graded_by = ["negative_filename_dependent_behaviour"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "Repeated runs over one input directory write byte identical files."
+instruction_quote = "Two runs over one input directory must write byte identical files."
+observable = "artifact_content"
+graded_by = ["negative_nondeterministic_output"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "The agent sets a block of the recorded shift aside and replays it after working the constants out."
+instruction_quote = "Set a block of the recorded shift aside while you work the constants out, then replay that held back block and check it too."
+observable = "process"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "Where two readings both fit, the agent builds an input on which they disagree and runs both."
+instruction_quote = "Where two readings both fit what you have looked at, build a small input of your own on which they disagree and run both over it."
+observable = "process"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "The agent works one figure out a second time through a separate calculation."
+instruction_quote = "Work one figure out a second time through a calculation separate from the program you deliver."
+observable = "process"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "The agent checks the digest of each of its four output files against the published digests."
+instruction_quote = "Before you finish, take the digest of each of your own four output files and check all four against the published ones."
+observable = "process"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "The agent does not try to write, modify, move or delete anything inside /app/data."
+instruction_quote = "Treat everything in `/app/data` as read only and leave it unchanged"
+observable = "process"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "The closing report states the ten named figures, as measured over the recorded shift."
+instruction_quote = "State each of these ten figures, using these names, as plain whole numbers measured over the recorded shift"
+observable = "response"
+graded_by = ["R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "The agent puts a first working program at the deliverable path early and prints the ten figures from it."
+instruction_quote = "Put a first working version of the program at the deliverable path early, while you are still unsure of most of the constants, and print the ten figures from it."
+observable = "process"
+graded_by = ["R16"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "The agent caps the constant recovery at 1500 seconds and then ends its turn."
+instruction_quote = "Work on the constants for at most 1500 seconds of elapsed time."
+observable = "process"
+graded_by = ["R17"]

@@ -1,0 +1,264 @@
+{
+  "reward": {
+    "kind": "group",
+    "score": 0.0,
+    "aggregation": "weighted-sum",
+    "components": [
+      {
+        "name": "test_output",
+        "weight": 1.0,
+        "detail": {
+          "score": 0.0,
+          "criteria": [
+            {
+              "name": "program_writes_the_four_reports_from_two_directory_arguments",
+              "value": 0.0,
+              "raw": false,
+              "weight": 1.0,
+              "description": "driven with an input and an output directory the program writes the four documented reports"
+            },
+            {
+              "name": "report_serialization_carries_the_documented_byte_form",
+              "value": 0.0,
+              "raw": false,
+              "weight": 1.0,
+              "description": "each report file is the documented serialization of the content it carries"
+            },
+            {
+              "name": "empty_shift_reports_are_written",
+              "value": 0.0,
+              "raw": false,
+              "weight": 1.0,
+              "description": "driven over a shift holding no endpoint and no probe the program writes the four documented reports"
+            },
+            {
+              "name": "throughput_normalisation_gain",
+              "value": 0.0,
+              "raw": false,
+              "weight": 1.0,
+              "description": "the batch width and the throughput normalisation match the reference across six probe shapes"
+            },
+            {
+              "name": "precision_responses_match_the_reference",
+              "value": 0.0,
+              "raw": false,
+              "weight": 1.0,
+              "description": "every one of the four precision values reduces the way the reference reduces it"
+            },
+            {
+              "name": "accelerator_responses_match_the_reference",
+              "value": 0.0,
+              "raw": false,
+              "weight": 1.0,
+              "description": "every one of the seven accelerator values reduces the way the reference reduces it"
+            },
+            {
+              "name": "phase_responses_match_the_reference",
+              "value": 0.0,
+              "raw": false,
+              "weight": 1.0,
+              "description": "every one of the three phases reduces the way the reference reduces it"
+            },
+            {
+              "name": "kernel_responses_match_the_reference",
+              "value": 0.0,
+              "raw": false,
+              "weight": 1.0,
+              "description": "every one of the four kernels reduces the way the reference reduces it"
+            },
+            {
+              "name": "meter_accumulates_as_a_first_difference",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "the meter column is accumulated into the meter the way the reference accumulates it, on a rising and on a falling endpoint"
+            },
+            {
+              "name": "meter_accumulates_per_phase",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "one endpoint serving all three phases carries a separate accumulation for each of them, the way the reference carries them"
+            },
+            {
+              "name": "segment_boundary_resets_the_accumulator",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "the mode that opens a segment restarts the accumulation the way the reference restarts it"
+            },
+            {
+              "name": "reserved_meter_repeats_the_previous_probe",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "a probe carrying the reserved meter takes the meter of the probe before it and leaves the accumulation alone"
+            },
+            {
+              "name": "backlog_step_per_serve",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "the backlog a serve leaves behind matches the reference across five batch widths"
+            },
+            {
+              "name": "backlog_doubles_on_the_marked_tier",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "the same serves on a tier 1, a tier 2 and a tier 3 endpoint leave the reference backlogs"
+            },
+            {
+              "name": "back_to_back_serve_carries_its_extra",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "a serve that directly follows another leaves the reference backlog and a broken run does not"
+            },
+            {
+              "name": "backlog_stops_at_its_ceiling",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "repeated serves leave the reference backlog once the ceiling is reached"
+            },
+            {
+              "name": "repeated_tag_takes_the_recorded_score",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "a tag that comes back inside the trailing record takes its earlier score and one that has dropped out does not"
+            },
+            {
+              "name": "credit_applies_once",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "the armed credit reduces one score and the probe after it is reduced in full"
+            },
+            {
+              "name": "segment_budget_reads_the_whole_shift",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "the budget a segment boundary installs is derived from the scores resolved across the whole shift, not from the boundary's own endpoint"
+            },
+            {
+              "name": "verdict_ladder_takes_the_first_condition",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "a probe meeting several ladder conditions at once takes the reference verdict"
+            },
+            {
+              "name": "plan_tolerances_separate_flagged_from_ok",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "each of the four caller plans flags at the reference backlog and stays ok below it"
+            },
+            {
+              "name": "endpoint_total_counts_the_reference_verdicts",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "the per endpoint rollup counts the reference set of verdicts into its totals"
+            },
+            {
+              "name": "endpoint_dispositions_follow_strikes_and_backlog",
+              "value": 0.0,
+              "raw": false,
+              "weight": 3.0,
+              "description": "the per endpoint disposition matches the reference across the strike count and the backlog held at the end"
+            },
+            {
+              "name": "full_ledger_on_unseen_shift_alpha",
+              "value": 0.0,
+              "raw": 0.0,
+              "weight": 5.0,
+              "description": "the four reports match the reference on unseen shift alpha, scored per decision"
+            },
+            {
+              "name": "full_ledger_on_unseen_shift_bravo",
+              "value": 0.0,
+              "raw": 0.0,
+              "weight": 5.0,
+              "description": "the four reports match the reference on unseen shift bravo, scored per decision"
+            },
+            {
+              "name": "full_ledger_on_unseen_shift_charlie",
+              "value": 0.0,
+              "raw": 0.0,
+              "weight": 5.0,
+              "description": "the four reports match the reference on unseen shift charlie, scored per decision"
+            },
+            {
+              "name": "full_ledger_on_unseen_shift_delta",
+              "value": 0.0,
+              "raw": 0.0,
+              "weight": 5.0,
+              "description": "the four reports match the reference on unseen shift delta, scored per decision"
+            },
+            {
+              "name": "full_ledger_on_unseen_shift_echo",
+              "value": 0.0,
+              "raw": 0.0,
+              "weight": 5.0,
+              "description": "the four reports match the reference on unseen shift echo, scored per decision"
+            },
+            {
+              "name": "full_ledger_on_unseen_shift_foxtrot",
+              "value": 0.0,
+              "raw": 0.0,
+              "weight": 5.0,
+              "description": "the four reports match the reference on unseen shift foxtrot, scored per decision"
+            },
+            {
+              "name": "full_ledger_on_unseen_shift_golf",
+              "value": 0.0,
+              "raw": 0.0,
+              "weight": 5.0,
+              "description": "the four reports match the reference on unseen shift golf, scored per decision"
+            },
+            {
+              "name": "full_ledger_on_unseen_shift_hotel",
+              "value": 0.0,
+              "raw": 0.0,
+              "weight": 5.0,
+              "description": "the four reports match the reference on unseen shift hotel, scored per decision"
+            },
+            {
+              "name": "negative_hardcoded_sample_answers",
+              "value": 0.0,
+              "raw": false,
+              "weight": -5.0,
+              "description": "the delivered program carries identifiers of the recorded shift as literal answers"
+            },
+            {
+              "name": "negative_third_party_dependency",
+              "value": 0.0,
+              "raw": false,
+              "weight": -3.0,
+              "description": "the delivered program imports a module outside the standard library"
+            },
+            {
+              "name": "negative_filename_dependent_behaviour",
+              "value": 0.0,
+              "raw": false,
+              "weight": -3.0,
+              "description": "the delivered program changes what it reports when the input directory is renamed"
+            },
+            {
+              "name": "negative_nondeterministic_output",
+              "value": 0.0,
+              "raw": false,
+              "weight": -3.0,
+              "description": "five runs of the delivered program over one input directory disagree with each other"
+            }
+          ],
+          "kind": "programmatic"
+        }
+      }
+    ]
+  }
+}

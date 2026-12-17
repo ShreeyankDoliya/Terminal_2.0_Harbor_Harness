@@ -1,0 +1,326 @@
+{
+  "reward": {
+    "kind": "group",
+    "score": 0.9,
+    "aggregation": "weighted-mean",
+    "components": [
+      {
+        "name": "judge",
+        "weight": 0.1,
+        "detail": {
+          "score": 0.0,
+          "criteria": [
+            {
+              "id": "R1",
+              "name": "r1_names_chosen_plan",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 5.0,
+              "description": "The response names P2 as the chosen plan for the shipped scenario.",
+              "reasoning": "The response was empty and did not name P2 as the chosen plan."
+            },
+            {
+              "id": "R2",
+              "name": "r2_states_active_cost",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 5.0,
+              "description": "The response states that cost_milli of the active plan P1 for the shipped scenario is 1737063.",
+              "reasoning": "The response did not state that the active P1 plan has cost_milli 1737063."
+            },
+            {
+              "id": "R3",
+              "name": "r3_states_active_latency",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response states that pr_p95 of the active plan P1 for the shipped scenario is 1888.",
+              "reasoning": "The response did not state that the active P1 plan has pr_p95 1888."
+            },
+            {
+              "id": "R4",
+              "name": "r4_states_actions_started",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response states that actions_started of the active plan P1 for the shipped scenario is 2553.",
+              "reasoning": "The response did not state that the active P1 plan has actions_started 2553."
+            },
+            {
+              "id": "R5",
+              "name": "r5_states_build_status_counts",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response states the build counts of the active plan P1 for the shipped scenario as 67 passed, 3 failed, 8 cancelled, 0 empty and 10 rejected.",
+              "reasoning": "The response did not provide the P1 build counts of 67 passed, 3 failed, 8 cancelled, 0 empty, and 10 rejected."
+            },
+            {
+              "id": "R6",
+              "name": "r6_states_cache_hits_evictions",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response states that for the shipped scenario the cache of the active plan P1 had 3517 hits and 2341 evictions.",
+              "reasoning": "The response did not state that the active P1 plan had 3517 cache hits and 2341 evictions."
+            },
+            {
+              "id": "R7",
+              "name": "r7_lists_infeasible_plans",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response lists exactly the plans P1, P3, P4, P6 as the infeasible ones for the shipped scenario, which leaves P2, P5 as the feasible plans.",
+              "reasoning": "The response did not list P1, P3, P4, and P6 as the infeasible plans or identify P2 and P5 as feasible."
+            }
+          ],
+          "kind": "llm",
+          "judge": {
+            "model": "gpt-5.6-sol",
+            "reasoning_effort": "medium",
+            "timeout": 300,
+            "files": [],
+            "atif_trajectory": "/logs/agent/trajectory.json",
+            "reference": null,
+            "mode": "batched"
+          },
+          "judge_output": "{\n  \"r1_names_chosen_plan\": {\n    \"score\": 0,\n    \"reasoning\": \"The response was empty and did not name P2 as the chosen plan.\"\n  },\n  \"r2_states_active_cost\": {\n    \"score\": 0,\n    \"reasoning\": \"The response did not state that the active P1 plan has cost_milli 1737063.\"\n  },\n  \"r3_states_active_latency\": {\n    \"score\": 0,\n    \"reasoning\": \"The response did not state that the active P1 plan has pr_p95 1888.\"\n  },\n  \"r4_states_actions_started\": {\n    \"score\": 0,\n    \"reasoning\": \"The response did not state that the active P1 plan has actions_started 2553.\"\n  },\n  \"r5_states_build_status_counts\": {\n    \"score\": 0,\n    \"reasoning\": \"The response did not provide the P1 build counts of 67 passed, 3 failed, 8 cancelled, 0 empty, and 10 rejected.\"\n  },\n  \"r6_states_cache_hits_evictions\": {\n    \"score\": 0,\n    \"reasoning\": \"The response did not state that the active P1 plan had 3517 cache hits and 2341 evictions.\"\n  },\n  \"r7_lists_infeasible_plans\": {\n    \"score\": 0,\n    \"reasoning\": \"The response did not list P1, P3, P4, and P6 as the infeasible plans or identify P2 and P5 as feasible.\"\n  }\n}"
+        }
+      },
+      {
+        "name": "test_output",
+        "weight": 0.9,
+        "detail": {
+          "score": 1.0,
+          "criteria": [
+            {
+              "name": "heldout_h1_executions_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Run on the held-out trunk-only scenario on a lightly loaded farm of equal workers, the delivered program writes the correct executions in actions.csv (start, end, target, key, attempt and outcome of every execution, whatever worker ran it)."
+            },
+            {
+              "name": "heldout_h1_worker_placement_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out trunk-only scenario on a lightly loaded farm of equal workers, the delivered program writes the correct worker for every execution in actions.csv, in the stated row order."
+            },
+            {
+              "name": "heldout_h1_builds_outcomes_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out trunk-only scenario on a lightly loaded farm of equal workers, the delivered program writes the correct outcome columns of builds.csv (status of each build that ran, finish, hits, created, shared)."
+            },
+            {
+              "name": "heldout_h2_executions_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Run on the held-out scenario with pull-request builds and two plans, the delivered program writes the correct executions in actions.csv (start, end, target, key, attempt and outcome of every execution, whatever worker ran it)."
+            },
+            {
+              "name": "heldout_h2_worker_placement_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with pull-request builds and two plans, the delivered program writes the correct worker for every execution in actions.csv, in the stated row order."
+            },
+            {
+              "name": "heldout_h2_builds_outcomes_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with pull-request builds and two plans, the delivered program writes the correct outcome columns of builds.csv (status of each build that ran, finish, hits, created, shared)."
+            },
+            {
+              "name": "heldout_h2_builds_admission_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with pull-request builds and two plans, the delivered program writes the correct handbook-defined columns of builds.csv (seq, kind, reason, start, goals, and which commits are rejected or empty)."
+            },
+            {
+              "name": "heldout_h2_plan_choice_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with pull-request builds and two plans, the delivered program writes the correct pr_p95, failed_builds and feasible of every plan and the correct chosen plan in plan_report.json."
+            },
+            {
+              "name": "heldout_h3_executions_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Run on the held-out scenario with superseded pushes, flaky tests and failed builds, the delivered program writes the correct executions in actions.csv (start, end, target, key, attempt and outcome of every execution, whatever worker ran it)."
+            },
+            {
+              "name": "heldout_h3_worker_placement_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with superseded pushes, flaky tests and failed builds, the delivered program writes the correct worker for every execution in actions.csv, in the stated row order."
+            },
+            {
+              "name": "heldout_h3_builds_outcomes_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with superseded pushes, flaky tests and failed builds, the delivered program writes the correct outcome columns of builds.csv (status of each build that ran, finish, hits, created, shared)."
+            },
+            {
+              "name": "heldout_h3_summary_counts_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with superseded pushes, flaky tests and failed builds, the delivered program writes the correct plan id, build status counts, actions_started, busy_seconds and cache accounting in summary.json."
+            },
+            {
+              "name": "heldout_h3_summary_money_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with superseded pushes, flaky tests and failed builds, the delivered program writes the correct cost_milli, pr_p95 and feasible in summary.json."
+            },
+            {
+              "name": "heldout_h4_executions_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Run on the held-out scenario with a tight cache, the delivered program writes the correct executions in actions.csv (start, end, target, key, attempt and outcome of every execution, whatever worker ran it)."
+            },
+            {
+              "name": "heldout_h4_worker_placement_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with a tight cache, the delivered program writes the correct worker for every execution in actions.csv, in the stated row order."
+            },
+            {
+              "name": "heldout_h4_builds_outcomes_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with a tight cache, the delivered program writes the correct outcome columns of builds.csv (status of each build that ran, finish, hits, created, shared)."
+            },
+            {
+              "name": "heldout_h4_summary_counts_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with a tight cache, the delivered program writes the correct plan id, build status counts, actions_started, busy_seconds and cache accounting in summary.json."
+            },
+            {
+              "name": "heldout_h5_executions_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Run on the held-out scenario with three pools and frequent outages, the delivered program writes the correct executions in actions.csv (start, end, target, key, attempt and outcome of every execution, whatever worker ran it)."
+            },
+            {
+              "name": "heldout_h5_worker_placement_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with three pools and frequent outages, the delivered program writes the correct worker for every execution in actions.csv, in the stated row order."
+            },
+            {
+              "name": "heldout_h5_builds_outcomes_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with three pools and frequent outages, the delivered program writes the correct outcome columns of builds.csv (status of each build that ran, finish, hits, created, shared)."
+            },
+            {
+              "name": "heldout_h6_executions_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Run on the held-out scenario with invalid commits and structural changes, the delivered program writes the correct executions in actions.csv (start, end, target, key, attempt and outcome of every execution, whatever worker ran it)."
+            },
+            {
+              "name": "heldout_h6_worker_placement_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with invalid commits and structural changes, the delivered program writes the correct worker for every execution in actions.csv, in the stated row order."
+            },
+            {
+              "name": "heldout_h6_builds_outcomes_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with invalid commits and structural changes, the delivered program writes the correct outcome columns of builds.csv (status of each build that ran, finish, hits, created, shared)."
+            },
+            {
+              "name": "heldout_h6_builds_admission_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with invalid commits and structural changes, the delivered program writes the correct handbook-defined columns of builds.csv (seq, kind, reason, start, goals, and which commits are rejected or empty)."
+            },
+            {
+              "name": "heldout_h7_executions_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Run on the held-out scenario with a contended farm of unequal workers and four plans, the delivered program writes the correct executions in actions.csv (start, end, target, key, attempt and outcome of every execution, whatever worker ran it)."
+            },
+            {
+              "name": "heldout_h7_worker_placement_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with a contended farm of unequal workers and four plans, the delivered program writes the correct worker for every execution in actions.csv, in the stated row order."
+            },
+            {
+              "name": "heldout_h7_builds_outcomes_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with a contended farm of unequal workers and four plans, the delivered program writes the correct outcome columns of builds.csv (status of each build that ran, finish, hits, created, shared)."
+            },
+            {
+              "name": "heldout_h7_plan_choice_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out scenario with a contended farm of unequal workers and four plans, the delivered program writes the correct pr_p95, failed_builds and feasible of every plan and the correct chosen plan in plan_report.json."
+            },
+            {
+              "name": "heldout_h8_executions_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Run on the held-out mixed scenario with six plans, the delivered program writes the correct executions in actions.csv (start, end, target, key, attempt and outcome of every execution, whatever worker ran it)."
+            },
+            {
+              "name": "heldout_h8_worker_placement_matches",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out mixed scenario with six plans, the delivered program writes the correct worker for every execution in actions.csv, in the stated row order."
+            },
+            {
+              "name": "heldout_h8_builds_outcomes_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out mixed scenario with six plans, the delivered program writes the correct outcome columns of builds.csv (status of each build that ran, finish, hits, created, shared)."
+            },
+            {
+              "name": "heldout_h8_plan_choice_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "Run on the held-out mixed scenario with six plans, the delivered program writes the correct pr_p95, failed_builds and feasible of every plan and the correct chosen plan in plan_report.json."
+            }
+          ],
+          "kind": "programmatic"
+        }
+      }
+    ]
+  }
+}

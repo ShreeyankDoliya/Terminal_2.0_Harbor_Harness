@@ -1,0 +1,45 @@
+{
+    "task": {
+        "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/5b2b0901-1afd-5581-9afa-4b59ee504918"
+    },
+    "trial_name": "5b2b0901-1afd-5581-9afa-4b59ee50__9WUYmnF",
+    "trials_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-1afd-5581-9afa-4b59ee504918-pass1",
+    "agent_setup_timeout_multiplier": 3.0,
+    "agent": {
+        "name": "openhands-sdk",
+        "model_name": "claude-opus-5",
+        "extra_allowed_hosts": [
+            "host.docker.internal"
+        ],
+        "env": {
+            "LITELLM_LOCAL_MODEL_COST_MAP": "True",
+            "HOME": "/tmp",
+            "LLM_NUM_RETRIES": "40",
+            "LLM_API_KEY": "8a64****993",
+            "LLM_RUNTIME_MODEL": "anthropic/claude-opus-5",
+            "LLM_TEMPERATURE": "1.0",
+            "LLM_MAX_OUTPUT_TOKENS": "64000",
+            "MAX_ITERATIONS": "350",
+            "LLM_BASE_URL": "http://host.docker.internal:58143",
+            "LLM_EXTENDED_THINKING_BUDGET": "32000"
+        }
+    },
+    "environment": {
+        "type": "docker",
+        "extra_allowed_hosts": [
+            "192.168.65.254"
+        ]
+    },
+    "verifier": {
+        "env": {
+            "REWARDKIT_JUDGE": "gpt-5.6-sol",
+            "OPENAI_API_BASE": "http://192.168.65.254:58142",
+            "OPENAI_BASE_URL": "http://192.168.65.254:58142",
+            "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+        }
+    },
+    "artifacts": [
+        "/logs/agent/trajectory.json"
+    ],
+    "job_id": "cf7043b8-c6b5-4623-84b0-70e5ccacad4d"
+}

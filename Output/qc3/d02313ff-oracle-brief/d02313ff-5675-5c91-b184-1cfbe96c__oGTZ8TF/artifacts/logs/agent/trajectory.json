@@ -1,0 +1,18 @@
+{
+  "agent": {
+    "name": "oracle-traj",
+    "version": "1.0.0"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "source": "agent",
+      "message": "/app/out/data_quality.json\n/app/out/policy_audit.json\n/app/out/region_East.json\n/app/out/region_North.json\n/app/out/region_South.json\n/app/out/region_West.json\n/app/out/segment_commercial.json\n/app/out/segment_public.json\n/app/out/summary.json\n"
+    },
+    {
+      "step_id": 2,
+      "source": "agent",
+      "message": "Final message.\n\nWhat-if answers (cents unless stated):\n\n- whatif_1: 3724966441\n- whatif_2: 7760000\n- whatif_3: 570834973\n- whatif_4: 22413\n- whatif_5: 895000000\n- whatif_6: 15510096\n- whatif_7: 9239081\n- whatif_8: 916578394\n- whatif_9: 942050000\n- whatif_10: 200528467\n\nCalibration corrections in force in cycle 1:\n\n- correction_CP1539: 23\n- correction_CP1566: 16\n- correction_JATOBA: -30\n\nThe nine reports are written under /app/out and their paths were printed in layout order.\n"
+    }
+  ]
+}

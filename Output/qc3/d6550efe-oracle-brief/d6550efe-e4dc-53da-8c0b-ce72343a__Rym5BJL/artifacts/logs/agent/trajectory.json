@@ -1,0 +1,18 @@
+{
+  "agent": {
+    "name": "oracle-traj",
+    "version": "1.0.0"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "source": "agent",
+      "message": "[the reference solution printed nothing]"
+    },
+    {
+      "step_id": 2,
+      "source": "agent",
+      "message": "Brief for /app/scenario (every figure read from the four reports my program wrote):\n\n- Chosen plan: P2.\n- Active plan P1: cost_milli 1737063, pr_p95 1888.\n- actions_started: 2553.\n- Build status counts: passed 67, failed 3, cancelled 8, empty 0, rejected 10.\n- Cache: 3517 hits, 2341 evictions.\n- Infeasible plans: P1, P3, P4, P6 (P2 and P5 are feasible; P2 is cheaper at 2123025 against 2329886).\n"
+    }
+  ]
+}

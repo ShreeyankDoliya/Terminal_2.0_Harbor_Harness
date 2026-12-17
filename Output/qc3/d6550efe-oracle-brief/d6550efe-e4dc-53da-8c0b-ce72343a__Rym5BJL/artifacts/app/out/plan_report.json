@@ -1,0 +1,47 @@
+{
+ "plans": [
+  {
+   "plan": "P1",
+   "cost_milli": 1737063,
+   "pr_p95": 1888,
+   "failed_builds": 0,
+   "feasible": false
+  },
+  {
+   "plan": "P2",
+   "cost_milli": 2123025,
+   "pr_p95": 1316,
+   "failed_builds": 0,
+   "feasible": true
+  },
+  {
+   "plan": "P3",
+   "cost_milli": 2233547,
+   "pr_p95": 4158,
+   "failed_builds": 0,
+   "feasible": false
+  },
+  {
+   "plan": "P4",
+   "cost_milli": 6555095,
+   "pr_p95": 249,
+   "failed_builds": 24,
+   "feasible": false
+  },
+  {
+   "plan": "P5",
+   "cost_milli": 2329886,
+   "pr_p95": 1282,
+   "failed_builds": 0,
+   "feasible": true
+  },
+  {
+   "plan": "P6",
+   "cost_milli": 1424206,
+   "pr_p95": 93091,
+   "failed_builds": 0,
+   "feasible": false
+  }
+ ],
+ "chosen": "P2"
+}

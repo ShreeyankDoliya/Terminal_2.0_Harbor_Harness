@@ -1,0 +1,3 @@
+class,species,base_centi,w_fragrance,w_flavor,w_aftertaste,w_acidity,w_body,w_balance,w_uniformity,w_overall,taint_centi,fault_centi
+Q,arabica,1300,1,2,1,1,1,1,1,1,200,400
+R,robusta,1000,1,1,1,1,2,1,1,1,250,450

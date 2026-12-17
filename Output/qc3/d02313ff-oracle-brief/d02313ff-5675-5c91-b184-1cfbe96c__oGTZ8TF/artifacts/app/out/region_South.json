@@ -1,0 +1,54 @@
+{
+  "busiest_cycle": 8,
+  "cooperatives": [
+    {
+      "closing_balance_cents": 11898456,
+      "contract_lots": 52,
+      "cooperative": "CACHOEIRA",
+      "net_cents": 222045588,
+      "pledged_lots": 0,
+      "scored_lots": 182,
+      "spot_lots": 130,
+      "value_cents": 258247132,
+      "withheld_cents": 36201544
+    },
+    {
+      "closing_balance_cents": 0,
+      "contract_lots": 28,
+      "cooperative": "FORMOSA",
+      "net_cents": 199659692,
+      "pledged_lots": 0,
+      "scored_lots": 180,
+      "spot_lots": 152,
+      "value_cents": 242359692,
+      "withheld_cents": 42700000
+    },
+    {
+      "closing_balance_cents": 18649291,
+      "contract_lots": 46,
+      "cooperative": "OUROFINO",
+      "net_cents": 212863965,
+      "pledged_lots": 0,
+      "scored_lots": 171,
+      "spot_lots": 125,
+      "value_cents": 249114674,
+      "withheld_cents": 36250709
+    },
+    {
+      "closing_balance_cents": 8538671,
+      "contract_lots": 36,
+      "cooperative": "SERRINHA",
+      "net_cents": 173660502,
+      "pledged_lots": 0,
+      "scored_lots": 279,
+      "spot_lots": 243,
+      "value_cents": 221921831,
+      "withheld_cents": 48261329
+    }
+  ],
+  "net_cents": 808229747,
+  "region": "South",
+  "value_alert": false,
+  "value_cents": 971643329,
+  "withheld_cents": 163413582
+}

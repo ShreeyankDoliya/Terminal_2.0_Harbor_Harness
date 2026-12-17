@@ -1,0 +1,37 @@
+{
+    "id": "a7baa9a0-7b67-42bc-a8a3-782e429a2fe8",
+    "started_at": "2026-12-08T17:29:09.574349",
+    "updated_at": "2026-12-08T19:17:16.665415",
+    "finished_at": "2026-12-08T19:17:16.665415",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "openhands-sdk__claude-opus-5__adhoc": {
+                "n_trials": 0,
+                "n_errors": 1,
+                "metrics": [
+                    {
+                        "mean": 0.0
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {},
+                "exception_stats": {
+                    "RewardFileNotFoundError": [
+                        "0024bce9-2e9b-5b41-bac1-393f5125__nx9f72w"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 29935695,
+        "n_cache_tokens": 29546729,
+        "n_output_tokens": 189629,
+        "cost_usd": 21.94479950000001
+    }
+}

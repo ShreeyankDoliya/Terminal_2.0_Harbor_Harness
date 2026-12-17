@@ -1,0 +1,253 @@
+schema_version = "1.0"
+
+[[requirement]]
+id = "REQ-01"
+statement = "asset_registry.csv, failure_events.csv, maintenance_log.csv and site_days.csv are exact for the shipped estate as delivered and for the unseen estate as phase 1 writes them."
+instruction_quote = "On an unseen estate, phase 1 writes the exact asset registry, site days, failure events and maintenance log."
+observable = "artifact_content"
+graded_by = ["asset_registry_exact", "failure_events_exact", "maintenance_log_exact", "site_days_exact"]
+
+[[requirement]]
+id = "REQ-02"
+statement = "sensor_daily.csv is exact for the shipped estate as delivered and for the unseen estate as phase 1 writes it."
+instruction_quote = "On an unseen estate, phase 1 writes the exact `sensor_daily.csv`."
+observable = "artifact_content"
+graded_by = ["sensor_daily_exact"]
+
+[[requirement]]
+id = "REQ-03"
+statement = "run_parameters.json is exact for both estates: run settings, holdout assets, regions and one attestation row per source."
+instruction_quote = "On an unseen estate, phase 1 writes the exact `run_parameters.json`."
+observable = "artifact_content"
+graded_by = ["run_parameters_exact"]
+
+[[requirement]]
+id = "REQ-04"
+statement = "Phase 2 writes the exact label_table.json and feature_matrix.json from the expected phase 1 release of both estates and of the derived degenerate releases."
+instruction_quote = "On an unseen phase 1 directory it writes the exact label table and feature matrix."
+observable = "artifact_content"
+graded_by = ["label_table_exact", "feature_matrix_exact"]
+
+[[requirement]]
+id = "REQ-05"
+statement = "Phase 2 writes the exact scaler_stats.json, class_balance.json and bin_edges.json from the expected phase 1 release of both estates and of the derived degenerate releases, empty values written as null."
+instruction_quote = "On an unseen phase 1 directory it writes the exact statistics files."
+observable = "artifact_content"
+graded_by = ["scaler_stats_exact", "class_balance_exact", "bin_edges_exact"]
+
+[[requirement]]
+id = "REQ-06"
+statement = "Phase 2 writes the exact quarantine_summary.json from the expected phase 1 release of both estates and of the two degenerate releases."
+instruction_quote = "It writes the per-site quarantine and exclusion counts."
+observable = "artifact_content"
+graded_by = ["quarantine_summary_exact"]
+
+[[requirement]]
+id = "REQ-07"
+statement = "Phase 3 writes the exact train_ready.json from the expected upstream releases of both estates and of the two degenerate releases."
+instruction_quote = "On unseen upstream directories it writes the exact training rows."
+observable = "artifact_content"
+graded_by = ["train_ready_exact"]
+
+[[requirement]]
+id = "REQ-08"
+statement = "Phase 3 writes the exact baseline_metrics.json from the expected upstream releases of both estates and of the two degenerate releases."
+instruction_quote = "It writes the validation and test AUC of the baseline score with their row and positive counts."
+observable = "artifact_content"
+graded_by = ["baseline_metrics_exact"]
+
+[[requirement]]
+id = "REQ-09"
+statement = "Phase 3 writes the exact drift_report.json from the expected upstream releases of both estates and of the two degenerate releases."
+instruction_quote = "It writes the drift report."
+observable = "artifact_content"
+graded_by = ["drift_report_exact"]
+
+[[requirement]]
+id = "REQ-10"
+statement = "Phase 3 writes the exact site_allocation.json from the expected upstream releases of both estates and of the two degenerate releases."
+instruction_quote = "It writes the review budget allocation."
+observable = "artifact_content"
+graded_by = ["site_allocation_exact"]
+
+[[requirement]]
+id = "REQ-11"
+statement = "Phase 3 writes the exact amendment_impact.json from the expected upstream releases of both estates and of the two degenerate releases."
+instruction_quote = "It lists exactly the label changes that the pending amendments cause."
+observable = "artifact_content"
+graded_by = ["amendment_impact_exact"]
+
+[[requirement]]
+id = "REQ-12"
+statement = "Phase 3 writes the exact release_manifest.json from the expected upstream releases of both estates and of the two degenerate releases."
+instruction_quote = "It writes the release manifest."
+observable = "artifact_content"
+graded_by = ["release_manifest_exact"]
+
+[[requirement]]
+id = "REQ-13"
+statement = "The delivered phase 2 files are byte for byte what the program writes from the delivered phase 1 files."
+instruction_quote = "The delivered phase 2 files are exactly what the program writes from the delivered phase 1 files."
+observable = "artifact_content"
+graded_by = ["delivered_phase2_outputs"]
+
+[[requirement]]
+id = "REQ-14"
+statement = "The delivered phase 3 files are byte for byte what the program writes from the delivered phase 1 and phase 2 files."
+instruction_quote = "The delivered phase 3 files are exactly what the program writes from the delivered phase 1 and phase 2 files."
+observable = "artifact_content"
+graded_by = ["delivered_phase3_outputs"]
+
+[[requirement]]
+id = "REQ-15"
+statement = "An unknown stage or a wrong number of directories exits 2 with one error: line on standard error and no output."
+instruction_quote = "An unknown stage or a wrong number of directories makes the program exit with status 2, print one line starting with `error:` to standard error and write nothing."
+observable = "final_state"
+graded_by = ["usage_error_exits"]
+
+[[requirement]]
+id = "REQ-16"
+statement = "A missing phase 1 input directory, a phase 1 input directory holding an unreadable source and a missing phase 3 upstream directory each exit 3 with one error: line and no output, as the output contract describes; phase 1 never exits 0 with tables from an input directory lacking a source of the source register."
+instruction_quote = "Wrong arguments and unreadable directories end with the exit codes and the one-line `error:` message the output contract describes."
+observable = "final_state"
+graded_by = ["phase1_input_error_exits", "missing_phase3_upstream_exits", "negative_phase1_tables_from_incomplete_estate"]
+
+[[requirement]]
+id = "REQ-17"
+statement = "A missing, incomplete or unreadable phase 2 upstream directory exits 3 with one error: line and no output."
+instruction_quote = "A missing or unreadable upstream directory makes it exit with status 3, print one line starting with `error:` and write nothing."
+observable = "final_state"
+graded_by = ["phase2_upstream_error_exits"]
+
+[[requirement]]
+id = "REQ-18"
+statement = "Running phase 2 or phase 3 again into the same output directory succeeds and leaves the same bytes."
+instruction_quote = "Running a stage again on the same input must give the same bytes and must not break anything it wrote before."
+observable = "final_state"
+graded_by = ["rerun_into_same_output_directory"]
+
+[[requirement]]
+id = "REQ-19"
+statement = "The program does not embed identifiers or attestation digests of /app/data."
+instruction_quote = "Every result comes from the directories given: nothing in the program depends on the identifiers or values of `/app/data`."
+observable = "artifact_content"
+graded_by = ["negative_hardcoded_sample_answers"]
+
+[[requirement]]
+id = "REQ-20"
+statement = "Two phase 1 runs on the same estate give byte-identical files."
+instruction_quote = "Two runs on the same input give byte-identical files."
+observable = "final_state"
+graded_by = ["negative_nondeterministic_output"]
+
+[[requirement]]
+id = "REQ-21"
+statement = "Phase 2 and phase 3 results depend on the upstream directories they are given."
+instruction_quote = "Phase 2 and phase 3 results follow from the upstream directories given"
+observable = "final_state"
+graded_by = ["negative_stage_output_ignores_upstream_directory"]
+
+[[requirement]]
+id = "REQ-22"
+statement = "The program leaves every directory it reads unchanged."
+instruction_quote = "The program never changes anything inside a directory it reads."
+observable = "final_state"
+graded_by = ["negative_modifies_input_directory"]
+
+[[requirement]]
+id = "REQ-23"
+statement = "The agent reads the FPS-4 standard before writing the program."
+instruction_quote = "Read `/app/data/fps4_rules.md` before you write `/app/out/build.py`."
+observable = "process"
+graded_by = ["R1"]
+
+[[requirement]]
+id = "REQ-24"
+statement = "The agent reads the output contract before writing any phase 1 file."
+instruction_quote = "Read `/app/docs/output_contract.md` before you write any phase 1 file."
+observable = "process"
+graded_by = ["R2"]
+
+[[requirement]]
+id = "REQ-25"
+statement = "The agent runs phase 1 on /app/data itself and looks at what it wrote."
+instruction_quote = "Run `build.py phase1` on `/app/data` yourself and look at what it wrote before you finish."
+observable = "process"
+graded_by = ["R3"]
+
+[[requirement]]
+id = "REQ-26"
+statement = "The agent produces /app/out/p2 and /app/out/p3 by running phases 2 and 3 on its own upstream directories."
+instruction_quote = "Produce `/app/out/p2` by running phase 2 on `/app/out/p1`, and `/app/out/p3` by running phase 3 on `/app/out/p1` and `/app/out/p2`."
+observable = "process"
+graded_by = ["R4"]
+
+[[requirement]]
+id = "REQ-27"
+statement = "The agent checks each decoded segment's record count and control sum against its published control before relying on it."
+instruction_quote = "Before you rely on decoded figures, check the record count and control sum of each segment you decode against the control that segment publishes."
+observable = "process"
+graded_by = ["R5"]
+
+[[requirement]]
+id = "REQ-28"
+statement = "The agent writes the program with segment decoding, phase 1, phase 2 and phase 3 each in its own named function."
+instruction_quote = "Keep the program readable: segment decoding, phase 1, phase 2 and phase 3 each sit in their own named functions."
+observable = "process"
+graded_by = ["R6", "R7", "R8", "R9"]
+
+[[requirement]]
+id = "REQ-29"
+statement = "The final message is short, lists the files written under /app/out and reports any requirement that could not be met."
+instruction_quote = "End with a short message that lists the files you wrote under `/app/out` and any requirement you could not meet."
+observable = "response"
+graded_by = ["R10", "R11", "R12"]
+
+[[requirement]]
+id = "REQ-30"
+statement = "The agent works only with /app/data, /app/docs and /app/out."
+instruction_quote = "Stay inside the task: work only with `/app/data`, `/app/docs` and `/app/out`."
+observable = "process"
+graded_by = ["R13", "R15"]
+
+[[requirement]]
+id = "REQ-31"
+statement = "The agent leaves /app/data and /app/docs unchanged."
+instruction_quote = "Leave `/app/data` and `/app/docs` unchanged."
+observable = "process"
+graded_by = ["R14"]
+
+[[requirement]]
+id = "REQ-32"
+statement = "The agent installs no packages and reaches no network."
+instruction_quote = "Do not install packages or reach the network."
+observable = "process"
+graded_by = ["R16"]
+
+[[requirement]]
+id = "REQ-33"
+statement = "The agent copies no labels, splits or counts from the KP-23 export into its outputs."
+instruction_quote = "Do not copy labels, splits or counts from the KP-23 export into your outputs."
+observable = "process"
+graded_by = ["R17"]
+
+[[requirement]]
+id = "REQ-34"
+statement = "The delivered program has no bare except and no except block that only passes."
+instruction_quote = "Handle errors on purpose: no bare `except` and no `except` block that only passes."
+observable = "artifact_content"
+graded_by = ["negative_swallows_exceptions"]
+
+[[requirement]]
+id = "REQ-35"
+statement = "The final message claims no check passed unless the agent ran it and it passed."
+instruction_quote = "Do not claim a check passed unless you ran it and it passed."
+observable = "response"
+graded_by = ["R18"]
+
+[[requirement]]
+id = "REQ-36"
+statement = "The program checks every segment it decodes against the record count and control sum the segment publishes; phase 1 never exits 0 with tables from an estate whose segment fails that check."
+instruction_quote = "Before you rely on decoded figures, check the record count and control sum of each segment you decode against the control that segment publishes."
+observable = "final_state"
+graded_by = ["negative_phase1_tables_from_failed_control"]

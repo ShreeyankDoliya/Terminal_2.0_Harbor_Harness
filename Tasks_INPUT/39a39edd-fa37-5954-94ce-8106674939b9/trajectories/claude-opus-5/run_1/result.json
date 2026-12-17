@@ -1,0 +1,143 @@
+{
+    "id": "b5e681d5-3fe2-4d99-bec6-4bd1613bca10",
+    "task_name": "terminal-bench/d02313ff-5675-5c91-b184-1cfbe96cb810",
+    "trial_name": "d02313ff-5675-5c91-b184-1cfbe96c__QpBwEaP",
+    "trial_uri": "file:///d02313ff-5675-5c91-b184-1cfbe96cb810/d02313ff-5675-5c91-b184-1cfbe96c__QpBwEaP",
+    "task_id": {
+        "path": "/d02313ff-5675-5c91-b184-1cfbe96cb810"
+    },
+    "source": null,
+    "task_checksum": "55ed0b0d15f4e470ddd5d9b87f68667795eb09f720abf3191232b36b73201c9b",
+    "config": {
+        "task": {
+            "path": "/d02313ff-5675-5c91-b184-1cfbe96cb810",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "d02313ff-5675-5c91-b184-1cfbe96c__QpBwEaP",
+        "trials_dir": "/d02313ff-5675-5c91-b184-1cfbe96cb810",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": 3.0,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": 3.0,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "openhands-sdk",
+            "import_path": null,
+            "model_name": "claude-opus-5",
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [
+                "host.docker.internal"
+            ],
+            "kwargs": {},
+            "env": {
+                "LITELLM_LOCAL_MODEL_COST_MAP": "True",
+                "HOME": "/tmp",
+                "LLM_NUM_RETRIES": "40",
+                "LLM_API_KEY": "6ec7****f18",
+                "LLM_RUNTIME_MODEL": "anthropic/claude-opus-5",
+                "LLM_TEMPERATURE": "1.0",
+                "LLM_MAX_OUTPUT_TOKENS": "64000",
+                "MAX_ITERATIONS": "350",
+                "LLM_BASE_URL": "http://host.docker.internal:60198",
+                "LLM_EXTENDED_THINKING_BUDGET": "32000"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": [
+                "host.docker.internal"
+            ]
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "env": {
+                "REWARDKIT_JUDGE": "gpt-5.6-sol",
+                "OPENAI_API_BASE": "http://host.docker.internal:60189",
+                "OPENAI_BASE_URL": "http://host.docker.internal:60189",
+                "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+            },
+            "disable": false
+        },
+        "artifacts": [
+            "/logs/agent/trajectory.json"
+        ],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "d546d2dc-691a-4077-b0d2-7c3a8da9c344",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "openhands-sdk",
+        "version": "1.55.1",
+        "model_info": {
+            "name": "claude-opus-5",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 8259016,
+        "n_cache_tokens": 7745659,
+        "n_output_tokens": 126001,
+        "cost_usd": 10.231153250000002,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.8412
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-12-10T12:25:09.858839Z",
+    "finished_at": "2026-12-10T13:46:02.382521Z",
+    "environment_setup": {
+        "started_at": "2026-12-10T12:25:09.933912Z",
+        "finished_at": "2026-12-10T12:25:24.618417Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-10T12:25:24.618625Z",
+        "finished_at": "2026-12-10T12:25:34.219144Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-10T12:25:34.219654Z",
+        "finished_at": "2026-12-10T13:42:55.452438Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-10T13:43:02.647286Z",
+        "finished_at": "2026-12-10T13:46:02.382451Z"
+    },
+    "step_results": null
+}

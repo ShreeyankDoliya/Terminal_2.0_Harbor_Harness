@@ -1,0 +1,31 @@
+[
+  {
+    "_diagnostics": {
+      "agent_name": "nop",
+      "job_id": "303af56c-1cde-45db-9a8d-445b354f5c1d",
+      "run_index": 1,
+      "run_label": "Run 1",
+      "task_path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/.kiro-staged-tasks/5b2b0901-1afd-5581-9afa-4b59ee504918",
+      "total_steps": null,
+      "trajectory_cache_creation_tokens": null
+    },
+    "budget_type": "rfp",
+    "generated_at": "2026-12-10T19:34:44+05:30",
+    "is_phase_based": false,
+    "judge_lines": [],
+    "model_name": null,
+    "production_mode": false,
+    "project_id": "ANUBIS",
+    "project_type": "technical",
+    "rfp_sub_type": "testing",
+    "subscription_id": "1c0f4b0c-a329-4d64-a598-8613cbe9ace4",
+    "task_id": "5b2b0901-1afd-5581-9afa-4b59ee504918",
+    "team_type": "projects",
+    "trajectory_cost_usd": null,
+    "trajectory_id": "5b2b0901-1afd-5581-9afa-4b59ee50__iHhNrpW",
+    "trajectory_input_cache_tokens": null,
+    "trajectory_input_tokens": null,
+    "trajectory_output_cache_tokens": null,
+    "trajectory_output_tokens": null
+  }
+]

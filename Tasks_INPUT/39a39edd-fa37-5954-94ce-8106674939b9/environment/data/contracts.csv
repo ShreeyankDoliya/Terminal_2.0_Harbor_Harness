@@ -1,0 +1,11 @@
+contract,buyer,segment,priority,species,floor,capacity_bags,window_open_utc,window_close_utc,price_minor,price_class,certified_only
+K581,Hanse Roastery,commercial,2,arabica,84.00,2400,2025-10-05T03:57:36Z,2025-11-01T14:31:12Z,72003,BPT,N
+K641,Lakeshore Roasters,commercial,9,arabica,82.00,3000,2025-10-11T07:48:00Z,2025-11-26T03:00:00Z,731,USC,Y
+K933,Lakeshore Roasters,commercial,8,arabica,80.00,4000,2025-10-14T16:26:24Z,2025-11-26T03:00:00Z,65806,BPT,N
+K909,Bairro Torrefacao,commercial,3,arabica,83.00,1800,2025-10-04T14:31:12Z,2025-11-11T03:00:00Z,692,USC,N
+K121,Pacific Cupping House,commercial,6,robusta,80.00,2000,2025-10-08T06:50:24Z,2025-11-05T20:16:48Z,416,USC,N
+K202,Municipal Schools Program,public,4,arabica,78.00,3500,2025-10-09T18:21:36Z,2025-11-04T12:36:00Z,733,USC,N
+K364,Municipal Schools Program,public,7,arabica,80.00,2500,2025-10-11T02:02:24Z,2025-11-10T07:48:00Z,7447,MIL,N
+K969,State Reserve Agency,public,1,robusta,76.00,1600,2025-10-14T19:19:12Z,2025-11-26T03:00:00Z,338,USC,N
+K616,Osaka Kissa,commercial,5,arabica,86.00,1200,2025-10-08T15:28:48Z,2025-11-09T00:07:12Z,831,USC,N
+K253,Osaka Kissa,commercial,0,arabica,82.00,55,2025-10-09T19:15:00Z,2025-10-09T20:35:00Z,940,USC,N

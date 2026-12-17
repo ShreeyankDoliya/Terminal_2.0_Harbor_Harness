@@ -1,0 +1,20 @@
+Traceback (most recent call last):
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py", line 500, in run
+    await self._run()
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/single_step.py", line 51, in _run
+    await self._run_verifier()
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/single_step.py", line 98, in _run_verifier
+    self.result.verifier_result = await self._run_separate_verifier(
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py", line 966, in _run_separate_verifier
+    return await self._verify_with_timeout(verifier, timeout_sec)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py", line 859, in _verify_with_timeout
+    return await asyncio.wait_for(verifier.verify(), timeout=timeout_sec)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/macbookpro/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/Users/macbookpro/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/verifier/verifier.py", line 272, in verify
+    raise RewardFileNotFoundError(
+harbor.verifier.verifier.RewardFileNotFoundError: No reward file found at /Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-oracle-clean-20261210-192443/5b2b0901-1afd-5581-9afa-4b59ee50__zsQTsDv/verifier/reward.txt or /Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/5b2b0901-oracle-clean-20261210-192443/5b2b0901-1afd-5581-9afa-4b59ee50__zsQTsDv/verifier/reward.json

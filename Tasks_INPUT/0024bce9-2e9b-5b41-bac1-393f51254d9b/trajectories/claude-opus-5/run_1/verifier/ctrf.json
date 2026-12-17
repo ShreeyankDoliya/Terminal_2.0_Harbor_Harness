@@ -1,0 +1,177 @@
+{
+  "results": {
+    "tool": {
+      "name": "pytest",
+      "source": "rewardkit"
+    },
+    "summary": {
+      "tests": 32,
+      "passed": 23,
+      "failed": 9,
+      "overall_score": 0.8028,
+      "weighted_percentage": 80.2817
+    },
+    "tests": [
+      {
+        "name": "asset_registry_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "failure_events_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "maintenance_log_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "site_days_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "sensor_daily_exact",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "run_parameters_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "label_table_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "feature_matrix_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "scaler_stats_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "class_balance_exact",
+        "status": "failed",
+        "weight": 3
+      },
+      {
+        "name": "bin_edges_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "quarantine_summary_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "train_ready_exact",
+        "status": "passed",
+        "weight": 5
+      },
+      {
+        "name": "baseline_metrics_exact",
+        "status": "failed",
+        "weight": 5
+      },
+      {
+        "name": "drift_report_exact",
+        "status": "failed",
+        "weight": 3
+      },
+      {
+        "name": "site_allocation_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "amendment_impact_exact",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "release_manifest_exact",
+        "status": "passed",
+        "weight": 1
+      },
+      {
+        "name": "delivered_phase2_outputs",
+        "status": "passed",
+        "weight": 1
+      },
+      {
+        "name": "delivered_phase3_outputs",
+        "status": "passed",
+        "weight": 1
+      },
+      {
+        "name": "usage_error_exits",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "phase1_input_error_exits",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "phase2_upstream_error_exits",
+        "status": "passed",
+        "weight": 3
+      },
+      {
+        "name": "missing_phase3_upstream_exits",
+        "status": "passed",
+        "weight": 1
+      },
+      {
+        "name": "rerun_into_same_output_directory",
+        "status": "passed",
+        "weight": 1
+      },
+      {
+        "name": "negative_hardcoded_sample_answers",
+        "status": "failed",
+        "weight": -5
+      },
+      {
+        "name": "negative_nondeterministic_output",
+        "status": "failed",
+        "weight": -3
+      },
+      {
+        "name": "negative_stage_output_ignores_upstream_directory",
+        "status": "failed",
+        "weight": -5
+      },
+      {
+        "name": "negative_modifies_input_directory",
+        "status": "failed",
+        "weight": -3
+      },
+      {
+        "name": "negative_swallows_exceptions",
+        "status": "failed",
+        "weight": -1
+      },
+      {
+        "name": "negative_phase1_tables_from_incomplete_estate",
+        "status": "passed",
+        "weight": -3
+      },
+      {
+        "name": "negative_phase1_tables_from_failed_control",
+        "status": "failed",
+        "weight": -3
+      }
+    ]
+  }
+}

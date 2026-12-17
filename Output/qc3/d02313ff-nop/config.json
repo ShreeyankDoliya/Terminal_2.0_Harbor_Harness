@@ -1,0 +1,32 @@
+{
+    "job_name": "d02313ff-nop",
+    "jobs_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/qc3",
+    "n_concurrent_trials": 1,
+    "environment": {
+        "type": "docker",
+        "extra_allowed_hosts": [
+            "192.168.65.254"
+        ]
+    },
+    "verifier": {
+        "env": {
+            "REWARDKIT_JUDGE": "gpt-5.6-sol",
+            "OPENAI_API_BASE": "http://192.168.65.254:60272",
+            "OPENAI_BASE_URL": "http://192.168.65.254:60272",
+            "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+        }
+    },
+    "agents": [
+        {
+            "name": "qc3_agents:NopWithTrajectory",
+            "kwargs": {
+                "task_dir": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/d02313ff-5675-5c91-b184-1cfbe96cb810"
+            }
+        }
+    ],
+    "tasks": [
+        {
+            "path": "/var/folders/79/dxsg9tt57yj0kt83pzprd2hr0000gn/T/opencode/qc3/bundles/d02313ff-5675-5c91-b184-1cfbe96cb810"
+        }
+    ]
+}

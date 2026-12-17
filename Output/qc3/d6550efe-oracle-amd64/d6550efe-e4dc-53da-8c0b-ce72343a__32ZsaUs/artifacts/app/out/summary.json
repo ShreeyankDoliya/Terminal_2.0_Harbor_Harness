@@ -1,0 +1,23 @@
+{
+ "plan": "P1",
+ "builds": {
+  "passed": 67,
+  "failed": 3,
+  "cancelled": 8,
+  "empty": 0,
+  "rejected": 10
+ },
+ "actions_started": 2553,
+ "busy_seconds": 219854,
+ "cache": {
+  "hits": 3517,
+  "inserts": 2487,
+  "evictions": 2341,
+  "skipped": 0,
+  "final_entries": 146,
+  "final_bytes": 1705000000
+ },
+ "cost_milli": 1737063,
+ "pr_p95": 1888,
+ "feasible": false
+}

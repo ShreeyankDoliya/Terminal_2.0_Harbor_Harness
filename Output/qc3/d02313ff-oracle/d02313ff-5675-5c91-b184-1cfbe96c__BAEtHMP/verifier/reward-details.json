@@ -1,0 +1,268 @@
+{
+  "reward": {
+    "kind": "group",
+    "score": 0.9,
+    "aggregation": "weighted-mean",
+    "components": [
+      {
+        "name": "judge",
+        "weight": 0.1,
+        "detail": {
+          "score": 0.0,
+          "criteria": [
+            {
+              "id": "R1",
+              "name": "whatif1_copy_a_total_value",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "The response gives 3724966441 as whatif_1, the value of all scored lots of copy A in cents.",
+              "reasoning": "The response only lists file paths and does not give 3724966441 as whatif_1."
+            },
+            {
+              "id": "R2",
+              "name": "whatif2_copy_a_serrinha_cap_threshold",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response gives 7760000 as whatif_2, the largest cycle_cap_cents at which cooperative SERRINHA still ends copy A with a closing advance balance above zero.",
+              "reasoning": "The response only lists file paths and does not give 7760000 as whatif_2."
+            },
+            {
+              "id": "R3",
+              "name": "whatif3_copy_a_withheld_total",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "The response gives 570834973 as whatif_3, the withheld amount of copy A in cents summed over the four regions.",
+              "reasoning": "The response only lists file paths and does not give 570834973 as whatif_3."
+            },
+            {
+              "id": "R4",
+              "name": "whatif4_copy_b_contract_bags",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "The response gives 22413 as whatif_4, the number of bags of copy B allocated to contracts.",
+              "reasoning": "The response only lists file paths and does not give 22413 as whatif_4."
+            },
+            {
+              "id": "R5",
+              "name": "whatif5_copy_b_west_alert_threshold",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response gives 895000000 as whatif_5, the largest region value alert threshold at which region West of copy B still raises a value alert.",
+              "reasoning": "The response only lists file paths and does not give 895000000 as whatif_5."
+            },
+            {
+              "id": "R6",
+              "name": "whatif6_copy_c_cachoeira_closing_balance",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "The response gives 15510096 as whatif_6, the closing advance balance of cooperative CACHOEIRA in copy C in cents.",
+              "reasoning": "The response only lists file paths and does not give 15510096 as whatif_6."
+            },
+            {
+              "id": "R7",
+              "name": "whatif7_copy_c_xavante_closing_balance",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response gives 9239081 as whatif_7, the closing advance balance of cooperative XAVANTE in copy C in cents.",
+              "reasoning": "The response only lists file paths and does not give 9239081 as whatif_7."
+            },
+            {
+              "id": "R8",
+              "name": "whatif8_copy_d_north_value",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response gives 916578394 as whatif_8, the value of the scored lots of region North in copy D in cents.",
+              "reasoning": "The response only lists file paths and does not give 916578394 as whatif_8."
+            },
+            {
+              "id": "R9",
+              "name": "whatif9_copy_d_east_alert_threshold",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response gives 942050000 as whatif_9, the largest region value alert threshold at which region East of copy D still raises a value alert.",
+              "reasoning": "The response only lists file paths and does not give 942050000 as whatif_9."
+            },
+            {
+              "id": "R10",
+              "name": "whatif10_copy_d_taboca_net_payment",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 3.0,
+              "description": "The response gives 200528467 as whatif_10, the net payment of cooperative TABOCA in copy D in cents.",
+              "reasoning": "The response only lists file paths and does not give 200528467 as whatif_10."
+            },
+            {
+              "id": "R11",
+              "name": "correction_cp1539",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "The response gives 23 as correction_CP1539, the personal correction of cupper CP1539 in the first cycle of the shipped extract.",
+              "reasoning": "The response only lists file paths and does not give 23 as correction_CP1539."
+            },
+            {
+              "id": "R12",
+              "name": "correction_cp1566",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "The response gives 16 as correction_CP1566, the personal correction of cupper CP1566 in the first cycle of the shipped extract.",
+              "reasoning": "The response only lists file paths and does not give 16 as correction_CP1566."
+            },
+            {
+              "id": "R13",
+              "name": "correction_jatoba",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "The response gives -30 as correction_JATOBA, the laboratory correction of laboratory JATOBA in the first cycle of the shipped extract.",
+              "reasoning": "The response only lists file paths and does not give -30 as correction_JATOBA."
+            }
+          ],
+          "kind": "llm",
+          "judge": {
+            "model": "gpt-5.6-sol",
+            "reasoning_effort": "medium",
+            "timeout": 300,
+            "files": [],
+            "atif_trajectory": "/logs/agent/trajectory.json",
+            "reference": null,
+            "mode": "batched"
+          },
+          "judge_output": "{\n  \"whatif1_copy_a_total_value\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 3724966441 as whatif_1.\"\n  },\n  \"whatif2_copy_a_serrinha_cap_threshold\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 7760000 as whatif_2.\"\n  },\n  \"whatif3_copy_a_withheld_total\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 570834973 as whatif_3.\"\n  },\n  \"whatif4_copy_b_contract_bags\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 22413 as whatif_4.\"\n  },\n  \"whatif5_copy_b_west_alert_threshold\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 895000000 as whatif_5.\"\n  },\n  \"whatif6_copy_c_cachoeira_closing_balance\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 15510096 as whatif_6.\"\n  },\n  \"whatif7_copy_c_xavante_closing_balance\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 9239081 as whatif_7.\"\n  },\n  \"whatif8_copy_d_north_value\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 916578394 as whatif_8.\"\n  },\n  \"whatif9_copy_d_east_alert_threshold\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 942050000 as whatif_9.\"\n  },\n  \"whatif10_copy_d_taboca_net_payment\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 200528467 as whatif_10.\"\n  },\n  \"correction_cp1539\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 23 as correction_CP1539.\"\n  },\n  \"correction_cp1566\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give 16 as correction_CP1566.\"\n  },\n  \"correction_jatoba\": {\n    \"score\": 0,\n    \"reasoning\": \"The response only lists file paths and does not give -30 as correction_JATOBA.\"\n  }\n}"
+        }
+      },
+      {
+        "name": "test_output",
+        "weight": 0.9,
+        "detail": {
+          "score": 1.0,
+          "criteria": [
+            {
+              "name": "shipped_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "The nine reports in the output directory match the shipped extract's settlement byte for byte."
+            },
+            {
+              "name": "shipped_stdout_lists_reports",
+              "value": 1.0,
+              "raw": true,
+              "weight": 1.0,
+              "description": "A run on a copy of the shipped extract prints exactly the report paths, one per line, in ascending name order."
+            },
+            {
+              "name": "hidden_05_core_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 05: the summary, settlement audit and quality reports all match the reference byte for byte."
+            },
+            {
+              "name": "hidden_05_rollup_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 05: the four region and two segment reports all match the reference byte for byte."
+            },
+            {
+              "name": "hidden_07_core_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 07: the summary, settlement audit and quality reports all match the reference byte for byte."
+            },
+            {
+              "name": "hidden_07_rollup_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 07: the four region and two segment reports all match the reference byte for byte."
+            },
+            {
+              "name": "hidden_14_core_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 14: the summary, settlement audit and quality reports all match the reference byte for byte."
+            },
+            {
+              "name": "hidden_14_rollup_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 14: the four region and two segment reports all match the reference byte for byte."
+            },
+            {
+              "name": "hidden_20_core_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 20: the summary, settlement audit and quality reports all match the reference byte for byte."
+            },
+            {
+              "name": "hidden_20_rollup_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 20: the four region and two segment reports all match the reference byte for byte."
+            },
+            {
+              "name": "hidden_23_core_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 23: the summary, settlement audit and quality reports all match the reference byte for byte."
+            },
+            {
+              "name": "hidden_23_rollup_reports_match",
+              "value": 1.0,
+              "raw": true,
+              "weight": 5.0,
+              "description": "Held-out extract 23: the four region and two segment reports all match the reference byte for byte."
+            },
+            {
+              "name": "eval_rejects_ambiguous_change_cycle",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "An extract with certificates that pin both values of a correction but not the cycle it changed in ends with a non-zero status and no report, and its completed twin settles with all nine reports."
+            },
+            {
+              "name": "eval_rejects_malformed_extract",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "An extract with a sheet field that does not parse as an integer ends with a non-zero status and no report, and its completed twin settles with all nine reports."
+            },
+            {
+              "name": "eval_rejects_two_correction_readings",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "An extract with certificates that admit two values of one correction ends with a non-zero status and no report, and its completed twin settles with all nine reports."
+            },
+            {
+              "name": "eval_rejects_unreproducible_certificate",
+              "value": 1.0,
+              "raw": true,
+              "weight": 3.0,
+              "description": "An extract with a certificate that no assignment of corrections reproduces ends with a non-zero status and no report, and its completed twin settles with all nine reports."
+            }
+          ],
+          "kind": "programmatic"
+        }
+      }
+    ]
+  }
+}

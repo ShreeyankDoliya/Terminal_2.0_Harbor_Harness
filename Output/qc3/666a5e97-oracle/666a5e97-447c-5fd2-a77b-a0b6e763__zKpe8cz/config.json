@@ -1,0 +1,22 @@
+{
+    "task": {
+        "path": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/anubis-crucible/666a5e97-447c-5fd2-a77b-a0b6e7635917"
+    },
+    "trial_name": "666a5e97-447c-5fd2-a77b-a0b6e763__zKpe8cz",
+    "trials_dir": "/Users/macbookpro/Anubis-Manual_Delivery/Trinity Anubis Reworks/harness/Output/qc3/666a5e97-oracle",
+    "environment": {
+        "type": "docker",
+        "extra_allowed_hosts": [
+            "192.168.65.254"
+        ]
+    },
+    "verifier": {
+        "env": {
+            "REWARDKIT_JUDGE": "gpt-5.6-sol",
+            "OPENAI_API_BASE": "http://192.168.65.254:58129",
+            "OPENAI_BASE_URL": "http://192.168.65.254:58129",
+            "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+        }
+    },
+    "job_id": "78f0b574-74e3-407c-84f8-a242eb152f4d"
+}

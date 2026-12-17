@@ -1,0 +1,51 @@
+schema_version = "1.4"
+artifacts = ["/app/out/derive_report.py", "/app/out/summary.json", "/app/out/policy_audit.json", "/app/out/data_quality.json", "/app/out/region_North.json", "/app/out/region_South.json", "/app/out/region_West.json", "/app/out/region_East.json", "/app/out/segment_commercial.json", "/app/out/segment_public.json"]
+
+[task]
+name = "terminal-bench/39a39edd-fa37-5954-94ce-8106674939b9"
+version = "1.0.0"
+description = "Settle one period of a coffee growers union from a flat extract with a reusable standard-library program: resolve cupping sheets through code, licence and laboratory rosters, work out the per-cupper and per-laboratory calibration corrections in force in each cycle from the board certificates under the fewest-revisions rule, then grade lots, allocate contracts in the union tie order, recover cooperative advances and write nine exact reports; answer ten what-ifs by rerunning it on changed copies."
+keywords = ["python", "stdlib", "csv", "json", "constraint-solving", "calibration", "settlement", "coffee"]
+authors = [{ name = "Bhavik Jain", email = "bhavik.jain86@ethara.ai" }, { name = "Poonam Chourey", email = "poonam.chourey@ethara.ai" }]
+
+[metadata]
+harbor_release = "0.24.0"
+category = "Data Processing"
+platforms = ["linux/amd64", "linux/arm64"]
+tags = ["data-processing", "constraint-solving", "stateful-allocation", "calibration-recovery", "exact-arithmetic"]
+estimated_duration_sec = 7200.0
+expert_time_estimate_min = 600.0
+junior_time_estimate_min = 1800.0
+null_floor = 0.0
+discrimination_weight = 1.0
+
+[verifier]
+timeout_sec = 4200.0
+user = "root"
+environment_mode = "separate"
+network_mode = "allowlist"
+allowed_hosts = ["api.openai.com", "*.openai.com"]
+
+[verifier.env]
+OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+
+[verifier.environment]
+docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/anubis:39a39edd-fa37-5954-94ce-8106674939b9-tests@sha256:957adafacd7776ecdd7e98bfd111b7ff7b3a07c8165496dba779c03e5c879d8a"
+network_mode = "allowlist"
+allowed_hosts = ["api.openai.com", "*.openai.com"]
+
+[agent]
+timeout_sec = 7200.0
+network_mode = "allowlist"
+allowed_hosts = ["api.anthropic.com", "api.z.ai"]
+user = "1000:1000"
+
+[environment]
+docker_image = "426628337772.dkr.ecr.ap-south-1.amazonaws.com/anubis:39a39edd-fa37-5954-94ce-8106674939b9-env@sha256:db40e014728b2daa3dd7522ac7790e75d5d984d91f8aeeefb60bc0dc2aa67dc0"
+build_timeout_sec = 900.0
+network_mode = "no-network"
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+mcp_servers = []

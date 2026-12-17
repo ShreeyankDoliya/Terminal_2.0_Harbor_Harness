@@ -1,0 +1,9 @@
+/app/out/data_quality.json
+/app/out/policy_audit.json
+/app/out/region_East.json
+/app/out/region_North.json
+/app/out/region_South.json
+/app/out/region_West.json
+/app/out/segment_commercial.json
+/app/out/segment_public.json
+/app/out/summary.json
